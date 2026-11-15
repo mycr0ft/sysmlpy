@@ -5,7 +5,7 @@ OpenSysML's constraint pass treats a concrete association or connector with
 fewer than two related elements as an error — ``internal/core/passes/
 w10b_related_elements.go`` (KerML 1.1 §8.3.3.5, §8.3.4.7), message
 ``Must have at least two related elements``.  sysmlpy reported nothing for
-the GTRI one-sided interface repro:
+the one-sided interface repro:
 
     interface def OneSidedInterface { item payload : Payload; }
 
@@ -17,7 +17,7 @@ Pinned here, mirroring the reference's exemptions as implemented upstream:
 3. one-sided connectors and one-sided bindings follow the same rule — a
    binding connector must bind exactly two features;
 4. a one-item interface inside a larger model is flagged at the interface,
-   not as collateral elsewhere (the GTRI CCMM shape);
+   not as collateral elsewhere (the deployed EthernetInterface shape);
 5. the message matches OpenSysML verbatim, so cross-tool runs diff cleanly.
 """
 
@@ -51,7 +51,7 @@ def test_zero_end_interface_is_an_error():
 
 
 def test_one_end_interface_is_an_error():
-    """The GTRI SingleItemInterface repro."""
+    """The SingleItemInterface repro."""
     model = loads(
         "package SingleItemInterface {\n"
         "    item def Payload;\n"
@@ -80,7 +80,7 @@ def test_one_end_interface_spelling_exact():
 
 
 def test_two_end_interface_is_silent():
-    """The CCMM-side shape that must keep working: two ends (or an end plus
+    """The deployed-side shape that must keep working: two ends (or an end plus
     a typed member) → no diagnosis."""
     model = loads(
         "package P {\n"
@@ -171,12 +171,12 @@ def test_interface_redefining_parent_end_counts():
 
 
 # --------------------------------------------------------------------------
-# 2. the GTRI CCMM shape
+# 2. the deployed interface shape
 # --------------------------------------------------------------------------
 
 def test_ethernet_like_shape_flagged_with_message():
     model = loads(
-        "package CCMM {\n"
+        "package DeployedInterface {\n"
         "    item def MissionData;\n"
         "    interface def EthernetInterface {\n"
         "        item payload : MissionData;\n"

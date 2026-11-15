@@ -9,7 +9,7 @@ Before this issue, ``allocate`` endpoints never entered semantic analysis:
 skipped any name containing ``::`` or ``.``, so the qualified form resolved
 to [] through the public API even when a well-formed model named the target.
 
-Pinned here (the repro set comes from the GTRI bug report of 2026-11-09):
+Pinned here (the repro set comes from the bug report of 2026-11-09):
 
 1. semantic analysis flags unresolved allocation endpoints — simple,
    qualified, and n-ary forms;
@@ -201,7 +201,7 @@ def test_ambiguous_qualified_end_stays_unresolved():
 
 
 def test_imported_form_resolves_silently():
-    """The GTRI QualifiedAllocationImported repro — must stay clean."""
+    """The QualifiedAllocationImported repro — must stay clean."""
     model = loads(
         "package QualifiedAllocationImported {\n"
         "    package Architecture { part def Source; }\n"
@@ -236,7 +236,7 @@ TYPED_ALLOCATION = """package TypedAllocation {
 
 
 def test_allocation_definition_resolves_silently():
-    """The GTRI TypedAllocation repro.  Before this issue the nested
+    """The TypedAllocation repro.  Before this issue the nested
     ``allocate source to target;`` and the redefinition ends both resolved to
     [] through source_elements/target_elements."""
     model = loads(TYPED_ALLOCATION)

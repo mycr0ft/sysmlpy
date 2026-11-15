@@ -35,8 +35,8 @@
 ## 0.106.0 (2026-11-09)
 
 **Issues #43 and #44 closed: allocation endpoints resolve, and concrete
-interfaces need two related elements.**  Repro set and report from Jon Fox
-(GTRI Applied Systems Laboratory), 2026-11-09, against CCMM models on
+interfaces need two related elements.**  Repro set and report from Jon Fox,
+2026-11-09, against a deployed SysML v2 model set on
 sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.
 
 - **Allocation endpoints are diagnosed (issue #43).**  `analyze()` never
@@ -65,13 +65,13 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.
   OpenSysML's w10b constraint pass (KerML 1.1 §8.3.3.5 / §8.3.4.7) with the
   message verbatim (`Must have at least two related elements`, code
   `RELATED_ELEMENTS`) so cross-tool runs diff cleanly.  Zero- and one-end
-  interface definitions (the GTRI CCMM `EthernetInterface` shape) are
+  interface definitions (the deployed `EthernetInterface` shape) are
   errors; abstract and variation declarations are exempt, ends inherited
   through `:>` count.  One-end connect and one-feature bind are grammar
   errors upstream — noted in the test module.  Model-only scope: bundled
   library interfaces are never subjects.
-- **Cross-tool portability pins.**  `tests/gtri_portability_test.py` +
-  `tests/fixtures/gtri_2026_11/` carry the four repro files verbatim;
+- **Cross-tool portability pins.**  `tests/portability_test.py` +
+  `tests/fixtures/report_2026_11/` carry the four repro files verbatim;
   measured against OpenSysML 0.12.1-998-gddc4a547fe (origin/develop):
   qualified allocation rejected (`connector-end-referent` on both ends —
   including the imported form, whose "fixes it" claim in the report does
@@ -79,7 +79,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.
   (`related-elements`), TypedAllocation accepted.  sysmlpy and OpenSysML
   now agree on all four files.
 - 15 pins in `tests/issue43_test.py`, 14 in `tests/issue44_test.py`, 12 in
-  `tests/gtri_portability_test.py` (4 skip without a built OpenSysML).
+  `tests/portability_test.py` (4 skip without a built OpenSysML).
 
 ## 0.105.0 (2026-11-04)
 

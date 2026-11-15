@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Cross-tool portability pins for the GTRI bug report of 2026-11-09.
+"""Cross-tool portability pins for the bug report of 2026-11-09.
 
-The four repro files live in ``tests/fixtures/gtri_2026_11/`` verbatim.  For
+The four repro files live in ``tests/fixtures/report_2026_11/`` verbatim.  For
 each one, this module pins sysmlpy's verdict (parse + analyze) and — when an
 OpenSysML checkout is available next to this repo
 (``~/proj/third_party/OpenSysML`` with a built ``bin/sysml``) — the OpenSysML
@@ -30,7 +30,7 @@ import pytest
 import sysmlpy
 from sysmlpy import analyze, loads
 
-FIXTURES = Path(__file__).parent / "fixtures" / "gtri_2026_11"
+FIXTURES = Path(__file__).parent / "fixtures" / "report_2026_11"
 
 # Reference checkout: ~/proj/third_party/OpenSysML-reference — a pinned
 # origin/develop worktree of the OpenSysML clone, rebuilt when its verdicts
