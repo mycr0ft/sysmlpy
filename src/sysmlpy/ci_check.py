@@ -59,10 +59,24 @@ KNOWN_LIMITED_CLASSES = (
     "UNRESOLVED_IMPORT",
     "UNDEFINED_SYMBOL",
     "UNRESOLVED_EXPRESSION_IDENTIFIER",
-    "INCOMPATIBLE_FEATURE_CHAIN",
     "INCOMPATIBLE_SUBSETTING",
     "DUPLICATE_NAME",
     "INCOMPATIBLE_PART_DEFINITION",
+)
+
+#: Codes that do not depend on the library index being model-loaded, and that were measured
+#: to produce no finding on the valid corpus (``tests/sysmlv2/validation/valid``, 35 files,
+#: 2026-11-15). Because they cost nothing in false positives they block in the default mode:
+#: an unresolved allocation endpoint or connector end is a defect in the model, not a gap in
+#: the analyzer's library knowledge.
+#:
+#: ``INCOMPATIBLE_FEATURE_CHAIN`` is in this set only because its qualified-name false
+#: positive was fixed (a ``redefines Def::feat`` written inside a part typed by ``Def`` is an
+#: absolute reference, not a chain through the context).
+STRUCTURAL_CODES = (
+    "ALLOCATION_ENDPOINT_UNRESOLVED",
+    "UNRESOLVED_CONNECTOR_END",
+    "INCOMPATIBLE_FEATURE_CHAIN",
 )
 
 
@@ -107,6 +121,11 @@ class CheckResult:
         return [f for f in self.findings if f.stage == "semantic" and f.level == "error"]
 
     @property
+    def structural_errors(self) -> List[CheckFinding]:
+        """Semantic errors the analyzer can be trusted to call errors."""
+        return [f for f in self.semantic_errors if f.code in STRUCTURAL_CODES]
+
+    @property
     def semantic_warnings(self) -> List[CheckFinding]:
         return [f for f in self.findings if f.stage == "semantic" and f.level == "warning"]
 
@@ -128,7 +147,8 @@ class CheckResult:
         """Human-readable report (stdout for the CLI/Action)."""
         lines: List[str] = []
         mode = {"off": "off", "advisory": "advisory (non-blocking)",
-                "strict": "strict (blocking)"}[self.semantic_mode]
+                f"structural": "structural (unresolved endpoints block)",
+                f"strict": "strict (blocking)"}[self.semantic_mode]
         lines.append(f"sysmlpy ci: {self.files_checked} file(s), "
                      f"semantics {mode}")
         for f in self.findings:
@@ -239,7 +259,7 @@ def _analyze_one(path: Path, library: Optional[str]) -> List[CheckFinding]:
 def run_check(
     paths: Sequence[str | Path],
     *,
-    semantic: str = "advisory",
+    semantic: str = "structural",
     library: Optional[str] = None,
     exclude: Sequence[str] = (),
     max_files: int = 2000,
@@ -249,7 +269,7 @@ def run_check(
     Parameters
     ----------
     paths : files or directories (searched recursively)
-    semantic : "off" | "advisory" (default) | "strict"
+    semantic : "off" | "advisory" | "structural" (default) | "strict"
     library : optional path to a library root for semantic analysis
     exclude : substring patterns to skip (e.g. "third_party/")
     max_files : safety cap on discovered files
@@ -259,8 +279,9 @@ def run_check(
     CheckResult with a decided exit_code (0/1/2) — the CLI, GitHub
     Action, GitLab template, and pre-commit all propagate it.
     """
-    if semantic not in ("off", "advisory", "strict"):
-        raise ValueError(f"semantic must be off/advisory/strict, got {semantic!r}")
+    if semantic not in ("off", "advisory", "structural", "strict"):
+        raise ValueError(
+            f"semantic must be off/advisory/structural/strict, got {semantic!r}")
 
     started = time.time()
     result = CheckResult(semantic_mode=semantic)
@@ -300,7 +321,11 @@ def run_check(
         result.findings.extend(_analyze_one(path, library))
 
     blocking = list(result.parse_failures)
-    if semantic == "strict":
+    if semantic == "structural":
+        # the codes measured clean on the valid corpus: an unresolved endpoint is the
+        # model's defect, not the analyzer's missing library
+        blocking += result.structural_errors
+    elif semantic == "strict":
         blocking += result.semantic_errors
 
     result.exit_code = 1 if blocking else 0

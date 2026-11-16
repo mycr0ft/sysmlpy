@@ -277,6 +277,22 @@ def load(fp) -> Model:
     ------
     TypeError
         Input was not _io.TextIOWrapper
+
+    Notes
+    -----
+    **Parsing is not validation.** This returns the model as written, including
+    references that resolve to nothing: ``Model.messages`` reports syntax, not
+    semantics, so a model with an unresolvable allocation endpoint or connector end
+    loads with zero messages. To find those, run the analyzer::
+
+        from sysmlpy.semantic import analyze
+        issues = analyze(model, filename="model.sysml")     # .errors / .warnings
+
+    or use the CI gate, which blocks on the codes measured to be trustworthy
+    (``ALLOCATION_ENDPOINT_UNRESOLVED``, ``UNRESOLVED_CONNECTOR_END``,
+    ``INCOMPATIBLE_FEATURE_CHAIN``)::
+
+        sysmlpy ci models/            # --semantic structural, the default
     """
     import io
 

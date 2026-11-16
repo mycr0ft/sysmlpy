@@ -1649,11 +1649,24 @@ class SymbolTable:
 
         return None
 
-    def find_defining_type_for_feature(self, feature_name: str, context_type: str) -> Optional[str]:
+    def find_defining_type_for_feature(
+        self, feature_name: str, context_type: str, _visited: Optional[set] = None
+    ) -> Optional[str]:
         """Find which type in the inheritance chain defines *feature_name*.
 
         Returns the type name that defines the feature, or None.
+
+        Specialization is walked with a visited set: a model whose definitions
+        specialize each other in a cycle (``part def A :> C; part def C :> A;``, which
+        the OMG corpus contains and expects to load) made this recurse until the
+        interpreter raised ``RecursionError`` — a crash, where the honest answer is
+        that no defining type was found along the cycle.
         """
+        visited = set() if _visited is None else _visited
+        if context_type in visited:
+            return None
+        visited.add(context_type)
+
         if context_type not in self._definition_features:
             return None
 
@@ -1663,7 +1676,8 @@ class SymbolTable:
             return context_type
 
         for supertype in def_info["supertypes"]:
-            result = self.find_defining_type_for_feature(feature_name, supertype)
+            result = self.find_defining_type_for_feature(
+                feature_name, supertype, visited)
             if result is not None:
                 return result
 
@@ -4905,9 +4919,34 @@ class SemanticAnalyzer:
     ) -> list[SemanticIssue]:
         issues: list[SemanticIssue] = []
         ends = list(element.source) + list(element.target)
+
+        # An endpoint of the form ``endName.feature`` is a feature of this allocation's
+        # own end, and that end is not in the enclosing scope: ``end :>> source :
+        # Vehicle;`` declared inside the allocation def. Resolving such an endpoint with
+        # the package's scope alone reported *every* correct allocation as unresolved,
+        # which is why ALLOCATION_ENDPOINT_UNRESOLVED could not block by default.
+        # The ``allocate`` statement loads as a *usage* nested in the definition that
+        # declares the ends, so the ends are collected from this element and every
+        # enclosing allocation definition.
+        end_types: dict[str, str] = {}
+        scope_el: Any = element
+        while scope_el is not None:
+            if getattr(scope_el, "is_definition", False):
+                for end_name, end_type in _allocation_definition_ends(scope_el):
+                    if end_name and end_type:
+                        end_types.setdefault(end_name, end_type)
+            scope_el = getattr(scope_el, "parent", None)
+
         for end in ends:
             if not end:
                 continue
+            if "." in end and end.split(".", 1)[0] in end_types:
+                verdict = self._feature_chain_ok(
+                    end.split(".", 1)[1], end_types[end.split(".", 1)[0]], symtab)
+                if verdict is None:      # cannot follow the chain: do not accuse it
+                    continue
+                if verdict:
+                    continue
             if self._is_resolved(end, symtab, scope_path, lib_roots,
                                  element):
                 continue
@@ -4948,6 +4987,34 @@ class SemanticAnalyzer:
                     reference=end_type,
                 ))
         return issues
+
+    def _feature_chain_ok(
+        self, chain: str, type_name: str, symtab: "SymbolTable"
+    ) -> bool | None:
+        """Does *chain* name features of *type_name*?
+
+        ``True`` when every segment is a feature of the type it is applied to,
+        ``False`` when a segment demonstrably is not, and ``None`` when the chain is
+        longer than this helper can follow (it stops guessing rather than
+        inventing an error).
+        """
+        current = type_name
+        segments = chain.split(".")
+        for index, part in enumerate(segments):
+            if current not in symtab._definition_features:
+                return None
+            info = symtab._definition_features[current]
+            if part not in info["features"]:
+                defining = symtab.find_defining_type_for_feature(part, current)
+                if defining is None:
+                    return False
+                current = defining
+            if index < len(segments) - 1:
+                next_type = self._get_feature_type(part, current, symtab)
+                if next_type is None:
+                    return None
+                current = next_type
+        return True
 
     def _is_library_element(self, element: Any, lib_roots: list) -> bool:
         """True when *element* (or an ancestor) was loaded from a library root.
@@ -5937,6 +6004,23 @@ class SemanticAnalyzer:
             # Get the context type from the scope path or element
             context_type = self._get_context_type(element, scope_path, symtab)
             if context_type is None:
+                continue
+
+            # A chain whose first segment names a definition is an *absolute*
+            # qualified reference, not a chain relative to the context:
+            # ``redefines FuelTankAssembly::fuelTankPort`` written inside a
+            # part typed by FuelTankAssembly names the port on the definition.
+            # Walking it against the context made the first segment look like a
+            # missing feature of its own type (false INCOMPATIBLE_FEATURE_CHAIN).
+            if parts and parts[0] == context_type:
+                parts = parts[1:]
+            elif parts and parts[0] in symtab._definition_features:
+                context_type = parts[0]
+                parts = parts[1:]
+            elif parts and symtab.lookup(parts[0]) is not None:
+                # A package-qualified name (``Pkg::Def::feat``): the prefix is a
+                # namespace, so the segments are not features of the context and
+                # the cross-reference pass owns the check.
                 continue
 
             # Check each part in the chain starting from the context type

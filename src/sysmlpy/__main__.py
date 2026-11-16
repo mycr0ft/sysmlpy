@@ -870,7 +870,7 @@ def build_parser() -> argparse.ArgumentParser:
     # -- ci ------------------------------------------------------------------
     p_ci = sub.add_parser(
         "ci",
-        help="CI check: parse gate (blocking) + semantics (advisory)",
+        help="CI check: parse gate (blocking) + semantics (structural by default)",
         description="Check SysML/KerML files the way CI does: every file "
                     "must parse (blocking); semantic findings are advisory "
                     "unless --semantic strict. Exit 0 clean, 1 findings, "
@@ -881,10 +881,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Files or directories (searched recursively) to check",
     )
     p_ci.add_argument(
-        "--semantic", choices=("off", "advisory", "strict"), default="advisory",
-        help="Semantic gate mode (default: advisory — findings reported, "
-             "parse failures still block). strict promotes semantics to "
-             "blocking; off skips semantic analysis entirely.",
+        "--semantic", choices=("off", "advisory", "structural", "strict"),
+        default="structural",
+        help="Semantic gate mode (default: structural — unresolved allocation "
+             "endpoints, connector ends and feature chains block, because those "
+             "were measured clean on the valid corpus; other semantic findings "
+             "are reported but do not block). advisory reports everything and "
+             "blocks nothing; strict blocks on every semantic error; off skips "
+             "semantic analysis entirely. Parse failures always block.",
     )
     p_ci.add_argument(
         "--no-semantic", dest="semantic_off", action="store_true",
