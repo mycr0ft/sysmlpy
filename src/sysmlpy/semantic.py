@@ -4452,8 +4452,8 @@ class SemanticAnalyzer:
         """
         issues: list[SemanticIssue] = []
         try:
-            from sysmlpy.sim import load_model_grammar
-            visit = load_model_grammar(model)
+            import sysmlpy
+            visit = sysmlpy.load_grammar(model.dump())
         except Exception:
             return issues
 
@@ -5215,8 +5215,8 @@ class SemanticAnalyzer:
         """
         issues: list[SemanticIssue] = []
         try:
-            from sysmlpy.sim import load_model_grammar
-            visit = load_model_grammar(model)
+            import sysmlpy
+            visit = sysmlpy.load_grammar(model.dump())
         except Exception:
             return issues
 
