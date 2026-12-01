@@ -17,11 +17,11 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
-        <title>Gtri reply 2026 11 09 - sysmlpy</title>
+        <title>Reply 2026 11 09 - sysmlpy</title>
       
     
     
@@ -103,7 +103,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Gtri reply 2026 11 09
+              Reply 2026 11 09
             
           </span>
         </div>
@@ -607,7 +607,7 @@
   
 
 
-  <h1>Gtri reply 2026 11 09</h1>
+  <h1>Reply 2026 11 09</h1>
 
 <p>Jon,</p>
 <p>Both gaps are fixed in sysmlpy 0.106.0 (tagged, on PyPI), with your four repro files pinned as permanent regression tests.</p>
@@ -638,7 +638,7 @@ error[connector-end-referent]: "Must be a valid feature" on BOTH ends — and
 it also rejects the star-imported QualifiedAllocationImported form, the one
 your report describes as making it accept the test.  So on current develop
 that workaround doesn't hold.  Both verdicts are pinned in
-tests/gtri_portability_test.py so the delta stays mechanical, and the
+tests/portability_test.py so the delta stays mechanical, and the
 write-up is in docs/COMPARISON.md.</p>
 <ol>
 <li>One-sided interfaces</li>
@@ -648,7 +648,7 @@ elements; a zero- or one-end definition is an error with OpenSysML's
 message verbatim ("Must have at least two related elements", KerML 1.1
 §8.3.3.5/§8.3.4.7) so cross-tool runs diff cleanly.  Abstract and variation
 declarations are exempt, and ends inherited through :&gt; count toward the
-two.  Your SingleItemInterface repro and the CCMM EthernetInterface shape
+two.  Your SingleItemInterface repro and the deployed EthernetInterface shape
 are both flagged.  Note: a one-end 'connect X;' and a one-feature 'bind
 X;' can't be written at all in the grammar — those two are caught upstream
 of semantics, noted in the test module.</p>
@@ -657,7 +657,7 @@ your repro files — sysmlpy accepts QualifiedAllocation (+TypedAllocation,
 +imported form), rejects SingleItemInterface; OpenSysML accepts only
 TypedAllocation.</p>
 <p>Tests: tests/issue43_test.py (15), tests/issue44_test.py (14),
-tests/gtri_portability_test.py (12; 4 skip without a built OpenSysML).
+tests/portability_test.py (12; 4 skip without a built OpenSysML).
 Issues: mycr0ft/sysmlpy#43, #44, both closed with the fix commits.</p>
 <p>Regards,
 Jon</p>

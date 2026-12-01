@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1429,7 +1429,7 @@
 <p>(Nothing staged.)</p>
 <h2 id="recent-highlights-01060">Recent Highlights (0.106.0)<a class="headerlink" href="#recent-highlights-01060" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Issues #43 and #44 closed (GTRI bug report, 2026-11-09).</strong>  Allocation
+<li><strong>Issues #43 and #44 closed (bug report, 2026-11-09).</strong>  Allocation
   endpoints are diagnosed (<code>ALLOCATION_ENDPOINT_UNRESOLVED</code> for every form:
   binary/n-ary/chained/qualified/imported) and resolve through
   <code>source_elements</code>/<code>target_elements</code>; allocation-definition ends are typed
@@ -1437,8 +1437,8 @@
   target;</code> resolves through them.  Concrete interfaces with fewer than two
   related elements are errors, message verbatim from OpenSysML's w10b pass
   (<code>Must have at least two related elements</code>), so cross-tool runs diff
-  cleanly.  Portability pins: <code>tests/gtri_portability_test.py</code> runs the four
-  GTRI repro files through both sysmlpy and OpenSysML (develop) when
+  cleanly.  Portability pins: <code>tests/portability_test.py</code> runs the four
+  repro files through both sysmlpy and OpenSysML (develop) when
   available — the two tools now agree on all four.</li>
 </ul>
 <h2 id="recent-highlights-01050">Recent Highlights (0.105.0)<a class="headerlink" href="#recent-highlights-01050" title="Permanent link">&para;</a></h2>
