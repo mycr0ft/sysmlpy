@@ -1192,10 +1192,12 @@ def as_interconnection_view_boxes(
 
     Renders a SysML v2 interconnection view:
 
-    - ``part`` usages as solid boxes typed by their definition (``«part»
-      Engine``); usages nested inside other part usages are nested as
+    - ``part`` usages as solid boxes in official SysML v2 notation: the
+      usage's type rides in the name row (``«part» engine : Engine``);
+      usages nested inside other part usages are nested as
       composite children (``Node.add_child``).
-    - ``ref`` (reference) usages as dashed boxes.
+    - ``ref`` (reference) usages as dashed boxes (``«ref»``, typed
+      usages as ``«ref» name : Type``).
     - ``attribute`` usages (own or inherited through the typed
       definition chain) in the box's attribute compartment
       (``+ name : Type``).
@@ -1423,17 +1425,18 @@ def as_interconnection_view_boxes(
         if is_ref:
             stereotypes = ["ref"]
             ref_type = _typed_label_part(nm, el)
-            if ref_type:
-                stereotypes.append(ref_type)
-            nodes[nm] = d.add_node(nm, stereotypes=stereotypes,
+            # Official SysML v2 notation: the usage's type rides in the
+            # name row (``«ref» fuelLevel : Tank``), never as a second
+            # stereotype keyword.
+            display = f"{nm} : {ref_type}" if ref_type else nm
+            nodes[nm] = d.add_node(display, stereotypes=stereotypes,
                                    attributes=[], rounded=False,
                                    dashed=True, parent=parent_node)
         else:
             stereotypes = ["part"]
             typed = _typed_label_part(nm, el)
-            if typed:
-                stereotypes.append(typed)
-            nodes[nm] = d.add_node(nm, stereotypes=stereotypes,
+            display = f"{nm} : {typed}" if typed else nm
+            nodes[nm] = d.add_node(display, stereotypes=stereotypes,
                                    attributes=_attr_labels(el),
                                    rounded=True, parent=parent_node)
         # Boundary ports with a known direction are created here; ports
@@ -1959,14 +1962,13 @@ def as_action_flow_view_boxes(
     def _stereo(el, is_def):
         if is_def:
             return ["action def"]
-        st = ["action"]
-        tn = getattr(el, "typed_by_name", None)
-        if tn:
-            st.append(tn.split("::")[-1])
-        return st
+        return ["action"]  # the usage's type rides in the name row now
 
     def _draw(el, is_def, parent_node=None):
         name = getattr(el, "name", None) or "action"
+        tn = getattr(el, "typed_by_name", None)
+        if tn:
+            name = "{0} : {1}".format(name, tn.split("::")[-1])
         nodes[id(el)] = d.add_node(
             name, stereotypes=_stereo(el, is_def),
             attributes=[], chamfer=8, rounded=True, parent=parent_node)

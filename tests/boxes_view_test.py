@@ -418,8 +418,8 @@ class TestInterconnectionBoxes:
 
     def test_ports_from_chained_endpoints(self):
         d = as_interconnection_view_boxes(IV_MODEL)
-        engine = next(n for n in d.nodes if n.name == "engine")
-        drivetrain = next(n for n in d.nodes if n.name == "drivetrain")
+        engine = next(n for n in d.nodes if n.name == "engine : Engine")
+        drivetrain = next(n for n in d.nodes if n.name == "drivetrain : Drivetrain")
         assert [p.label for p in engine.ports] == ["powerOut"]
         assert [p.label for p in drivetrain.ports] == ["powerIn"]
         assert engine.ports[0].side == "right"
@@ -441,13 +441,13 @@ class TestInterconnectionBoxes:
 
     def test_stereotypes_from_typed_by(self):
         d = as_interconnection_view_boxes(IV_MODEL)
-        engine = next(n for n in d.nodes if n.name == "engine")
-        assert "Engine" in engine.stereotypes
+        engine = next(n for n in d.nodes if n.name == "engine : Engine")
+        assert engine.stereotypes == ["part"]
 
     def test_focus_filters(self):
         d = as_interconnection_view_boxes(IV_MODEL, focus="engine")
         names = {n.name for n in d.nodes}
-        assert names == {"engine", "drivetrain"}
+        assert names == {"engine : Engine", "drivetrain : Drivetrain"}
 
     def test_no_connections_raises(self):
         import pytest
@@ -493,8 +493,8 @@ class TestInterconnectionBoxesV2:
 
     def test_part_typed_by_definition(self):
         d = as_interconnection_view_boxes(IV2_MODEL)
-        tank = next(n for n in d.nodes if n.name == "tank")
-        assert tank.stereotypes == ["part", "FuelTank"]
+        tank = next(n for n in d.nodes if n.name == "tank : FuelTank")
+        assert tank.stereotypes == ["part"]
         assert not tank.dashed
 
     def test_reference_usages_dashed(self):
@@ -507,8 +507,8 @@ class TestInterconnectionBoxesV2:
 
     def test_typed_port_direction_and_side(self):
         d = as_interconnection_view_boxes(IV2_MODEL)
-        tank = next(n for n in d.nodes if n.name == "tank")
-        engine = next(n for n in d.nodes if n.name == "engine")
+        tank = next(n for n in d.nodes if n.name == "tank : FuelTank")
+        engine = next(n for n in d.nodes if n.name == "engine : Engine")
         supply = tank.ports[0]
         demand = engine.ports[0]
         # supply typed by FuelSupply { out item fuel; } -> out, right
@@ -521,7 +521,7 @@ class TestInterconnectionBoxesV2:
     def test_attributes_in_compartment(self):
         d = as_interconnection_view_boxes(IV2_MODEL)
         vehicle = next(n for n in d.nodes if n.name == "vehicle")
-        engine = next(n for n in d.nodes if n.name == "engine")
+        engine = next(n for n in d.nodes if n.name == "engine : Engine")
         assert vehicle.attributes == ["+ ratio : Real"]
         # engine's attribute is inherited from the typed part def
         assert engine.attributes == ["+ power : Real"]
@@ -534,8 +534,8 @@ class TestInterconnectionBoxesV2:
     def test_nested_parts_parented(self):
         d = as_interconnection_view_boxes(IV2_MODEL)
         vehicle = next(n for n in d.nodes if n.name == "vehicle")
-        tank = next(n for n in d.nodes if n.name == "tank")
-        engine = next(n for n in d.nodes if n.name == "engine")
+        tank = next(n for n in d.nodes if n.name == "tank : FuelTank")
+        engine = next(n for n in d.nodes if n.name == "engine : Engine")
         assert tank.parent is vehicle
         assert engine.parent is vehicle
         assert vehicle.parent is None
@@ -619,8 +619,8 @@ class TestActionFlowBoxes:
 
     def test_typed_action_ports(self):
         d = as_action_flow_view_boxes(AFV_TYPED)
-        pp = next(n for n in d.nodes if n.name == "providePower")
-        inf = next(n for n in d.nodes if n.name == "injectFuel")
+        pp = next(n for n in d.nodes if n.name == "providePower : Torque")
+        inf = next(n for n in d.nodes if n.name == "injectFuel : Inject")
         assert ("fuelCommand", "left") in [(p.label, p.side) for p in pp.ports]
         assert ("torque", "right") in [(p.label, p.side) for p in pp.ports]
         assert ("fuelCommand", "left") in [(p.label, p.side) for p in inf.ports]
@@ -628,19 +628,19 @@ class TestActionFlowBoxes:
     def test_structless_defs_not_drawn(self):
         d = as_action_flow_view_boxes(AFV_TYPED)
         names = {n.name for n in d.nodes}
-        assert names == {"providePower", "injectFuel"}
+        assert names == {"providePower : Torque", "injectFuel : Inject"}
 
     def test_usage_stereotype_carries_type(self):
         d = as_action_flow_view_boxes(AFV_TYPED)
-        pp = next(n for n in d.nodes if n.name == "providePower")
-        assert "Torque" in pp.stereotypes
+        pp = next(n for n in d.nodes if n.name == "providePower : Torque")
+        assert pp.stereotypes == ["action"]
 
     def test_port_to_port_flow_edge(self):
         d = as_action_flow_view_boxes(AFV_TYPED)
         assert len(d.edges) == 1
         e = d.edges[0]
-        assert e.source.name == "providePower"
-        assert e.target.name == "injectFuel"
+        assert e.source.name.startswith("providePower")
+        assert e.target.name.startswith("injectFuel")
         assert e.source_port is not None and e.source_port.label == "torque"
         assert e.target_port is not None and e.target_port.label == "fuelCommand"
 
@@ -665,7 +665,7 @@ class TestActionFlowBoxes:
         assert torque.parent is drive_def
         assert inject.parent is drive_def
         # the typed usage is drawn as its own box
-        usage = next(n for n in d.nodes if n.name == "drive")
+        usage = next(n for n in d.nodes if n.name == "drive : Drive")
         assert usage.parent is None
 
     def test_container_param_flow_skipped(self):
@@ -686,8 +686,8 @@ class TestActionFlowBoxes:
     def test_focus_keeps_partner(self):
         d = as_action_flow_view_boxes(AFV_TYPED, focus="providePower")
         names = {n.name for n in d.nodes}
-        assert "providePower" in names
-        assert "injectFuel" in names  # partner included
+        assert "providePower : Torque" in names
+        assert "injectFuel : Inject" in names  # partner included
         assert len(d.edges) == 1
 
     def test_focus_unknown_raises(self):
@@ -855,15 +855,15 @@ class TestInterconnectionNestedEndpoint:
     def test_connection_reaches_nested_part_not_composite(self):
         d = as_interconnection_view_boxes(self.NESTED_V2)
         e = next(e for e in d.edges if e.label == "feed")
-        assert e.source.name == "engine", (
+        assert e.source.name == "engine : Engine", (
             "the connector must bind the nested part itself")
-        assert e.target.name == "tank"
+        assert e.target.name == "tank : FuelTank"
 
     def test_reanchor_disabled_and_external_partner_reached(self):
         d = as_interconnection_view_boxes(self.NESTED_V2)
         assert d.reanchor_nested is False
         e = next(e for e in d.edges if e.label == "signal")
-        assert e.source.name == "engine" and e.target.name == "telematics"
+        assert e.source.name == "engine : Engine" and e.target.name == "telematics"
         assert e.target.parent is None
 
 
