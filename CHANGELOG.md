@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 0.106.3 (2026-12-11)
+
+**Packaging only — no library behaviour changed.**
+
+- 0.106.2 shipped the packaged `library_facts.json` still stamped with the
+  0.106.1 build id, so the CI build-id gate failed on `main` and the wheel
+  fell back to a cold facts rebuild (~5 min) on first use. 0.106.3 carries
+  the snapshot regenerated against the matching build id.
+
+## 0.106.2 (2026-11-11)
+
+- Boxes views use the official SysML v2 typing notation for part and ref
+  labels: `name : Type` with a single usage classifier (`part`/`ref`) instead
+  of a second stereotype keyword (`Engine` → type name).
+
 ## 0.106.1 (2026-11-14)
 
 **Packaging and presentation only — no library behaviour changed.**

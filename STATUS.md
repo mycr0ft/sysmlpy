@@ -1,8 +1,9 @@
 # sysmlpy — Project Status
 
-Current version: **v0.106.0** (2026-11-09, tagged)
+Current version: **v0.106.3** (2026-12-11, tagged)
 
-Current released version: **v0.106.0** (2026-11-09, on PyPI; 0.103.2 superseded)
+Current released version: **v0.106.3** (2026-12-11, on PyPI; 0.106.2 superseded --
+its wheel shipped a stale library-facts snapshot forcing a slow first run)
 
 ---
 
