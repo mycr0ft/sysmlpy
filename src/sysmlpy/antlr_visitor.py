@@ -3017,7 +3017,19 @@ def _visit_for_loop_node(ctx):
         abpm = ctx.actionBodyParameterMember()
         if hasattr(abpm, 'actionBodyParameter') and abpm.actionBodyParameter():
             result["body"] = _visit_action_body_parameter(abpm.actionBodyParameter())
-    
+
+    # ``ForLoopNode`` builds its text from ``declaration``; without it the
+    # dump dropped the whole ``for <var> in <collection>`` header and left an
+    # action body that could not be reparsed.
+    if result["variable"] is not None or result["collection"] is not None:
+        result["declaration"] = {
+            "name": "ForLoopNodeDeclaration",
+            "declaration": None,
+            "nodeParameter": None,
+            "variable": result["variable"],
+            "collection": result["collection"],
+        }
+
     return result
 
 
@@ -6315,6 +6327,21 @@ def _make_end_feature_usage_dict(ctx):
                                 n = n[0] if n else None
                             if n:
                                 name = n.getText()
+
+    # A plain named end (``end a;``) carries its name in the *direct*
+    # featureDeclaration, not in the cross-feature prefix; without this
+    # fallback the dump emitted ``end ;`` and could not be reparsed.
+    if name is None and shortname is None:
+        if hasattr(ctx, 'featureDeclaration') and ctx.featureDeclaration():
+            fd = ctx.featureDeclaration()
+            if hasattr(fd, 'featureIdentification') and fd.featureIdentification():
+                fi = fd.featureIdentification()
+                if hasattr(fi, 'name') and fi.name():
+                    n = fi.name()
+                    if isinstance(n, list):
+                        n = n[0] if n else None
+                    if n:
+                        name = n.getText()
     
     # Get specialization from endUsagePrefix -> ownedCrossFeatureMember -> ownedCrossFeature -> featureDeclaration
     prefix_specialization = None

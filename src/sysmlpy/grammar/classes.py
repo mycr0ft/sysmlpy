@@ -1595,17 +1595,35 @@ class ForLoopNodeDeclaration:
     # ForLoopNodeDeclaration :
     # 	ActionNodeUsageDeclaration? FOR nodeParameterMember
     # ;
+    # The loop header is recorded by the visitor as raw text (``variable``
+    # from the for-variable declaration, ``collection`` from the node
+    # parameter) because it has to round-trip the SysML spelling
+    # ``for i in xs``.  ``declaration``/``nodeParameter`` are still honoured
+    # for definitions built from a parse tree.
     def __init__(self, definition):
         self.declaration = None
         self.keyword = "for"
         self.nodeParameter = None
+        self.variable = None
+        self.collection = None
         if valid_definition(definition, self.__class__.__name__):
             if definition.get("declaration") is not None:
                 self.declaration = ActionNodeUsageDeclaration(definition["declaration"])
             if definition.get("nodeParameter") is not None:
                 self.nodeParameter = NodeParameterMember(definition["nodeParameter"])
+            if definition.get("variable") is not None:
+                self.variable = definition["variable"]
+            if definition.get("collection") is not None:
+                self.collection = definition["collection"]
 
     def dump(self):
+        if self.variable is not None:
+            output = [self.keyword, self.variable]
+            if self.collection is not None:
+                output.extend(["in", self.collection])
+            elif self.nodeParameter is not None:
+                output.extend(["in", self.nodeParameter.dump()])
+            return " ".join(output)
         output = []
         if self.declaration is not None:
             output.append(self.declaration.dump())
@@ -1619,6 +1637,8 @@ class ForLoopNodeDeclaration:
             "name": self.__class__.__name__,
             "declaration": self.declaration.get_definition() if self.declaration else None,
             "nodeParameter": self.nodeParameter.get_definition() if self.nodeParameter else None,
+            "variable": self.variable,
+            "collection": self.collection,
         }
 
 
@@ -3270,13 +3290,14 @@ class ForLoopNode:
             output.append(self.prefix.dump())
         if self.declaration is not None:
             output.append(self.declaration.dump())
+        body_text = ""
         if self.body is not None:
             body_text = self.body.dump()
-        # an empty body's ';' terminator glues to the statement
-        if body_text.strip() == ";":
-            return " ".join(x for x in output if x.strip()) + ";"
-        output.append(body_text)
-        return " ".join(output)
+            # an empty body's ';' terminator glues to the statement
+            if body_text.strip() != ";":
+                output.append(body_text.strip())
+        text = " ".join(x for x in output if x.strip())
+        return text + ";" if body_text.strip() == ";" else text
 
     def get_definition(self):
         output = {

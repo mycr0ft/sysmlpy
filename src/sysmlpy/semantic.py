@@ -1049,6 +1049,9 @@ class SymbolTable:
         self._imported_symbols: dict[str, Any] = {}  # Resolved imported symbols
         self._import_visibility: dict[str, str] = {}  # symbol_name -> "private"|"public"|"protected"
         self._definition_features: dict[str, dict[str, Any]] = {}  # definition_name -> {element, features, supertypes}
+        #: simple name of the element that owns this scope (None on the root
+        #  table).  Used to build qualified definition keys -- issue #47.
+        self.scope_name: Optional[str] = None
         self._duplicate_names: list[tuple[str, Any]] = []  # (name, element) for duplicates
         #: id(element) -> the table that holds that element's members
         #  (kept on the ROOT table; see ``_scope_for_member`` — issue #37)
@@ -1136,6 +1139,36 @@ class SymbolTable:
             return self._parent.lookup(name, from_child=True)
         return None
 
+    def qualified_prefix(self) -> str:
+        """Return the ``Pkg::Sub`` path leading to this scope."""
+        parts: list[str] = []
+        table: Optional["SymbolTable"] = self
+        while table is not None:
+            if table.scope_name:
+                parts.append(table.scope_name)
+            table = table._parent
+        return "::".join(reversed(parts))
+
+    def resolve_definition_key(self, name: Any) -> Optional[str]:
+        """Map a definition reference (simple or qualified) to its index key.
+
+        Definitions are indexed under both their qualified path
+        (``Base::A``) and, when unambiguous, their simple name.  Two packages
+        that each declare ``A`` therefore stay distinct instead of the second
+        overwriting the first, which used to make ``A :> A`` look like a
+        self-inheritance cycle (issue #47).
+        """
+        if not isinstance(name, str) or not name:
+            return None
+        if name in self._definition_features:
+            return name
+        simple = name.split("::")[-1]
+        matches = [key for key in self._definition_features
+                   if key.endswith("::" + simple)]
+        if len(matches) == 1:
+            return matches[0]
+        return None
+
     def build_from_model(self, model: Any, lib_roots: list[Path] | None = None) -> None:
         """Walk the model tree and populate the symbol table."""
         self._walk_element(model, self)
@@ -1173,6 +1206,8 @@ class SymbolTable:
         if is_container and name is not None and elem_type != "Model":
             child_table = table._children.setdefault(name, SymbolTable())
             child_table._parent = table
+            if child_table.scope_name is None:
+                child_table.scope_name = name
             # issue #37: remember where this element's members live, so a
             # qualified-name descent can follow the ELEMENT into the table
             # that holds it even when the name reached us through an import
@@ -1485,12 +1520,21 @@ class SymbolTable:
         # Extract feature names defined directly in this definition
         features = self._extract_features(grammar)
 
-        self._definition_features[name] = {
+        info = {
             "element": element,
             "features": features,
             "supertypes": supertypes,
             "scope": table,
         }
+        prefix = table.qualified_prefix()
+        qualified = f"{prefix}::{name}" if prefix else name
+        if qualified != name:
+            self._definition_features[qualified] = info
+        # A simple name is registered once.  Re-binding it on a duplicate
+        # (``Base::A`` vs ``Derived::A``) made the cycle check walk the
+        # second definition's supertypes under the first one's name and
+        # report a false ``A -> A`` cycle (issue #47).
+        self._definition_features.setdefault(name, info)
 
     def _extract_supertypes(self, grammar: Any) -> list[str]:
         """Extract supertype names from a definition's grammar."""
@@ -1514,7 +1558,9 @@ class SymbolTable:
             if name_obj is not None:
                 names = getattr(name_obj, "names", [])
                 if names:
-                    supertypes.append(names[-1])  # Use simple name
+                    # Keep the full path: two packages may both declare
+                    # ``A``, and a simple name cannot tell them apart.
+                    supertypes.append("::".join(str(n) for n in names))
 
         return supertypes
 
@@ -1628,6 +1674,7 @@ class SymbolTable:
         if visited is None:
             visited = set()
 
+        defining_type = self.resolve_definition_key(defining_type) or defining_type
         if defining_type in visited:
             return None
         visited.add(defining_type)
@@ -1663,6 +1710,7 @@ class SymbolTable:
         that no defining type was found along the cycle.
         """
         visited = set() if _visited is None else _visited
+        context_type = self.resolve_definition_key(context_type) or context_type
         if context_type in visited:
             return None
         visited.add(context_type)
@@ -4423,6 +4471,53 @@ class SemanticAnalyzer:
 
     # -- OCL well-formedness constraints ------------------------------------
 
+    def _grammar_dict_for_checks(
+        self,
+        model: Any,
+        issues: list[SemanticIssue],
+        check_name: str,
+    ) -> dict | None:
+        """Return the model's grammar dict for a semantic check.
+
+        The checks used to do ``load_grammar(model.dump())`` inside a bare
+        ``try/except`` that returned an empty findings list, so any defect
+        in serialization (see #45/#46) silently disabled the whole check
+        and the analysis reported a clean model (issue #47).  Prefer the
+        already-parsed grammar tree (``model.grammar.get_definition()``),
+        which needs no round trip at all, and only fall back to the text
+        route for models built without one.  If neither works, record the
+        skipped check as an error finding instead of hiding it.
+        """
+        grammar = getattr(model, "grammar", None)
+        if grammar is not None:
+            getter = getattr(grammar, "get_definition", None)
+            if getter is not None:
+                try:
+                    data = getter()
+                except Exception:  # noqa: BLE001 - fall through to text route
+                    data = None
+                if isinstance(data, dict) and data.get("ownedRelationship"):
+                    return data
+        try:
+            import sysmlpy
+
+            data = sysmlpy.load_grammar(model.dump())
+            if isinstance(data, dict) and data.get("ownedRelationship"):
+                return data
+        except Exception as exc:  # noqa: BLE001 - reported below
+            issues.append(SemanticIssue(
+                severity="error",
+                code="SEMANTIC_CHECK_SKIPPED",
+                message=(
+                    f"Semantic check '{check_name}' could not run: the "
+                    f"model's grammar tree could not be serialized or "
+                    f"reparsed ({type(exc).__name__}: {exc}). Findings "
+                    f"from this check are missing from the report"),
+                element=model,
+            ))
+            return None
+        return None
+
     def _check_trigger_payloads(
         self,
         model: Any,
@@ -4451,10 +4546,9 @@ class SemanticAnalyzer:
         fresh declaration.
         """
         issues: list[SemanticIssue] = []
-        try:
-            import sysmlpy
-            visit = sysmlpy.load_grammar(model.dump())
-        except Exception:
+        visit = self._grammar_dict_for_checks(
+            model, issues, "_check_trigger_payloads")
+        if visit is None:
             return issues
 
         for element, scope_path in self._walk_usages(model):
@@ -5214,10 +5308,9 @@ class SemanticAnalyzer:
         definitions are skipped (no local subclass data).
         """
         issues: list[SemanticIssue] = []
-        try:
-            import sysmlpy
-            visit = sysmlpy.load_grammar(model.dump())
-        except Exception:
+        visit = self._grammar_dict_for_checks(
+            model, issues, "_check_connector_directions")
+        if visit is None:
             return issues
 
         scope_ports: dict = {}   # def/usage name -> {port: direction|None}
@@ -5625,7 +5718,8 @@ class SemanticAnalyzer:
 
         supertypes = symtab._definition_features[def_name]["supertypes"]
         for supertype in supertypes:
-            if self._has_cycle(supertype, symtab, visited, chain):
+            key = symtab.resolve_definition_key(supertype) or supertype
+            if self._has_cycle(key, symtab, visited, chain):
                 return True
 
         chain.pop()
