@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -51,7 +51,7 @@
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -591,6 +591,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#01064-2026-12-18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.4 (2026-12-18)
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#01063-2026-12-11" class="md-nav__link">
@@ -1160,6 +1171,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01064-2026-12-18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.4 (2026-12-18)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01063-2026-12-11" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1686,6 +1708,40 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01064-2026-12-18">0.106.4 (2026-12-18)<a class="headerlink" href="#01064-2026-12-18" title="Permanent link">&para;</a></h2>
+<p><strong>Four <code>dump()</code>/analysis defects reported by Valmor F. de Almeida (#45–#48).</strong></p>
+<ul>
+<li><strong>#45 — the <code>for</code> header survived the round trip again.</strong> <code>dump()</code> emitted
+  <code>{ assign y := i; }</code> with no <code>for i in xs</code>, so the dumped model could not be
+  reparsed (<code>extraneous input 'assign'</code>).  The for-loop visitor recorded the
+  variable and collection but <code>ForLoopNode.dump()</code> renders the header from the
+  <code>declaration</code> node, which was never built; it now synthesizes
+  <code>ForLoopNodeDeclaration</code> (also initialising its <code>variable</code>, <code>collection</code>,
+  <code>keyword</code> and <code>nodeParameter</code>) and no longer leaks a stray blank body into
+  the joined statement.</li>
+<li><strong>#46 — named flow ends keep their names.</strong> <code>end a; end b;</code> dumped as
+  <code>end ; end ;</code> because the end-feature builder read the name only from the
+  cross-feature prefix, while a plain <code>end a;</code> carries it in the direct
+  <code>featureDeclaration</code> -&gt; <code>featureIdentification</code> -&gt; <code>name()</code> path.  Added
+  that fallback, so flow ends reparse.</li>
+<li><strong>#47 — same-named definitions in different packages are distinct.</strong> Two
+  packages declaring <code>part def A</code> both wrote the simple key <code>A</code> (last write
+  won) and supertypes kept only their last path segment, so <code>part def A :&gt;
+  Base::A;</code> looked like a self-specialization (<code>Cyclic specialization: A -&gt;
+  A</code>) and <code>:&gt;&gt; f</code> failed with <code>UNDEFINED_SYMBOL</code>.  Definitions are now indexed
+  under their qualified path (<code>Base::A</code>) as well, supertypes keep the full
+  path, and the specialization walkers resolve references through a new
+  <code>SymbolTable.resolve_definition_key()</code>.</li>
+<li><strong>#48 — semantic checks no longer vanish silently.</strong> Both
+  <code>_check_trigger_payloads()</code> and <code>_check_connector_directions()</code> wrapped
+  <code>load_grammar(model.dump())</code> in a bare <code>except Exception: return []</code>, so any
+  serialization defect (including #45/#46) erased every finding from those
+  checks while the analysis reported a clean model.  They now read the model's
+  already-parsed grammar tree, fall back to the text route for models built
+  without one, and report <code>SEMANTIC_CHECK_SKIPPED</code> (error) with the underlying
+  exception when neither is available — so <code>strict=True</code> fails instead of
+  passing on an incomplete analysis.</li>
+</ul>
 <h2 id="01063-2026-12-11">0.106.3 (2026-12-11)<a class="headerlink" href="#01063-2026-12-11" title="Permanent link">&para;</a></h2>
 <p><strong>Packaging only — no library behaviour changed.</strong></p>
 <ul>
