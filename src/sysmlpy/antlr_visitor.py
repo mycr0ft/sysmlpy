@@ -10980,6 +10980,14 @@ def _visit_nested_occurrence_usage(occ_elem):
                 inner = result.get("ownedRelatedElement", {})
                 return inner
             return result
+        elif hasattr(occ_elem, 'viewUsage') and occ_elem.viewUsage():
+            # Issue #52: a view nested in a part/item/port body was visited
+            # by no branch at all, so the dump dropped it (and its body).
+            ctx = occ_elem.viewUsage()
+            result = _make_view_usage_dict(ctx, None)
+            if result and result.get("name") == "PackageMember":
+                return result.get("ownedRelatedElement")
+            return result
         elif hasattr(occ_elem, 'portionUsage') and occ_elem.portionUsage():
             ctx = occ_elem.portionUsage()
             name, shortname = _get_usage_identification(ctx)
@@ -11093,6 +11101,13 @@ def _visit_nested_occurrence_usage(occ_elem):
                 # Unwrap the PackageMember -> UsageElement chain so the
                 # body builder sees an OccurrenceUsageElement at the
                 # expected position.
+                return result.get("ownedRelatedElement")
+            return result
+        elif hasattr(struct_elem, 'viewUsage') and struct_elem.viewUsage():
+            # Issue #52: a view nested in a body was visited by no branch.
+            ctx = struct_elem.viewUsage()
+            result = _make_view_usage_dict(ctx, None)
+            if result and result.get("name") == "PackageMember":
                 return result.get("ownedRelatedElement")
             return result
         elif hasattr(struct_elem, 'portionUsage') and struct_elem.portionUsage():
@@ -11404,6 +11419,13 @@ def _visit_nested_occurrence_usage(occ_elem):
             if result and result.get("name") == "PackageMember":
                 inner = result.get("ownedRelatedElement", {})
                 return inner
+            return result
+        elif hasattr(struct_elem, 'viewUsage') and struct_elem.viewUsage():
+            # Issue #52: a view nested in a body was visited by no branch.
+            ctx = struct_elem.viewUsage()
+            result = _make_view_usage_dict(ctx, None)
+            if result and result.get("name") == "PackageMember":
+                return result.get("ownedRelatedElement")
             return result
         elif hasattr(struct_elem, 'portionUsage') and struct_elem.portionUsage():
             ctx = struct_elem.portionUsage()

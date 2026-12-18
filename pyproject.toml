@@ -69,4 +69,3 @@ norecursedirs = ["tests/kerml_batteries"]
 markers = [
     "conformance: OMG 2026-03 XPect parse conformance suite (slow; deselect with -m 'not conformance')",
 ]
-

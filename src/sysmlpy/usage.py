@@ -2022,6 +2022,13 @@ class Usage(Searchable):
                         c = Occurrence().load_from_grammar(inner)
                         c.parent = self
                         self.children.append(c)
+                    elif inner.__class__.__name__ == "ViewUsage":
+                        # issue #52: a ``view`` usage nested in a part/item
+                        # body was dumped but never surfaced as a model
+                        # child, so find() and the public API missed it.
+                        v = View().load_from_grammar(inner)
+                        v.parent = self
+                        self.children.append(v)
             elif class_name == "BehaviorUsageElement":
                 # Phase 0 of docs/v0.46.0_expression_capture_plan.md:
                 # assert / constraint / calc / state / action / requirement /
