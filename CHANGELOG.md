@@ -1,5 +1,40 @@
 # CHANGELOG
 
+## 0.106.4 (2026-12-18)
+
+**Four `dump()`/analysis defects reported by Valmor F. de Almeida (#45–#48).**
+
+- **#45 — the `for` header survived the round trip again.** `dump()` emitted
+  `{ assign y := i; }` with no `for i in xs`, so the dumped model could not be
+  reparsed (`extraneous input 'assign'`).  The for-loop visitor recorded the
+  variable and collection but `ForLoopNode.dump()` renders the header from the
+  `declaration` node, which was never built; it now synthesizes
+  `ForLoopNodeDeclaration` (also initialising its `variable`, `collection`,
+  `keyword` and `nodeParameter`) and no longer leaks a stray blank body into
+  the joined statement.
+- **#46 — named flow ends keep their names.** `end a; end b;` dumped as
+  `end ; end ;` because the end-feature builder read the name only from the
+  cross-feature prefix, while a plain `end a;` carries it in the direct
+  `featureDeclaration` -> `featureIdentification` -> `name()` path.  Added
+  that fallback, so flow ends reparse.
+- **#47 — same-named definitions in different packages are distinct.** Two
+  packages declaring `part def A` both wrote the simple key `A` (last write
+  won) and supertypes kept only their last path segment, so `part def A :>
+  Base::A;` looked like a self-specialization (`Cyclic specialization: A ->
+  A`) and `:>> f` failed with `UNDEFINED_SYMBOL`.  Definitions are now indexed
+  under their qualified path (`Base::A`) as well, supertypes keep the full
+  path, and the specialization walkers resolve references through a new
+  `SymbolTable.resolve_definition_key()`.
+- **#48 — semantic checks no longer vanish silently.** Both
+  `_check_trigger_payloads()` and `_check_connector_directions()` wrapped
+  `load_grammar(model.dump())` in a bare `except Exception: return []`, so any
+  serialization defect (including #45/#46) erased every finding from those
+  checks while the analysis reported a clean model.  They now read the model's
+  already-parsed grammar tree, fall back to the text route for models built
+  without one, and report `SEMANTIC_CHECK_SKIPPED` (error) with the underlying
+  exception when neither is available — so `strict=True` fails instead of
+  passing on an incomplete analysis.
+
 ## 0.106.3 (2026-12-11)
 
 **Packaging only — no library behaviour changed.**
