@@ -604,10 +604,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#01068-unreleased" class="md-nav__link">
+  <a href="#01068-2026-12-18" class="md-nav__link">
     <span class="md-ellipsis">
       
-        0.106.8 (unreleased)
+        0.106.8 (2026-12-18)
       
     </span>
   </a>
@@ -1215,10 +1215,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#01068-unreleased" class="md-nav__link">
+  <a href="#01068-2026-12-18" class="md-nav__link">
     <span class="md-ellipsis">
       
-        0.106.8 (unreleased)
+        0.106.8 (2026-12-18)
       
     </span>
   </a>
@@ -1830,7 +1830,7 @@
   <code>modeX::absentX</code> stays unresolved even when another enumeration declares
   <code>absentX</code>. OpenSysML agrees on both.</li>
 </ul>
-<h2 id="01068-unreleased">0.106.8 (unreleased)<a class="headerlink" href="#01068-unreleased" title="Permanent link">&para;</a></h2>
+<h2 id="01068-2026-12-18">0.106.8 (2026-12-18)<a class="headerlink" href="#01068-2026-12-18" title="Permanent link">&para;</a></h2>
 <p><strong>Three reports on nested views and part typing (#52, #53, #54, reported by
 Valmor F. de Almeida).</strong></p>
 <ul>
@@ -1870,6 +1870,51 @@ Valmor F. de Almeida).</strong></p>
   same scope.</li>
 <li>Regression tests: <code>tests/issue52_test.py</code>, <code>tests/issue53_test.py</code>,
   <code>tests/issue54_test.py</code>.</li>
+</ul>
+<p><strong>Six further round-trip and resolution defects (#62, #63, #64, #65, #66, #67,
+from the same reports).</strong></p>
+<ul>
+<li><strong>#62 — an <code>occurrence</code> usage is a visible child, not parse-only text.</strong>
+  <code>occurrence x;</code> nested in a part, item or definition body reached the
+  grammar tree but nothing below it: the nested-usage dispatch had no
+  <code>occurrenceUsage</code> arm, so neither <code>find()</code> nor <code>dump()</code> saw it. Added the
+  arm in <code>antlr_visitor</code>, a <code>Occurrence(Usage)</code> model class with
+  <code>load_from_grammar</code>, the body-dispatch arm in <code>usage.py</code>, and the export in
+  <code>sysmlpy/__init__.py</code>.</li>
+<li><strong>#63 — explicit re-exports propagate past one hop.</strong> A package that
+  re-exported a name from a nested package left the name unresolved two
+  levels up; <code>_propagate_reexports()</code> now iterates to a fixpoint instead of
+  making a single pass.</li>
+<li><strong>#64 — an interface's declaration ends are re-emitted once, as part of the
+  declaration.</strong> <code>dump()</code> re-emitted the <code>end</code> members of
+  <code>connect leftX.aX to rightX.bX</code> a second time from the body loop, with the
+  declaration text as the subsetting target, which does not reparse and made
+  the ends look double-counted. The declaration form and its ends are captured
+  at load (<code>_declaration_form</code>, <code>_declaration_ends</code>) and the body end loop
+  skips them positionally rather than by name.</li>
+<li><strong>#65 — both paths of an interface connection survive dump and reload.</strong>
+  The end paths (<code>leftX.aX</code>, <code>rightX.bX</code>) are kept as reference subsetting
+  targets, for the anonymous <code>connect a to b</code> shorthand, for the named form
+  and for <code>model.dump()</code>; <code>InterfaceEnd</code> children are no longer synthesized
+  for ends that the declaration already carries. The body end loop now reads
+  <code>ends</code> through <code>getattr</code>, because the generic <code>Usage.dump()</code> path is shared
+  with <code>Port</code>, which has no <code>ends</code>.</li>
+<li><strong>#66 — interfaces with three or more ends keep their n-ary form.</strong> A
+  <code>connect (a, b, c)</code> part was flattened to a binary one; added
+  <code>NaryInterfacePart</code> (a <code>BinaryInterfacePart</code> subclass), the visitor arm that
+  builds it from more than two ends, and an <code>narypart</code> branch in
+  <code>get_definition</code>, with <code>has_end_members</code> accepting both classes and <code>dump()</code>
+  restoring the parentheses.</li>
+<li><strong>#67 — connector end paths resolve through nested parts and ports.</strong> The
+  end check resolved only inside the immediately enclosing scope, so a path
+  into a nested part (<code>leftX.aX</code>) or port (<code>leftX.aPX</code>) produced nothing.
+  The declaring <code>Package</code> now stays on the scope stack for the connector
+  check, and <code>member_typing</code> is consulted before <code>part_typing</code>: a typo still
+  reports <code>UNRESOLVED_CONNECTOR_END:missingX</code>, and a sibling part's port that
+  is not in scope still reports <code>UNRESOLVED_CONNECTOR_END:hiddenX</code>.</li>
+<li>Regression tests: <code>tests/issue62_test.py</code>, <code>tests/issue63_test.py</code>,
+  <code>tests/issue64_test.py</code>, <code>tests/issue65_test.py</code>, <code>tests/issue66_test.py</code>,
+  <code>tests/issue67_test.py</code>.</li>
 </ul>
 <h2 id="01065-2026-12-18">0.106.5 (2026-12-18)<a class="headerlink" href="#01065-2026-12-18" title="Permanent link">&para;</a></h2>
 <p><strong>Wildcard import of a nested package (#50, reported by Valmor F. de Almeida).</strong></p>

@@ -651,6 +651,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#upstream-tracking-omg-release-drift" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upstream tracking: OMG release drift
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#open-items-candidates-for-v090x-investigate-before-committing" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -744,6 +755,17 @@
     <span class="md-ellipsis">
       
         Next Batch — v0.87.0: round-trip fidelity close-out
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upstream-tracking-omg-release-drift" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upstream tracking: OMG release drift
       
     </span>
   </a>
@@ -1157,6 +1179,36 @@ against the v0.86.0 tree on 2026-09-06 (fast suite 1472 passed,
       shared <code>_visit_value_part</code> helper; EQ/COLON_EQ/DEFAULT preserved)</em></li>
 </ul>
 <hr />
+<h2 id="upstream-tracking-omg-release-drift">Upstream tracking: OMG release drift<a class="headerlink" href="#upstream-tracking-omg-release-drift" title="Permanent link">&para;</a></h2>
+<p>Our pin is <code>Systems-Modeling/SysML-v2-Release</code> tag <strong>2026-08</strong> (KEBNF grammar,
+SysML/KerML library, XPect corpus, Java reference implementation).  OMG has
+published three releases since: <strong>2026-09</strong> (2026-10-23), <strong>2026-09.1</strong>
+(2026-10-30) and <strong>2026-10</strong> (2026-12-09, current latest).</p>
+<ul>
+<li>[ ] <strong>U1 — audit 2026-09, 2026-09.1 and 2026-10 against the 2026-08 pin.</strong>
+  Scope, in order:</li>
+<li><code>git diff 2026-08 2026-10</code> over <code>sysml/src/main/antlr</code>,
+     <code>kerml/src/main/antlr</code>, <code>sysml/src/main/resources</code> (semantic library) and
+     the <code>sysml.library</code> / <code>kerml.library</code> trees; list every grammar
+     production, library element and XPect case that changed.</li>
+<li>If the KEBNF moved, re-vendor the <code>.g4</code> sources (or take the matching
+     daltskin release), regenerate the ANTLR parser, and re-run the XPect
+     conformance corpus (currently 123/123).</li>
+<li>Regenerate <code>src/sysmlpy/library_facts.json</code> with
+     <code>scripts/gen_library_facts.py</code> and re-baseline
+     <code>tests/library_facts_test.py</code> against the new namespace/member counts
+     (currently 597 namespaces, 4734 members, 6078 re-exports).</li>
+<li>Diff the Java reference implementation's validator diagnostics against
+     <code>semantic.py</code>, then cross-check with OpenSysML
+     (<code>xcheck_opensysml.py</code>, directory input, no <code>-validate</code>).</li>
+<li>Triage new syntax, renames and deprecations into a <code>0.107.x</code> batch with
+     round-trip tests per affected construct.</li>
+<li>Update the release pin everywhere it is stated: <code>pyproject.toml</code>
+     description, <code>README.md</code>, <code>STATUS.md</code>, <code>src/sysmlpy/kerml/README.md</code>,
+     <code>docs/PROJECT_SUMMARY.md</code>.
+  Sizing: measure the grammar-diff line count plus the number of newly failing
+  XPect cases before committing to a version.</li>
+</ul>
 <h2 id="open-items-candidates-for-v090x-investigate-before-committing">Open Items — candidates for v0.90.x (investigate before committing)<a class="headerlink" href="#open-items-candidates-for-v090x-investigate-before-committing" title="Permanent link">&para;</a></h2>
 <p>Verified against the v0.89.0 tree on 2026-09-06 (fast suite 1507 passed /
 2 skipped, conformance 123/123).  Not yet a committed batch — size each
