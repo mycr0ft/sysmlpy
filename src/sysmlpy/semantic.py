@@ -13,7 +13,7 @@ import dataclasses
 import os
 import re
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any, Iterable, Optional, Sequence
 
 from sysmlpy.definition import Package
 
@@ -1586,7 +1586,10 @@ class SymbolTable:
         if body is None:
             return features
 
-        for body_item in getattr(body, "children", []):
+        body_children = getattr(body, "children", None) or []
+        if not isinstance(body_children, (list, tuple)):
+            body_children = [body_children]
+        for body_item in body_children:
             features.update(self._member_feature_names(body_item))
 
         return features
@@ -6534,7 +6537,21 @@ class SemanticAnalyzer:
                 continue
             seen.add(id(element))
             table = symtab._element_scopes.get(id(element), inherited_table)
-            declared = _grammar_scoped_declarations(element)
+            # Members of a nested namespace that owns a scope are registered
+            # through that namespace's own pass.  Descending into them here
+            # would additionally register them in this element's table, which
+            # made siblings see each other's declarations (issue #59
+            # regression: P::B could resolve P::A::PartA).
+            stop = set()
+            for child in _as_element_list(getattr(element, "children", None)):
+                if symtab._element_scopes.get(id(child)) is None:
+                    continue
+                child_name = getattr(child, "name", None) or getattr(
+                    getattr(child, "identification", None), "declaredName", None
+                )
+                if child_name:
+                    stop.add(str(child_name))
+            declared = _grammar_scoped_declarations(element, stop)
             if declared:
                 for name, typed_by in declared:
                     if table.lookup(name) is None:
@@ -7361,12 +7378,34 @@ def _is_body_declaration(node: Any) -> bool:
     return getattr(node, "declaration", None) is not None or _declared_feature_name(node) is not None
 
 
-def _grammar_scoped_declarations(element: Any) -> list[tuple[str, Optional[str]]]:
-    """Features declared directly in *element*'s body (issue #59)."""
+def _grammar_declared_name(node: Any, depth: int = 0) -> Optional[str]:
+    """The declared name of a grammar declaration node, wrapper included."""
+    if node is None or depth > 3:
+        return None
+    ident = getattr(node, "identification", None)
+    name = getattr(ident, "declaredName", None)
+    if name:
+        return str(name)
+    for child in _grammar_children(node):
+        found = _grammar_declared_name(child, depth + 1)
+        if found:
+            return found
+    return None
+
+
+def _grammar_scoped_declarations(
+    element: Any, stop_names: Iterable[str] = ()
+) -> list[tuple[str, Optional[str]]]:
+    """Features declared directly in *element*'s body (issue #59).
+
+    Descent stops at any node named in *stop_names*, which are the child
+    namespaces whose members are registered by their own scope.
+    """
     body = getattr(getattr(element, "grammar", None), "body", None)
     if body is None:
         return []
 
+    stop = frozenset(stop_names)
     found: list[tuple[str, Optional[str]]] = []
     budget = [400]
     stack: list[tuple[Any, int]] = [(child, 0) for child in reversed(_grammar_children(body))]
@@ -7380,6 +7419,10 @@ def _grammar_scoped_declarations(element: Any) -> list[tuple[str, Optional[str]]
             if name:
                 found.append((name, _typing_name_of(node)))
             continue
+        if stop:
+            declared_here = _grammar_declared_name(node)
+            if declared_here and declared_here in stop:
+                continue
         for child in reversed(_grammar_children(node)):
             stack.append((child, depth + 1))
     return found

@@ -67,3 +67,14 @@ def test_redefined_calc_usage_sees_inherited_parameter() -> None:
 
 def test_parameters_do_not_leak_across_calculations() -> None:
     assert _unresolved(GUARD) == ["alphaX"]
+
+
+def test_nested_namespace_members_do_not_leak_into_the_parent() -> None:
+    source = """package ExampleY {
+        package innerY { part def PartY; }
+        package otherY { part holderY : PartY; }
+    }"""
+    issues = sysmlpy.analyze(sysmlpy.loads(source), style_checks=False)
+    assert any(
+        i.code == "UNDEFINED_SYMBOL" and "PartY" in i.message for i in issues
+    )
