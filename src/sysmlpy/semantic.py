@@ -1477,15 +1477,14 @@ class SymbolTable:
     def _find_namespace_table(self, ref_str: str, from_table: SymbolTable) -> Optional[SymbolTable]:
         """Find the symbol table for a namespace path."""
         if "::" not in ref_str:
-            # Simple name - try direct child first, then via parent lookup
-            child = from_table._children.get(ref_str)
-            if child is not None:
-                return child
-            # Try finding via parent chain
-            owner = from_table._find_symbol_owner(ref_str)
-            if owner is not None:
-                return owner._children.get(ref_str)
-            return None
+            # A simple name can reach this scope as a direct child, as a
+            # member of an ancestor, or (issue #50) as a wildcard-imported
+            # namespace whose name is only visible here while its members
+            # live in the declaring scope's table.  ``_scope_for_member``
+            # covers all three; ``_children`` alone missed the third and
+            # made ``private import CatalogX::*`` followed by
+            # ``private import OptionsX::*`` fail to resolve.
+            return from_table._scope_for_member(ref_str, from_table.lookup(ref_str))
 
         parts = ref_str.split("::")
         lookup_table = from_table
