@@ -57,6 +57,48 @@
   `modeX::absentX` stays unresolved even when another enumeration declares
   `absentX`. OpenSysML agrees on both.
 
+## 0.106.8 (unreleased)
+
+**Three reports on nested views and part typing (#52, #53, #54, reported by
+Valmor F. de Almeida).**
+
+- **#52 — a `view` usage nested in a `part` or `item` body is no longer
+  dropped.** The nested-usage dispatch in `antlr_visitor` had arms for
+  rendering, interface and portion usages but none for `viewUsage`, so the
+  member was discarded during parse and no `View` element reached the model:
+  `dump()` lost the text and `find("panelX")` returned nothing. The occurrence
+  and structure chains now build the usage through `_make_view_usage_dict()`,
+  and `usage.py` materializes a `ViewUsage` grammar node as a `View` child, so
+  a nested view keeps its text, its type and its body. The four
+  `PackageMember` unwrapping loops were also collapsed to a single
+  `ownedRelatedElement` read; multi-level unwrapping was dead code because
+  `StructureUsageElement` is not a generated class.
+- **#53 — view definitions and view usages now expose their features,
+  supertypes and declared type.** Three places assumed `grammar.definition`
+  for definitions and `grammar.usage` for usages, but occurrence definitions
+  and usages carry `declaration` and `body` on the grammar object itself.
+  `_extract_features()` and `_extract_supertypes()` go through the new
+  `_definition_declaration()` / `_definition_body()` helpers, and
+  `_get_element_type()` / `_get_element_type_from_grammar()` go through
+  `_usage_declaration()`, so `view def Derived :> Base { attribute :>>
+  visible default false; }` resolves `visible` and a `view panel : Layout`
+  usage resolves its type for feature-chain resolution.
+- **#54 — a part usage's type is resolved in the usage's own scope.** The
+  check took the last segment of the reference and searched the whole model
+  for a definition with that name, so the verdict depended on package order:
+  with `package A { requirement def TokenX; }` loaded before `package B {
+  part def TokenX; part localX : TokenX; }`, `localX` was reported as
+  `INCOMPATIBLE_PART_DEFINITION` against A's requirement. The reference is now
+  resolved from the scope enclosing the usage (climbing to the nearest
+  namespace that owns a table), honoring imports and qualification, and the
+  compatibility test accepts the kinds a part may legally be typed by:
+  `PartDefinition` and its `ItemDefinition` and `ViewDefinition`
+  specializations (SysML v2.0 7.11.2, 8.4.22.1, 8.4.17.1). A requirement or
+  constraint definition is still reported, whether it is qualified or in the
+  same scope.
+- Regression tests: `tests/issue52_test.py`, `tests/issue53_test.py`,
+  `tests/issue54_test.py`.
+
 ## 0.106.5 (2026-12-18)
 
 **Wildcard import of a nested package (#50, reported by Valmor F. de Almeida).**
@@ -155,7 +197,6 @@
   repository was extracted from the `Westfall-io/sysml2py` fork network and is now
   the root of its own network, with its four child forks carried along, and its
   33 issues, 11 pull requests and 141 releases intact.
-
 
 ## 0.106.0 (2026-11-09)
 
@@ -1231,7 +1272,6 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.
 
 ## 0.97.0 (2026-09-30)
 
-
 - **CI integrations: GitHub Actions, GitLab CI, pre-commit (new
   `sysmlpy ci` subcommand).** One engine (`src/sysmlpy/ci_check.py`)
   behind every integration, one exit-code contract: 0 clean, 1
@@ -1265,7 +1305,6 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.
   like the third copy. Found by dogfooding the new CI gate on the
   bundled library: `CausationConnections.sysml` and
   `ShapeItems.sysml` now parse (previously crashed at load).
-
 
 - **`qn_registry()` (P3 Vee-join side table).** Every
   `to_interchange(stable_ids=True)` document now carries
@@ -1350,7 +1389,6 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.
 - All gates green: grammar 168/168, fast suite 595 passed/1 skipped,
   OMG XPect conformance 123 passed/3 skipped (optional-dep skips),
   KerML batteries 5/5.
-
 
 - (empty — Phase 2b released in v0.96.4, registry reconciliation in
   v0.96.3)
@@ -1456,7 +1494,6 @@ correctness failures; what remains is 5 slow-but-finite large library
 files (42-94 s, perf tuning candidate) and 3 package-less snippet
 examples rejected by the loader's intentional package-wrapper guard.
 
-
 **Markdown tables column-align in monospace (`sysmlpy.mdtables`).**
 
 Every markdown table sysmlpy emits now lines up pipe-for-pipe when
@@ -1493,7 +1530,6 @@ Test updates: new `tests/mdtables_test.py` (10 tests); alignment-
 sensitive exact-shape asserts in plantuml/traceability/cli/
 spreadsheet tests updated to width-tolerant regexes; matrix CSV
 test now asserts the label column and equal field counts.
-
 
 ## v0.95.0 (2026-09-18)
 
@@ -1548,7 +1584,6 @@ already had. See `docs/COMPARISON.md` for the three-way contrast
 Test totals at this release: 1,368 fast + 123 conformance passing
 (8 skipped for optional deps not installed).
 
-
 ## v0.94.0 (2026-09-16)
 
 **Relationship Matrix View: verify cells — the Vee's V side.**
@@ -1571,6 +1606,5 @@ verification case demonstrates it.
 - 2 new tests (verify-in-definition-objective and
   qualified-ref-in-usage), 13/13 matrix tests, 158/158
   plantuml_test.py
-
 
 ## v0.93.0 (2026-09-16)
