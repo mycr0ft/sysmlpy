@@ -1,5 +1,47 @@
 # CHANGELOG
 
+## 0.106.6 (2026-12-18)
+
+**Three reports on nested views and part typing (#52, #53, #54, reported by
+Valmor F. de Almeida).**
+
+- **#52 — a `view` usage nested in a `part` or `item` body is no longer
+  dropped.** The nested-usage dispatch in `antlr_visitor` had arms for
+  rendering, interface and portion usages but none for `viewUsage`, so the
+  member was discarded during parse and no `View` element reached the model:
+  `dump()` lost the text and `find("panelX")` returned nothing. The occurrence
+  and structure chains now build the usage through `_make_view_usage_dict()`,
+  and `usage.py` materializes a `ViewUsage` grammar node as a `View` child, so
+  a nested view keeps its text, its type and its body. The four
+  `PackageMember` unwrapping loops were also collapsed to a single
+  `ownedRelatedElement` read; multi-level unwrapping was dead code because
+  `StructureUsageElement` is not a generated class.
+- **#53 — view definitions and view usages now expose their features,
+  supertypes and declared type.** Three places assumed `grammar.definition`
+  for definitions and `grammar.usage` for usages, but occurrence definitions
+  and usages carry `declaration` and `body` on the grammar object itself.
+  `_extract_features()` and `_extract_supertypes()` go through the new
+  `_definition_declaration()` / `_definition_body()` helpers, and
+  `_get_element_type()` / `_get_element_type_from_grammar()` go through
+  `_usage_declaration()`, so `view def Derived :> Base { attribute :>>
+  visible default false; }` resolves `visible` and a `view panel : Layout`
+  usage resolves its type for feature-chain resolution.
+- **#54 — a part usage's type is resolved in the usage's own scope.** The
+  check took the last segment of the reference and searched the whole model
+  for a definition with that name, so the verdict depended on package order:
+  with `package A { requirement def TokenX; }` loaded before `package B {
+  part def TokenX; part localX : TokenX; }`, `localX` was reported as
+  `INCOMPATIBLE_PART_DEFINITION` against A's requirement. The reference is now
+  resolved from the scope enclosing the usage (climbing to the nearest
+  namespace that owns a table), honoring imports and qualification, and the
+  compatibility test accepts the kinds a part may legally be typed by:
+  `PartDefinition` and its `ItemDefinition` and `ViewDefinition`
+  specializations (SysML v2.0 7.11.2, 8.4.22.1, 8.4.17.1). A requirement or
+  constraint definition is still reported, whether it is qualified or in the
+  same scope.
+- Regression tests: `tests/issue52_test.py`, `tests/issue53_test.py`,
+  `tests/issue54_test.py`.
+
 ## 0.106.5 (2026-12-18)
 
 **Wildcard import of a nested package (#50, reported by Valmor F. de Almeida).**
