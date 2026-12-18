@@ -360,6 +360,37 @@ against the v0.86.0 tree on 2026-09-06 (fast suite 1472 passed,
 
 ---
 
+## Upstream tracking: OMG release drift
+
+Our pin is `Systems-Modeling/SysML-v2-Release` tag **2026-08** (KEBNF grammar,
+SysML/KerML library, XPect corpus, Java reference implementation).  OMG has
+published three releases since: **2026-09** (2026-10-23), **2026-09.1**
+(2026-10-30) and **2026-10** (2026-12-09, current latest).
+
+- [ ] **U1 — audit 2026-09, 2026-09.1 and 2026-10 against the 2026-08 pin.**
+  Scope, in order:
+  1. `git diff 2026-08 2026-10` over `sysml/src/main/antlr`,
+     `kerml/src/main/antlr`, `sysml/src/main/resources` (semantic library) and
+     the `sysml.library` / `kerml.library` trees; list every grammar
+     production, library element and XPect case that changed.
+  2. If the KEBNF moved, re-vendor the `.g4` sources (or take the matching
+     daltskin release), regenerate the ANTLR parser, and re-run the XPect
+     conformance corpus (currently 123/123).
+  3. Regenerate `src/sysmlpy/library_facts.json` with
+     `scripts/gen_library_facts.py` and re-baseline
+     `tests/library_facts_test.py` against the new namespace/member counts
+     (currently 597 namespaces, 4734 members, 6078 re-exports).
+  4. Diff the Java reference implementation's validator diagnostics against
+     `semantic.py`, then cross-check with OpenSysML
+     (`xcheck_opensysml.py`, directory input, no `-validate`).
+  5. Triage new syntax, renames and deprecations into a `0.107.x` batch with
+     round-trip tests per affected construct.
+  6. Update the release pin everywhere it is stated: `pyproject.toml`
+     description, `README.md`, `STATUS.md`, `src/sysmlpy/kerml/README.md`,
+     `docs/PROJECT_SUMMARY.md`.
+  Sizing: measure the grammar-diff line count plus the number of newly failing
+  XPect cases before committing to a version.
+
 ## Open Items — candidates for v0.90.x (investigate before committing)
 
 Verified against the v0.89.0 tree on 2026-09-06 (fast suite 1507 passed /

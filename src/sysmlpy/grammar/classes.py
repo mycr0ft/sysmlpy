@@ -265,6 +265,16 @@ class DefinitionElement:
                 self.children.append(
                     InteractionUsage(definition["ownedRelatedElement"])
                 )
+            elif de == "OccurrenceDefinition":
+                # Issue #62
+                self.children.append(
+                    OccurrenceDefinition(definition["ownedRelatedElement"])
+                )
+            elif de == "OccurrenceUsage":
+                # Issue #62
+                self.children.append(
+                    OccurrenceUsage(definition["ownedRelatedElement"])
+                )
             elif de == "LibraryPackage":
                 # `standard library package Foo { ... }` shares the same
                 # {identification, body} shape as `package Foo { ... }` plus
@@ -5125,6 +5135,44 @@ class PartDefinition:
         return output
 
 
+class OccurrenceDefinition:
+    #  OccurrenceDefinition :
+    # \tOccurrenceDefinitionPrefix Definition
+    # ;
+    def __init__(self, definition=None):
+        if definition is not None:
+            if valid_definition(definition, "OccurrenceDefinition"):
+                if definition["prefix"] is not None:
+                    self.prefix = OccurrenceDefinitionPrefix(definition["prefix"])
+                else:
+                    self.prefix = None
+                self.keyword = "occurrence def"
+                self.definition = Definition(definition["definition"])
+        else:
+            self.prefix = None
+            self.keyword = "occurrence def"
+            self.definition = Definition()
+
+    def dump(self):
+        output = []
+        if self.prefix is not None:
+            output.append(self.prefix.dump())
+
+        output.append(self.keyword)
+        output.append(self.definition.dump())
+
+        return " ".join(output)
+
+    def get_definition(self):
+        output = {"name": self.__class__.__name__, "prefix": None}
+        if self.prefix is not None:
+            output["prefix"] = self.prefix.get_definition()
+
+        output["definition"] = self.definition.get_definition()
+
+        return output
+
+
 class OccurrenceDefinitionPrefix:
     def __init__(self, definition):
         if valid_definition(definition, "OccurrenceDefinitionPrefix"):
@@ -7314,6 +7362,9 @@ class StructureUsageElement:
                 )
             elif name == "Message":
                 self.children = Message(definition["ownedRelatedElement"])
+            elif name == "OccurrenceUsage":
+                # Issue #62: bare occurrence usage
+                self.children = OccurrenceUsage(definition["ownedRelatedElement"])
             else:
                 print(f"NonOccurrenceUsageElement: unhandled {name}")  # pragma: no cover
 
@@ -8041,7 +8092,8 @@ class InterfaceUsageDeclaration:
                 # reparse-breaking ``interface x: T connect ...`` dump.
                 binpart = getattr(self.part, 'children', None)
                 has_end_members = False
-                if binpart is not None and binpart.__class__.__name__ == "BinaryInterfacePart":
+                if binpart is not None and binpart.__class__.__name__ in (
+                        "BinaryInterfacePart", "NaryInterfacePart"):
                     has_end_members = bool(
                         getattr(binpart, 'children', []) or [])
                 if has_end_members:
@@ -8078,9 +8130,11 @@ class InterfacePart:
         if valid_definition(definition, self.__class__.__name__):
             if definition["binarypart"] is not None:
                 self.children = BinaryInterfacePart(definition["binarypart"])
-            elif definition["narypart"] is not None:
-                print("InterfacePart: narypart not yet implemented")  # pragma: no cover
-                self.children = None  # pragma: no cover
+            elif definition.get("narypart") is not None:
+                # Issue #66: the n-ary form (parenthesized, comma separated)
+                # used to be unimplemented and printed a message, dropping the
+                # statement to a two-end binary part.
+                self.children = NaryInterfacePart(definition["narypart"])
             else:
                 print("InterfacePart: neither binarypart nor narypart")  # pragma: no cover
                 self.children = None  # pragma: no cover
@@ -8093,10 +8147,11 @@ class InterfacePart:
     def get_definition(self):
         if self.children is None:
             return {"name": self.__class__.__name__, "binarypart": None, "narypart": None}
+        is_nary = self.children.__class__.__name__ == "NaryInterfacePart"
         return {
             "name": self.__class__.__name__,
-            "binarypart": self.children.get_definition() if self.children else None,
-            "narypart": None
+            "binarypart": None if is_nary else self.children.get_definition(),
+            "narypart": self.children.get_definition() if is_nary else None
         }
 
 
@@ -8115,8 +8170,10 @@ class BinaryInterfacePart:
         if len(self.children) == 1:
             return self.children[0].dump()
         if len(self.children) > 2:
-            print("BinaryInterfacePart: more than 2 children")  # pragma: no cover
-            return " to ".join([c.dump() for c in self.children[:2]])
+            # Issue #66: the binary part is also what the visitor used to
+            # build for the n-ary form; truncating to two ends lost the rest.
+            # Emit the n-ary form (parenthesized, comma separated) instead.
+            return "(" + ", ".join(c.dump() for c in self.children) + ")"
 
         return self.children[0].dump() + " to " + self.children[1].dump()
 
@@ -8125,6 +8182,17 @@ class BinaryInterfacePart:
             "name": self.__class__.__name__,
             "ownedRelationship": [c.get_definition() for c in self.children]
         }
+
+
+class NaryInterfacePart(BinaryInterfacePart):
+    """Interface part of the n-ary form: ``(a.x, b.y, c.z)`` (issue #66)."""
+
+    def dump(self):
+        if not self.children:
+            return ""
+        if len(self.children) == 1:
+            return self.children[0].dump()
+        return "(" + ", ".join(c.dump() for c in self.children) + ")"
 
 
 class InterfaceEndMember:
@@ -8488,6 +8556,48 @@ class AttributeUsage:
         output["usage"] = self.usage.get_definition()
 
         return output
+
+
+class OccurrenceUsage:
+    #  OccurrenceUsage :
+    # \tOccurrenceUsagePrefix Usage
+    # ;
+    def __init__(self, definition=None):
+        if definition is not None:
+            if valid_definition(definition, "OccurrenceUsage"):
+                if definition["prefix"] is not None:
+                    prefix_name = definition["prefix"].get(
+                        "name", "OccurrenceUsagePrefix")
+                    self.prefix = globals()[prefix_name](definition["prefix"])
+                else:
+                    self.prefix = None
+
+                self.keyword = "occurrence"
+                self.usage = Usage(definition["usage"])
+        else:
+            self.prefix = None
+            self.keyword = "occurrence"
+            self.usage = Usage(None)
+
+    def dump(self):
+        output = []
+        if self.prefix is not None:
+            output.append(self.prefix.dump())
+
+        output.append(self.keyword)
+        output.append(self.usage.dump())
+        return " ".join(output)
+
+    def get_definition(self):
+        pre = None
+        if self.prefix is not None:
+            pre = self.prefix.get_definition()
+
+        u = None
+        if self.usage is not None:
+            u = self.usage.get_definition()
+
+        return {"name": self.__class__.__name__, "prefix": pre, "usage": u}
 
 
 class UsagePrefix:

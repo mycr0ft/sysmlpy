@@ -20,7 +20,7 @@ from sysmlpy.grammar.classes import (
 )
 from sysmlpy.grammar.classes import Package as PackageGrammar
 
-from sysmlpy import Part, Item, Port, Requirement, UseCase, Attribute, Action, Case, AnalysisCase, VerificationCase, Interface, Message, Dependency
+from sysmlpy import Part, Item, Port, Requirement, UseCase, Attribute, Action, Case, AnalysisCase, VerificationCase, Interface, Message, Dependency, Occurrence
 from sysmlpy.usage import (
     State, Constraint, Connection, Flow, Calculation, Enumeration,
     Allocation, Metadata, Rendering, Individual, FlowDef,
@@ -1128,6 +1128,14 @@ class Package(Searchable):
                 self.children.append(child)
             elif inner_class == "PartDefinition":
                 child = Part(definition=True).load_from_grammar(inner_element)
+                child.parent = self
+                self.children.append(child)
+            elif inner_class == "OccurrenceUsage":
+                child = Occurrence().load_from_grammar(inner_element)
+                child.parent = self
+                self.children.append(child)
+            elif inner_class == "OccurrenceDefinition":
+                child = Occurrence(definition=True).load_from_grammar(inner_element)
                 child.parent = self
                 self.children.append(child)
             elif inner_class == "PortDefinition":

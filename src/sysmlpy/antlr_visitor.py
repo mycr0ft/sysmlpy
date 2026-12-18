@@ -982,6 +982,15 @@ def _visit_definition_element_dict(def_elem_ctx, prefix=None):
             inner = d3["ownedRelatedElement"]["ownedRelatedElement"]
             inner["name"] = "InteractionDefinition"
         return d3
+    elif hasattr(def_elem_ctx, 'occurrenceDefinition') and def_elem_ctx.occurrenceDefinition():
+        # Issue #62: `occurrence def X;` shares PartDefinition's shape, so
+        # reuse the maker and relabel the inner definition dict.
+        ctx = def_elem_ctx.occurrenceDefinition()
+        d3 = _make_part_definition_dict(ctx, prefix)
+        if d3 is not None:
+            inner = d3["ownedRelatedElement"]["ownedRelatedElement"]
+            inner["name"] = "OccurrenceDefinition"
+        return d3
     elif hasattr(def_elem_ctx, 'partDefinition') and def_elem_ctx.partDefinition():
         ctx = def_elem_ctx.partDefinition()
         return _make_part_definition_dict(ctx, prefix)
@@ -7267,6 +7276,14 @@ def _make_interface_usage_dict(ctx, prefix=None):
                     end2 = _visit_interface_end_member(end_members_list[1])
                     if end2:
                         interface_end_members.append(end2)
+                # Issue #66: the binary rule also accepts a parenthesized list
+                # of more than two ends; taking only the first two dropped the
+                # rest of the interface.
+                if isinstance(end_members_list, list) and len(end_members_list) > 2:
+                    for em in end_members_list[2:]:
+                        end = _visit_interface_end_member(em)
+                        if end:
+                            interface_end_members.append(end)
         elif hasattr(interface_part, 'naryInterfacePart') and interface_part.naryInterfacePart():
             nip = interface_part.naryInterfacePart()
             if isinstance(nip, list):
@@ -7295,13 +7312,20 @@ def _make_interface_usage_dict(ctx, prefix=None):
         },
         "part1": {
             "name": "InterfacePart",
-            "binarypart": {
+            "binarypart": None if len(interface_end_members) > 2 else {
                 "name": "BinaryInterfacePart",
                 "ownedRelationship": [
                     {"name": "InterfaceEndMember", "ownedRelatedElement": end}
                     for end in interface_end_members
                 ]
-            }
+            },
+            "narypart": {
+                "name": "NaryInterfacePart",
+                "ownedRelationship": [
+                    {"name": "InterfaceEndMember", "ownedRelatedElement": end}
+                    for end in interface_end_members
+                ]
+            } if len(interface_end_members) > 2 else None
         },
         "part2": None
     }
@@ -10913,6 +10937,15 @@ def _visit_nested_occurrence_usage(occ_elem):
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
             return _make_nested_usage_element("PartUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
+        elif hasattr(occ_elem, 'occurrenceUsage') and occ_elem.occurrenceUsage():
+            # Issue #62: nested `occurrence x;` in a definition body.
+            ctx = occ_elem.occurrenceUsage()
+            name, shortname = _get_usage_identification(ctx)
+            body_items = _get_usage_body_items(ctx)
+            occ_prefix = _get_occurrence_usage_prefix(ctx)
+            specialization = _build_full_specialization_from_ctx(ctx)
+            valuepart = _get_usage_value_part(ctx)
+            return _make_nested_usage_element("OccurrenceUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
         elif hasattr(occ_elem, 'portUsage') and occ_elem.portUsage():
             ctx = occ_elem.portUsage()
             name, shortname = _get_usage_identification(ctx)
@@ -11007,6 +11040,16 @@ def _visit_nested_occurrence_usage(occ_elem):
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
             return _make_nested_usage_element("PortUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
+        elif hasattr(struct_elem, 'occurrenceUsage') and struct_elem.occurrenceUsage():
+            # Issue #62: `occurrence x;` nested in a definition body arrives as
+            # OccurrenceUsageElement -> StructureUsageElement -> OccurrenceUsage.
+            ctx = struct_elem.occurrenceUsage()
+            name, shortname = _get_usage_identification(ctx)
+            body_items = _get_usage_body_items(ctx)
+            occ_prefix = _get_occurrence_usage_prefix(ctx)
+            specialization = _build_full_specialization_from_ctx(ctx)
+            valuepart = _get_usage_value_part(ctx)
+            return _make_nested_usage_element("OccurrenceUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
         elif hasattr(struct_elem, 'message') and struct_elem.message():
             ctx = struct_elem.message()
             msg = _make_message_dict(ctx, None)
@@ -11318,6 +11361,17 @@ def _visit_nested_occurrence_usage(occ_elem):
                 return result.get("ownedRelatedElement")
             return result
     
+    # Issue #62: OccurrenceUsageElement can carry OccurrenceUsage directly
+    # (no StructureUsageElement/BehaviorUsageElement in between); drop nothing.
+    if hasattr(occ_elem, 'occurrenceUsage') and occ_elem.occurrenceUsage():
+        ctx = occ_elem.occurrenceUsage()
+        name, shortname = _get_usage_identification(ctx)
+        body_items = _get_usage_body_items(ctx)
+        occ_prefix = _get_occurrence_usage_prefix(ctx)
+        specialization = _build_full_specialization_from_ctx(ctx)
+        valuepart = _get_usage_value_part(ctx)
+        return _make_nested_usage_element("OccurrenceUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
+
     # print(f"DEBUG: No match found in _visit_nested_occurrence_usage")
     # Fall through to check structure usage elements
     
@@ -14139,6 +14193,13 @@ def _visit_nested_definition_element(def_elem):
         return _make_item_definition_dict(def_elem.itemDefinition(), None)
     elif hasattr(def_elem, 'partDefinition') and def_elem.partDefinition():
         return _make_part_definition_dict(def_elem.partDefinition(), None)
+    elif hasattr(def_elem, 'occurrenceDefinition') and def_elem.occurrenceDefinition():
+        # Issue #62: nested `occurrence def X;` inside a definition body.
+        d3 = _make_part_definition_dict(def_elem.occurrenceDefinition(), None)
+        if d3 is not None and "ownedRelatedElement" in d3:
+            inner = d3["ownedRelatedElement"]["ownedRelatedElement"]
+            inner["name"] = "OccurrenceDefinition"
+        return d3
     elif hasattr(def_elem, 'attributeDefinition') and def_elem.attributeDefinition():
         return _make_attribute_definition_dict(def_elem.attributeDefinition(), None)
     elif hasattr(def_elem, 'portDefinition') and def_elem.portDefinition():
@@ -14362,6 +14423,29 @@ def _visit_usage_element_dict(usage_elem_ctx, prefix=None):
             elif hasattr(struct_elem, 'message') and struct_elem.message():
                 ctx = struct_elem.message()
                 return _make_message_dict(ctx, prefix)
+            elif hasattr(struct_elem, 'occurrenceUsage') and struct_elem.occurrenceUsage():
+                # Issue #62: bare `occurrence x;` / `occurrence x : T;`
+                ctx = struct_elem.occurrenceUsage()
+                name, shortname = _get_usage_identification(ctx)
+                body_items = _get_usage_body_items(ctx)
+                occ_prefix = _get_occurrence_usage_prefix(ctx)
+                specialization = _build_full_specialization_from_ctx(ctx)
+                return _make_usage_dict("OccurrenceUsage", name, shortname, occ_prefix or prefix, structure=True, wrapped=True, body_items=body_items, specialization=specialization)
+
+        # Bare `occurrence <name>;` / `occurrence <name> : Type;` member.
+        # Issue #62: OccurrenceUsageElement carries OccurrenceUsage directly,
+        # with no StructureUsageElement/BehaviorUsageElement in between, so it
+        # fell through every branch here and was dropped from the model.
+        if hasattr(occ_elem, 'occurrenceUsage') and occ_elem.occurrenceUsage():
+            ctx = occ_elem.occurrenceUsage()
+            name, shortname = _get_usage_identification(ctx)
+            body_items = _get_usage_body_items(ctx)
+            occ_prefix = _get_occurrence_usage_prefix(ctx)
+            specialization = _build_full_specialization_from_ctx(ctx)
+            return _make_usage_dict(
+                "OccurrenceUsage", name, shortname, occ_prefix or prefix,
+                structure=False, wrapped=True, body_items=body_items,
+                specialization=specialization)
         
         # Check behavior usage elements (action, state, etc.)
         if hasattr(occ_elem, 'behaviorUsageElement') and occ_elem.behaviorUsageElement():
