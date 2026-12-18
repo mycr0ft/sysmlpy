@@ -1604,10 +1604,16 @@ class SymbolTable:
         features = set()
 
         body = self._definition_body(grammar)
-        if body is None:
+        members = getattr(body, "children", None) if body is not None else None
+        if members is None:
             return features
+        if not isinstance(members, (list, tuple)):
+            # Some body nodes carry a single part as ``children`` rather than
+            # a list of them (``StateDefBody.children`` is one
+            # ``StateBodyPart``), so normalize before iterating.
+            members = [members]
 
-        for body_item in getattr(body, "children", None) or []:
+        for body_item in members:
             features.update(self._member_feature_names(body_item))
 
         return features
