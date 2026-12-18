@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## 0.106.5 (2026-12-18)
+
+**Wildcard import of a nested package (#50, reported by Valmor F. de Almeida).**
+
+- **#50 — a wildcard import can now target a package another import made
+  visible.** With `private import CatalogX::*;` in scope, the name `OptionsX`
+  resolves, but `private import OptionsX::*;` still failed with
+  `UNRESOLVED_IMPORT` and its members were missing (`UNDEFINED_SYMBOL` for
+  `WidgetX`). The single-name branch of `SymbolTable._find_namespace_table()`
+  only consulted `from_table._children` and the same lookup on the owner
+  table; for an imported namespace the name is visible in the importing scope
+  while the members live in the declaring scope's table. It now delegates to
+  `_scope_for_member()`, the same path `_resolve_qualified_name()` and the
+  qualified branch already used, so `import OptionsX::*` and
+  `import CatalogX::OptionsX::*` agree (SysML v2.0 Part 1, 7.5.3).
+- Drop the first import and the unqualified spelling still reports
+  `UNRESOLVED_IMPORT`/`UNDEFINED_SYMBOL`, which `tests/issue50_test.py` pins.
+
 ## 0.106.4 (2026-12-18)
 
 **Four `dump()`/analysis defects reported by Valmor F. de Almeida (#45–#48).**
