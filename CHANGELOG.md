@@ -1,5 +1,62 @@
 # CHANGELOG
 
+## 0.106.7 (2026-12-18)
+
+**Six resolution defects reported by Valmor F. de Almeida (#55, #57, #58, #59, #60, #61).**
+
+- **#55 — an untyped redefining usage now inherits the feature scope of the
+  usage it subsets.** `part aisleX { part cartonX : CargoX :> {TARGET}; }`
+  resolves `CargoX` for `aisleX :> shelvesX` as well as for an explicit type,
+  and `missingX` is still `UNDEFINED_SYMBOL`. `_context_types_for_resolution()`
+  takes the symbol table and walks the `:>`/redefines chain with cycle
+  detection instead of looking only at the usage's own typing.
+- **#57 — `x.metadata` survives the round trip.** The grammar folded
+  `primaryExpression DOT METADATA` into a qualified name, so the accessor
+  reported the wrong element and `dump()` lost the suffix.
+  `MetadataAccessExpression` is now a class of its own, emitted by the visitor
+  between the invocation and feature-chain branches, and `x.metadata` resolves
+  to the metadata feature of `x`.
+- **#58 — free-form expression text is re-tokenized before resolution.**
+  Expression bodies that arrive as raw text were offered to the symbol table
+  verbatim, which can never resolve; candidate qualified/dotted references are
+  now extracted (keyword- and string-filtered) and offered instead, so
+  `ATypeX.metadata` resolves while `MissingX.metadata` stays unresolved.
+- **#59 — a requirement body is materialized.** `requirement def BoundX {
+  attribute lowX : Real; require constraint { lowX <= highX } }` dumped as a
+  bare `requirement def BoundX;` because body items arrive wrapped in
+  `NonOccurrenceUsageMember`/`DefinitionBodyItem` and were only searched for
+  nested requirements and docs, never dispatched to `_load_body_members()`.
+  Grammar declarations are also registered in the symbol table now, so
+  requirement attributes and calculation inputs resolve
+  (`tests/issue59_test.py` diffs the reference set of an intact model against
+  one with an undeclared name).
+- **#60 — a subject is visible, a performed action keeps its type, and an
+  expression is reported once.** Three defects off one model:
+  - `subject unitX : MeterX;` was invisible to every expression inside the
+    requirement. `_get_element_type()` and `_get_feature_type()` now consult a
+    tolerant declared-name walker instead of hard-coding the nesting depth of
+    one member kind, and the feature index reads the body of an action,
+    calculation or state definition, which lives on the definition grammar
+    itself rather than under `definition`.
+  - `perform action sampleX : ReadingX;` reported no type: its typing sits
+    inside `PerformActionUsageDeclaration`, which has no `declaration` at all.
+    Both the element loader and the semantic walker now follow
+    `declaration.children[0]` as well, so `unitX.sampleX.amountX` resolves and
+    `sampleX` carries `ReadingX`.
+  - an outer requirement re-reported every identifier of its children. The
+    owned-expression walk stops at a nested usage that declares one of the
+    element's own children, so `unitX.missingX` is one finding, owned by
+    `innerX` (OpenSysML reports exactly one `unresolved member: missingX` for
+    the same model).
+- **#61 — a qualified name descends through the typing of a leaf usage.**
+  `modeX::warmX` was rejected while `ModeX::warmX` resolved: `modeX` is an
+  attribute typed by the enumeration, and a leaf usage owns no scope of its
+  own, so the `::` descent found no members and stopped before the last
+  segment. The resolver now continues through the element's type when a
+  non-final segment yields no child scope, so `modeX::warmX` resolves and
+  `modeX::absentX` stays unresolved even when another enumeration declares
+  `absentX`. OpenSysML agrees on both.
+
 ## 0.106.5 (2026-12-18)
 
 **Wildcard import of a nested package (#50, reported by Valmor F. de Almeida).**

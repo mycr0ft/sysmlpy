@@ -13,7 +13,7 @@ import dataclasses
 import os
 import re
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any, Iterable, Optional, Sequence
 
 from sysmlpy.definition import Package
 
@@ -1576,14 +1576,20 @@ class SymbolTable:
         features = set()
 
         definition = getattr(grammar, "definition", None)
-        if definition is None:
-            return features
-
-        body = getattr(definition, "body", None)
+        body = getattr(definition, "body", None) if definition is not None else None
+        if body is None:
+            # An action, calculation or state definition keeps its body on the
+            # definition grammar itself rather than under ``definition``
+            # (issue #60), so the part-only drill reported zero features and a
+            # chained reference into such a definition stopped dead.
+            body = getattr(grammar, "body", None)
         if body is None:
             return features
 
-        for body_item in getattr(body, "children", []):
+        body_children = getattr(body, "children", None) or []
+        if not isinstance(body_children, (list, tuple)):
+            body_children = [body_children]
+        for body_item in body_children:
             features.update(self._member_feature_names(body_item))
 
         return features
@@ -1626,6 +1632,15 @@ class SymbolTable:
     def _get_feature_name(self, usage: Any) -> Optional[str]:
         """Extract the declared name from a Usage object or wrapper."""
         try:
+            # A wrapper may nest its declaration arbitrarily deep (a performed
+            # action reaches its FeatureDeclaration through
+            # PerformedActionUsageDeclaration → UsageDeclaration, issue #60),
+            # so ask the tolerant walker first and keep the shapes below as the
+            # fallback for nodes that carry no declared name at all.
+            tolerant = _declared_feature_name(usage)
+            if tolerant:
+                return tolerant
+
             # Case 1: Direct Usage subclass (e.g. AttributeUsage, PartUsage)
             # These have a 'usage' attribute
             usage_attr = getattr(usage, "usage", None)
@@ -1959,6 +1974,77 @@ _EXPRESSION_OWNER_TYPES = frozenset({
 })
 
 
+_RAW_EXPRESSION_KEYWORDS = frozenset(
+    {
+        "if",
+        "else",
+        "then",
+        "and",
+        "or",
+        "xor",
+        "not",
+        "implies",
+        "istype",
+        "hastype",
+        "as",
+        "all",
+        "meta",
+        "new",
+        "typeof",
+        "true",
+        "false",
+        "null",
+    }
+)
+
+# A reference the resolver can look up as written: qualified name with an
+# optional dotted feature chain (``ScalarValues::Real``, ``wheel1.mass``).
+_RESOLVABLE_REFERENCE = re.compile(
+    r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*(?:\.\w+)*"
+)
+# Identifier tokens inside free-form expression text.  The dotted tail lets a
+# chain such as ``MissingX.metadata`` arrive as one token.
+_RAW_EXPRESSION_TOKEN = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*(?:\.\w+)*")
+_EXPRESSION_STRING_LITERAL = re.compile(r'"[^"]*"|\'[^\']*\'')
+_EXPRESSION_UNIT_BRACKETS = re.compile(r"\[[^\]]*\]")
+
+
+def _expression_reference_names(name: Any) -> list[str]:
+    """References to resolve for one feature-reference name.
+
+    ``_visit_owned_expression`` preserves the text of the expression forms the
+    structured emitter cannot represent (ternary conditionals, parenthesized
+    sequences, classifications, ...) as a single feature reference so the dump
+    round-trips.  The whole expression text then reached the resolver as one
+    name, which reported ``if true ? 1 else 0`` or ``(a.metadata, b.metadata)``
+    as an unresolved identifier instead of the references it contains
+    (issue #58).
+
+    A name that is already resolvable is returned unchanged; anything else is
+    tokenized into the qualified/feature-chain references it contains, with
+    keywords, string literals and unit brackets dropped and a trailing
+    ``.metadata`` suffix stripped (metadata access is an operator, not a name,
+    issue #57).
+    """
+    text = str(name)
+    if not text:
+        return []
+    if _RESOLVABLE_REFERENCE.fullmatch(text):
+        return [text]
+
+    body = _EXPRESSION_STRING_LITERAL.sub(" ", text)
+    body = _EXPRESSION_UNIT_BRACKETS.sub(" ", body)
+    references: list[str] = []
+    for token in _RAW_EXPRESSION_TOKEN.findall(body):
+        if token in _RAW_EXPRESSION_KEYWORDS:
+            continue
+        if token.endswith(".metadata"):
+            token = token[: -len(".metadata")]
+        if token:
+            references.append(token)
+    return references
+
+
 def _walk_expression_identifiers(expr_dict: Any) -> list[str]:
     """Recursively extract identifier reference strings from an expression dict.
 
@@ -1992,7 +2078,9 @@ def _walk_expression_identifiers(expr_dict: Any) -> list[str]:
                 if isinstance(me, dict):
                     qn = me.get("names", [])
                     if qn:
-                        names.append("::".join(str(n) for n in qn))
+                        names.extend(
+                            _expression_reference_names("::".join(str(n) for n in qn))
+                        )
                 return  # memberElement already visited as QualifiedName? no — leaf
 
             if node_name == "InvocationExpression":
@@ -2021,10 +2109,12 @@ def _walk_expression_identifiers(expr_dict: Any) -> list[str]:
                 if isinstance(me, dict):
                     qn = me.get("names", [])
                     if qn:
-                        names.append(
-                            ".".join(
-                                ["::".join(str(n) for n in owner_base)]
-                                + [str(x) for x in qn]
+                        names.extend(
+                            _expression_reference_names(
+                                ".".join(
+                                    ["::".join(str(n) for n in owner_base)]
+                                    + [str(x) for x in qn]
+                                )
                             )
                         )
                     return
@@ -2057,7 +2147,11 @@ def _walk_expression_identifiers(expr_dict: Any) -> list[str]:
                         if members and isinstance(members[0], dict):
                             me = members[0].get("memberElement")
                             if isinstance(me, dict):
-                                base_names = [str(n) for n in me.get("names", [])]
+                                base_names = []
+                                for raw_name in me.get("names", []):
+                                    base_names.extend(
+                                        _expression_reference_names(raw_name)
+                                    )
                 # ownedRelationship1/2 are the chain steps after the base
                 for chains in (node.get("ownedRelationship1"), node.get("ownedRelationship2")):
                     if not isinstance(chains, list):
@@ -2150,7 +2244,7 @@ class ExpressionIdentifierCollector:
             except Exception:
                 grammar_def = None
             if grammar_def is not None:
-                for expr in _find_owned_expressions(grammar_def):
+                for expr in _find_owned_expressions(grammar_def, _owned_child_names(element)):
                     for ref in _walk_expression_identifiers(expr):
                         # A default value declared in this element's body is
                         # evaluated in this element's namespace (e.g. the SI
@@ -2434,14 +2528,57 @@ def _payload_reference(payload: Any) -> str | None:
     return None
 
 
-def _find_owned_expressions(node: Any) -> list[dict]:
-    """Locate every ``OwnedExpression`` dict in a grammar definition tree."""
+def _owned_child_names(element: Any) -> frozenset:
+    """Names of the child elements declared in an element's own body."""
+    return frozenset(
+        child.name
+        for child in _as_element_list(getattr(element, "children", None))
+        if getattr(child, "name", None)
+    )
+
+
+def _first_declared_name(node: Any, depth: int = 0) -> Optional[str]:
+    """First ``declaredName`` inside a grammar subtree, in document order."""
+    if depth > 12:
+        return None
+    if isinstance(node, dict):
+        name = node.get("declaredName")
+        if isinstance(name, str) and name:
+            return name
+        for value in node.values():
+            if isinstance(value, (dict, list)):
+                found = _first_declared_name(value, depth + 1)
+                if found:
+                    return found
+    elif isinstance(node, list):
+        for item in node:
+            if isinstance(item, (dict, list)):
+                found = _first_declared_name(item, depth + 1)
+                if found:
+                    return found
+    return None
+
+
+def _find_owned_expressions(node: Any, owned_names: frozenset = frozenset()) -> list[dict]:
+    """Locate every ``OwnedExpression`` dict in a grammar definition tree.
+
+    A nested usage that carries its own body *and* declares one of this
+    element's children is skipped (issue #60): that child is walked in its own
+    namespace, so descending into it here made the enclosing requirement
+    re-report every identifier of its contents, one finding per expression and
+    a second one per owner.
+    """
     out: list[dict] = []
 
-    def walk(n: Any) -> None:
+    def walk(n: Any, is_root: bool = False) -> None:
         if isinstance(n, dict):
             if n.get("name") == "OwnedExpression":
                 out.append(n)
+                return
+            if not is_root and owned_names and "body" in n:
+                declared = _first_declared_name(n)
+                if declared is not None and declared in owned_names:
+                    return
             for v in n.values():
                 if isinstance(v, (dict, list)):
                     walk(v)
@@ -2450,7 +2587,7 @@ def _find_owned_expressions(node: Any) -> list[dict]:
                 if isinstance(item, (dict, list)):
                     walk(item)
 
-    walk(node)
+    walk(node, True)
     return out
 
 
@@ -2738,7 +2875,7 @@ class ExpressionTypeChecker:
                 except Exception:
                     grammar_def = None
                 if grammar_def is not None:
-                    for expr in _find_owned_expressions(grammar_def):
+                    for expr in _find_owned_expressions(grammar_def, _owned_child_names(element)):
                         self._check_expression(
                             expr, element, scope_path, issues, units_only
                         )
@@ -3191,7 +3328,7 @@ class ExpressionTypeChecker:
                         except Exception:
                             grammar_def = None
                         if grammar_def is not None:
-                            for expr in _find_owned_expressions(grammar_def):
+                            for expr in _find_owned_expressions(grammar_def, _owned_child_names(element)):
                                 self._check_derivation(
                                     expr, element, str(typed), declared,
                                     scope_path, issues)
@@ -3744,6 +3881,7 @@ class SemanticAnalyzer:
         # Step 1: Build symbol table
         symtab = SymbolTable()
         symtab.build_from_model(model, lib_roots)
+        self._register_grammar_declarations(model, symtab)
 
         # Step 2: Validate imports (check if import targets exist)
         issues.extend(self._validate_imports(symtab, lib_roots))
@@ -3976,6 +4114,27 @@ class SemanticAnalyzer:
                 reference=ref_str,
             ))
 
+    def _scope_for_typed_element(
+        self, element: Any, symtab: SymbolTable
+    ) -> Optional[SymbolTable]:
+        """The scope a typed usage exposes to a qualified-name descent.
+
+        Issue #61: ``modeX::warmX`` qualifies into ``modeX``, an attribute
+        typed by the enumeration ``ModeX``.  The attribute owns no scope, so
+        the ``::`` descent used to fail even though the value is a visible,
+        non-private membership of the attribute's type.
+        """
+        type_name = getattr(element, "_typed_by_name", None)
+        if not type_name:
+            typing = getattr(element, "typing", None)
+            type_name = getattr(typing, "name", None) if typing is not None else None
+        if not isinstance(type_name, str) or not type_name:
+            return None
+        definition = self._lookup_type_definition(type_name, symtab, element)
+        if definition is None:
+            return None
+        return symtab._scope_for_member(type_name, definition)
+
     def _is_resolved(
         self,
         ref_str: str,
@@ -4023,6 +4182,12 @@ class SemanticAnalyzer:
                     break
                 # Find the child scope for this part
                 child_scope = lookup_table._scope_for_member(part, found)
+                if child_scope is None and i < len(parts) - 1:
+                    # Issue #61: a leaf usage such as ``attribute modeX :
+                    # ModeX`` owns no scope of its own, but it does expose the
+                    # members of the type it is typed by, so the descent
+                    # continues through that typing.
+                    child_scope = self._scope_for_typed_element(found, symtab)
                 if child_scope is not None:
                     lookup_table = child_scope
                 elif i < len(parts) - 1:
@@ -4286,7 +4451,9 @@ class SemanticAnalyzer:
             current_element, current_type = resolved
         return True
 
-    def _context_types_for_resolution(self, element: Any) -> list[str]:
+    def _context_types_for_resolution(
+        self, element: Any, symtab: Optional[SymbolTable] = None
+    ) -> list[str]:
         """Declared type names visible to *element* as feature scopes.
 
         Walks the element's parent chain and collects the declared type of
@@ -4295,19 +4462,80 @@ class SemanticAnalyzer:
         member of ``Car``) visible inside myCar's body.  Stops at the first
         enclosing definition: definition members are already visible via
         the symbol table's scope walk.
+
+        A usage without its own declaration inherits from whatever it
+        subsets or redefines: in
+
+        ``part aisleX :> shelvesX { part cartonX : CargoX :> parcelsX; }``
+
+        ``aisleX`` is untyped but subsets ``shelvesX``, whose type ``ShelfX``
+        declares ``parcelsX``, so the subsetting target supplies the feature
+        scope (issue #55).  Resolution follows the chain transitively and
+        stops at cycles.
         """
         types: list[str] = []
         seen: set[str] = set()
+        visited: set[int] = set()
         node = element
         while node is not None and type(node).__name__ != "Model":
             if getattr(node, "is_definition", False):
                 break
-            declared = self._get_element_type(node)
-            if declared and declared not in seen:
-                seen.add(declared)
-                types.append(declared)
+            for declared in self._feature_scope_types(node, symtab, visited):
+                if declared not in seen:
+                    seen.add(declared)
+                    types.append(declared)
             node = getattr(node, "parent", None)
         return types
+
+    def _feature_scope_types(
+        self,
+        usage: Any,
+        symtab: Optional[SymbolTable],
+        visited: set[int],
+        depth: int = 0,
+    ) -> list[str]:
+        """Type names a usage contributes as a feature scope.
+
+        Uses the usage's own declaration when it has one, otherwise follows
+        its subsetting and redefinition targets so an untyped
+        ``part x :> y`` inherits y's type (issue #55).
+        """
+        if usage is None or depth > 20 or id(usage) in visited:
+            return []
+        visited.add(id(usage))
+        declared = self._get_element_type(usage)
+        if declared:
+            return [declared]
+        if symtab is None:
+            return []
+        targets: list[str] = []
+        for attr in ("_specializes_names", "_redefined_refs"):
+            for name in getattr(usage, attr, None) or []:
+                target = self._resolve_feature_by_name(usage, str(name), symtab)
+                targets.extend(
+                    self._feature_scope_types(target, symtab, visited, depth + 1)
+                )
+        return targets
+
+    def _resolve_feature_by_name(
+        self, element: Any, name: str, symtab: SymbolTable
+    ) -> Optional[Any]:
+        """Resolve *name* from the scope enclosing *element*.
+
+        Used to follow ``:>`` and ``:>>`` targets back to the usage that
+        declares their type.  Returns any named element, not just a
+        definition, because the target of a subsetting is itself a usage.
+        """
+        table = symtab._element_scopes.get(id(element))
+        node = getattr(element, "parent", None)
+        hops = 0
+        while table is None and node is not None and hops < 100:
+            table = symtab._element_scopes.get(id(node))
+            node = getattr(node, "parent", None)
+            hops += 1
+        if table is None:
+            table = symtab
+        return symtab._resolve_qualified_name(name, table)
 
     def _resolve_through_context(
         self,
@@ -4339,7 +4567,7 @@ class SemanticAnalyzer:
         if not segments:
             return False
         head = segments[0]
-        for context_type in self._context_types_for_resolution(element):
+        for context_type in self._context_types_for_resolution(element, symtab):
             resolved = self._resolve_segment_through_type(
                 head, context_type, symtab
             )
@@ -6194,12 +6422,29 @@ class SemanticAnalyzer:
         return None
 
     def _get_feature_type(self, feature_name: str, def_name: str, symtab: SymbolTable) -> Optional[str]:
-        """Get the type of a feature within a definition."""
+        """Get the type of a feature within a definition.
+
+        Issue #60: this used to hard-code three nesting levels of the
+        definition grammar, so a performed action (whose typing sits one level
+        deeper, inside a PerformedActionUsageDeclaration) reported no type and
+        the chain ``unitX.sampleX.amountX`` stopped at ``sampleX``. Ask the
+        member element first and fall back to the body scan that issue #59
+        introduced.
+        """
         if def_name not in symtab._definition_features:
             return None
 
         def_info = symtab._definition_features[def_name]
         element = def_info["element"]
+        member = self._find_member(element, feature_name)
+        if member is not None:
+            declared = self._get_element_type(member)
+            if declared:
+                return declared
+        for name, typed_by in _grammar_scoped_declarations(element):
+            if name == feature_name:
+                return typed_by
+
         grammar = getattr(element, "grammar", None)
         if grammar is None:
             return None
@@ -6275,50 +6520,137 @@ class SemanticAnalyzer:
 
         return None
 
+    def _register_grammar_declarations(self, model: Any, symtab: SymbolTable) -> None:
+        """Register declarations that exist only in the grammar (issue #59).
+
+        Requirement attributes and calculation inputs never become child
+        elements, so their lexical scope stayed empty and every reference to
+        them came back as UNRESOLVED_EXPRESSION_IDENTIFIER. Parameters a
+        redefining usage inherits from the usage it redefines are registered
+        alongside, which is what makes ``calc :>> checkX { tokenX }`` resolve.
+        """
+        stack: list[tuple[Any, SymbolTable]] = [(model, symtab)]
+        seen: set[int] = set()
+        while stack:
+            element, inherited_table = stack.pop()
+            if id(element) in seen:
+                continue
+            seen.add(id(element))
+            table = symtab._element_scopes.get(id(element), inherited_table)
+            # Members of a nested namespace that owns a scope are registered
+            # through that namespace's own pass.  Descending into them here
+            # would additionally register them in this element's table, which
+            # made siblings see each other's declarations (issue #59
+            # regression: P::B could resolve P::A::PartA).
+            stop = set()
+            for child in _as_element_list(getattr(element, "children", None)):
+                if symtab._element_scopes.get(id(child)) is None:
+                    continue
+                child_name = getattr(child, "name", None) or getattr(
+                    getattr(child, "identification", None), "declaredName", None
+                )
+                if child_name:
+                    stop.add(str(child_name))
+            declared = _grammar_scoped_declarations(element, stop)
+            if declared:
+                for name, typed_by in declared:
+                    if table.lookup(name) is None:
+                        table.register(name, _GrammarFeature(name, typed_by, element))
+            for extra in self._inherited_grammar_declarations(element, symtab):
+                name, typed_by = extra
+                if table.lookup(name) is None:
+                    table.register(name, _GrammarFeature(name, typed_by, element))
+            for child in _as_element_list(getattr(element, "children", None)):
+                stack.append((child, table))
+
+    def _lookup_type_definition(
+        self, name: str, symtab: SymbolTable, from_element: Any
+    ) -> Any:
+        """Resolve a type name from the enclosing scopes, then from any scope.
+
+        A bare ``symtab.lookup`` only searches the root table, which holds
+        package names, so a definition declared inside a package was invisible
+        to the inheritance pass.
+        """
+        short = name.rsplit("::", 1)[-1]
+        node = from_element
+        hops = 0
+        while node is not None and hops < 100:
+            table = symtab._element_scopes.get(id(node))
+            if table is not None:
+                found = table.lookup(short)
+                if found is not None:
+                    return found
+            node = getattr(node, "parent", None)
+            hops += 1
+        for table in symtab._element_scopes.values():
+            found = table.lookup(short)
+            if found is not None and getattr(found, "is_definition", False):
+                return found
+        return None
+
+    def _inherited_grammar_declarations(
+        self, element: Any, symtab: SymbolTable
+    ) -> list[tuple[str, Optional[str]]]:
+        """Parameters a redefining usage takes from the usage it redefines."""
+        refs: list[str] = []
+        for attr in ("_specializes_names", "_redefined_refs"):
+            value = getattr(element, attr, None)
+            if isinstance(value, (list, tuple)):
+                refs.extend(str(v) for v in value if v)
+        if not refs:
+            return []
+
+        found: list[tuple[str, Optional[str]]] = []
+        node = getattr(element, "parent", None)
+        hops = 0
+        visited: set[int] = set()
+        while node is not None and hops < 100 and id(node) not in visited:
+            visited.add(id(node))
+            for type_name in self._context_types_for_resolution(node, symtab) or []:
+                definition = self._lookup_type_definition(type_name, symtab, node)
+                table = symtab._element_scopes.get(id(definition)) if definition is not None else None
+                if table is None:
+                    continue
+                for ref in refs:
+                    target = table.lookup(ref)
+                    if target is None and "::" in ref:
+                        target = table.lookup(ref.rsplit("::", 1)[-1])
+                    if target is None or target is element:
+                        continue
+                    found.extend(_grammar_scoped_declarations(target))
+            if found:
+                break
+            node = getattr(node, "parent", None)
+        return found
+
     def _get_element_type(self, element: Any) -> Optional[str]:
-        """Get the type name of an element (for feature chaining)."""
+        """Get the type name of an element (for feature chaining).
+
+        Issue #60: ``perform action sampleX : ReadingX`` nests its typing one
+        level deeper than a plain usage (PerformActionUsageDeclaration ->
+        UsageDeclaration -> FeatureDeclaration), so the fixed two-step drill
+        fell through and the action lost its type. Search the declaration tree
+        instead. Features that exist only in the grammar (issue #59) answer
+        from the type recorded when they were registered.
+        """
         if getattr(element, "is_definition", False):
             return getattr(element, "name", None)
+
+        recorded = getattr(element, "_typed_by_name", None)
+        if recorded:
+            return recorded
 
         grammar = getattr(element, "grammar", None)
         if grammar is None:
             return None
 
-        usage = getattr(grammar, "usage", None)
-        if usage is None:
-            return None
-
-        decl = getattr(usage, "declaration", None)
-        if decl is None:
-            return None
-
-        inner_decl = getattr(decl, "declaration", None)
-        if inner_decl is None:
-            return None
-
-        spec = getattr(inner_decl, "specialization", None)
-        if spec is None:
-            return None
-
-        for fs in getattr(spec, "specializations", []):
-            rel = getattr(fs, "relationship", None)
-            if rel is not None and type(rel).__name__ == "Typings":
-                typing = getattr(rel, "typing", None)
-                if typing is None:
-                    continue
-                for ft in getattr(typing, "relationships", []):
-                    relationship = getattr(ft, "relationship", None)
-                    if relationship is None:
-                        continue
-                    type_ref = getattr(relationship, "type", None)
-                    if type_ref is None:
-                        continue
-                    qn = getattr(type_ref, "type", None)
-                    if qn is None:
-                        continue
-                    names = getattr(qn, "names", [])
-                    if names:
-                        return names[-1]
+        for node in (getattr(grammar, "usage", None), getattr(grammar, "declaration", None)):
+            if node is None:
+                continue
+            name = _typing_name_of(node)
+            if name:
+                return name
 
         return None
 
@@ -6918,3 +7250,179 @@ def _fold_exponent(base_node, rhs_node):
         return base ** rhs
     except (TypeError, OverflowError, ZeroDivisionError):
         return None
+
+
+# -- grammar-only declarations (issue #59) -----------------------------------
+
+_GRAMMAR_SKIP_KEYS = frozenset({"parent", "_parent", "grammar"})
+
+
+class _GrammarFeature:
+    """A feature declared in a grammar body that never becomes an element.
+
+    Requirement attributes and calculation parameters are parsed into body
+    items but no element is materialised for them, so the symbol table had
+    nothing to register. An instance of this class carries the name and the
+    declared type so references resolve; it intentionally keeps no children.
+    """
+
+    is_definition = False
+
+    def __init__(self, name: str, typed_by: Optional[str] = None, owner: Any = None) -> None:
+        self.name = name
+        self._typed_by_name = typed_by
+        self.parent = owner
+        self.children: list[Any] = []
+        self.grammar = None
+
+
+def _as_element_list(value: Any) -> list[Any]:
+    """Normalise a children attribute that may hold one node instead of a list."""
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple)):
+        return [item for item in value if item is not None]
+    return [value]
+
+
+def _grammar_children(node: Any) -> list[Any]:
+    """Object-valued children of a grammar node, in declaration order."""
+    if node is None or not hasattr(node, "__dict__"):
+        return []
+    out: list[Any] = []
+    for key, value in vars(node).items():
+        if key.startswith("_") or key in _GRAMMAR_SKIP_KEYS:
+            continue
+        for item in (value if isinstance(value, (list, tuple)) else [value]):
+            if item is not node and hasattr(item, "__dict__"):
+                out.append(item)
+    return out
+
+
+def _first_specialization(node: Any) -> Any:
+    """Nearest FeatureSpecializationPart reachable from *node*."""
+    budget = 200
+    stack = [(node, 0)]
+    while stack and budget > 0:
+        current, depth = stack.pop(0)
+        budget -= 1
+        if current is None or depth > 5:
+            continue
+        spec = getattr(current, "specialization", None)
+        if spec is not None and getattr(spec, "specializations", None):
+            return spec
+        for child in _grammar_children(current):
+            stack.append((child, depth + 1))
+    return None
+
+
+def _typing_name_of(node: Any) -> Optional[str]:
+    """Name of the type written in the first Typings relationship of *node*."""
+    spec = _first_specialization(node)
+    if spec is None:
+        return None
+    for fs in getattr(spec, "specializations", []) or []:
+        rel = getattr(fs, "relationship", None)
+        if rel is None or type(rel).__name__ != "Typings":
+            continue
+        typing = getattr(rel, "typing", None)
+        if typing is None:
+            continue
+        for ft in getattr(typing, "relationships", []) or []:
+            relationship = getattr(ft, "relationship", None)
+            type_ref = getattr(relationship, "type", None) if relationship is not None else None
+            qn = getattr(type_ref, "type", None) if type_ref is not None else None
+            names = getattr(qn, "names", []) if qn is not None else None
+            if names:
+                return names[-1]
+    return None
+
+
+def _declared_feature_name(node: Any) -> Optional[str]:
+    """Declared name of a usage node, however deeply its declaration nests.
+
+    A grammar usage reaches its ``identification`` through a different number
+    of wrappers per member kind: an attribute hangs off ``usage.declaration``,
+    a performed action off ``declaration.children[0]`` (issue #60), so both
+    spellings are followed instead of a fixed descent.
+    """
+    if node is None:
+        return None
+    decl = getattr(node, "usage", None)
+    if decl is None:
+        decl = getattr(node, "declaration", None)
+    hops = 0
+    while decl is not None and hops < 8:
+        hops += 1
+        ident = getattr(decl, "identification", None)
+        name = getattr(ident, "declaredName", None) if ident is not None else None
+        if isinstance(name, str) and name:
+            return name
+        inner = getattr(decl, "declaration", None)
+        if inner is None:
+            kids = getattr(decl, "children", None)
+            if isinstance(kids, (list, tuple)):
+                inner = kids[0] if len(kids) == 1 else None
+            elif kids is not None and hasattr(kids, "__dict__"):
+                inner = kids
+        if inner is None or inner is decl:
+            break
+        decl = inner
+    return None
+
+
+def _is_body_declaration(node: Any) -> bool:
+    """True for a body item that declares a feature of its own."""
+    if not type(node).__name__.endswith(("Usage", "Definition")):
+        return False
+    return getattr(node, "declaration", None) is not None or _declared_feature_name(node) is not None
+
+
+def _grammar_declared_name(node: Any, depth: int = 0) -> Optional[str]:
+    """The declared name of a grammar declaration node, wrapper included."""
+    if node is None or depth > 3:
+        return None
+    ident = getattr(node, "identification", None)
+    name = getattr(ident, "declaredName", None)
+    if name:
+        return str(name)
+    for child in _grammar_children(node):
+        found = _grammar_declared_name(child, depth + 1)
+        if found:
+            return found
+    return None
+
+
+def _grammar_scoped_declarations(
+    element: Any, stop_names: Iterable[str] = ()
+) -> list[tuple[str, Optional[str]]]:
+    """Features declared directly in *element*'s body (issue #59).
+
+    Descent stops at any node named in *stop_names*, which are the child
+    namespaces whose members are registered by their own scope.
+    """
+    body = getattr(getattr(element, "grammar", None), "body", None)
+    if body is None:
+        return []
+
+    stop = frozenset(stop_names)
+    found: list[tuple[str, Optional[str]]] = []
+    budget = [400]
+    stack: list[tuple[Any, int]] = [(child, 0) for child in reversed(_grammar_children(body))]
+    while stack and budget[0] > 0:
+        node, depth = stack.pop()
+        budget[0] -= 1
+        if node is None or depth > 8:
+            continue
+        if _is_body_declaration(node):
+            name = _declared_feature_name(node)
+            if name:
+                found.append((name, _typing_name_of(node)))
+            continue
+        if stop:
+            declared_here = _grammar_declared_name(node)
+            if declared_here and declared_here in stop:
+                continue
+        for child in reversed(_grammar_children(node)):
+            stack.append((child, depth + 1))
+    return found
