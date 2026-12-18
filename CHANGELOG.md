@@ -2,7 +2,7 @@
 
 ## 0.106.7 (2026-12-18)
 
-**Five resolution defects reported by Valmor F. de Almeida (#55, #57, #58, #59, #60).**
+**Six resolution defects reported by Valmor F. de Almeida (#55, #57, #58, #59, #60, #61).**
 
 - **#55 — an untyped redefining usage now inherits the feature scope of the
   usage it subsets.** `part aisleX { part cartonX : CargoX :> {TARGET}; }`
@@ -48,6 +48,14 @@
     element's own children, so `unitX.missingX` is one finding, owned by
     `innerX` (OpenSysML reports exactly one `unresolved member: missingX` for
     the same model).
+- **#61 — a qualified name descends through the typing of a leaf usage.**
+  `modeX::warmX` was rejected while `ModeX::warmX` resolved: `modeX` is an
+  attribute typed by the enumeration, and a leaf usage owns no scope of its
+  own, so the `::` descent found no members and stopped before the last
+  segment. The resolver now continues through the element's type when a
+  non-final segment yields no child scope, so `modeX::warmX` resolves and
+  `modeX::absentX` stays unresolved even when another enumeration declares
+  `absentX`. OpenSysML agrees on both.
 
 ## 0.106.5 (2026-12-18)
 
