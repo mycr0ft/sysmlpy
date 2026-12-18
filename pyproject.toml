@@ -6,7 +6,7 @@ build-backend = "poetry.core.masonry.api"
 
 [project]
 name = "sysmlpy"
-version = "0.106.6"
+version = "0.106.7"
 description = "SysML v2.1 (Beta 2) toolkit for Python — ANTLR4 parser on OMG release 2026-08, 123/123 XPect, round-trip dump(), semantic analyzer, 17 PlantUML/boxes views, state-machine simulation, graph backends."
 keywords = [
     "sysml",
@@ -69,4 +69,3 @@ norecursedirs = ["tests/kerml_batteries"]
 markers = [
     "conformance: OMG 2026-03 XPect parse conformance suite (slow; deselect with -m 'not conformance')",
 ]
-

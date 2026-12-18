@@ -1,6 +1,63 @@
 # CHANGELOG
 
-## 0.106.6 (2026-12-18)
+## 0.106.7 (2026-12-18)
+
+**Six resolution defects reported by Valmor F. de Almeida (#55, #57, #58, #59, #60, #61).**
+
+- **#55 — an untyped redefining usage now inherits the feature scope of the
+  usage it subsets.** `part aisleX { part cartonX : CargoX :> {TARGET}; }`
+  resolves `CargoX` for `aisleX :> shelvesX` as well as for an explicit type,
+  and `missingX` is still `UNDEFINED_SYMBOL`. `_context_types_for_resolution()`
+  takes the symbol table and walks the `:>`/redefines chain with cycle
+  detection instead of looking only at the usage's own typing.
+- **#57 — `x.metadata` survives the round trip.** The grammar folded
+  `primaryExpression DOT METADATA` into a qualified name, so the accessor
+  reported the wrong element and `dump()` lost the suffix.
+  `MetadataAccessExpression` is now a class of its own, emitted by the visitor
+  between the invocation and feature-chain branches, and `x.metadata` resolves
+  to the metadata feature of `x`.
+- **#58 — free-form expression text is re-tokenized before resolution.**
+  Expression bodies that arrive as raw text were offered to the symbol table
+  verbatim, which can never resolve; candidate qualified/dotted references are
+  now extracted (keyword- and string-filtered) and offered instead, so
+  `ATypeX.metadata` resolves while `MissingX.metadata` stays unresolved.
+- **#59 — a requirement body is materialized.** `requirement def BoundX {
+  attribute lowX : Real; require constraint { lowX <= highX } }` dumped as a
+  bare `requirement def BoundX;` because body items arrive wrapped in
+  `NonOccurrenceUsageMember`/`DefinitionBodyItem` and were only searched for
+  nested requirements and docs, never dispatched to `_load_body_members()`.
+  Grammar declarations are also registered in the symbol table now, so
+  requirement attributes and calculation inputs resolve
+  (`tests/issue59_test.py` diffs the reference set of an intact model against
+  one with an undeclared name).
+- **#60 — a subject is visible, a performed action keeps its type, and an
+  expression is reported once.** Three defects off one model:
+  - `subject unitX : MeterX;` was invisible to every expression inside the
+    requirement. `_get_element_type()` and `_get_feature_type()` now consult a
+    tolerant declared-name walker instead of hard-coding the nesting depth of
+    one member kind, and the feature index reads the body of an action,
+    calculation or state definition, which lives on the definition grammar
+    itself rather than under `definition`.
+  - `perform action sampleX : ReadingX;` reported no type: its typing sits
+    inside `PerformActionUsageDeclaration`, which has no `declaration` at all.
+    Both the element loader and the semantic walker now follow
+    `declaration.children[0]` as well, so `unitX.sampleX.amountX` resolves and
+    `sampleX` carries `ReadingX`.
+  - an outer requirement re-reported every identifier of its children. The
+    owned-expression walk stops at a nested usage that declares one of the
+    element's own children, so `unitX.missingX` is one finding, owned by
+    `innerX` (OpenSysML reports exactly one `unresolved member: missingX` for
+    the same model).
+- **#61 — a qualified name descends through the typing of a leaf usage.**
+  `modeX::warmX` was rejected while `ModeX::warmX` resolved: `modeX` is an
+  attribute typed by the enumeration, and a leaf usage owns no scope of its
+  own, so the `::` descent found no members and stopped before the last
+  segment. The resolver now continues through the element's type when a
+  non-final segment yields no child scope, so `modeX::warmX` resolves and
+  `modeX::absentX` stays unresolved even when another enumeration declares
+  `absentX`. OpenSysML agrees on both.
+
+## 0.106.8 (unreleased)
 
 **Three reports on nested views and part typing (#52, #53, #54, reported by
 Valmor F. de Almeida).**
@@ -140,7 +197,6 @@ Valmor F. de Almeida).**
   repository was extracted from the `Westfall-io/sysml2py` fork network and is now
   the root of its own network, with its four child forks carried along, and its
   33 issues, 11 pull requests and 141 releases intact.
-
 
 ## 0.106.0 (2026-11-09)
 
@@ -1216,7 +1272,6 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.
 
 ## 0.97.0 (2026-09-30)
 
-
 - **CI integrations: GitHub Actions, GitLab CI, pre-commit (new
   `sysmlpy ci` subcommand).** One engine (`src/sysmlpy/ci_check.py`)
   behind every integration, one exit-code contract: 0 clean, 1
@@ -1250,7 +1305,6 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.
   like the third copy. Found by dogfooding the new CI gate on the
   bundled library: `CausationConnections.sysml` and
   `ShapeItems.sysml` now parse (previously crashed at load).
-
 
 - **`qn_registry()` (P3 Vee-join side table).** Every
   `to_interchange(stable_ids=True)` document now carries
@@ -1335,7 +1389,6 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.
 - All gates green: grammar 168/168, fast suite 595 passed/1 skipped,
   OMG XPect conformance 123 passed/3 skipped (optional-dep skips),
   KerML batteries 5/5.
-
 
 - (empty — Phase 2b released in v0.96.4, registry reconciliation in
   v0.96.3)
@@ -1441,7 +1494,6 @@ correctness failures; what remains is 5 slow-but-finite large library
 files (42-94 s, perf tuning candidate) and 3 package-less snippet
 examples rejected by the loader's intentional package-wrapper guard.
 
-
 **Markdown tables column-align in monospace (`sysmlpy.mdtables`).**
 
 Every markdown table sysmlpy emits now lines up pipe-for-pipe when
@@ -1478,7 +1530,6 @@ Test updates: new `tests/mdtables_test.py` (10 tests); alignment-
 sensitive exact-shape asserts in plantuml/traceability/cli/
 spreadsheet tests updated to width-tolerant regexes; matrix CSV
 test now asserts the label column and equal field counts.
-
 
 ## v0.95.0 (2026-09-18)
 
@@ -1533,7 +1584,6 @@ already had. See `docs/COMPARISON.md` for the three-way contrast
 Test totals at this release: 1,368 fast + 123 conformance passing
 (8 skipped for optional deps not installed).
 
-
 ## v0.94.0 (2026-09-16)
 
 **Relationship Matrix View: verify cells — the Vee's V side.**
@@ -1556,6 +1606,5 @@ verification case demonstrates it.
 - 2 new tests (verify-in-definition-objective and
   qualified-ref-in-usage), 13/13 matrix tests, 158/158
   plantuml_test.py
-
 
 ## v0.93.0 (2026-09-16)

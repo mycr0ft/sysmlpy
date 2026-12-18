@@ -2125,10 +2125,20 @@ class Usage(Searchable):
                 spec = getattr(inner, 'specialization', None) if inner is not None else None
         else:
             node = getattr(g, 'declaration', None)
-            for _ in range(3):
+            for _ in range(4):
                 if node is None or hasattr(node, 'specialization'):
                     break
-                node = getattr(node, 'declaration', None)
+                inner = getattr(node, 'declaration', None)
+                if inner is None:
+                    # Issue #60: a performed action wraps its FeatureDeclaration
+                    # in a PerformActionUsageDeclaration that has no
+                    # ``declaration`` at all; the usage declaration is its only
+                    # child, so the fixed drill used to stop one level short and
+                    # the element came back untyped.
+                    kids = getattr(node, 'children', None)
+                    if isinstance(kids, (list, tuple)) and len(kids) == 1:
+                        inner = kids[0]
+                node = inner
             spec = getattr(node, 'specialization', None) if node is not None else None
         # v0.88.1: satisfy members use a different layout — the
         # ``satisfy s1 : R`` form is the ors+fsp alternative of
