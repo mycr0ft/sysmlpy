@@ -604,6 +604,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#01068-unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.8 (unreleased)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01065-2026-12-18" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1197,6 +1208,17 @@
     <span class="md-ellipsis">
       
         0.106.7 (2026-12-18)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#01068-unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.8 (unreleased)
       
     </span>
   </a>
@@ -1807,6 +1829,47 @@
   non-final segment yields no child scope, so <code>modeX::warmX</code> resolves and
   <code>modeX::absentX</code> stays unresolved even when another enumeration declares
   <code>absentX</code>. OpenSysML agrees on both.</li>
+</ul>
+<h2 id="01068-unreleased">0.106.8 (unreleased)<a class="headerlink" href="#01068-unreleased" title="Permanent link">&para;</a></h2>
+<p><strong>Three reports on nested views and part typing (#52, #53, #54, reported by
+Valmor F. de Almeida).</strong></p>
+<ul>
+<li><strong>#52 — a <code>view</code> usage nested in a <code>part</code> or <code>item</code> body is no longer
+  dropped.</strong> The nested-usage dispatch in <code>antlr_visitor</code> had arms for
+  rendering, interface and portion usages but none for <code>viewUsage</code>, so the
+  member was discarded during parse and no <code>View</code> element reached the model:
+  <code>dump()</code> lost the text and <code>find("panelX")</code> returned nothing. The occurrence
+  and structure chains now build the usage through <code>_make_view_usage_dict()</code>,
+  and <code>usage.py</code> materializes a <code>ViewUsage</code> grammar node as a <code>View</code> child, so
+  a nested view keeps its text, its type and its body. The four
+  <code>PackageMember</code> unwrapping loops were also collapsed to a single
+  <code>ownedRelatedElement</code> read; multi-level unwrapping was dead code because
+  <code>StructureUsageElement</code> is not a generated class.</li>
+<li><strong>#53 — view definitions and view usages now expose their features,
+  supertypes and declared type.</strong> Three places assumed <code>grammar.definition</code>
+  for definitions and <code>grammar.usage</code> for usages, but occurrence definitions
+  and usages carry <code>declaration</code> and <code>body</code> on the grammar object itself.
+  <code>_extract_features()</code> and <code>_extract_supertypes()</code> go through the new
+  <code>_definition_declaration()</code> / <code>_definition_body()</code> helpers, and
+  <code>_get_element_type()</code> / <code>_get_element_type_from_grammar()</code> go through
+  <code>_usage_declaration()</code>, so <code>view def Derived :&gt; Base { attribute :&gt;&gt;
+  visible default false; }</code> resolves <code>visible</code> and a <code>view panel : Layout</code>
+  usage resolves its type for feature-chain resolution.</li>
+<li><strong>#54 — a part usage's type is resolved in the usage's own scope.</strong> The
+  check took the last segment of the reference and searched the whole model
+  for a definition with that name, so the verdict depended on package order:
+  with <code>package A { requirement def TokenX; }</code> loaded before <code>package B {
+  part def TokenX; part localX : TokenX; }</code>, <code>localX</code> was reported as
+  <code>INCOMPATIBLE_PART_DEFINITION</code> against A's requirement. The reference is now
+  resolved from the scope enclosing the usage (climbing to the nearest
+  namespace that owns a table), honoring imports and qualification, and the
+  compatibility test accepts the kinds a part may legally be typed by:
+  <code>PartDefinition</code> and its <code>ItemDefinition</code> and <code>ViewDefinition</code>
+  specializations (SysML v2.0 7.11.2, 8.4.22.1, 8.4.17.1). A requirement or
+  constraint definition is still reported, whether it is qualified or in the
+  same scope.</li>
+<li>Regression tests: <code>tests/issue52_test.py</code>, <code>tests/issue53_test.py</code>,
+  <code>tests/issue54_test.py</code>.</li>
 </ul>
 <h2 id="01065-2026-12-18">0.106.5 (2026-12-18)<a class="headerlink" href="#01065-2026-12-18" title="Permanent link">&para;</a></h2>
 <p><strong>Wildcard import of a nested package (#50, reported by Valmor F. de Almeida).</strong></p>
