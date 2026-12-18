@@ -1539,12 +1539,11 @@ class SymbolTable:
         """Extract supertype names from a definition's grammar."""
         supertypes = []
 
-        # Navigate to subclassificationpart
-        definition = getattr(grammar, "definition", None)
-        if definition is None:
-            return supertypes
-
-        declaration = getattr(definition, "declaration", None)
+        # Navigate to subclassificationpart.  Most definition kinds carry a
+        # ``Definition`` child under ``grammar.definition``; occurrence
+        # definitions such as ``ViewDefinition`` keep the declaration on the
+        # grammar object itself (issue #53).
+        declaration = self._definition_declaration(grammar)
         if declaration is None:
             return supertypes
 
@@ -1563,6 +1562,35 @@ class SymbolTable:
 
         return supertypes
 
+    def _definition_declaration(self, grammar: Any) -> Any:
+        """Return the declaration node of a definition grammar.
+
+        Most definition kinds nest it as ``grammar.definition.declaration``;
+        occurrence definitions such as ``ViewDefinition`` carry
+        ``grammar.declaration`` directly, so the definition-level walk missed
+        their features and supertypes (issue #53).
+        """
+        definition = getattr(grammar, "definition", None)
+        if definition is not None:
+            declaration = getattr(definition, "declaration", None)
+            if declaration is not None:
+                return declaration
+        return getattr(grammar, "declaration", None)
+
+    def _definition_body(self, grammar: Any) -> Any:
+        """Return the body node of a definition grammar.
+
+        Mirrors :meth:`_definition_declaration`: ``grammar.definition.body``
+        for most definitions, ``grammar.body`` for occurrence definitions
+        such as ``ViewDefinition`` (issue #53).
+        """
+        definition = getattr(grammar, "definition", None)
+        if definition is not None:
+            body = getattr(definition, "body", None)
+            if body is not None:
+                return body
+        return getattr(grammar, "body", None)
+
     def _extract_features(self, grammar: Any) -> set[str]:
         """Extract feature names defined directly in a definition's grammar.
 
@@ -1575,15 +1603,11 @@ class SymbolTable:
         """
         features = set()
 
-        definition = getattr(grammar, "definition", None)
-        if definition is None:
-            return features
-
-        body = getattr(definition, "body", None)
+        body = self._definition_body(grammar)
         if body is None:
             return features
 
-        for body_item in getattr(body, "children", []):
+        for body_item in getattr(body, "children", None) or []:
             features.update(self._member_feature_names(body_item))
 
         return features
@@ -3799,7 +3823,7 @@ class SemanticAnalyzer:
         issues.extend(self._check_duplicate_names(symtab))
         issues.extend(self._check_cyclic_specialization(symtab))
         issues.extend(self._check_subsetting_compatible(symtab))
-        issues.extend(self._check_part_definition_compatible(model))
+        issues.extend(self._check_part_definition_compatible(model, symtab))
         issues.extend(self._check_port_definition_compatible(model))
         issues.extend(self._check_feature_chaining_compatible(model, symtab))
         issues.extend(self._check_connector_ends_compatible(model))
@@ -5834,13 +5858,20 @@ class SemanticAnalyzer:
             # Typings are handled separately (e.g., part definition compatibility)
             pass
 
-    def _check_part_definition_compatible(self, model: Any) -> list[SemanticIssue]:
+    def _check_part_definition_compatible(
+        self, model: Any, symtab: Optional[SymbolTable] = None
+    ) -> list[SemanticIssue]:
         """Part.definition_compatible: A part usage's definition must be a PartDefinition."""
         issues: list[SemanticIssue] = []
-        self._walk_for_part_compatibility(model, issues)
+        self._walk_for_part_compatibility(model, issues, symtab)
         return issues
 
-    def _walk_for_part_compatibility(self, element: Any, issues: list[SemanticIssue]) -> None:
+    def _walk_for_part_compatibility(
+        self,
+        element: Any,
+        issues: list[SemanticIssue],
+        symtab: Optional[SymbolTable] = None,
+    ) -> None:
         """Walk model to check part usage definitions."""
         if element is None:
             return
@@ -5849,13 +5880,17 @@ class SemanticAnalyzer:
         if elem_type == "Part":
             grammar = getattr(element, "grammar", None)
             if grammar is not None:
-                self._check_part_grammar(grammar, element, issues)
+                self._check_part_grammar(grammar, element, issues, symtab)
 
         for child in getattr(element, "children", []):
-            self._walk_for_part_compatibility(child, issues)
+            self._walk_for_part_compatibility(child, issues, symtab)
 
     def _check_part_grammar(
-        self, grammar: Any, element: Any, issues: list[SemanticIssue]
+        self,
+        grammar: Any,
+        element: Any,
+        issues: list[SemanticIssue],
+        symtab: Optional[SymbolTable] = None,
     ) -> None:
         """Check part usage grammar for definition compatibility."""
         usage = getattr(grammar, "usage", None)
@@ -5894,13 +5929,18 @@ class SemanticAnalyzer:
                     names = getattr(qn, "names", [])
                     if names:
                         type_name = names[-1]
-                        # Find the definition and check its grammar type
-                        def_element = self._find_definition_by_name(element, type_name)
+                        # Resolve the reference from the usage's own scope,
+                        # honoring imports and qualification (issue #54).
+                        # The old global simple-name search returned the first
+                        # definition with that name anywhere in the model, so
+                        # the verdict depended on package order.
+                        def_element = self._resolve_part_type(
+                            element, names, symtab)
                         if def_element is not None:
                             def_grammar = getattr(def_element, "grammar", None)
                             if def_grammar is not None:
                                 def_type = type(def_grammar).__name__
-                                if def_type != "PartDefinition":
+                                if def_type not in self._PART_COMPATIBLE_DEFINITIONS:
                                     issues.append(SemanticIssue(
                                         severity="error",
                                         code="INCOMPATIBLE_PART_DEFINITION",
@@ -5908,6 +5948,47 @@ class SemanticAnalyzer:
                                         element=element,
                                         reference=type_name,
                                     ))
+
+    #: Definition kinds a part usage may be typed by (SysML v2.0 7.11.2).
+    #: ``ItemDefinition`` is allowed because Item specializes Part, and
+    #: ``ViewDefinition`` because View specializes Part (8.4.22.1, 8.4.17.1).
+    _PART_COMPATIBLE_DEFINITIONS = frozenset({
+        "PartDefinition",
+        "ItemDefinition",
+        "ViewDefinition",
+    })
+
+    def _resolve_part_type(
+        self, element: Any, names: Any, symtab: Optional[SymbolTable] = None
+    ) -> Optional[Any]:
+        """Resolve a part usage's type reference from the usage's scope.
+
+        Returns the resolved definition, or ``None`` when the reference does
+        not name a definition or cannot be resolved.  Resolution starts at
+        the scope holding the usage, so ``TokenX`` inside package B selects
+        B's own definition and ``A::TokenX`` selects A's (issue #54).
+        """
+        if symtab is None:
+            return None
+
+        ref_str = "::".join(str(n) for n in names)
+        # Start at the scope that encloses the usage.  Only namespaces get an
+        # entry in ``_element_scopes``, so climb to the nearest enclosing
+        # namespace (package or definition body) before resolving; starting
+        # at the root would lose every unqualified name.
+        table = symtab._element_scopes.get(id(element))
+        node = getattr(element, "parent", None)
+        hops = 0
+        while table is None and node is not None and hops < 100:
+            table = symtab._element_scopes.get(id(node))
+            node = getattr(node, "parent", None)
+            hops += 1
+        if table is None:
+            table = symtab
+        resolved = symtab._resolve_qualified_name(ref_str, table)
+        if resolved is None or not getattr(resolved, "is_definition", False):
+            return None
+        return resolved
 
     def _find_definition_by_name(self, element: Any, name: str) -> Optional[Any]:
         """Find a definition by name in the model hierarchy."""
@@ -6235,13 +6316,25 @@ class SemanticAnalyzer:
 
         return None
 
+    def _usage_declaration(self, grammar: Any) -> Any:
+        """Return the ``UsageDeclaration`` node of a usage grammar.
+
+        Most usage kinds nest it as ``grammar.usage.declaration``;
+        ``ViewUsage`` (and the other occurrence usages that spell out their
+        own body) carry ``grammar.declaration`` directly, so the fixed
+        two-level descent returned None and the declared type of a ``view``
+        usage was invisible to feature-chain resolution (issue #53).
+        """
+        usage_attr = getattr(grammar, "usage", None)
+        if usage_attr is not None:
+            decl = getattr(usage_attr, "declaration", None)
+            if decl is not None:
+                return decl
+        return getattr(grammar, "declaration", None)
+
     def _get_element_type_from_grammar(self, usage: Any) -> Optional[str]:
         """Get the type of an element from its grammar structure."""
-        usage_attr = getattr(usage, "usage", None)
-        if usage_attr is None:
-            return None
-
-        decl = getattr(usage_attr, "declaration", None)
+        decl = self._usage_declaration(usage)
         if decl is None:
             return None
 
@@ -6284,11 +6377,7 @@ class SemanticAnalyzer:
         if grammar is None:
             return None
 
-        usage = getattr(grammar, "usage", None)
-        if usage is None:
-            return None
-
-        decl = getattr(usage, "declaration", None)
+        decl = self._usage_declaration(grammar)
         if decl is None:
             return None
 
