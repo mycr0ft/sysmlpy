@@ -13067,6 +13067,8 @@ def _emit_base_primary(be_ctx):
         # merged form: qualifiedName ( argumentList | DOT METADATA )?
         if hasattr(be_ctx, "argumentList") and be_ctx.argumentList():
             return _build_invocation_primary(names, be_ctx.argumentList())
+        if _has_metadata_suffix(be_ctx):
+            return _make_metadata_access_primary(names)
         return _make_feature_reference_chain(names)
     return None
 
@@ -13518,6 +13520,35 @@ def _extract_qualified_name_parts(qn_ctx):
             if text and text not in ("::",):
                 parts.append(text)
     return parts
+
+
+def _has_metadata_suffix(be_ctx):
+    """True when a baseExpression carries the merged ``. metadata`` suffix."""
+    if be_ctx is None:
+        return False
+    try:
+        return be_ctx.DOT() is not None and be_ctx.METADATA() is not None
+    except AttributeError:
+        return False
+
+
+def _make_metadata_access_primary(names):
+    """Build a metadata access (``expr.metadata``) over the given name (issue #57)."""
+    inner = _make_feature_reference_chain(names)["base"]
+    return {
+        "name": "PrimaryExpression",
+        "operator": [],
+        "operand": [],
+        "base": {
+            "name": "BaseExpression",
+            "ownedRelationship": {
+                "name": "MetadataAccessExpression",
+                "ownedRelationship": inner,
+            },
+        },
+        "ownedRelationship1": [],
+        "ownedRelationship2": [],
+    }
 
 
 def _make_feature_reference_chain(names):

@@ -6986,6 +6986,10 @@ class BaseExpression:
                 self.relationship = InvocationExpression(
                     definition["ownedRelationship"]
                 )
+            elif definition["ownedRelationship"]["name"] == "MetadataAccessExpression":
+                self.relationship = MetadataAccessExpression(
+                    definition["ownedRelationship"]
+                )
             else:
                 print(f"PrimaryExpression: unhandled {definition['ownedRelationship']['name']}")  # pragma: no cover
                 self.relationship = None  # pragma: no cover
@@ -7197,6 +7201,31 @@ class FeatureReferenceExpression:
         for child in self.children:
             output["ownedRelationship"].append(child.get_definition())
         return output
+
+
+class MetadataAccessExpression:
+    """`primaryExpression DOT METADATA` — metadata access (issue #57).
+
+    The flat grammar merges the metadata suffix into the ``qualifiedName``
+    alternative of ``baseExpression``, so the visitor reports the annotated
+    expression here and the suffix is rendered back as text.
+    """
+
+    def __init__(self, definition):
+        self.base = None
+        if valid_definition(definition, self.__class__.__name__):
+            self.base = BaseExpression(definition["ownedRelationship"])
+
+    def dump(self):
+        return (self.base.dump() if self.base is not None else "") + ".metadata"
+
+    def get_definition(self):
+        return {
+            "name": self.__class__.__name__,
+            "ownedRelationship": (
+                self.base.get_definition() if self.base is not None else None
+            ),
+        }
 
 
 class FeatureReferenceMember:

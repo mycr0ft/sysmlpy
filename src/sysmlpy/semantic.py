@@ -1959,6 +1959,77 @@ _EXPRESSION_OWNER_TYPES = frozenset({
 })
 
 
+_RAW_EXPRESSION_KEYWORDS = frozenset(
+    {
+        "if",
+        "else",
+        "then",
+        "and",
+        "or",
+        "xor",
+        "not",
+        "implies",
+        "istype",
+        "hastype",
+        "as",
+        "all",
+        "meta",
+        "new",
+        "typeof",
+        "true",
+        "false",
+        "null",
+    }
+)
+
+# A reference the resolver can look up as written: qualified name with an
+# optional dotted feature chain (``ScalarValues::Real``, ``wheel1.mass``).
+_RESOLVABLE_REFERENCE = re.compile(
+    r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*(?:\.\w+)*"
+)
+# Identifier tokens inside free-form expression text.  The dotted tail lets a
+# chain such as ``MissingX.metadata`` arrive as one token.
+_RAW_EXPRESSION_TOKEN = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*(?:\.\w+)*")
+_EXPRESSION_STRING_LITERAL = re.compile(r'"[^"]*"|\'[^\']*\'')
+_EXPRESSION_UNIT_BRACKETS = re.compile(r"\[[^\]]*\]")
+
+
+def _expression_reference_names(name: Any) -> list[str]:
+    """References to resolve for one feature-reference name.
+
+    ``_visit_owned_expression`` preserves the text of the expression forms the
+    structured emitter cannot represent (ternary conditionals, parenthesized
+    sequences, classifications, ...) as a single feature reference so the dump
+    round-trips.  The whole expression text then reached the resolver as one
+    name, which reported ``if true ? 1 else 0`` or ``(a.metadata, b.metadata)``
+    as an unresolved identifier instead of the references it contains
+    (issue #58).
+
+    A name that is already resolvable is returned unchanged; anything else is
+    tokenized into the qualified/feature-chain references it contains, with
+    keywords, string literals and unit brackets dropped and a trailing
+    ``.metadata`` suffix stripped (metadata access is an operator, not a name,
+    issue #57).
+    """
+    text = str(name)
+    if not text:
+        return []
+    if _RESOLVABLE_REFERENCE.fullmatch(text):
+        return [text]
+
+    body = _EXPRESSION_STRING_LITERAL.sub(" ", text)
+    body = _EXPRESSION_UNIT_BRACKETS.sub(" ", body)
+    references: list[str] = []
+    for token in _RAW_EXPRESSION_TOKEN.findall(body):
+        if token in _RAW_EXPRESSION_KEYWORDS:
+            continue
+        if token.endswith(".metadata"):
+            token = token[: -len(".metadata")]
+        if token:
+            references.append(token)
+    return references
+
+
 def _walk_expression_identifiers(expr_dict: Any) -> list[str]:
     """Recursively extract identifier reference strings from an expression dict.
 
@@ -1992,7 +2063,9 @@ def _walk_expression_identifiers(expr_dict: Any) -> list[str]:
                 if isinstance(me, dict):
                     qn = me.get("names", [])
                     if qn:
-                        names.append("::".join(str(n) for n in qn))
+                        names.extend(
+                            _expression_reference_names("::".join(str(n) for n in qn))
+                        )
                 return  # memberElement already visited as QualifiedName? no — leaf
 
             if node_name == "InvocationExpression":
@@ -2021,10 +2094,12 @@ def _walk_expression_identifiers(expr_dict: Any) -> list[str]:
                 if isinstance(me, dict):
                     qn = me.get("names", [])
                     if qn:
-                        names.append(
-                            ".".join(
-                                ["::".join(str(n) for n in owner_base)]
-                                + [str(x) for x in qn]
+                        names.extend(
+                            _expression_reference_names(
+                                ".".join(
+                                    ["::".join(str(n) for n in owner_base)]
+                                    + [str(x) for x in qn]
+                                )
                             )
                         )
                     return
@@ -2057,7 +2132,11 @@ def _walk_expression_identifiers(expr_dict: Any) -> list[str]:
                         if members and isinstance(members[0], dict):
                             me = members[0].get("memberElement")
                             if isinstance(me, dict):
-                                base_names = [str(n) for n in me.get("names", [])]
+                                base_names = []
+                                for raw_name in me.get("names", []):
+                                    base_names.extend(
+                                        _expression_reference_names(raw_name)
+                                    )
                 # ownedRelationship1/2 are the chain steps after the base
                 for chains in (node.get("ownedRelationship1"), node.get("ownedRelationship2")):
                     if not isinstance(chains, list):
@@ -4286,7 +4365,9 @@ class SemanticAnalyzer:
             current_element, current_type = resolved
         return True
 
-    def _context_types_for_resolution(self, element: Any) -> list[str]:
+    def _context_types_for_resolution(
+        self, element: Any, symtab: Optional[SymbolTable] = None
+    ) -> list[str]:
         """Declared type names visible to *element* as feature scopes.
 
         Walks the element's parent chain and collects the declared type of
@@ -4295,19 +4376,80 @@ class SemanticAnalyzer:
         member of ``Car``) visible inside myCar's body.  Stops at the first
         enclosing definition: definition members are already visible via
         the symbol table's scope walk.
+
+        A usage without its own declaration inherits from whatever it
+        subsets or redefines: in
+
+        ``part aisleX :> shelvesX { part cartonX : CargoX :> parcelsX; }``
+
+        ``aisleX`` is untyped but subsets ``shelvesX``, whose type ``ShelfX``
+        declares ``parcelsX``, so the subsetting target supplies the feature
+        scope (issue #55).  Resolution follows the chain transitively and
+        stops at cycles.
         """
         types: list[str] = []
         seen: set[str] = set()
+        visited: set[int] = set()
         node = element
         while node is not None and type(node).__name__ != "Model":
             if getattr(node, "is_definition", False):
                 break
-            declared = self._get_element_type(node)
-            if declared and declared not in seen:
-                seen.add(declared)
-                types.append(declared)
+            for declared in self._feature_scope_types(node, symtab, visited):
+                if declared not in seen:
+                    seen.add(declared)
+                    types.append(declared)
             node = getattr(node, "parent", None)
         return types
+
+    def _feature_scope_types(
+        self,
+        usage: Any,
+        symtab: Optional[SymbolTable],
+        visited: set[int],
+        depth: int = 0,
+    ) -> list[str]:
+        """Type names a usage contributes as a feature scope.
+
+        Uses the usage's own declaration when it has one, otherwise follows
+        its subsetting and redefinition targets so an untyped
+        ``part x :> y`` inherits y's type (issue #55).
+        """
+        if usage is None or depth > 20 or id(usage) in visited:
+            return []
+        visited.add(id(usage))
+        declared = self._get_element_type(usage)
+        if declared:
+            return [declared]
+        if symtab is None:
+            return []
+        targets: list[str] = []
+        for attr in ("_specializes_names", "_redefined_refs"):
+            for name in getattr(usage, attr, None) or []:
+                target = self._resolve_feature_by_name(usage, str(name), symtab)
+                targets.extend(
+                    self._feature_scope_types(target, symtab, visited, depth + 1)
+                )
+        return targets
+
+    def _resolve_feature_by_name(
+        self, element: Any, name: str, symtab: SymbolTable
+    ) -> Optional[Any]:
+        """Resolve *name* from the scope enclosing *element*.
+
+        Used to follow ``:>`` and ``:>>`` targets back to the usage that
+        declares their type.  Returns any named element, not just a
+        definition, because the target of a subsetting is itself a usage.
+        """
+        table = symtab._element_scopes.get(id(element))
+        node = getattr(element, "parent", None)
+        hops = 0
+        while table is None and node is not None and hops < 100:
+            table = symtab._element_scopes.get(id(node))
+            node = getattr(node, "parent", None)
+            hops += 1
+        if table is None:
+            table = symtab
+        return symtab._resolve_qualified_name(name, table)
 
     def _resolve_through_context(
         self,
@@ -4339,7 +4481,7 @@ class SemanticAnalyzer:
         if not segments:
             return False
         head = segments[0]
-        for context_type in self._context_types_for_resolution(element):
+        for context_type in self._context_types_for_resolution(element, symtab):
             resolved = self._resolve_segment_through_type(
                 head, context_type, symtab
             )
