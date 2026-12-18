@@ -57,7 +57,7 @@
   `modeX::absentX` stays unresolved even when another enumeration declares
   `absentX`. OpenSysML agrees on both.
 
-## 0.106.8 (unreleased)
+## 0.106.8 (2026-12-18)
 
 **Three reports on nested views and part typing (#52, #53, #54, reported by
 Valmor F. de Almeida).**
@@ -98,6 +98,51 @@ Valmor F. de Almeida).**
   same scope.
 - Regression tests: `tests/issue52_test.py`, `tests/issue53_test.py`,
   `tests/issue54_test.py`.
+
+**Six further round-trip and resolution defects (#62, #63, #64, #65, #66, #67,
+from the same reports).**
+
+- **#62 — an `occurrence` usage is a visible child, not parse-only text.**
+  `occurrence x;` nested in a part, item or definition body reached the
+  grammar tree but nothing below it: the nested-usage dispatch had no
+  `occurrenceUsage` arm, so neither `find()` nor `dump()` saw it. Added the
+  arm in `antlr_visitor`, a `Occurrence(Usage)` model class with
+  `load_from_grammar`, the body-dispatch arm in `usage.py`, and the export in
+  `sysmlpy/__init__.py`.
+- **#63 — explicit re-exports propagate past one hop.** A package that
+  re-exported a name from a nested package left the name unresolved two
+  levels up; `_propagate_reexports()` now iterates to a fixpoint instead of
+  making a single pass.
+- **#64 — an interface's declaration ends are re-emitted once, as part of the
+  declaration.** `dump()` re-emitted the `end` members of
+  `connect leftX.aX to rightX.bX` a second time from the body loop, with the
+  declaration text as the subsetting target, which does not reparse and made
+  the ends look double-counted. The declaration form and its ends are captured
+  at load (`_declaration_form`, `_declaration_ends`) and the body end loop
+  skips them positionally rather than by name.
+- **#65 — both paths of an interface connection survive dump and reload.**
+  The end paths (`leftX.aX`, `rightX.bX`) are kept as reference subsetting
+  targets, for the anonymous `connect a to b` shorthand, for the named form
+  and for `model.dump()`; `InterfaceEnd` children are no longer synthesized
+  for ends that the declaration already carries. The body end loop now reads
+  `ends` through `getattr`, because the generic `Usage.dump()` path is shared
+  with `Port`, which has no `ends`.
+- **#66 — interfaces with three or more ends keep their n-ary form.** A
+  `connect (a, b, c)` part was flattened to a binary one; added
+  `NaryInterfacePart` (a `BinaryInterfacePart` subclass), the visitor arm that
+  builds it from more than two ends, and an `narypart` branch in
+  `get_definition`, with `has_end_members` accepting both classes and `dump()`
+  restoring the parentheses.
+- **#67 — connector end paths resolve through nested parts and ports.** The
+  end check resolved only inside the immediately enclosing scope, so a path
+  into a nested part (`leftX.aX`) or port (`leftX.aPX`) produced nothing.
+  The declaring `Package` now stays on the scope stack for the connector
+  check, and `member_typing` is consulted before `part_typing`: a typo still
+  reports `UNRESOLVED_CONNECTOR_END:missingX`, and a sibling part's port that
+  is not in scope still reports `UNRESOLVED_CONNECTOR_END:hiddenX`.
+- Regression tests: `tests/issue62_test.py`, `tests/issue63_test.py`,
+  `tests/issue64_test.py`, `tests/issue65_test.py`, `tests/issue66_test.py`,
+  `tests/issue67_test.py`.
 
 ## 0.106.5 (2026-12-18)
 
