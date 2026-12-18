@@ -593,6 +593,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01067-2026-12-18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.7 (2026-12-18)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01065-2026-12-18" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1182,6 +1193,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01067-2026-12-18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.7 (2026-12-18)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01065-2026-12-18" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1730,6 +1752,62 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01067-2026-12-18">0.106.7 (2026-12-18)<a class="headerlink" href="#01067-2026-12-18" title="Permanent link">&para;</a></h2>
+<p><strong>Six resolution defects reported by Valmor F. de Almeida (#55, #57, #58, #59, #60, #61).</strong></p>
+<ul>
+<li><strong>#55 — an untyped redefining usage now inherits the feature scope of the
+  usage it subsets.</strong> <code>part aisleX { part cartonX : CargoX :&gt; {TARGET}; }</code>
+  resolves <code>CargoX</code> for <code>aisleX :&gt; shelvesX</code> as well as for an explicit type,
+  and <code>missingX</code> is still <code>UNDEFINED_SYMBOL</code>. <code>_context_types_for_resolution()</code>
+  takes the symbol table and walks the <code>:&gt;</code>/redefines chain with cycle
+  detection instead of looking only at the usage's own typing.</li>
+<li><strong>#57 — <code>x.metadata</code> survives the round trip.</strong> The grammar folded
+  <code>primaryExpression DOT METADATA</code> into a qualified name, so the accessor
+  reported the wrong element and <code>dump()</code> lost the suffix.
+  <code>MetadataAccessExpression</code> is now a class of its own, emitted by the visitor
+  between the invocation and feature-chain branches, and <code>x.metadata</code> resolves
+  to the metadata feature of <code>x</code>.</li>
+<li><strong>#58 — free-form expression text is re-tokenized before resolution.</strong>
+  Expression bodies that arrive as raw text were offered to the symbol table
+  verbatim, which can never resolve; candidate qualified/dotted references are
+  now extracted (keyword- and string-filtered) and offered instead, so
+  <code>ATypeX.metadata</code> resolves while <code>MissingX.metadata</code> stays unresolved.</li>
+<li><strong>#59 — a requirement body is materialized.</strong> <code>requirement def BoundX {
+  attribute lowX : Real; require constraint { lowX &lt;= highX } }</code> dumped as a
+  bare <code>requirement def BoundX;</code> because body items arrive wrapped in
+  <code>NonOccurrenceUsageMember</code>/<code>DefinitionBodyItem</code> and were only searched for
+  nested requirements and docs, never dispatched to <code>_load_body_members()</code>.
+  Grammar declarations are also registered in the symbol table now, so
+  requirement attributes and calculation inputs resolve
+  (<code>tests/issue59_test.py</code> diffs the reference set of an intact model against
+  one with an undeclared name).</li>
+<li><strong>#60 — a subject is visible, a performed action keeps its type, and an
+  expression is reported once.</strong> Three defects off one model:</li>
+<li><code>subject unitX : MeterX;</code> was invisible to every expression inside the
+    requirement. <code>_get_element_type()</code> and <code>_get_feature_type()</code> now consult a
+    tolerant declared-name walker instead of hard-coding the nesting depth of
+    one member kind, and the feature index reads the body of an action,
+    calculation or state definition, which lives on the definition grammar
+    itself rather than under <code>definition</code>.</li>
+<li><code>perform action sampleX : ReadingX;</code> reported no type: its typing sits
+    inside <code>PerformActionUsageDeclaration</code>, which has no <code>declaration</code> at all.
+    Both the element loader and the semantic walker now follow
+    <code>declaration.children[0]</code> as well, so <code>unitX.sampleX.amountX</code> resolves and
+    <code>sampleX</code> carries <code>ReadingX</code>.</li>
+<li>an outer requirement re-reported every identifier of its children. The
+    owned-expression walk stops at a nested usage that declares one of the
+    element's own children, so <code>unitX.missingX</code> is one finding, owned by
+    <code>innerX</code> (OpenSysML reports exactly one <code>unresolved member: missingX</code> for
+    the same model).</li>
+<li><strong>#61 — a qualified name descends through the typing of a leaf usage.</strong>
+  <code>modeX::warmX</code> was rejected while <code>ModeX::warmX</code> resolved: <code>modeX</code> is an
+  attribute typed by the enumeration, and a leaf usage owns no scope of its
+  own, so the <code>::</code> descent found no members and stopped before the last
+  segment. The resolver now continues through the element's type when a
+  non-final segment yields no child scope, so <code>modeX::warmX</code> resolves and
+  <code>modeX::absentX</code> stays unresolved even when another enumeration declares
+  <code>absentX</code>. OpenSysML agrees on both.</li>
+</ul>
 <h2 id="01065-2026-12-18">0.106.5 (2026-12-18)<a class="headerlink" href="#01065-2026-12-18" title="Permanent link">&para;</a></h2>
 <p><strong>Wildcard import of a nested package (#50, reported by Valmor F. de Almeida).</strong></p>
 <ul>
