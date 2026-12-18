@@ -39,7 +39,7 @@ __author__ = "Jon Fox"
 __version__ = "0.106.7"
 
 from sysmlpy.usage import (
-    Item, Attribute, Part, Port, Action, Reference, UseCase, Requirement, Interface, Message,
+    Item, Attribute, Part, Occurrence, Port, Action, Reference, UseCase, Requirement, Interface, Message,
     State, Constraint, Connection, Flow, Calculation, Enumeration,
     Allocation, Metadata, Rendering, Individual, FlowDef,
     View, Viewpoint, Concern,

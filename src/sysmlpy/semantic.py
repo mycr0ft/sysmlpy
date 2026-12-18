@@ -1250,19 +1250,11 @@ class SymbolTable:
         - protected imports: visible to children only
         - private imports: not visible outside the importing namespace
         """
-        # First, propagate public imports to siblings
-        children = list(table._children.values())
-        for i, child_table in enumerate(children):
-            # Collect all public imports from siblings
-            for other_child in children:
-                if other_child is child_table:
-                    continue
-                for sym_name, element in other_child._imported_symbols.items():
-                    visibility = other_child._import_visibility.get(sym_name, "private")
-                    if visibility == "public":
-                        if sym_name not in child_table._imported_symbols:
-                            child_table._imported_symbols[sym_name] = element
-                            child_table._import_visibility[sym_name] = "public"
+        # Issue #63: a public import re-exports names through the importing
+        # namespace.  Sibling scopes reach them only via an explicit import of
+        # that namespace, so the copy follows declared import edges instead of
+        # broadcasting every public symbol to every sibling.
+        self._propagate_reexports(table)
 
         # Then, propagate public and protected imports from parent to children
         for child_name, child_table in table._children.items():
@@ -1282,6 +1274,55 @@ class SymbolTable:
 
             # Recurse into children
             self._propagate_public_imports(child_table)
+
+    def _propagate_reexports(self, table: SymbolTable) -> None:
+        """Copy public re-exports along explicit namespace-import edges.
+
+        Issue #63: a ``public import`` makes the imported names part of the
+        importing namespace, so scopes reach them by importing that namespace
+        (``private import FacadeX::*;``).  Without an import edge the bare
+        name stays unresolved even though a sibling re-exports it.
+
+        Repeated until stable: consumer imports can be resolved before the
+        facade's own import, so a single pass would miss the re-export.
+        """
+        changed = True
+        while changed:
+            changed = False
+            for tbl in self._iter_tables(table):
+                for imp in getattr(tbl, "_imports", []):
+                    children = getattr(imp, "children", None)
+                    if not children:
+                        continue
+                    import_child = children[0]
+                    if type(import_child).__name__ != "NamespaceImport":
+                        continue
+                    ns = getattr(import_child, "namespace", None)
+                    qn = getattr(ns, "namespaces", None) if ns is not None else None
+                    names = getattr(qn, "names", None) if qn is not None else None
+                    if not names:
+                        continue
+                    target = self._find_namespace_table("::".join(names), tbl)
+                    if target is None or target is tbl:
+                        continue
+                    visibility = self._extract_import_visibility(imp)
+                    for sym_name, element in list(target._imported_symbols.items()):
+                        if target._import_visibility.get(sym_name, "private") != "public":
+                            continue
+                        existing = tbl._imported_symbols.get(sym_name)
+                        if existing is element:
+                            continue
+                        if existing is not None:
+                            continue
+                        tbl._imported_symbols[sym_name] = element
+                        tbl._import_visibility[sym_name] = visibility
+                        changed = True
+
+    def _iter_tables(self, table: SymbolTable):
+        """Yield *table* and every descendant scope."""
+        yield table
+        for child in table._children.values():
+            yield from self._iter_tables(child)
 
     def _resolve_single_import(self, imp: Any, table: SymbolTable, lib_roots: list[Path] | None = None) -> None:
         """Resolve a single Import object into the symbol table."""
@@ -5553,9 +5594,17 @@ class SemanticAnalyzer:
                 declared = _find_declared_name(node)
                 new_stack = scope_stack
                 if declared and isinstance(nm, str) and (
-                        nm.endswith("Usage") or nm.endswith("Definition")):
+                        nm.endswith("Usage") or nm.endswith("Definition")
+                        or nm == "Package"):
                     if nm != "PortUsage":
                         new_stack = scope_stack + [declared]
+                    if nm == "Package":
+                        # Issue #67: a connection declared at package level
+                        # looks its ends up in the package scope, so the
+                        # package has to be on the stack.  Previously the
+                        # stack held only the connection itself and every
+                        # package-level end fell through as unresolved.
+                        pass
                     if nm.endswith("Definition"):
                         # superclassifiers (``part def A :> B``) ride the
                         # definition dict's declaration.subclassificationpart
@@ -5641,6 +5690,14 @@ class SemanticAnalyzer:
                     ports = scope_ports.get(scope)
                     if ports is not None and port_name in ports:
                         return ports[port_name], True
+                    # Issue #67: a binary connection may name any feature
+                    # declared in the connection's lexical scope, not only a
+                    # port of that scope.  Look the name up in the scope that
+                    # declares it (member_typing); the flat part_typing map is
+                    # name-keyed across the whole model, so it would resolve
+                    # features that are out of scope (a sibling part's member).
+                    if (scope, port_name) in member_typing:
+                        return ports.get(port_name) if ports else None, True
                     t = part_typing.get(scope)
                     if t:
                         ports = scope_ports.get(t)

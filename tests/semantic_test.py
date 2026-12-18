@@ -771,8 +771,8 @@ class TestImportVisibility:
         # Q's private import of BaseType should not be visible to sibling R
         assert any(i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues)
 
-    def test_public_import_visible_in_sibling_package(self):
-        """Public imports should be visible to sibling packages."""
+    def test_public_import_not_visible_in_sibling_without_import_edge(self):
+        """Issue #63: a re-export follows import edges, not sibling proximity."""
         model = loads("""
             package P {
                 part def BaseType;
@@ -786,7 +786,25 @@ class TestImportVisibility:
             }
         """)
         issues = analyze(model)
-        # Q's public import of BaseType should be visible to sibling R
+        # R never imports Q, so Q's re-export of BaseType must not leak into R
+        assert any(i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues)
+
+    def test_public_import_reaches_a_package_that_imports_the_reexporter(self):
+        """The re-export is visible once the sibling imports the facade."""
+        model = loads("""
+            package P {
+                part def BaseType;
+            }
+            package Q {
+                public import P::BaseType;
+                part x : BaseType;
+            }
+            package R {
+                private import Q::*;
+                part y : BaseType;
+            }
+        """)
+        issues = analyze(model)
         assert not any(i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues)
 
     def test_protected_import_visible_in_child_not_sibling(self):

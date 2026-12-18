@@ -699,6 +699,8 @@ from sysmlpy.grammar.classes import (
     ValuePart,
     PartUsage,
     PartDefinition,
+    OccurrenceUsage,
+    OccurrenceDefinition,
     InteractionDefinition,
     InteractionUsage,
     ItemUsage,
@@ -917,7 +919,16 @@ class Usage(Searchable):
                 getattr(child, 'is_nonunique', False),
                 body_item_name=body_item_name,
             ))
-        for end_name, end_type, end_mult in (getattr(self, 'ends', None) or []):
+        # Issue #65: declaration-form ends (`connect a to b`, `connect (a, b, c)`)
+        # already appear in the declaration part; synthesizing them as body ends
+        # duplicated them with the declaration text as the `::>` target
+        # (`end p ::> [1] a.p;`), which does not reparse.
+        decl_ends = list(getattr(self, '_declaration_ends', None) or [])
+        all_ends = list(getattr(self, 'ends', None) or [])
+        skip_from = (len(all_ends) - len(decl_ends)) if decl_ends else len(all_ends)
+        for pos, (end_name, end_type, end_mult) in enumerate(all_ends):
+            if pos >= skip_from:
+                continue
             if end_name in covered:
                 continue
             body.append(_interface_end_body_item(
@@ -2004,6 +2015,13 @@ class Usage(Searchable):
                         c = Part().load_from_grammar(inner)
                         c.parent = self
                         self.children.append(c)
+                    elif inner.__class__.__name__ == "OccurrenceUsage":
+                        # Issue #62: `occurrence x;` nested in a definition or
+                        # usage body was dumped through the grammar tree but
+                        # never surfaced as a public-API Occurrence child.
+                        c = Occurrence().load_from_grammar(inner)
+                        c.parent = self
+                        self.children.append(c)
             elif class_name == "BehaviorUsageElement":
                 # Phase 0 of docs/v0.46.0_expression_capture_plan.md:
                 # assert / constraint / calc / state / action / requirement /
@@ -2837,6 +2855,29 @@ class Part(Usage):
             self._set_name(shortname, short=True)
 
 
+class Occurrence(Usage):
+    """SysML v2 Occurrence usage/definition.
+
+    Base kind for anything with a lifetime: ``occurrence def Event;`` and
+    ``occurrence sample;``. Issue #62: both forms used to vanish from the
+    model because neither the visitor nor the grammar had an
+    OccurrenceDefinition/OccurrenceUsage class.
+    """
+
+    sysml_type = 'occurrence'
+
+    def __init__(self, definition=False, name=None, shortname=None):
+        Usage.__init__(self)
+        if definition:
+            self.grammar = OccurrenceDefinition()
+        else:
+            self.grammar = OccurrenceUsage()
+        if name is not None:
+            self._set_name(name)
+        if shortname is not None:
+            self._set_name(shortname, short=True)
+
+
 class Interaction(Usage):
     """SysML v2 Interaction usage/definition.
 
@@ -3150,8 +3191,14 @@ class Interface(Usage):
         self.parent = None
         self.grammar = None
         self.iface_shortname = shortname
-        self.ends = []  # list of (name, type_name, multiplicity, children)
+        self.ends = []  # list of (name, type_name, multiplicity)
         self.iface_connections = []  # list of (from_path, to_path)
+        # Issue #64/#65: the CONNECT form (``interface a.x to b.y``) keeps its
+        # ends in the interface part, not in the body.  They are mirrored into
+        # ``self.ends`` on load and remembered here so dump() can re-emit the
+        # declaration form instead of a bare ``interface ;``.
+        self._declaration_ends = []
+        self._declaration_form = None
 
         if definition:
             self.keyword = "interface def"
@@ -3275,21 +3322,57 @@ class Interface(Usage):
             else:
                 body_items.append(f"doc /* {self.doc} */")
 
-        for end_name, end_type, end_mult in self.ends:
+        # Issue #65: keep the ``::>`` target of each body end with its end.
+        end_targets = {}
+        for conn in (getattr(self, 'iface_connections', None) or []):
+            if isinstance(conn, tuple) and len(conn) == 2 and conn[1]:
+                end_targets.setdefault(conn[0], conn[1])
+
+        # Issue #65: the CONNECT form keeps its ends in the declaration rather
+        # than the body; those are mirrored into self.ends for the analyzer, so
+        # skip them here and re-emit the declaration form instead of writing
+        # every end twice.  The n-ary form is parenthesized and comma separated
+        # (SysML 2.0 8.2.2.14.2).
+        decl_ends = list(getattr(self, '_declaration_ends', None) or [])
+        decl_text = ""
+        if decl_ends:
+            if len(decl_ends) > 2 or getattr(self, '_declaration_form', None) == "NaryInterfacePart":
+                decl_text = "connect (" + ", ".join(decl_ends) + ")"
+            elif len(decl_ends) == 2:
+                decl_text = "connect " + " to ".join(decl_ends)
+            else:
+                decl_text = decl_ends[0]
+
+        # The mirrored ends are appended last, one per declaration end, so
+        # skip that many trailing entries (names repeat in the n-ary form, so
+        # a name set would skip the wrong ones).
+        skip_from = len(self.ends) - len(decl_ends) if decl_ends else len(self.ends)
+
+        for pos, end in enumerate(self.ends):
+            if pos >= skip_from:
+                continue
+            end_name, end_type, end_mult = end[0], end[1], end[2]
             mult_str = f"[{end_mult}]" if end_mult else ""
-            if end_type:
+            target = end_targets.get(end_name)
+            if target:
+                body_items.append(f"end {end_name} ::> {target};")
+            elif end_type:
                 body_items.append(f"end {end_name} : {end_type}{mult_str};")
             else:
                 body_items.append(f"end {end_name}{mult_str};")
 
-        # v0.96.1: iface_connections is synthetic capture of the ends'
-        # ::> targets — not connect statements; don't re-emit them.
+        header = keyword
+        if name_str:
+            header += " " + name_str
+        header += type_suffix
+        if decl_text:
+            header += " " + decl_text
 
         if body_items:
             body = " {\n   " + "\n   ".join(body_items) + "\n}"
-            return f"{keyword} {name_str}{type_suffix}{body}"
+            return f"{header}{body}"
         else:
-            return f"{keyword} {name_str}{type_suffix};"
+            return f"{header};"
 
     def load_from_grammar(self, grammar):
         """Load interface from a parsed grammar object.
@@ -3424,6 +3507,45 @@ class Interface(Usage):
                         self.children.append(end)
                     if target:
                         self.iface_connections.append((end_name, target))
+
+        # Issue #64: the CONNECT form keeps its ends in the interface part
+        # (InterfacePart -> BinaryInterfacePart / NaryInterfacePart ->
+        # InterfaceEndMember -> InterfaceEnd) and has no interface body, so
+        # ``self.ends`` stayed empty and RELATED_ELEMENTS rejected a perfectly
+        # well formed interface.  Issue #65: dump() rebuilt the statement from
+        # ``self.ends`` alone, so those ends and the body ends' ``::>`` targets
+        # vanished on the way out; remember the declaration form for dump().
+        decl = getattr(grammar, 'declaration', None)
+        part = getattr(decl, 'part', None) if decl is not None else None
+        holder = getattr(part, 'children', None) if part is not None else None
+        if holder is not None:
+            self._declaration_form = holder.__class__.__name__
+            for member in (getattr(holder, 'children', None) or []):
+                end_g = getattr(member, 'child', None)
+                if end_g is None:
+                    continue
+                try:
+                    text = (end_g.dump() or "").strip()
+                except Exception:
+                    text = ""
+                if text:
+                    self._declaration_ends.append(text)
+        if self._declaration_ends:
+            # Count each end once: a body that already declares the same
+            # target must not gain a duplicate.
+            known = {target for _, target in self.iface_connections}
+            for text in self._declaration_ends:
+                if text in known:
+                    continue
+                end_name = text.rsplit('.', 1)[-1]
+                self.add_end(end_name, None, None)
+                # No InterfaceEnd child here: the declaration part already
+                # carries these ends, and a synthesized child made the grammar
+                # dump write them a second time as body ends whose ``::>``
+                # target was the whole declaration text (`end p ::> [1] a.p;`,
+                # `end a ::> a.;`), which does not reparse.  The tuple in
+                # ``self.ends`` is enough for the analyzer.
+                self.iface_connections.append((end_name, text))
 
         self._extract_specialization_info(grammar)
 
