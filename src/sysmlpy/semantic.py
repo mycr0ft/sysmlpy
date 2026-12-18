@@ -4111,6 +4111,27 @@ class SemanticAnalyzer:
                 reference=ref_str,
             ))
 
+    def _scope_for_typed_element(
+        self, element: Any, symtab: SymbolTable
+    ) -> Optional[SymbolTable]:
+        """The scope a typed usage exposes to a qualified-name descent.
+
+        Issue #61: ``modeX::warmX`` qualifies into ``modeX``, an attribute
+        typed by the enumeration ``ModeX``.  The attribute owns no scope, so
+        the ``::`` descent used to fail even though the value is a visible,
+        non-private membership of the attribute's type.
+        """
+        type_name = getattr(element, "_typed_by_name", None)
+        if not type_name:
+            typing = getattr(element, "typing", None)
+            type_name = getattr(typing, "name", None) if typing is not None else None
+        if not isinstance(type_name, str) or not type_name:
+            return None
+        definition = self._lookup_type_definition(type_name, symtab, element)
+        if definition is None:
+            return None
+        return symtab._scope_for_member(type_name, definition)
+
     def _is_resolved(
         self,
         ref_str: str,
@@ -4158,6 +4179,12 @@ class SemanticAnalyzer:
                     break
                 # Find the child scope for this part
                 child_scope = lookup_table._scope_for_member(part, found)
+                if child_scope is None and i < len(parts) - 1:
+                    # Issue #61: a leaf usage such as ``attribute modeX :
+                    # ModeX`` owns no scope of its own, but it does expose the
+                    # members of the type it is typed by, so the descent
+                    # continues through that typing.
+                    child_scope = self._scope_for_typed_element(found, symtab)
                 if child_scope is not None:
                     lookup_table = child_scope
                 elif i < len(parts) - 1:
