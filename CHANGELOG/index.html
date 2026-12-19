@@ -593,6 +593,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010610-2026-12-19" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.10 (2026-12-19)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01069-2026-12-18" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1215,6 +1226,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010610-2026-12-19" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.10 (2026-12-19)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01069-2026-12-18" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1796,6 +1818,55 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010610-2026-12-19">0.106.10 (2026-12-19)<a class="headerlink" href="#010610-2026-12-19" title="Permanent link">&para;</a></h2>
+<p><strong>Four typing and feature-scope defects (#70, #71, #72, #73, all reported by
+Valmor F. de Almeida).</strong></p>
+<ul>
+<li><strong>Multiple typing no longer drops every type but the first (#70).</strong> The
+  grammar is <code>Typings = TypedBy (',' TypedBy)*</code>, so only the first type is
+  wrapped in <code>TypedBy</code>; the rest arrive as bare <code>FeatureTypingContext</code>
+  siblings, and <code>Typings.typedBy()</code> returns just that first one. <code>view testX :
+  LeftX, RightX</code>, <code>part testX : LeftX, RightX</code> and the chained
+  <code>part testX : LeftX : RightX</code> (two separate <code>Typings</code> relationships) kept
+  only <code>LeftX</code>. The <code>Typings</code> branch now walks <code>TypingsContext.children</code>, and
+  <code>Typings.dump()</code> joins with <code>", "</code> instead of gluing the names together.
+  Type names accumulate across <em>all</em> specializations of a usage, so both forms
+  populate <code>_typed_by_names</code>; <code>_typed_by_name</code> remains the first name for
+  single-type consumers. <code>_get_element_types()</code> returns the full list, and
+  feature scope resolution follows every entry.</li>
+<li><strong>A <code>port def</code> nested in a usage body stays in the model (#71).</strong> A port
+  definition written directly inside a <code>part</code> body is not wrapped in
+  <code>StructureDefinitionElement</code>, so <code>_load_body_members()</code> never saw it and the
+  body came back empty. <code>_load_body_members()</code> now has a <code>PortDefinition</code>
+  branch beside the existing item and part branches, and the body round-trips
+  through <code>Typings</code>/<code>dump()</code> with its members intact.</li>
+<li><strong>Conjugated port typing survives parsing (#72).</strong> <code>part p : ~BusX</code> and
+  <code>~BusX::inner</code> produced no typing at all: the <code>ConjugatedPortTyping</code> child
+  was never read. Conjugations are now read alongside plain typings, the
+  <code>conjugated</code> flag is set even when the conjugation is one of several
+  specializations, and diagnostics report the reference as written, <code>~BusX</code>.
+  Resolution strips the conjugation operator before symbolic lookup, so <code>~</code>
+  stays a surface detail rather than a symbol-table concept.</li>
+<li><strong>Inherited feature scope resolves through the supertype lineage (#73).</strong>
+  <code>_resolve_feature_by_name()</code> consulted only enclosing symbol tables, so a
+  member inherited from a supertype (<code>DepotX :&gt; StoreX</code> making <code>shelvesX</code>
+  visible) was invisible inside the subtype body: <code>_resolve_inherited()</code>
+  succeeded but <code>_context_types_for_resolution()</code> saw direct types only.
+  Resolution now walks the enclosing definition's supertype chain depth first,
+  so the nearest redefinition wins: <code>DepotX :&gt; ChilledX</code> picks up <code>ChilledX</code>'s
+  <code>part : ColdShelfX :&gt;&gt; shelvesX</code> and therefore <code>ColdShelfX.coldBinsX</code>.
+  Members declared <em>in the body</em> of such a redefinition are visible too, which
+  is what makes <code>part :&gt;&gt; shelvesX { part extraBinsX; }</code> expose <code>extraBinsX</code>.
+  Anonymous redefinitions count under the name they redefine, and cycles are
+  bounded by a visited set.</li>
+<li>Every fix carries its reporter's negative controls in
+  <code>tests/issue_70_73_regressions_test.py</code> (36 pytest checks, 25 of which fail
+  on 0.106.9): a misspelled feature (<code>missingX</code>) is still undefined, a sibling
+  subtype that does not narrow the feature (<code>DepotX :&gt; StoreX</code>) still rejects
+  <code>coldBinsX</code>, and an unrelated definition still cannot see <code>shelvesX</code>. On the
+  252-file OMG corpus the <code>UNDEFINED_SYMBOL</code> rows drop from 266 to 203 with
+  none added, and no other diagnostic code gains a row.</li>
+</ul>
 <h2 id="01069-2026-12-18">0.106.9 (2026-12-18)<a class="headerlink" href="#01069-2026-12-18" title="Permanent link">&para;</a></h2>
 <p><strong>Interface end paths are validated (#67 follow-up, reported by Valmor F. de
 Almeida).</strong></p>

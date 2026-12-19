@@ -566,10 +566,21 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#in-flight-on-main-unreleased" class="md-nav__link">
+  <a href="#in-flight-on-fixissue70-73-typing-unpublished" class="md-nav__link">
     <span class="md-ellipsis">
       
-        In Flight (on main, unreleased)
+        In Flight (on fix/issue70-73-typing, unpublished)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recent-highlights-010610" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recent Highlights (0.106.10)
       
     </span>
   </a>
@@ -1039,10 +1050,21 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#in-flight-on-main-unreleased" class="md-nav__link">
+  <a href="#in-flight-on-fixissue70-73-typing-unpublished" class="md-nav__link">
     <span class="md-ellipsis">
       
-        In Flight (on main, unreleased)
+        In Flight (on fix/issue70-73-typing, unpublished)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recent-highlights-010610" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recent Highlights (0.106.10)
       
     </span>
   </a>
@@ -1444,12 +1466,30 @@
 
 
 <h1 id="sysmlpy-project-status">sysmlpy — Project Status<a class="headerlink" href="#sysmlpy-project-status" title="Permanent link">&para;</a></h1>
-<p>Current version: <strong>v0.106.9</strong> (2026-12-18, tagged)</p>
-<p>Current released version: <strong>v0.106.8</strong> (2026-12-18, on PyPI; 0.106.2 superseded --
-its wheel shipped a stale library-facts snapshot forcing a slow first run)</p>
+<p>Current version: <strong>v0.106.10</strong> (2026-12-19, in flight on <code>fix/issue70-73-typing</code>)</p>
+<p>Current released version: <strong>v0.106.9</strong> (2026-12-19, on PyPI)</p>
 <hr />
-<h2 id="in-flight-on-main-unreleased">In Flight (on main, unreleased)<a class="headerlink" href="#in-flight-on-main-unreleased" title="Permanent link">&para;</a></h2>
-<p>(Nothing staged.)</p>
+<h2 id="in-flight-on-fixissue70-73-typing-unpublished">In Flight (on <code>fix/issue70-73-typing</code>, unpublished)<a class="headerlink" href="#in-flight-on-fixissue70-73-typing-unpublished" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>#70 multiple typing</strong> — <code>: LeftX, RightX</code> and <code>: LeftX : RightX</code> keep every
+  type, not just the first.</li>
+<li><strong>#71 nested <code>port def</code></strong> — a port definition inside a usage body stays in
+  the model and round-trips.</li>
+<li><strong>#72 conjugated port typing</strong> — <code>~BusX</code> survives parsing, sets the
+  conjugation flag and is reported as written.</li>
+<li><strong>#73 inherited feature scope</strong> — members inherited over <code>:&gt;</code> resolve,
+  nearest redefinition wins, members added in a redefinition body are visible.</li>
+</ul>
+<h2 id="recent-highlights-010610">Recent Highlights (0.106.10)<a class="headerlink" href="#recent-highlights-010610" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Typing and feature scope (#70, #71, #72, #73).</strong>  Multiple typing keeps
+  every declared type; a <code>port def</code> nested in a usage body survives parsing
+  and reloading; conjugated port typing (<code>~BusX</code>) is read, flagged and
+  reported as written; and feature-scope resolution follows <code>:&gt;</code> inheritance,
+  picking the nearest redefinition and including members declared in a
+  redefinition body.  The reporter's negative controls are part of the test
+  suite, and the OMG corpus shows no new diagnostics.</li>
+</ul>
 <h2 id="recent-highlights-01069">Recent Highlights (0.106.9)<a class="headerlink" href="#recent-highlights-01069" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Interface end paths are validated (#67 follow-up).</strong>  A <code>connection</code> end that
