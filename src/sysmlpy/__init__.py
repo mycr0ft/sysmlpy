@@ -36,7 +36,7 @@ __all__ = [
     "render_state_transition_view_svg", "boxes_view",
 ]
 __author__ = "Jon Fox"
-__version__ = "0.106.8"
+__version__ = "0.106.9"
 
 from sysmlpy.usage import (
     Item, Attribute, Part, Occurrence, Port, Action, Reference, UseCase, Requirement, Interface, Message,
@@ -290,7 +290,7 @@ def load(fp) -> Model:
 
     or use the CI gate, which blocks on the codes measured to be trustworthy
     (``ALLOCATION_ENDPOINT_UNRESOLVED``, ``UNRESOLVED_CONNECTOR_END``,
-    ``INCOMPATIBLE_FEATURE_CHAIN``)::
+    ``UNRESOLVED_INTERFACE_END``, ``INCOMPATIBLE_FEATURE_CHAIN``)::
 
         sysmlpy ci models/            # --semantic structural, the default
     """

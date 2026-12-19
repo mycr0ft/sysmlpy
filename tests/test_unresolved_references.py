@@ -108,6 +108,7 @@ def test_structural_codes_are_the_measured_ones():
     assert set(STRUCTURAL_CODES) == {
         "ALLOCATION_ENDPOINT_UNRESOLVED",
         "UNRESOLVED_CONNECTOR_END",
+        "UNRESOLVED_INTERFACE_END",
         "INCOMPATIBLE_FEATURE_CHAIN",
     }
     # the library-dependent classes must never block by default
