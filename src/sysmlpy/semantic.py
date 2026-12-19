@@ -1175,6 +1175,34 @@ class SymbolTable:
                    if key.endswith("::" + simple)]
         if len(matches) == 1:
             return matches[0]
+        # issue #85: a definition can be referenced by its declared short name
+        # (`view def <bv> BaseView`).  The symbol table registers that alias in
+        # the scope that declares it, which is usually a child scope such as a
+        # package, while the definition index only carries the declared name.
+        # Resolve the alias anywhere in the tree, then retry with the element's
+        # own name.
+        if len(matches) == 0:
+            declared_names = set()
+            stack, seen = [self], set()
+            while stack:
+                table = stack.pop()
+                if id(table) in seen:
+                    continue
+                seen.add(id(table))
+                element = table._symbols.get(simple)
+                declared = getattr(element, "name", None)
+                if (isinstance(declared, str) and declared and declared != simple
+                        and getattr(element, "is_definition", False)):
+                    declared_names.add(declared)
+                stack.extend(table._children.values())
+            if len(declared_names) == 1:
+                declared = declared_names.pop()
+                if declared in self._definition_features:
+                    return declared
+                matches = [key for key in self._definition_features
+                           if key.endswith("::" + declared)]
+                if len(matches) == 1:
+                    return matches[0]
         return None
 
     def build_from_model(self, model: Any, lib_roots: list[Path] | None = None) -> None:
@@ -4772,10 +4800,95 @@ class SemanticAnalyzer:
         for attr in ("_specializes_names", "_redefined_refs"):
             for name in getattr(usage, attr, None) or []:
                 target = self._resolve_feature_by_name(usage, str(name), symtab)
-                targets.extend(
-                    self._feature_scope_types(target, symtab, visited, depth + 1)
+                resolved = self._feature_scope_types(
+                    target, symtab, visited, depth + 1
                 )
+                if not resolved:
+                    # The target may be a redefinition written without a type
+                    # of its own (`part :>> shelves;`), which then contributes
+                    # nothing. The declaration it redefines, in a supertype,
+                    # still supplies the feature scope (issue #84).
+                    resolved = self._declared_scope_types_for_target(
+                        usage, str(name), symtab, visited, depth
+                    )
+                targets.extend(resolved)
         return targets
+
+    def _declared_scope_types_for_target(
+        self,
+        usage: Any,
+        name: str,
+        symtab: Optional[SymbolTable],
+        visited: set[int],
+        depth: int = 0,
+    ) -> list[str]:
+        """Types of the supertype declaration a typeless target stands for.
+
+        ``part :>> shelves;`` redefines a feature without restating its type,
+        so following the reference lands back on the redefinition itself. The
+        original declaration lives in a supertype and carries the type that
+        the nested body needs (issue #84).
+        """
+        if symtab is None or not name:
+            return []
+        simple = str(name).split("::")[-1]
+        node = getattr(usage, "parent", None)
+        hops = 0
+        while node is not None and hops < 100:
+            if getattr(node, "is_definition", False):
+                found = self._find_literal_member_in_lineage(
+                    node, simple, symtab
+                )
+                if found is not None and found is not usage:
+                    resolved = self._feature_scope_types(
+                        found, symtab, visited, depth + 1
+                    )
+                    if resolved:
+                        return resolved
+            node = getattr(node, "parent", None)
+            hops += 1
+        return []
+
+    def _find_literal_member_in_lineage(
+        self,
+        definition: Any,
+        name: str,
+        symtab: Optional[SymbolTable],
+        depth: int = 0,
+        seen: Optional[set[int]] = None,
+    ) -> Optional[Any]:
+        """Literal (not effective-name) member lookup along a supertype chain.
+
+        Unlike :meth:`_find_effective_member` this ignores anonymous
+        redefinitions, so the original declaration is reachable even when a
+        subtype redefines it.
+        """
+        if definition is None or depth > 12:
+            return None
+        if seen is None:
+            seen = set()
+        if id(definition) in seen:
+            return None
+        seen.add(id(definition))
+        for child in getattr(definition, "children", None) or []:
+            if getattr(child, "name", None) == name:
+                return child
+        for super_name in self._definition_supertypes(definition, symtab):
+            info = None
+            if symtab is not None:
+                info = symtab._definition_features.get(super_name)
+                if info is None:
+                    info = symtab._definition_features.get(
+                        str(super_name).split("::")[-1]
+                    )
+            if not info or info.get("element") is None:
+                continue
+            found = self._find_literal_member_in_lineage(
+                info["element"], name, symtab, depth + 1, seen
+            )
+            if found is not None:
+                return found
+        return None
 
     def _resolve_feature_by_name(
         self, element: Any, name: str, symtab: SymbolTable
@@ -4799,11 +4912,64 @@ class SemanticAnalyzer:
         if resolved is None:
             # Inherited features are not in any symbol table: ``DepotX :>
             # StoreX`` makes StoreX's ``shelvesX`` visible inside DepotX, but
-            # lookup only walks enclosing scopes (issue #73).
+            # lookup only walks enclosing scopes (issue #73).  A nested body
+            # also inherits the feature scope of the usage it is written in,
+            # which no symbol table records at all (issues #84 and #86).
             resolved = self._resolve_inherited_feature(
                 element, str(name).split("::")[-1], symtab
             )
+        if resolved is None:
+            resolved = self._resolve_in_usage_type_scope(
+                element, str(name).split("::")[-1], symtab
+            )
         return resolved
+
+    def _resolve_in_usage_type_scope(
+        self, element: Any, name: str, symtab: Optional[SymbolTable]
+    ) -> Optional[Any]:
+        """Resolve *name* against the types of enclosing usages.
+
+        A body written inside a usage sees that usage's type's features, not
+        just the features of the enclosing definition: ``part rack :> shelves
+        { part bin :> bins; }`` reaches ``bins`` through ``shelves``'s type
+        ``Shelf`` (issue #84), and ``part box : Box { part :>> lid { attribute
+        :>> color; } }`` reaches ``color`` through ``Box`` -> ``lid`` ->
+        ``Lid`` (issue #86).
+        """
+        if symtab is None or not name:
+            return None
+
+        node = getattr(element, "parent", None)
+        hops = 0
+        visited: set[int] = set()
+        while node is not None and type(node).__name__ != "Model" and hops < 100:
+            if not getattr(node, "is_definition", False):
+                for type_name in self._feature_scope_types(
+                    node, symtab, visited
+                ):
+                    found = self._resolve_member_of_type_name(
+                        type_name, name, symtab
+                    )
+                    if found is not None:
+                        return found
+            node = getattr(node, "parent", None)
+            hops += 1
+        return None
+
+    def _resolve_member_of_type_name(
+        self, type_name: Any, name: str, symtab: Optional[SymbolTable]
+    ) -> Optional[Any]:
+        """Search the definition named *type_name* and its supertypes."""
+        if symtab is None or not type_name:
+            return None
+        info = symtab._definition_features.get(type_name)
+        if info is None:
+            info = symtab._definition_features.get(
+                str(type_name).split("::")[-1]
+            )
+        if not info or info.get("element") is None:
+            return None
+        return self._resolve_member_in_lineage(info["element"], name, symtab)
 
     def _resolve_inherited_feature(
         self, element: Any, name: str, symtab: Optional[SymbolTable]

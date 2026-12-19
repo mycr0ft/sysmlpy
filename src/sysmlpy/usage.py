@@ -4321,6 +4321,16 @@ class UseCase(Usage):
     def dump(self):
         name_str = getattr(self, 'name', "") or ""
         keyword = getattr(self, 'keyword', 'use case')
+        # `include use case visit;` (issue #89) is carried on this node with
+        # include_kind True, or "ref" for the `include someRef;` spelling
+        # which has no keyword of its own.
+        include_kind = getattr(self, 'include_kind', None)
+        head_parts = []
+        if include_kind:
+            head_parts.append("include")
+        if include_kind != "ref":
+            head_parts.append(keyword)
+        head = " ".join(head_parts)
         
         # Build type/specialization suffix
         suffix_parts = []
@@ -4355,9 +4365,9 @@ class UseCase(Usage):
         
         if body_items:
             body = " {\n   " + "\n   ".join(body_items) + "\n}"
-            return f"{keyword} {name_str}{type_suffix}{body}"
+            return f"{head} {name_str}{type_suffix}{body}"
         else:
-            return f"{keyword} {name_str}{type_suffix};"
+            return f"{head} {name_str}{type_suffix};"
 
     def load_from_grammar(self, grammar):
         """Load use case from a parsed grammar object.
@@ -4395,6 +4405,7 @@ class UseCase(Usage):
                             self.name = feat_decl.identification.declaredName
 
         self._extract_specialization_info(grammar)
+        self.include_kind = getattr(grammar, 'include', None)
 
         return self
 

@@ -1,5 +1,55 @@
 # CHANGELOG
 
+## 0.106.15 (2026-12-19)
+
+**Seven loader and resolution defects (#84, #85, #86, #89, #90, #91, #92,
+reported by Valmor F. de Almeida).** Four lost content on the way back out and
+three reported `UNDEFINED_SYMBOL` for members that the model does declare.
+
+- **Use case definition bodies were dropped (#89).** A `use case def` carries
+  a `caseBody`, but the loader read `definition().definitionBody()`, so every
+  member of the body disappeared, and `CaseBody` hardcoded `"item": []`. The
+  visitor now builds the case body first and keeps its members. The `include`
+  keyword survives too: `include use case visit;` and `include ref1;` were
+  parsed as ordinary use case usages with the `include` marker lost, so
+  `UseCaseUsage` records whether it was written with `include` (`True`) or as a
+  reference (`"ref"`) and reproduces the source form.
+
+- **Multiplicity position around a specialization (#90).**
+  `state mode [0..1] :>> ownedStates;` came back as
+  `state mode :>> ownedStates [0..1];`. The grammar allows the multiplicity
+  either before the specializations or after the first one, and the two
+  spellings are not interchangeable. `FeatureSpecializationPart` now records
+  which one the source used and dumps in the same order, so
+  `part runX : JobX [0..1];` is unchanged.
+
+- **Subject redefinition inside a requirement definition (#91).**
+  `requirement def B :> A { subject y :>> x; }` lost the `:>> x` because the
+  specialization was rebuilt from the typing context only. It is now built from
+  the usage declaration, keeping the redefinition.
+
+- **Requirement usage in an action body (#92).** `requirement r1;` at the top
+  of an action body, in a nested action body, and in the `do action` of a state
+  definition was dropped. The visitor had arms for `calculationUsage` and
+  `constraintUsage` but none for `requirementUsage`, so the member vanished
+  instead of being wrapped as a behavior usage member.
+
+- **Feature scope of the enclosing usage (#84, #86).** A body written inside a
+  usage sees that usage's type's features, which no symbol table records.
+  `part rack :> shelves { part bin :> bins; }` reported `UNDEFINED_SYMBOL bins`
+  and `UNDEFINED_SYMBOL shelfCode`, and
+  `part box : Box { part :>> lid { attribute :>> color; } }` reported
+  `UNDEFINED_SYMBOL color`. Resolution now walks the enclosing usages and
+  searches their types, and a redefinition written without a type of its own
+  (`part :>> shelves;`) no longer hides the typed declaration in the supertype.
+
+- **Short name of a view definition (#85).** `view def Display :> bv { part :>>
+  panel; }` reported `UNDEFINED_SYMBOL panel`. The alias `bv` is registered in
+  the package scope, below the point where the specialization lookup starts, so
+  the reference did not resolve and the redefined `panel` was treated as an
+  unrelated name. Resolution now finds the alias in the child scopes and maps
+  it to the declared name `BaseView`.
+
 ## 0.106.14 (2026-12-19)
 
 **Two resolution defects in `analyze()` (#82 and #83, reported by Valmor F. de
