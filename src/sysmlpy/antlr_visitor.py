@@ -4227,119 +4227,26 @@ def _visit_perform_action_usage_declaration(ctx):
     if ors is None and hasattr(ctx, 'ACTION') and ctx.ACTION():
         if hasattr(ctx, 'usageDeclaration') and ctx.usageDeclaration():
             ud = ctx.usageDeclaration()
-            name, shortname = None, None
-            specialization = None
-            
+            identification = None
             if hasattr(ud, 'identification') and ud.identification():
-                ident = ud.identification()
-                name_list = ident.name() if hasattr(ident, 'name') else []
-                if name_list and isinstance(name_list, list) and len(name_list) >= 1:
-                    usage_name = name_list[-1].getText()
-                    name = usage_name
-            
-            # Extract featureSpecializationPart (typings like ': GenerateTorque')
-            if hasattr(ud, 'featureSpecializationPart') and ud.featureSpecializationPart():
-                fsp = ud.featureSpecializationPart()
-                if hasattr(fsp, 'featureSpecialization') and fsp.featureSpecialization():
-                    specs = fsp.featureSpecialization()
-                    if not isinstance(specs, list):
-                        specs = [specs]
-                    for spec in specs:
-                        if hasattr(spec, 'typings') and spec.typings():
-                            typings = spec.typings()
-                            if hasattr(typings, 'typedBy') and typings.typedBy():
-                                tb = typings.typedBy()
-                                if hasattr(tb, 'featureTyping') and tb.featureTyping():
-                                    ft = tb.featureTyping()
-                                    # Try ownedFeatureTyping first (for ': TypeName' syntax)
-                                    if hasattr(ft, 'ownedFeatureTyping') and ft.ownedFeatureTyping():
-                                        oft = ft.ownedFeatureTyping()
-                                        qns = oft.qualifiedName()
-                                        if isinstance(qns, list):
-                                            qns = [qn for qn in qns if qn]
-                                        if qns:
-                                            if isinstance(qns, list):
-                                                typed_by = qns[0].getText()
-                                            else:
-                                                typed_by = qns.getText()
-                                            specialization = {
-                                                "name": "FeatureSpecializationPart",
-                                                "specialization": [{
-                                                    "name": "FeatureSpecialization",
-                                                    "ownedRelationship": {
-                                                        "name": "Typings",
-                                                        "typedby": {
-                                                            "name": "TypedBy",
-                                                            "ownedRelationship": [{
-                                                                "name": "FeatureTyping",
-                                                                "ownedRelationship": {
-                                                                    "name": "OwnedFeatureTyping",
-                                                                    "type": {
-                                                                        "name": "FeatureType",
-                                                                        "type": {
-                                                                            "name": "QualifiedName",
-                                                                            "names": [typed_by]
-                                                                        },
-                                                                        "ownedRelatedElement": []
-                                                                    }
-                                                                }
-                                                            }]
-                                                        },
-                                                        "ownedRelationship": []
-                                                    }
-                                                }],
-                                                "multiplicity": None,
-                                                "specialization2": [],
-                                                "multiplicity2": None
-                                            }
-                                    # Fallback to qualifiedName directly
-                                    elif hasattr(ft, 'qualifiedName') and ft.qualifiedName():
-                                        typed_by = ft.qualifiedName().getText()
-                                        specialization = {
-                                            "name": "FeatureSpecializationPart",
-                                            "specialization": [{
-                                                "name": "FeatureSpecialization",
-                                                "ownedRelationship": {
-                                                    "name": "Typings",
-                                                    "typedby": {
-                                                        "name": "TypedBy",
-                                                        "ownedRelationship": [{
-                                                            "name": "FeatureTyping",
-                                                            "ownedRelationship": {
-                                                                "name": "OwnedFeatureTyping",
-                                                                "type": {
-                                                                    "name": "FeatureType",
-                                                                    "type": {
-                                                                        "name": "QualifiedName",
-                                                                        "names": [typed_by]
-                                                                    },
-                                                                    "ownedRelatedElement": []
-                                                                }
-                                                            }
-                                                        }]
-                                                    },
-                                                    "ownedRelationship": []
-                                                }
-                                            }],
-                                            "multiplicity": None,
-                                            "specialization2": [],
-                                            "multiplicity2": None
-                                        }
-            
-            if name:
+                identification = _build_identification_dict(ud.identification())
+
+            # Issue #79: the usageDeclaration carries the whole feature
+            # specialization part (typing, multiplicity and redefinitions such
+            # as ': JobX [0..*] :>> slotX, otherX').  Keep all of it instead of
+            # re-deriving a bare typing and dropping the rest.
+            specialization = _build_full_specialization_from_ud(ud)
+
+            if identification is not None or specialization is not None:
                 decl = {
                     "name": "UsageDeclaration",
                     "declaration": {
                         "name": "FeatureDeclaration",
-                        "identification": {
-                            "name": "Identification",
-                            "declaredShortName": shortname,
-                            "declaredName": name
-                        },
+                        "identification": identification,
                         "specialization": specialization
                     }
                 }
-    
+
     # Extract valuePart (e.g., "= someValue")
     valuepart = None
     if hasattr(ctx, 'valuePart') and ctx.valuePart():
