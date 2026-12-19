@@ -566,10 +566,21 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#in-flight-on-fixissue79-perform-action-specialization-unpublished" class="md-nav__link">
+  <a href="#in-flight-on-fixissue81-view-rendering-member-unpublished" class="md-nav__link">
     <span class="md-ellipsis">
       
-        In Flight (on fix/issue79-perform-action-specialization, unpublished)
+        In Flight (on fix/issue81-view-rendering-member, unpublished)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recent-highlights-010613" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recent Highlights (0.106.13)
       
     </span>
   </a>
@@ -1072,10 +1083,21 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#in-flight-on-fixissue79-perform-action-specialization-unpublished" class="md-nav__link">
+  <a href="#in-flight-on-fixissue81-view-rendering-member-unpublished" class="md-nav__link">
     <span class="md-ellipsis">
       
-        In Flight (on fix/issue79-perform-action-specialization, unpublished)
+        In Flight (on fix/issue81-view-rendering-member, unpublished)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recent-highlights-010613" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recent Highlights (0.106.13)
       
     </span>
   </a>
@@ -1510,15 +1532,27 @@
 
 
 <h1 id="sysmlpy-project-status">sysmlpy — Project Status<a class="headerlink" href="#sysmlpy-project-status" title="Permanent link">&para;</a></h1>
-<p>Current version: <strong>v0.106.12</strong> (2026-12-19, in flight on <code>fix/issue79-perform-action-specialization</code>)</p>
-<p>Current released version: <strong>v0.106.11</strong> (2026-12-19, on PyPI)</p>
+<p>Current version: <strong>v0.106.13</strong> (2026-12-19, in flight on <code>fix/issue81-view-rendering-member</code>)</p>
+<p>Current released version: <strong>v0.106.12</strong> (2026-12-19, on PyPI)</p>
 <hr />
-<h2 id="in-flight-on-fixissue79-perform-action-specialization-unpublished">In Flight (on <code>fix/issue79-perform-action-specialization</code>, unpublished)<a class="headerlink" href="#in-flight-on-fixissue79-perform-action-specialization-unpublished" title="Permanent link">&para;</a></h2>
+<h2 id="in-flight-on-fixissue81-view-rendering-member-unpublished">In Flight (on <code>fix/issue81-view-rendering-member</code>, unpublished)<a class="headerlink" href="#in-flight-on-fixissue81-view-rendering-member-unpublished" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>#79 perform action declarations</strong> — a named <code>perform action</code> keeps its
-  redefinitions (<code>:&gt;&gt;</code>), subsettings (<code>:&gt;</code>) and multiplicity; an unnamed one
-  keeps its type.  Verified over the reporter's 7-form matrix, with and
-  without a name.</li>
+<li><strong>#81 render members of a view body</strong> — an explicit
+  <code>render rendering tableX : GridX :&gt;&gt; ... { view panelX ... }</code> keeps its
+  name, its type, its redefinition and its nested view through a load/save
+  round trip; the reference form keeps a single terminator.  Verified over
+  the reporter's eight placements plus negative controls.</li>
+</ul>
+<h2 id="recent-highlights-010613">Recent Highlights (0.106.13)<a class="headerlink" href="#recent-highlights-010613" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>render</code> members of a view body (#81).</strong>  The explicit form
+  <code>render rendering tableX : GridX :&gt;&gt; Views::View::viewRendering { view
+  panelX : ColumnX { ... } }</code> was dropped whole on load: the member, its
+  name and its nested view never reached the model, so the view body came
+  back as <code>render;</code>.  <code>RenderMember</code> now models the member and the body
+  loader unwraps the wrapper chain the explicit form does not have; the
+  rendering usage serializes with one terminator, and the reference form
+  dumps as <code>render gridX;</code> rather than <code>render gridX ;</code>.</li>
 </ul>
 <h2 id="recent-highlights-010612">Recent Highlights (0.106.12)<a class="headerlink" href="#recent-highlights-010612" title="Permanent link">&para;</a></h2>
 <ul>

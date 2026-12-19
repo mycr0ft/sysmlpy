@@ -593,6 +593,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010613-2026-12-19" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.13 (2026-12-19)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010612-2026-12-19" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -676,6 +687,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010613-2026-12-19" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.13 (2026-12-19)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010612-2026-12-19" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -718,6 +740,45 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010613-2026-12-19">0.106.13 (2026-12-19)<a class="headerlink" href="#010613-2026-12-19" title="Permanent link">&para;</a></h2>
+<p><strong>One view-body round-trip defect in <code>render</code> members (#81, reported by
+Valmor F. de Almeida).</strong></p>
+<ul>
+<li><strong>A view body keeps its <code>render</code> members (#81).</strong>  A view body may hold
+  rendering members (SysML 2.0 8.2.2.12.4 <code>viewRenderingMember</code>) in two
+  forms, an explicit declaration and a reference:</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>view def ReportX {
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    render rendering tableX : GridX :&gt;&gt; Views::View::viewRendering {
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>        view panelX : ColumnX { attribute :&gt;&gt; enabledX default false; }
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    }
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    render gridX;
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>}
+</code></pre></div>
+<p>The explicit form was dropped whole on load: the member, its declared name
+  <code>tableX</code> and its nested <code>view panelX</code> never reached the model, so the saved
+  text came back as <code>view def ReportX { render; }</code> and <code>find("panelX")</code>
+  returned nothing.  The grammar node for that form
+  (<code>ViewRenderingMember</code> -&gt; <code>ViewRenderingUsage</code> -&gt; <code>Usage</code> -&gt;
+  <code>UsageCompletion</code> -&gt; <code>UsageBody</code> -&gt; <code>DefinitionBody</code>) owns none of the
+  <code>DefinitionBodyItem</code> / <code>OccurrenceUsageMember</code> / <code>DefinitionElement</code>
+  wrappers that the body loader unwraps, so the loader walked into a payload
+  class it did not know and silently skipped it.  <code>RenderMember</code> now models
+  the member, one helper reaches the rendering usage body through either
+  payload shape and unwraps the wrapper chain before dispatch, and both the
+  view definition and view usage body loaders accept the node.</p>
+<p>Two serializer defects came with it: a rendering usage that already ends
+  its own declaration was followed by a second <code>;</code> (<code>rendering tableX : GridX
+  { ... };</code>), and the reference form glued an empty usage body on as
+  <code>render gridX ;</code>.  Both are fixed; the reference form dumps as
+  <code>render gridX;</code>.</p>
+<p>Verified over the eight placements the reporter described: the member name
+  and its nested view load, the type and the <code>:&gt;&gt;</code> redefinition survive a
+  save, and a second save is identical to the first.  Negative controls hold:
+  <code>render gridX;</code> keeps exactly one terminator, a dangling <code>render nosuchX;</code>
+  is still loaded rather than swallowed, a view nested in a plain
+  <code>part def</code> body is unaffected, and an <code>ordinary</code> rendering usage with a
+  view body still round-trips.</p>
 <h2 id="010612-2026-12-19">0.106.12 (2026-12-19)<a class="headerlink" href="#010612-2026-12-19" title="Permanent link">&para;</a></h2>
 <p><strong>One declaration round-trip defect in <code>perform action</code> (#79, reported by
 Valmor F. de Almeida).</strong></p>
@@ -726,8 +787,8 @@ Valmor F. de Almeida).</strong></p>
   matrix is seven declaration forms, each written once with a usage name and
   once without:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>perform action runX   : JobX [0..*] :&gt;&gt; slotX, otherX;
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>perform action        : JobX :&gt;&gt; slotX, otherX;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>perform action runX   : JobX [0..*] :&gt;&gt; slotX, otherX;
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>perform action        : JobX :&gt;&gt; slotX, otherX;
 </code></pre></div>
 <p>Both branches of <code>_visit_perform_action_usage_declaration()</code> re-derived a
   declaration that held only the typing, so redefinitions (<code>:&gt;&gt;</code>),
@@ -1292,8 +1353,8 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
   is (a non-occurrence usage kept in the tree, <code>DefinitionBodyItem →
   NonOccurrenceUsageMember → NonOccurrenceUsageElement</code> on the way back), with
   <code>source</code> / <code>target</code> / <code>ends</code> readable from the connector ends:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">p</span><span class="o">.</span><span class="n">children</span>                     <span class="c1"># [Attribute('x'), Succession(None)]</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">p</span><span class="o">.</span><span class="n">children</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="o">.</span><span class="n">target</span>  <span class="c1"># ('a', 'b')   — chains too: ('a.b', 'c.d')</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">p</span><span class="o">.</span><span class="n">children</span>                     <span class="c1"># [Attribute('x'), Succession(None)]</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">p</span><span class="o">.</span><span class="n">children</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="o">.</span><span class="n">target</span>  <span class="c1"># ('a', 'b')   — chains too: ('a.b', 'c.d')</span>
 </code></pre></div>
 <p>The <code>succession</code> keyword is preserved, multiple successions keep their order,
   and any position in the body works (first, middle, last).</p>
@@ -1313,11 +1374,11 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
   re-parse to identical text, contain no raw dicts, and print nothing.</strong>
   Measured on the 0.103.1 wheel against the 0.103.2 tree:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>              before   after
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>parse failures    1       0      Actions.sysml (reparse returned None)
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>not idempotent    2       0      SampledFunctions, VerificationCases
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>raw dicts         0       0
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>stdout noise      2       0      AnalysisCases, Cases
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>              before   after
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>parse failures    1       0      Actions.sysml (reparse returned None)
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>not idempotent    2       0      SampledFunctions, VerificationCases
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>raw dicts         0       0
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>stdout noise      2       0      AnalysisCases, Cases
 </code></pre></div>
 <ol>
 <li><strong><code>then perform body;</code> lost its target</strong> (<code>Actions.sysml</code> — the one file
@@ -1420,7 +1481,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
   is a comma list, but <code>Redefinitions.dump()</code> joined the targets with a plain
   space:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>attribute :&gt;&gt; ThermodynamicTemperatureUnit::quantityDimension TemperatureDifferenceUnit::quantityDimension {
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>attribute :&gt;&gt; ThermodynamicTemperatureUnit::quantityDimension TemperatureDifferenceUnit::quantityDimension {
 </code></pre></div>
 <p>which the grammar rejects. The whole <code>attribute</code> line then failed to load, so
   SI.sysml, USCustomaryUnits.sysml and ShapeItems.sysml were never re-parseable —
