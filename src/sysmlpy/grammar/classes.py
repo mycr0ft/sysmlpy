@@ -396,11 +396,16 @@ class UseCaseUsage:
     # UseCaseUsage :
     # 	OccurrenceUsagePrefix UseCaseUsageKeyword CalculationUsageDeclaration CaseBody
     # ;
+    # An ``include use case`` usage is emitted by the visitor as the same node
+    # with include=True (issue #89): the spelling denotes the same usage, and
+    # the loader has no separate class for it.
     def __init__(self, definition=None):
         self.prefix = None
         self.keyword = "use case"
+        self.include = None
         if definition is not None:
             if valid_definition(definition, self.__class__.__name__):
+                self.include = definition.get("include")
                 if definition["prefix"] is not None:
                     self.prefix = OccurrenceUsagePrefix(definition["prefix"])
                 self.declaration = CalculationUsageDeclaration(definition["declaration"])
@@ -413,20 +418,29 @@ class UseCaseUsage:
         output = []
         if self.prefix is not None:
             output.append(self.prefix.dump())
-        output.append(self.keyword)
+        if self.include:
+            output.append("include")
+        if self.include != "ref":
+            output.append(self.keyword)
         output.append(self.declaration.dump())
         body_text = self.body.dump()
         # an empty body's ';' terminator glues to the statement
         if body_text.strip() == ";":
             return " ".join(x for x in output if x.strip()) + ";"
         output.append(body_text)
-        return " ".join(output)
+        # skip empty slots so the keyword is not followed by a doubled space
+        return " ".join(x for x in output if x.strip())
 
     def get_definition(self):
         output = {
             "name": self.__class__.__name__,
             "prefix": None,
         }
+        # issue #89: the include marker has to survive a get_definition()
+        # round trip, otherwise a reloading pass rebuilds the node as a plain
+        # `use case X;` usage and the `include` keyword is lost.
+        if self.include is not None:
+            output["include"] = self.include
         if self.prefix is not None:
             output["prefix"] = self.prefix.get_definition()
         output["declaration"] = self.declaration.get_definition()
@@ -8997,8 +9011,16 @@ class FeatureDeclaration:
 
 class FeatureSpecializationPart:
     def __init__(self, definition=None):
+        # issue #90: the grammar accepts the multiplicity either before the
+        # specializations (`state mode [0..1] :>> ownedStates;`) or after the
+        # first one (`part :>> cyl[6];`). The two spellings dump in different
+        # positions, so the visitor records which one the source used.
+        self.multiplicity_first = False
         if definition is not None:
             if valid_definition(definition, "FeatureSpecializationPart"):
+                self.multiplicity_first = bool(
+                    definition.get("multiplicity_first")
+                )
                 if definition["multiplicity"] is not None:
                     # We found the set where one specialization came first
                     # ( specialization+=FeatureSpecialization )+
@@ -9029,7 +9051,16 @@ class FeatureSpecializationPart:
             self.specializations2 = []
 
     def dump(self):
-        if len(self.specializations2) > 0:
+        if self.multiplicity_first and self.multiplicity is not None:
+            # issue #90: source wrote the multiplicity before the
+            # specializations, so reproduce that order.
+            output = [self.multiplicity.dump()]
+            for child in self.specializations:
+                output.append(child.dump())
+            for child in self.specializations2:
+                output.append(child.dump())
+
+        elif len(self.specializations2) > 0:
             # Multiplicity in between
             output = [child.dump() for child in self.specializations]
             if self.multiplicity is not None:
@@ -9038,8 +9069,11 @@ class FeatureSpecializationPart:
             for child in self.specializations2:
                 output.append(child.dump())
 
-        elif len(self.specializations) == 1 and self.multiplicity is not None:
-            # Case 1 - modified for the case where specializations2 would be empty
+        elif (
+            len(self.specializations) == 1
+            and self.multiplicity is not None
+        ):
+            # Case 1 - modified for the case where specializations2 would be empty.
             output = [child.dump() for child in self.specializations]
             output.append(self.multiplicity.dump())
 
@@ -9066,6 +9100,7 @@ class FeatureSpecializationPart:
             "name": self.__class__.__name__,
             "multiplicity": None,
             "multiplicity2": None,  # This is never used in this fashion.
+            "multiplicity_first": self.multiplicity_first,
             "specialization": [],
             "specialization2": [],
         }

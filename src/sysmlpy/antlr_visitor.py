@@ -1613,9 +1613,14 @@ def _make_use_case_definition_dict(ctx, member_prefix=None):
     """Create a UseCaseDefinition dictionary."""
     name, shortname = _get_definition_identification(ctx)
     occ_prefix = _get_occurrence_definition_prefix(ctx)
-    # Get body items from definition body
+    # A use case definition carries a caseBody, not a definitionBody (issue
+    # #89): the old arm looked for `definition().definitionBody()`, found
+    # nothing, and the CaseBody below was emitted with a hardcoded empty item
+    # list, so every member of a use case body was dropped.
     body_items = []
-    if hasattr(ctx, "definition") and ctx.definition():
+    if hasattr(ctx, "caseBody") and ctx.caseBody():
+        body_items = _visit_case_body_items(ctx.caseBody())
+    elif hasattr(ctx, "definition") and ctx.definition():
         defn = ctx.definition()
         if hasattr(defn, "definitionBody") and defn.definitionBody():
             body_items = _visit_definition_body_dict(defn.definitionBody())
@@ -1645,7 +1650,7 @@ def _make_use_case_definition_dict(ctx, member_prefix=None):
                 },
                 "body": {
                     "name": "CaseBody",
-                    "item": [],
+                    "item": body_items,
                     "ownedRelationship": None
                 }
             }
@@ -1671,6 +1676,10 @@ def _make_use_case_usage_dict(ctx, prefix=None):
     ud = None
     if cud and hasattr(cud, 'usageDeclaration') and cud.usageDeclaration():
         ud = cud.usageDeclaration()
+    # issue #89: includeUseCaseUsage carries a bare usageDeclaration rather
+    # than a constraintUsageDeclaration, so the name was dropped.
+    if ud is None and hasattr(ctx, 'usageDeclaration') and ctx.usageDeclaration():
+        ud = ctx.usageDeclaration()
     
     if ud and hasattr(ud, 'identification') and ud.identification():
         ident = ud.identification()
@@ -1732,12 +1741,97 @@ def _make_use_case_usage_dict(ctx, prefix=None):
                         "body": {
                             "name": "CaseBody",
                             "item": body_items
-                        }
+                        },
+                        # issue #89: the same context class serves
+                        # `include use case X;` and `include someRef;`
+                        "include": _include_kind_of(ctx),
                     }
                 }
             }
         }
     }
+
+
+def _include_kind_of(ctx):
+    """Return the include marker for a use case usage context, or None.
+
+    ``includeUseCaseUsage`` is the same context class whether the spelling is
+    ``include use case X;`` (marker True) or ``include someRef;`` (marker
+    "ref", which suppresses the ``use case`` keyword when dumping). Issue #89:
+    the case-body dispatch reached the plain builder, so the include spelling
+    was lost even though the declaration parsed fine.
+    """
+    if "Include" not in type(ctx).__name__:
+        return None
+    if hasattr(ctx, "ownedReferenceSubsetting") and ctx.ownedReferenceSubsetting():
+        return "ref"
+    return True
+
+
+def _make_include_use_case_usage_dict(ctx, prefix=None):
+    """Create a UseCaseUsage dictionary for an ``include use case`` member.
+
+    Grammar:
+      includeUseCaseUsage
+        : occurrenceUsagePrefix INCLUDE
+          ( ownedReferenceSubsetting featureSpecializationPart?
+          | USE CASE usageDeclaration? ) valuePart? caseBody
+        ;
+
+    Issue #89: the behaviorUsageElement arm for this alternative did not
+    exist, so ``include use case visit;`` inside a use case body vanished on
+    load.  The loader has no IncludeUseCaseUsage node; the usage is emitted
+    as the same UseCaseUsage the plain spelling produces, with ``include``
+    set to True (``include use case X``) or "ref" (``include someRef``) so
+    dump reproduces the source spelling.
+    """
+    if ctx is None:
+        return None
+
+    result = _make_use_case_usage_dict(ctx, prefix)
+    if not isinstance(result, dict):
+        return result
+
+    include_kind = True
+    reference_name = None
+    if hasattr(ctx, "ownedReferenceSubsetting") and ctx.ownedReferenceSubsetting():
+        include_kind = "ref"
+        reference_name = ctx.ownedReferenceSubsetting().getText()
+    elif hasattr(ctx, "usageDeclaration") and ctx.usageDeclaration():
+        reference_name = ctx.usageDeclaration().getText()
+
+    # The usage dict sits at
+    # PackageMember > UsageElement > OccurrenceUsageElement >
+    # BehaviorUsageElement > ownedRelationship > UseCaseUsage: the last hop
+    # is ownedRelationship, not ownedRelatedElement, so follow every child.
+    def _find(node):
+        if isinstance(node, dict):
+            if node.get("name") == "UseCaseUsage":
+                return node
+            for value in node.values():
+                hit = _find(value)
+                if hit is not None:
+                    return hit
+        elif isinstance(node, list):
+            for value in node:
+                hit = _find(value)
+                if hit is not None:
+                    return hit
+        return None
+
+    usage = _find(result)
+    if usage is not None:
+        usage["include"] = include_kind
+        feat = ((usage.get("declaration") or {}).get("declaration") or {}).get(
+            "declaration") or {}
+        ident = feat.setdefault("identification", {
+            "name": "Identification",
+            "declaredShortName": None,
+            "declaredName": None,
+        })
+        if reference_name and not ident.get("declaredName"):
+            ident["declaredName"] = reference_name.strip()
+    return result
 
 
 def _make_message_dict(ctx, prefix=None):
@@ -2410,6 +2504,29 @@ def _visit_guarded_succession_member(gsm_ctx):
     }
 
 
+def _wrap_as_behavior_usage_member(usage_dict, prefix):
+    """Rewrap a PackageMember/UsageElement/... chain as a BehaviorUsageMember.
+
+    behaviorUsageMember: memberPrefix behaviorUsageElement, and the
+    behaviorUsageElement layer is the one every builder drops, so walk the
+    wrapper chain down to the concrete usage dict and rebuild it
+    (issues #89, #92).
+    """
+    node = usage_dict
+    while isinstance(node, dict) and node.get("name") in (
+        "PackageMember", "UsageElement", "OccurrenceUsageElement"
+    ):
+        nxt = node.get("ownedRelatedElement")
+        if not isinstance(nxt, dict):
+            return usage_dict
+        node = nxt
+    return {
+        "name": "BehaviorUsageMember",
+        "prefix": prefix,
+        "ownedRelatedElement": node,
+    }
+
+
 def _visit_behavior_usage_member(bum_ctx):
     """Visit a behaviorUsageMember context (nested action usage).
     
@@ -2450,6 +2567,37 @@ def _visit_behavior_usage_member(bum_ctx):
         elif hasattr(bue, 'constraintUsage') and bue.constraintUsage():
             ctx = bue.constraintUsage()
             result = _make_constraint_usage_dict(ctx, prefix)
+            if result and result.get("name") == "PackageMember":
+                ue = result.get("ownedRelatedElement", {})
+                if ue.get("name") == "UsageElement":
+                    occ = ue.get("ownedRelatedElement", {})
+                    if occ.get("name") == "OccurrenceUsageElement":
+                        return {
+                            "name": "BehaviorUsageMember",
+                            "prefix": prefix,
+                            "ownedRelatedElement": occ.get("ownedRelatedElement")
+                        }
+            return result
+        elif hasattr(bue, 'useCaseUsage') and bue.useCaseUsage():
+            # `use case leg;` inside a case body (issue #89) was dropped:
+            # behaviorUsageElement has sixteen alternatives and only the
+            # action/calculation/constraint/requirement ones had arms.
+            result = _make_use_case_usage_dict(bue.useCaseUsage(), prefix)
+            return _wrap_as_behavior_usage_member(result, prefix)
+        elif hasattr(bue, 'includeUseCaseUsage') and bue.includeUseCaseUsage():
+            # `include use case visit;` (issue #89), same missing arm. The
+            # loader has no IncludeUseCaseUsage node, so the usage is kept as
+            # a UseCaseUsage carrying include=True (or "ref" for the
+            # `include someRef;` spelling) and dumps its own keyword back.
+            result = _make_include_use_case_usage_dict(
+                bue.includeUseCaseUsage(), prefix)
+            return _wrap_as_behavior_usage_member(result, prefix)
+        elif hasattr(bue, 'requirementUsage') and bue.requirementUsage():
+            # `requirement r1;` inside an action or state body (issue #92): the
+            # branch was missing, so the whole member vanished.  Reuse the
+            # requirement usage builder and wrap it the same way the
+            # calculation and constraint branches do.
+            result = _make_requirement_usage_dict(bue.requirementUsage(), prefix)
             if result and result.get("name") == "PackageMember":
                 ue = result.get("ownedRelatedElement", {})
                 if ue.get("name") == "UsageElement":
@@ -4894,11 +5042,17 @@ def _visit_action_usage_declaration(ctx):
             
             # Get specialization (e.g., ': VehicleStates' or ':> Foo')
             spec = None
-            typed_by = _get_action_usage_typed_by(ctx)
-            if typed_by is None:
-                typed_by = _get_action_usage_subsetted_by(ctx)
-            if typed_by:
-                spec = _build_specialization(typed_by)
+            # Issue #90: `state mode [0..1] :>> ownedStates;` lost both the
+            # multiplicity and the redefinition because only a typedBy was
+            # turned into a specialization here.  The full builder handles
+            # the `:>>` / `:>` / multiplicity parts of the same declaration.
+            spec = _build_full_specialization_from_ud(ud)
+            if spec is None:
+                typed_by = _get_action_usage_typed_by(ctx)
+                if typed_by is None:
+                    typed_by = _get_action_usage_subsetted_by(ctx)
+                if typed_by:
+                    spec = _build_specialization(typed_by)
             
             decl = {
                 "name": "UsageDeclaration",
@@ -6883,6 +7037,10 @@ def _make_requirement_usage_dict(ctx, prefix=None):
     ud = None
     if cud and hasattr(cud, 'usageDeclaration') and cud.usageDeclaration():
         ud = cud.usageDeclaration()
+    # issue #89: includeUseCaseUsage carries a bare usageDeclaration rather
+    # than a constraintUsageDeclaration, so the name was dropped.
+    if ud is None and hasattr(ctx, 'usageDeclaration') and ctx.usageDeclaration():
+        ud = ctx.usageDeclaration()
     
     if ud and hasattr(ud, 'identification') and ud.identification():
         ident = ud.identification()
@@ -8342,9 +8500,11 @@ def _make_case_definition_dict(ctx, member_prefix=None):
     """
     name, shortname = _get_definition_identification(ctx)
     occ_prefix = _get_occurrence_definition_prefix(ctx)
-    # Get body items from definition body
+    # caseDefinition carries a caseBody; same defect as issue #89.
     body_items = []
-    if hasattr(ctx, "definition") and ctx.definition():
+    if hasattr(ctx, "caseBody") and ctx.caseBody():
+        body_items = _visit_case_body_items(ctx.caseBody())
+    elif hasattr(ctx, "definition") and ctx.definition():
         defn = ctx.definition()
         if hasattr(defn, "definitionBody") and defn.definitionBody():
             body_items = _visit_definition_body_dict(defn.definitionBody())
@@ -8372,7 +8532,7 @@ def _make_case_definition_dict(ctx, member_prefix=None):
                 },
                 "body": {
                     "name": "CaseBody",
-                    "item": [],
+                    "item": body_items,
                     "ownedRelationship": None
                 }
             }
@@ -10197,8 +10357,17 @@ def _visit_usage_for_subject(usage_ctx):
             actual_ctx = usages
     
     name, shortname = _get_usage_identification(actual_ctx)
-    typed_by = _get_action_usage_typed_by(actual_ctx)
-    specialization = _build_specialization(typed_by)
+    # Issue #91: `subject y :>> x;` in a specialization of another requirement
+    # lost its redefinition because the subject path only ever built a
+    # specialization from a typedBy.  Prefer the full build from the
+    # declaration, which carries `:>>`, `:>`, `:`, multiplicity and ordering.
+    ud = None
+    if hasattr(actual_ctx, "usageDeclaration") and actual_ctx.usageDeclaration():
+        ud = actual_ctx.usageDeclaration()
+    specialization = _build_full_specialization_from_ud(ud) if ud is not None else None
+    if specialization is None:
+        typed_by = _get_action_usage_typed_by(actual_ctx)
+        specialization = _build_specialization(typed_by)
     
     # Extract valuePart directly from actual_ctx (which is a UsageContext)
     # UsageContext has usageCompletion() which has valuePart()
@@ -15037,6 +15206,32 @@ def _build_specialization(typed_by):
     }
 
 
+def _multiplicity_precedes_specializations(fsp_ctx):
+    """True when the source wrote the multiplicity before the specializations.
+
+    ``featureSpecializationPart`` accepts both
+    ``featureSpecialization+ multiplicityPart? featureSpecialization*`` and
+    ``multiplicityPart featureSpecialization*``, and the two spellings dump in
+    different positions (issue #90). Returns False when there is no
+    multiplicity part at all.
+    """
+    if fsp_ctx is None:
+        return False
+
+    multiplicity_index = None
+    specialization_index = None
+    for index, child in enumerate(getattr(fsp_ctx, 'children', None) or []):
+        kind = type(child).__name__
+        if kind == 'MultiplicityPartContext' and multiplicity_index is None:
+            multiplicity_index = index
+        elif kind == 'FeatureSpecializationContext' and specialization_index is None:
+            specialization_index = index
+
+    if multiplicity_index is None:
+        return False
+    return specialization_index is None or multiplicity_index < specialization_index
+
+
 def _get_multiplicity_part(fsp_ctx):
     """Extract MultiplicityPart dict from featureSpecializationPart context.
     
@@ -15190,6 +15385,7 @@ def _build_full_specialization_from_ud(ud):
         "name": "FeatureSpecializationPart",
         "specialization": specialization_list,
         "multiplicity": multiplicity,
+        "multiplicity_first": _multiplicity_precedes_specializations(fsp),
         "specialization2": [],
         "multiplicity2": None,
     }
@@ -15572,6 +15768,7 @@ def _build_full_specialization_from_fsp(fsp):
         "specialization": _feature_specialization_dicts(specs),
         "specialization2": None,
         "multiplicity": multiplicity,
+        "multiplicity_first": _multiplicity_precedes_specializations(fsp),
         "multiplicity2": None,
     }
 
