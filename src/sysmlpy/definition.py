@@ -1428,24 +1428,16 @@ class Package(Searchable):
                     print(f"[Package.load_from_grammar] Unknown class: {inner_class} - skipping")  # pragma: no cover
             elif inner_class == "RenderingDefinition":
                 r = Rendering()
-                r.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and inner_element.declaration:
-                    decl = inner_element.declaration
-                    if hasattr(decl, 'declaration') and decl.declaration:
-                        feat_decl = decl.declaration
-                        if hasattr(feat_decl, 'identification') and feat_decl.identification:
-                            r.name = feat_decl.identification.declaredName
+                # Issue #81: only the name used to be copied, so a rendering
+                # body (nested `view`, `render`) vanished on load. Let the
+                # usage loader populate name, type and body.
+                r.load_from_grammar(inner_element)
                 r.parent = self
                 self.children.append(r)
             elif inner_class == "RenderingUsage":
                 r = Rendering()
-                r.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and inner_element.declaration:
-                    decl = inner_element.declaration
-                    if hasattr(decl, 'declaration') and decl.declaration:
-                        feat_decl = decl.declaration
-                        if hasattr(feat_decl, 'identification') and feat_decl.identification:
-                            r.name = feat_decl.identification.declaredName
+                # Issue #81: see the RenderingDefinition branch above.
+                r.load_from_grammar(inner_element)
                 r.parent = self
                 self.children.append(r)
             elif inner_class == "IndividualDefinition":
