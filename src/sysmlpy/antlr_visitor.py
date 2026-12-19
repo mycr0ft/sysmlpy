@@ -8806,7 +8806,11 @@ def _make_rendering_usage_dict(ctx, prefix=None):
                             "name": "UsageBody",
                             "body": {
                                 "name": "DefinitionBody",
-                                "ownedRelatedElement": []
+                                # Issue #81: this rendering body was emitted
+                                # empty, so every nested view
+                                # (``rendering gridX : GridX { view v : C; }``)
+                                # was dropped on load.
+                                "ownedRelatedElement": _get_usage_body_items(ctx)
                             }
                         }
                     }
@@ -9432,6 +9436,29 @@ def _make_view_rendering_member_dict(ctx, prefix=None):
             has_rendering_keyword = False
             if hasattr(vru, 'RENDERING') and vru.RENDERING():
                 has_rendering_keyword = True
+            # Issue #81: the usage completion (``render viewX { ... }`` body)
+            # was dropped, so a view nested under a rendering was lost.
+            completion = None
+            if hasattr(usage_ctx, 'usageCompletion') and usage_ctx.usageCompletion():
+                uc_ctx = usage_ctx.usageCompletion()
+                uc_body = None
+                if hasattr(uc_ctx, 'usageBody') and uc_ctx.usageBody():
+                    ub_ctx = uc_ctx.usageBody()
+                    body_items = []
+                    if hasattr(ub_ctx, 'definitionBody') and ub_ctx.definitionBody():
+                        body_items = _visit_definition_body_dict(ub_ctx.definitionBody())
+                    uc_body = {
+                        "name": "UsageBody",
+                        "body": {
+                            "name": "DefinitionBody",
+                            "ownedRelatedElement": body_items,
+                        },
+                    }
+                completion = {
+                    "name": "UsageCompletion",
+                    "valuepart": None,
+                    "body": uc_body,
+                }
             usage_dict = {
                 "name": "Usage",
                 "declaration": {
@@ -9446,7 +9473,7 @@ def _make_view_rendering_member_dict(ctx, prefix=None):
                         "specialization": _build_full_specialization_from_ctx(usage_ctx)
                     }
                 },
-                "completion": None
+                "completion": completion
             }
             if has_rendering_keyword:
                 rendering_usage = usage_dict

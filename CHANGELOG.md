@@ -1,5 +1,50 @@
 # CHANGELOG
 
+## 0.106.13 (2026-12-19)
+
+**One view-body round-trip defect in `render` members (#81, reported by
+Valmor F. de Almeida).**
+
+- **A view body keeps its `render` members (#81).**  A view body may hold
+  rendering members (SysML 2.0 8.2.2.12.4 `viewRenderingMember`) in two
+  forms, an explicit declaration and a reference:
+
+  ```sysml
+  view def ReportX {
+      render rendering tableX : GridX :>> Views::View::viewRendering {
+          view panelX : ColumnX { attribute :>> enabledX default false; }
+      }
+      render gridX;
+  }
+  ```
+
+  The explicit form was dropped whole on load: the member, its declared name
+  `tableX` and its nested `view panelX` never reached the model, so the saved
+  text came back as `view def ReportX { render; }` and `find("panelX")`
+  returned nothing.  The grammar node for that form
+  (`ViewRenderingMember` -> `ViewRenderingUsage` -> `Usage` ->
+  `UsageCompletion` -> `UsageBody` -> `DefinitionBody`) owns none of the
+  `DefinitionBodyItem` / `OccurrenceUsageMember` / `DefinitionElement`
+  wrappers that the body loader unwraps, so the loader walked into a payload
+  class it did not know and silently skipped it.  `RenderMember` now models
+  the member, one helper reaches the rendering usage body through either
+  payload shape and unwraps the wrapper chain before dispatch, and both the
+  view definition and view usage body loaders accept the node.
+
+  Two serializer defects came with it: a rendering usage that already ends
+  its own declaration was followed by a second `;` (`rendering tableX : GridX
+  { ... };`), and the reference form glued an empty usage body on as
+  `render gridX ;`.  Both are fixed; the reference form dumps as
+  `render gridX;`.
+
+  Verified over the eight placements the reporter described: the member name
+  and its nested view load, the type and the `:>>` redefinition survive a
+  save, and a second save is identical to the first.  Negative controls hold:
+  `render gridX;` keeps exactly one terminator, a dangling `render nosuchX;`
+  is still loaded rather than swallowed, a view nested in a plain
+  `part def` body is unaffected, and an `ordinary` rendering usage with a
+  view body still round-trips.
+
 ## 0.106.12 (2026-12-19)
 
 **One declaration round-trip defect in `perform action` (#79, reported by

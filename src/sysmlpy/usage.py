@@ -735,6 +735,7 @@ from sysmlpy.grammar.classes import (
     FlowDefinition,
     ViewDefinition,
     ViewUsage,
+    ViewRenderingMember,
     ViewpointDefinition,
     ViewpointUsage,
     ConcernDefinition,
@@ -1647,6 +1648,14 @@ class Usage(Searchable):
             if body and hasattr(body, 'children') and body.children:
                 children_list = []
                 for body_item in body.children:
+                    if body_item.__class__.__name__ == 'ViewRenderingMember':
+                        # Issue #81: a `render` member is its own payload
+                        # container (ViewRenderingMember -> ViewRenderingUsage)
+                        # and owns no BodyItem/Member/Element wrappers, so the
+                        # unwrapping below skipped it and the whole rendering
+                        # form was dropped from the model.
+                        children_list.append(body_item)
+                        continue
                     if hasattr(body_item, 'children') and body_item.children:
                         member = body_item.children[0]
                         if member.__class__.__name__ == 'VariantUsageMember':
@@ -1744,6 +1753,14 @@ class Usage(Searchable):
             if body is not None and hasattr(body, 'children') and body.children:
                 children_list = []
                 for body_item in body.children:
+                    if body_item.__class__.__name__ == 'ViewRenderingMember':
+                        # Issue #81: a `render` member is its own payload
+                        # container (ViewRenderingMember -> ViewRenderingUsage)
+                        # and owns no BodyItem/Member/Element wrappers, so the
+                        # unwrapping below skipped it and the whole rendering
+                        # form was dropped from the model.
+                        children_list.append(body_item)
+                        continue
                     if hasattr(body_item, 'children') and body_item.children:
                         member = body_item.children[0]
                         # View-body members like Expose carry their payload
@@ -1872,6 +1889,17 @@ class Usage(Searchable):
 
             # Process the child
             class_name = sc.__class__.__name__ if not hasattr(sc, '__class__') else sc.__class__.__name__
+            if class_name == "ViewRenderingMember":
+                # Issue #81: `render rendering name : Type :>> ... { ... }`
+                # and `render reference { ... }` inside a view body.  The
+                # member re-emits itself from its grammar object (keyword,
+                # declared type, redefinition and nested view body intact)
+                # and its nested view usages load as model children.
+                render_member = RenderMember()
+                render_member.load_from_grammar(sc)
+                render_member.parent = self
+                self.children.append(render_member)
+                continue
             if class_name in ("Documentation", "CommentSysML"):
                 # v0.96.1: ``doc /* ... */`` on a usage/definition body
                 # item — capture the comment text as ``self.doc``
@@ -6066,6 +6094,131 @@ class Rendering(Usage):
             self._set_name(name)
         if shortname is not None:
             self._set_name(shortname, short=True)
+
+
+def _render_body_items(payload):
+    """Return the grammar members inside a ``viewRenderingUsage`` body.
+
+    Issue #81: the explicit form (``rendering name : Type :>> ...
+    { ... }``) nests its body under ``payload.rendering_usage.completion
+    .body``, while the reference form (``render reference { ... }``)
+    carries it on ``payload.body``.
+    """
+    if payload is None:
+        return []
+    body = getattr(payload, 'body', None)
+    if body is None:
+        inner = getattr(payload, 'rendering_usage', None)
+        if inner is None:
+            inner = getattr(payload, 'usage', None)
+        completion = getattr(inner, 'completion', None) if inner is not None else None
+        body = getattr(completion, 'body', None) if completion is not None else None
+    if body is None:
+        return []
+    inner_body = getattr(body, 'body', None)
+    if inner_body is None:
+        inner_body = getattr(body, 'definition_body', None)
+    if inner_body is not None and hasattr(inner_body, 'children'):
+        body_items = list(inner_body.children or [])
+    else:
+        body_items = list(getattr(body, 'children', None) or [])
+    # The body holds nested ``*BodyItem``/``*Member``/``*Element`` wrappers
+    # (``DefinitionBodyItem`` -> ``OccurrenceUsageMember`` -> ``ViewUsage``)
+    # and ``_load_body_members`` dispatches on the payload class, turning a
+    # wrapper into its ``children`` list instead, so unwrap them here.
+    wrappers = ("Member", "BodyItem", "Element")
+    members = []
+    for item in body_items:
+        inner = item
+        for _ in range(4):
+            if not inner.__class__.__name__.endswith(wrappers):
+                break
+            nested = getattr(inner, 'children', None)
+            if not isinstance(nested, list) or len(nested) != 1:
+                break
+            inner = nested[0]
+        members.append(inner)
+    return members
+
+
+class RenderMember(Usage):
+    sysml_type = 'render'
+    """A ``render`` member of a view body (issue #81).
+
+    The grammar models this as ``viewRenderingMember : 'render'
+    viewRenderingUsage``, where the payload is either a rendering usage
+    declaration (``rendering tableX : GridX :>> Views::View::viewRendering
+    { ... }``) or a reference (``render gridX { ... }``).  Unlike ordinary
+    body members the grammar member owns no ``*BodyItem``/``*Member``/
+    ``*Element`` wrappers, so the loader has to hand it over directly.
+
+    The element serializes from its stored grammar member, which keeps the
+    ``rendering`` keyword, the declared type, the redefinition target and
+    any nested view body byte for byte.  Nested members (``view panelX :
+    ColumnX { ... }``) load as ordinary model children, so they are
+    reachable with ``model.find('panelX')``.
+
+    Examples
+    --------
+    >>> render = RenderMember()
+    >>> render.grammar.__class__.__name__
+    'ViewRenderingMember'
+    """
+
+    def __init__(self, definition=False, name=None, shortname=None):
+        """Initialize a render member.
+
+        Parameters
+        ----------
+        definition : bool
+            Unused; the rendering member is always a usage-shaped member.
+        name : str, optional
+            Declared element name (``tableX``).
+        shortname : str, optional
+            Abbreviated name.
+        """
+        Usage.__init__(self)
+        self.grammar = ViewRenderingMember()
+        self.render_member = None
+        self.rendering_usage = None
+        if name is not None:
+            self.name = name
+        if shortname is not None:
+            self._short_name = shortname
+
+    def load_from_grammar(self, grammar):
+        """Load the member and its nested view body from the grammar."""
+        self.__init__()
+        self.grammar = grammar
+        self.render_member = grammar
+        payload = getattr(grammar, 'usage', None)
+        self.rendering_usage = payload
+        declared = getattr(payload, 'usage_name', None) if payload is not None else None
+        if declared is None and payload is not None:
+            # Reference form: ``render gridX`` names the rendering usage it
+            # refers to instead of declaring one.
+            reference = getattr(payload, 'reference', None)
+            names = getattr(reference, 'names', None) if reference is not None else None
+            if isinstance(names, list) and names:
+                last = names[-1]
+                declared = last if isinstance(last, str) else getattr(last, 'name', None)
+        if declared is not None:
+            self.name = declared
+        self.is_definition = False
+        members = _render_body_items(payload)
+        if members:
+            self._load_body_members(members)
+        return self
+
+    def _get_definition(self, child=None):
+        """Re-emit the rendering member from its grammar object."""
+        grammar = self.render_member if self.render_member is not None else self.grammar
+        if grammar is None or not hasattr(grammar, 'get_definition'):
+            return None
+        return {
+            "name": "DefinitionBodyItem",
+            "ownedRelationship": [grammar.get_definition()],
+        }
 
 
 class Individual(Usage):

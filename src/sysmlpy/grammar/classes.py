@@ -5437,6 +5437,10 @@ class DefinitionBodyItem:
                         # ``variant attribute a : T;`` members of a
                         # variation body — previously silently dropped.
                         self.children.append(VariantUsageMember(item))
+                    elif item["name"] == "ViewRenderingMember":
+                        # Issue #81: ``render rendering name : Type { ... }``
+                        # members of a (rebuilt) view body.
+                        self.children.append(ViewRenderingMember(item))
                     elif item["name"] == "Import":
                         # Imports are legal in usage bodies too
                         # (``part p1 { private import Q::*; }``) —
@@ -10645,6 +10649,11 @@ class ViewRenderingUsage:
         self.body = None
         self.has_rendering_keyword = False
         self.usage_name = None
+        # Issue #81: both alternatives carry a full usage (declaration, type,
+        # specializations, body). Keep it whole so `rendering tableX : GridX`
+        # round-trips instead of collapsing to a bare `rendering` keyword.
+        self.rendering_usage = None
+        self.usage = None
         if definition is not None:
             if valid_definition(definition, "ViewRenderingUsage"):
                 if definition.get("reference") is not None:
@@ -10657,6 +10666,8 @@ class ViewRenderingUsage:
                     self.has_rendering_keyword = True
                     ru = definition["renderingUsage"]
                     if isinstance(ru, dict):
+                        if isinstance(ru.get("declaration"), dict):
+                            self.rendering_usage = Usage(ru)
                         decl = ru.get("declaration", {})
                         if isinstance(decl, dict):
                             inner_decl = decl.get("declaration", {})
@@ -10667,6 +10678,8 @@ class ViewRenderingUsage:
                 if definition.get("usage") is not None:
                     u = definition["usage"]
                     if isinstance(u, dict):
+                        if isinstance(u.get("declaration"), dict):
+                            self.usage = Usage(u)
                         decl = u.get("declaration", {})
                         if isinstance(decl, dict):
                             inner_decl = decl.get("declaration", {})
@@ -10676,6 +10689,13 @@ class ViewRenderingUsage:
                                     self.usage_name = ident.get("declaredName")
 
     def dump(self):
+        # The usage alternative is written after the keyword, e.g.
+        # `rendering tableX : GridX :>> Views::View::viewRendering;`.
+        if self.rendering_usage is not None:
+            dumped = self.rendering_usage.dump()
+            return " ".join(x for x in ("rendering", dumped) if x)
+        if self.usage is not None:
+            return self.usage.dump()
         output = []
         if self.reference is not None:
             output.append(self.reference.dump())
@@ -10687,7 +10707,9 @@ class ViewRenderingUsage:
             output.append("rendering")
         if self.usage_name is not None:
             output.append(self.usage_name)
-        return " ".join(output)
+        # An empty ``usageBody`` dumps as ``;``; gluing it on with the join
+        # below produced ``gridX ;`` (issue #81).
+        return " ".join(output).replace(" ;", ";")
 
     def get_definition(self):
         return {
@@ -10695,8 +10717,9 @@ class ViewRenderingUsage:
             "reference": self.reference.get_definition() if self.reference else None,
             "specialization": self.specialization.get_definition() if self.specialization else None,
             "body": self.body.get_definition() if self.body else None,
-            "renderingUsage": None,
-            "usage": None,
+            "renderingUsage": (self.rendering_usage.get_definition()
+                               if self.rendering_usage else None),
+            "usage": self.usage.get_definition() if self.usage else None,
         }
 
 
@@ -10718,9 +10741,14 @@ class ViewRenderingMember:
             output.append(self.prefix.dump())
         output.append("render")
         if self.usage is not None:
-            output.append(self.usage.dump())
-            if self.usage.body is None:
-                output.append(";")
+            dumped = self.usage.dump().rstrip()
+            # Issue #81: the rendering usage carries its own terminator
+            # (``rendering x : T;`` / ``rendering x : T { ... }``) and only
+            # the bare reference form (``render gridX``) needs one appended.
+            # Appending unconditionally produced ``rendering x : T; ;``.
+            if not dumped.endswith((";", "}")):
+                dumped = dumped + ";"
+            output.append(dumped)
         return " ".join(output)
 
     def get_definition(self):
