@@ -593,6 +593,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010615-2026-12-19" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.15 (2026-12-19)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010614-2026-12-19" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -698,6 +709,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010615-2026-12-19" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.15 (2026-12-19)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010614-2026-12-19" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -762,6 +784,62 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010615-2026-12-19">0.106.15 (2026-12-19)<a class="headerlink" href="#010615-2026-12-19" title="Permanent link">&para;</a></h2>
+<p><strong>Seven loader and resolution defects (#84, #85, #86, #89, #90, #91, #92,
+reported by Valmor F. de Almeida).</strong> Four lost content on the way back out and
+three reported <code>UNDEFINED_SYMBOL</code> for members that the model does declare.</p>
+<ul>
+<li>
+<p><strong>Use case definition bodies were dropped (#89).</strong> A <code>use case def</code> carries
+  a <code>caseBody</code>, but the loader read <code>definition().definitionBody()</code>, so every
+  member of the body disappeared, and <code>CaseBody</code> hardcoded <code>"item": []</code>. The
+  visitor now builds the case body first and keeps its members. The <code>include</code>
+  keyword survives too: <code>include use case visit;</code> and <code>include ref1;</code> were
+  parsed as ordinary use case usages with the <code>include</code> marker lost, so
+  <code>UseCaseUsage</code> records whether it was written with <code>include</code> (<code>True</code>) or as a
+  reference (<code>"ref"</code>) and reproduces the source form.</p>
+</li>
+<li>
+<p><strong>Multiplicity position around a specialization (#90).</strong>
+  <code>state mode [0..1] :&gt;&gt; ownedStates;</code> came back as
+  <code>state mode :&gt;&gt; ownedStates [0..1];</code>. The grammar allows the multiplicity
+  either before the specializations or after the first one, and the two
+  spellings are not interchangeable. <code>FeatureSpecializationPart</code> now records
+  which one the source used and dumps in the same order, so
+  <code>part runX : JobX [0..1];</code> is unchanged.</p>
+</li>
+<li>
+<p><strong>Subject redefinition inside a requirement definition (#91).</strong>
+  <code>requirement def B :&gt; A { subject y :&gt;&gt; x; }</code> lost the <code>:&gt;&gt; x</code> because the
+  specialization was rebuilt from the typing context only. It is now built from
+  the usage declaration, keeping the redefinition.</p>
+</li>
+<li>
+<p><strong>Requirement usage in an action body (#92).</strong> <code>requirement r1;</code> at the top
+  of an action body, in a nested action body, and in the <code>do action</code> of a state
+  definition was dropped. The visitor had arms for <code>calculationUsage</code> and
+  <code>constraintUsage</code> but none for <code>requirementUsage</code>, so the member vanished
+  instead of being wrapped as a behavior usage member.</p>
+</li>
+<li>
+<p><strong>Feature scope of the enclosing usage (#84, #86).</strong> A body written inside a
+  usage sees that usage's type's features, which no symbol table records.
+  <code>part rack :&gt; shelves { part bin :&gt; bins; }</code> reported <code>UNDEFINED_SYMBOL bins</code>
+  and <code>UNDEFINED_SYMBOL shelfCode</code>, and
+  <code>part box : Box { part :&gt;&gt; lid { attribute :&gt;&gt; color; } }</code> reported
+  <code>UNDEFINED_SYMBOL color</code>. Resolution now walks the enclosing usages and
+  searches their types, and a redefinition written without a type of its own
+  (<code>part :&gt;&gt; shelves;</code>) no longer hides the typed declaration in the supertype.</p>
+</li>
+<li>
+<p><strong>Short name of a view definition (#85).</strong> <code>view def Display :&gt; bv { part :&gt;&gt;
+  panel; }</code> reported <code>UNDEFINED_SYMBOL panel</code>. The alias <code>bv</code> is registered in
+  the package scope, below the point where the specialization lookup starts, so
+  the reference did not resolve and the redefined <code>panel</code> was treated as an
+  unrelated name. Resolution now finds the alias in the child scopes and maps
+  it to the declared name <code>BaseView</code>.</p>
+</li>
+</ul>
 <h2 id="010614-2026-12-19">0.106.14 (2026-12-19)<a class="headerlink" href="#010614-2026-12-19" title="Permanent link">&para;</a></h2>
 <p><strong>Two resolution defects in <code>analyze()</code> (#82 and #83, reported by Valmor F. de
 Almeida).</strong> Both made legal references report <code>UNRESOLVED_EXPRESSION_IDENTIFIER</code>
