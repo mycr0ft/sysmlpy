@@ -1,5 +1,39 @@
 # CHANGELOG
 
+## 0.106.14 (2026-12-19)
+
+**Two resolution defects in `analyze()` (#82 and #83, reported by Valmor F. de
+Almeida).** Both made legal references report `UNRESOLVED_EXPRESSION_IDENTIFIER`
+while the misspelled controls kept working, which is the wrong way round.
+
+- **Member access through a standard library type (#82).** A feature typed by
+  `KerML::Root::Namespace` or `SysML::Systems::MetadataUsage` had every member
+  navigation reported, e.g. `n.ownedMember` on a `namespace` typed parameter.
+  `LibrarySymbolIndex._fingerprint_for()` snapshotted `_leaf_fp` even when
+  `get_symbols()` had answered from the persisted facts index and never walked
+  the sources, so the name-to-file index was cached empty for the rest of the
+  process and `model_for_name` could not load any library model. The scan now
+  runs whenever the side map is empty, whatever filled the symbol cache. A
+  second path indexed only definitions in the model under analysis, so a
+  library-typed receiver had no members at all: `_library_type_members()` reads
+  them from the library model, and the simple-name fallback is suppressed for a
+  qualified library type so an unrelated local definition sharing the leaf name
+  cannot lend it features it does not declare, keeping `n.typo` reported.
+
+- **Parenthesized and cast receivers (#83).** `(t).code` and `(t as Tag).code`
+  were rejected while `t.code` resolved. The visitor keeps the whole chain as
+  one reference name, and the resolver checked the segments as loose
+  identifiers. `_parenthesized_chain_references()` now extracts the reference
+  chain from a parenthesized receiver, unwrapping repeated parentheses, and
+  marks a cast with its cast type so `(t as Tag).code` navigates a `Tag` even
+  when `t` itself is untyped. Diagnostics quote the plain reference
+  (`t.code`), not the whole expression.
+
+Verified against the reporter's two scripts plus negative controls: a
+misspelled member is still reported, a local definition shadowing the library
+leaf name does not silence the report, and the resolved reference stays the
+bare `receiver.member`. Full suite: 2263 passed, 80 skipped.
+
 ## 0.106.13 (2026-12-19)
 
 **One view-body round-trip defect in `render` members (#81, reported by
