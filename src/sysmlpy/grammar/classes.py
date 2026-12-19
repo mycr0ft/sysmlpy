@@ -8346,7 +8346,10 @@ class ConnectionUsage:
         # actually names something — a bare `connect a to b` has an
         # empty Identification and must not dump as `connection  connect ...`.
         # A typed but nameless declaration (`connection : PressureSeat`)
-        # still needs the `connection` keyword.
+        # still needs the `connection` keyword.  An anonymous usage with no
+        # connector part (`connection;` or `connection { end a; end b; }`)
+        # is only reachable through the `connection` form, so the keyword is
+        # emitted whenever there is no `connect ... to ...` part (#95).
         declared = None
         if self.declaration is not None:
             decl = getattr(self.declaration, "declaration", None)
@@ -8358,9 +8361,10 @@ class ConnectionUsage:
             if not declared and decl is not None and decl.specialization is not None:
                 declared = True
 
-        if declared:
+        if declared or self.part is None:
             output.append(self.keyword)
-            output.append(self.declaration.dump())
+            if self.declaration is not None and self.declaration.dump().strip():
+                output.append(self.declaration.dump())
 
         if self.part is not None:
             output.append(self.keyword2)
@@ -8710,12 +8714,19 @@ class OccurrenceUsagePrefix:
 
     def dump(self):
         output = []
+        # Issue #97: an `end` belongs to the whole occurrence usage, so it is
+        # written before the prefix metadata (`end #M requirement r;`), not
+        # after it where the basic prefix chain sits.
+        chain = self.prefix
+        is_end = bool(getattr(getattr(chain, "prefix", None), "isEnd", False))
+        if is_end:
+            output.append("end")
         for pm in getattr(self, "prefixMetadata", None) or []:
             # the prefix form serializes `#<name>`, not the `@`-form
             nm = _prefix_metadata_name(pm)
             if nm:
                 output.append("#" + nm)
-        output.append(self.prefix.dump())
+        output.append(chain.dump(include_end=not is_end))
         if self.isIndividual:
             output.append("individual")
 
@@ -8761,10 +8772,10 @@ class BasicUsagePrefix:
                 self.prefix = None
             self.isReference = definition["isReference"]
 
-    def dump(self):
+    def dump(self, include_end=True):
         output = []
         if self.prefix is not None:
-            output.append(self.prefix.dump())
+            output.append(self.prefix.dump(include_end=include_end))
 
         if self.isReference:
             output.append("ref")
@@ -8802,7 +8813,7 @@ class RefPrefix:
             self.isDerived = False
             self.isEnd = False
 
-    def dump(self):
+    def dump(self, include_end=True):
         output = []
         if self.direction is not None:
             direction = self.direction.dump()
@@ -8823,7 +8834,7 @@ class RefPrefix:
         if self.isDerived:
             output.append("derived")
 
-        if self.isEnd:
+        if self.isEnd and include_end:
             output.append("end")
 
         return " ".join(output)

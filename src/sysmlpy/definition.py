@@ -1266,8 +1266,12 @@ class Package(Searchable):
                 c.parent = self
                 self.children.append(c)
             elif inner_class == "ConnectionDefinition":
+                # Use the shared loader rather than assigning ``grammar``: the
+                # loader is what reads the prefix metadata and creates child
+                # objects, so a package-level ``connection def`` otherwise had
+                # empty ``children`` and lost ``#M`` annotations (#96, #98).
                 c = Connection(definition=True)
-                c.grammar = inner_element
+                c.load_from_grammar(inner_element)
                 if hasattr(inner_element, 'definition') and hasattr(inner_element.definition, 'declaration') and inner_element.definition.declaration:
                     decl = inner_element.definition.declaration
                     if hasattr(decl, 'identification') and decl.identification:
@@ -1276,7 +1280,7 @@ class Package(Searchable):
                 self.children.append(c)
             elif inner_class == "ConnectionUsage":
                 c = Connection()
-                c.grammar = inner_element
+                c.load_from_grammar(inner_element)
                 if hasattr(inner_element, 'declaration') and inner_element.declaration:
                     decl = inner_element.declaration
                     if hasattr(decl, 'declaration') and decl.declaration:

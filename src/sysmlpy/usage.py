@@ -5738,6 +5738,24 @@ class Connection(Usage):
         if shortname is not None:
             self._set_name(shortname, short=True)
 
+    def load_from_grammar(self, grammar):
+        """Load a parsed connection, keeping the parsed body authoritative.
+
+        The shared loader populates ``children`` (and reads prefix metadata),
+        but it models no child for an untyped ``end a;`` — rebuilding the body
+        from ``children`` would erase those ends (#98). Marking the body as
+        parsed keeps the text verbatim while the read side stays available.
+        """
+        element = super().load_from_grammar(grammar)
+        self._body_loaded_from_grammar = True
+        return element
+
+    def _ensure_body(self, subgrammar="usage"):
+        """Serialize children into the grammar body, except after a parse."""
+        if getattr(self, "_body_loaded_from_grammar", False):
+            return self
+        return super()._ensure_body(subgrammar)
+
 
 class Flow(Usage):
     sysml_type = 'flow'
@@ -6216,6 +6234,20 @@ class RenderMember(Usage):
         if declared is not None:
             self.name = declared
         self.is_definition = False
+        # Issue #99: the member's own `rendering … :>> grid` sits on the inner
+        # rendering usage, which the generic loader never visited, so the
+        # redefinition target was never recorded and the inherited body was
+        # unreachable from the nested view.
+        inner_usage = getattr(payload, 'rendering_usage', None)
+        if inner_usage is not None:
+            self._extract_specialization_info(inner_usage)
+        if payload is not None and getattr(payload, 'usage_name', None) is None:
+            reference = getattr(payload, 'reference', None)
+            names = getattr(reference, 'names', None) if reference is not None else None
+            if isinstance(names, list) and names:
+                # `render gridX` names another rendering; its body supplies the
+                # members the nested view sees.
+                self._referenced_refs = ['::'.join(str(n) for n in names)]
         members = _render_body_items(payload)
         if members:
             self._load_body_members(members)

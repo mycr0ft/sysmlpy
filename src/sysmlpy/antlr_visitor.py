@@ -7144,6 +7144,12 @@ def _connection_usage_body_items(ctx):
 
 def _make_connection_usage_dict(ctx, prefix=None):
     """Create a ConnectionUsage dictionary."""
+    # The caller's incoming prefix is None for a top-level connection, and the
+    # metadata that precedes the keyword (``#derivation connection c;``) lives
+    # in the occurrence usage prefix on the ctx itself. Reading it here keeps
+    # the annotation on the usage (#96).
+    if prefix is None and ctx is not None:
+        prefix = _get_occurrence_usage_prefix(ctx)
     name, shortname = _get_usage_identification(ctx)
 
     # Typed-by etc. on the connection declaration (e.g.
@@ -8256,6 +8262,10 @@ def _make_nested_connection_usage_dict(ctx, prefix=None):
     shortname = None
     connector_part = None
     specialization = None
+    # As in _make_connection_usage_dict: a nested connection's metadata sits on
+    # the occurrence usage prefix of the ctx, not in the caller's argument (#96).
+    if prefix is None and ctx is not None:
+        prefix = _get_occurrence_usage_prefix(ctx)
     body_items = _connection_usage_body_items(ctx)
 
     if ctx is not None:
@@ -10677,6 +10687,54 @@ def _visit_variant_usage_element(variant_usage):
     return elem
 
 
+def _ensure_end_prefix(usage):
+    """Mark ``usage`` as an `end`, keeping any prefix metadata it already has.
+
+    Issue #97: `end requirement r;` sits under ``BehaviorUsageElement``, whose
+    usage dict carries its own occurrence prefix (``None`` when there is no
+    metadata). The previous restoration only handled ``StructureUsageElement``,
+    so a requirement end came back as a plain `requirement r;`.
+    """
+    if not isinstance(usage, dict):
+        return
+    ref_prefix = {
+        "name": "RefPrefix",
+        "isAbstract": None,
+        "isVariation": None,
+        "isReadOnly": None,
+        "isDerived": None,
+        "isEnd": "end",
+        "direction": {
+            "name": "FeatureDirection",
+            "in": "",
+            "out": "",
+            "inout": "",
+        },
+    }
+    prefix = usage.get("prefix")
+    if prefix is None:
+        usage["prefix"] = {
+            "name": "OccurrenceUsagePrefix",
+            "prefix": {
+                "name": "BasicUsagePrefix",
+                "prefix": ref_prefix,
+                "isReference": False,
+            },
+            "isIndividual": None,
+            "portionKind": None,
+            "usageExtension": [],
+        }
+        return
+    basic = prefix.get("prefix")
+    if basic is None:
+        basic = {"name": "BasicUsagePrefix", "prefix": None, "isReference": False}
+        prefix["prefix"] = basic
+    if basic.get("prefix") is None:
+        basic["prefix"] = ref_prefix
+    else:
+        basic["prefix"]["isEnd"] = "end"
+
+
 def _visit_definition_body_item_dict(item_ctx, is_interface=False):
     """Visit a definition body item and return a dictionary.
     
@@ -10785,6 +10843,11 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
                             "portionKind": None,
                             "usageExtension": []
                         }
+                elif occ_elem_inner.get("name") == "BehaviorUsageElement":
+                    # Issue #97: a requirement end nests one level deeper —
+                    # BehaviorUsageElement -> RequirementUsage — and its prefix
+                    # is written on the usage itself, metadata included.
+                    _ensure_end_prefix(occ_elem_inner.get("ownedRelationship"))
             wrapper = "OccurrenceUsageMember"
     # Check for interfaceNonOccurrenceUsageMember
     elif hasattr(item_ctx, 'interfaceNonOccurrenceUsageMember') and item_ctx.interfaceNonOccurrenceUsageMember():
