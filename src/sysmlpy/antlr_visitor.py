@@ -15025,13 +15025,59 @@ def _full_specialization_for_ctx(ctx):
     return None
 
 
+def _ctx_text(ctx_or_list):
+    """Text of a parse-tree context, tolerating ANTLR's list-returning accessors."""
+    if ctx_or_list is None:
+        return ""
+    if isinstance(ctx_or_list, (list, tuple)):
+        return "".join(c.getText() for c in ctx_or_list if c is not None)
+    return ctx_or_list.getText()
+
+
 def _build_specialization(typed_by):
-    """Build the specialization dictionary structure for a typed-by reference."""
+    """Build the specialization dictionary structure for a typed-by reference.
+
+    ``typed_by`` may name several types at once (``': A, B'``, issue #70) and
+    any entry may be conjugated (``': ~BusX'``, issue #72).
+    """
     if not typed_by:
         return None
-    
-    qn_names = typed_by.split("::")
-    
+
+    feature_typings = []
+    for part in str(typed_by).split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if part.startswith("~"):
+            feature_typings.append({
+                "name": "FeatureTyping",
+                "ownedRelationship": {
+                    "name": "ConjugatedPortTyping",
+                    "conjugatedPortDefinition": {
+                        "name": "QualifiedName",
+                        "names": part.lstrip("~").strip().split("::")
+                    }
+                }
+            })
+            continue
+        feature_typings.append({
+            "name": "FeatureTyping",
+            "ownedRelationship": {
+                "name": "OwnedFeatureTyping",
+                "type": {
+                    "name": "FeatureType",
+                    "type": {
+                        "name": "QualifiedName",
+                        "names": part.split("::")
+                    },
+                    "ownedRelatedElement": []
+                }
+            }
+        })
+
+    if not feature_typings:
+        return None
+
     return {
         "name": "FeatureSpecializationPart",
         "specialization": [
@@ -15041,22 +15087,7 @@ def _build_specialization(typed_by):
                     "name": "Typings",
                     "typedby": {
                         "name": "TypedBy",
-                        "ownedRelationship": [
-                            {
-                                "name": "FeatureTyping",
-                                "ownedRelationship": {
-                                    "name": "OwnedFeatureTyping",
-                                    "type": {
-                                        "name": "FeatureType",
-                                        "type": {
-                                            "name": "QualifiedName",
-                                            "names": qn_names
-                                        },
-                                        "ownedRelatedElement": []
-                                    }
-                                }
-                            }
-                        ]
+                        "ownedRelationship": feature_typings
                     },
                     "ownedRelationship": []
                 }
@@ -15239,40 +15270,87 @@ def _feature_specialization_dicts(specs):
         # Typings: ': TypeName'
         if hasattr(spec, 'typings') and spec.typings():
             typings = spec.typings()
-            # Navigate to the type qualified name
-            typed_by = None
-            if hasattr(typings, 'typedBy') and typings.typedBy():
-                tb = typings.typedBy()
-                if hasattr(tb, 'featureTyping') and tb.featureTyping():
-                    ft = tb.featureTyping()
-                    if hasattr(ft, 'qualifiedName') and ft.qualifiedName():
-                        typed_by = ft.qualifiedName().getText()
-            if typed_by is None:
+            # Typings is `TypedBy (',' TypedBy)*`, and a single TypedBy only
+            # exposes the first entry. Multiple typings (issue #70) and
+            # conjugation (issue #72) therefore have to be read off the
+            # tokens themselves instead of `typings.typedBy()`.
+            # The rule is `Typings: TypedBy (',' FeatureTyping)*`, so the
+            # first entry arrives wrapped in a TypedByContext and every
+            # following one as a bare FeatureTypingContext.
+            typed_names = []  # list of (is_conjugated, qn_names)
+            for child in getattr(typings, 'children', None) or []:
+                kind = type(child).__name__
+                if kind == 'TypedByContext':
+                    ft = (
+                        child.featureTyping()
+                        if hasattr(child, 'featureTyping') else None
+                    )
+                elif kind == 'FeatureTypingContext':
+                    ft = child
+                else:
+                    ft = None
+                if ft is None:
+                    continue
+                conjugated = False
+                qn = None
+                for sub in (getattr(ft, 'children', None) or []):
+                    sub_kind = type(sub).__name__
+                    if sub_kind == 'ConjugatedPortTypingContext':
+                        conjugated = True
+                        qn = (
+                            sub.qualifiedName()
+                            if hasattr(sub, 'qualifiedName') else None
+                        )
+                        break
+                    if sub_kind == 'OwnedFeatureTypingContext':
+                        qn = (
+                            sub.qualifiedName()
+                            if hasattr(sub, 'qualifiedName') else None
+                        )
+                        break
+                text = _ctx_text(qn) if qn is not None else ft.getText()
+                text = text.lstrip('~').strip()
+                if text:
+                    typed_names.append((conjugated, text.split("::")))
+            if not typed_names:
                 # Fallback: extract from typings getText
                 t_text = typings.getText()
                 if t_text.startswith(':'):
-                    typed_by = t_text[1:].strip()
-            if typed_by:
-                qn_names = typed_by.split("::")
+                    t_text = t_text[1:].strip()
+                if t_text:
+                    typed_names.append((False, t_text.split("::")))
+            if typed_names:
+                feature_typings = []
+                for conjugated, qn_names in typed_names:
+                    if conjugated:
+                        inner = {
+                            "name": "ConjugatedPortTyping",
+                            "conjugatedPortDefinition": {
+                                "name": "QualifiedName",
+                                "names": qn_names,
+                            },
+                        }
+                    else:
+                        inner = {
+                            "name": "OwnedFeatureTyping",
+                            "type": {
+                                "name": "FeatureType",
+                                "type": {
+                                    "name": "QualifiedName",
+                                    "names": qn_names,
+                                },
+                                "ownedRelatedElement": []
+                            }
+                        }
+                    feature_typings.append(
+                        {"name": "FeatureTyping", "ownedRelationship": inner})
                 specialization_list.append({
                     "name": "FeatureSpecialization",
                     "ownedRelationship": {
                         "name": "Typings",
                         "typedby": {
                             "name": "TypedBy",
-                            "ownedRelationship": [
-                                {
-                                    "name": "FeatureTyping",
-                                    "ownedRelationship": {
-                                        "name": "OwnedFeatureTyping",
-                                        "type": {
-                                            "name": "FeatureType",
-                                            "type": {"name": "QualifiedName", "names": qn_names},
-                                            "ownedRelatedElement": []
-                                        }
-                                    }
-                                }
-                            ]
+                            "ownedRelationship": feature_typings,
                         },
                         "ownedRelationship": []
                     }

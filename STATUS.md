@@ -1,15 +1,31 @@
 # sysmlpy — Project Status
 
-Current version: **v0.106.9** (2026-12-18, tagged)
+Current version: **v0.106.10** (2026-12-19, in flight on `fix/issue70-73-typing`)
 
-Current released version: **v0.106.8** (2026-12-18, on PyPI; 0.106.2 superseded --
-its wheel shipped a stale library-facts snapshot forcing a slow first run)
+Current released version: **v0.106.9** (2026-12-19, on PyPI)
 
 ---
 
-## In Flight (on main, unreleased)
+## In Flight (on `fix/issue70-73-typing`, unpublished)
 
-(Nothing staged.)
+- **#70 multiple typing** — `: LeftX, RightX` and `: LeftX : RightX` keep every
+  type, not just the first.
+- **#71 nested `port def`** — a port definition inside a usage body stays in
+  the model and round-trips.
+- **#72 conjugated port typing** — `~BusX` survives parsing, sets the
+  conjugation flag and is reported as written.
+- **#73 inherited feature scope** — members inherited over `:>` resolve,
+  nearest redefinition wins, members added in a redefinition body are visible.
+
+## Recent Highlights (0.106.10)
+
+- **Typing and feature scope (#70, #71, #72, #73).**  Multiple typing keeps
+  every declared type; a `port def` nested in a usage body survives parsing
+  and reloading; conjugated port typing (`~BusX`) is read, flagged and
+  reported as written; and feature-scope resolution follows `:>` inheritance,
+  picking the nearest redefinition and including members declared in a
+  redefinition body.  The reporter's negative controls are part of the test
+  suite, and the OMG corpus shows no new diagnostics.
 
 ## Recent Highlights (0.106.9)
 

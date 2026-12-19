@@ -774,6 +774,8 @@ class Usage(Searchable):
         # Previously only Action initialized these; all other usage kinds
         # loaded from grammar lost their typing / subsetting information.
         self._typed_by_name = None
+        # Issue #70: every name in `: A, B, C`, in declaration order.
+        self._typed_by_names = []
         self._specializes_names = []
         self._redefined_refs = []
         self._referenced_refs = []
@@ -1910,6 +1912,15 @@ class Usage(Searchable):
                 c = Item(definition=True).load_from_grammar(sc)
                 c.parent = self
                 self.children.append(c)
+            elif class_name == "PortDefinition":
+                # Issue #71: a `port def` that is a direct member of an
+                # ordinary usage arrives unwrapped (not inside a
+                # StructureDefinitionElement), so the port branch below never
+                # saw it and the definition — plus everything in its body —
+                # vanished from the model and from the body rebuild.
+                c = Port(definition=True).load_from_grammar(sc)
+                c.parent = self
+                self.children.append(c)
             elif class_name == "PartUsage":
                 c = Part().load_from_grammar(sc)
                 c.parent = self
@@ -2168,19 +2179,33 @@ class Usage(Searchable):
             spec = getattr(g, 'fsp', None)
             if spec is None:
                 return
+        all_typing_names: list[str] = []
+        any_conjugated = False
         for fs in getattr(spec, 'specializations', None) or []:
             rel = getattr(fs, 'relationship', None)
             kind = rel.__class__.__name__ if rel is not None else None
             if kind == 'Typings':
                 tb = getattr(rel, 'typing', None)
+                typing_names: list[str] = []
+                conjugated = False
                 for ft in getattr(tb, 'relationships', []) or []:
                     rel2 = getattr(ft, 'relationship', None)
+                    if rel2 is not None and rel2.__class__.__name__ == 'ConjugatedPortTyping':
+                        # Issue #72: `port bX : ~BusX` types bX by the
+                        # conjugate of BusX. The conjugate is not a declared
+                        # name, so record the base name and flag the port.
+                        conj_qn = getattr(rel2, 'name', None)
+                        conj_names = getattr(conj_qn, 'names', None)
+                        if conj_names:
+                            typing_names.append('::'.join(conj_names))
+                            conjugated = True
+                        continue
                     ftype = getattr(rel2, 'type', None)
                     qn = getattr(ftype, 'type', None)
                     names = getattr(qn, 'names', None)
                     if names:
-                        self._typed_by_name = '::'.join(names)
-                        break
+                        typing_names.append('::'.join(names))
+                        continue
                     elements = getattr(ftype, 'elements', None) or []
                     seg_names = []
                     for el in elements:
@@ -2192,8 +2217,11 @@ class Usage(Searchable):
                                 if cf is not None and getattr(cf, 'names', None):
                                     seg_names.extend(cf.names)
                     if seg_names:
-                        self._typed_by_name = '.'.join(seg_names)
-                        break
+                        typing_names.append('.'.join(seg_names))
+                if typing_names:
+                    all_typing_names.extend(typing_names)
+                if conjugated:
+                    any_conjugated = True
             elif kind in ('Subsettings', 'Redefinitions', 'References'):
                 target = (
                     self._specializes_names if kind == 'Subsettings'
@@ -2220,6 +2248,16 @@ class Usage(Searchable):
                                     seg_names.extend(cf.names)
                     if seg_names:
                         target.append('.'.join(seg_names))
+
+        if all_typing_names:
+            # Issue #70: `view testX : LeftX, RightX` and `part testX :
+            # LeftX : RightX` type testX by both definitions. Keep the first
+            # as the primary type and the whole list so the analyzer can
+            # check every one.
+            self._typed_by_name = all_typing_names[0]
+            self._typed_by_names = list(all_typing_names)
+        if any_conjugated:
+            self.conjugated = True
 
         return self
 

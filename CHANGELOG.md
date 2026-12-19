@@ -1,5 +1,55 @@
 # CHANGELOG
 
+## 0.106.10 (2026-12-19)
+
+**Four typing and feature-scope defects (#70, #71, #72, #73, all reported by
+Valmor F. de Almeida).**
+
+- **Multiple typing no longer drops every type but the first (#70).** The
+  grammar is `Typings = TypedBy (',' TypedBy)*`, so only the first type is
+  wrapped in `TypedBy`; the rest arrive as bare `FeatureTypingContext`
+  siblings, and `Typings.typedBy()` returns just that first one. `view testX :
+  LeftX, RightX`, `part testX : LeftX, RightX` and the chained
+  `part testX : LeftX : RightX` (two separate `Typings` relationships) kept
+  only `LeftX`. The `Typings` branch now walks `TypingsContext.children`, and
+  `Typings.dump()` joins with `", "` instead of gluing the names together.
+  Type names accumulate across *all* specializations of a usage, so both forms
+  populate `_typed_by_names`; `_typed_by_name` remains the first name for
+  single-type consumers. `_get_element_types()` returns the full list, and
+  feature scope resolution follows every entry.
+- **A `port def` nested in a usage body stays in the model (#71).** A port
+  definition written directly inside a `part` body is not wrapped in
+  `StructureDefinitionElement`, so `_load_body_members()` never saw it and the
+  body came back empty. `_load_body_members()` now has a `PortDefinition`
+  branch beside the existing item and part branches, and the body round-trips
+  through `Typings`/`dump()` with its members intact.
+- **Conjugated port typing survives parsing (#72).** `part p : ~BusX` and
+  `~BusX::inner` produced no typing at all: the `ConjugatedPortTyping` child
+  was never read. Conjugations are now read alongside plain typings, the
+  `conjugated` flag is set even when the conjugation is one of several
+  specializations, and diagnostics report the reference as written, `~BusX`.
+  Resolution strips the conjugation operator before symbolic lookup, so `~`
+  stays a surface detail rather than a symbol-table concept.
+- **Inherited feature scope resolves through the supertype lineage (#73).**
+  `_resolve_feature_by_name()` consulted only enclosing symbol tables, so a
+  member inherited from a supertype (`DepotX :> StoreX` making `shelvesX`
+  visible) was invisible inside the subtype body: `_resolve_inherited()`
+  succeeded but `_context_types_for_resolution()` saw direct types only.
+  Resolution now walks the enclosing definition's supertype chain depth first,
+  so the nearest redefinition wins: `DepotX :> ChilledX` picks up `ChilledX`'s
+  `part : ColdShelfX :>> shelvesX` and therefore `ColdShelfX.coldBinsX`.
+  Members declared *in the body* of such a redefinition are visible too, which
+  is what makes `part :>> shelvesX { part extraBinsX; }` expose `extraBinsX`.
+  Anonymous redefinitions count under the name they redefine, and cycles are
+  bounded by a visited set.
+- Every fix carries its reporter's negative controls in
+  `tests/issue_70_73_regressions_test.py` (36 pytest checks, 25 of which fail
+  on 0.106.9): a misspelled feature (`missingX`) is still undefined, a sibling
+  subtype that does not narrow the feature (`DepotX :> StoreX`) still rejects
+  `coldBinsX`, and an unrelated definition still cannot see `shelvesX`. On the
+  252-file OMG corpus the `UNDEFINED_SYMBOL` rows drop from 266 to 203 with
+  none added, and no other diagnostic code gains a row.
+
 ## 0.106.9 (2026-12-18)
 
 **Interface end paths are validated (#67 follow-up, reported by Valmor F. de

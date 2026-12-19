@@ -1952,7 +1952,11 @@ class ReferenceCollector:
             if qn is not None:
                 names = getattr(qn, "names", [])
                 if names:
-                    results.append(("::".join(names), element, scope_path, kind))
+                    # Issue #72: report the reference as written; the
+                    # resolver strips the conjugation operator before lookup.
+                    results.append(
+                        ("~" + "::".join(names), element, scope_path, kind)
+                    )
 
     def _collect_subsettings(
         self, sub: Any, element: Any, results: list[tuple[str, Any, list[str], str]], scope_path: list[str]
@@ -4309,6 +4313,10 @@ class SemanticAnalyzer:
         element: Any = None,
     ) -> bool:
         """Check if a qualified name reference can be resolved from the given scope."""
+        # Issue #72: a conjugated port typing names the port definition with a
+        # leading `~`; the conjugation does not change what has to exist.
+        if ref_str.startswith("~"):
+            ref_str = ref_str.lstrip("~").strip()
         # Check known library symbols (loaded from .kerml/.sysml files)
         if ref_str in LibrarySymbolIndex.get_symbols(lib_roots):
             return True
@@ -4668,9 +4676,9 @@ class SemanticAnalyzer:
         if usage is None or depth > 20 or id(usage) in visited:
             return []
         visited.add(id(usage))
-        declared = self._get_element_type(usage)
+        declared = self._get_element_types(usage)
         if declared:
-            return [declared]
+            return declared
         if symtab is None:
             return []
         targets: list[str] = []
@@ -4700,7 +4708,163 @@ class SemanticAnalyzer:
             hops += 1
         if table is None:
             table = symtab
-        return symtab._resolve_qualified_name(name, table)
+        resolved = symtab._resolve_qualified_name(name, table)
+        if resolved is None:
+            # Inherited features are not in any symbol table: ``DepotX :>
+            # StoreX`` makes StoreX's ``shelvesX`` visible inside DepotX, but
+            # lookup only walks enclosing scopes (issue #73).
+            resolved = self._resolve_inherited_feature(
+                element, str(name).split("::")[-1], symtab
+            )
+        return resolved
+
+    def _resolve_inherited_feature(
+        self, element: Any, name: str, symtab: Optional[SymbolTable]
+    ) -> Optional[Any]:
+        """Resolve *name* in the lineage of an enclosing definition.
+
+        Members of a supertype are visible inside the subtype's body even
+        though no scope owns them, so ``:>`` chains are walked explicitly
+        (issue #73).
+        """
+        if symtab is None or not name:
+            return None
+        node = getattr(element, "parent", None)
+        hops = 0
+        while node is not None and hops < 100:
+            if getattr(node, "is_definition", False):
+                found = self._resolve_member_in_lineage(node, name, symtab)
+                if found is not None:
+                    return found
+            node = getattr(node, "parent", None)
+            hops += 1
+        return None
+
+    def _resolve_member_in_lineage(
+        self,
+        definition: Any,
+        name: str,
+        symtab: Optional[SymbolTable],
+        depth: int = 0,
+        seen: Optional[set[int]] = None,
+    ) -> Optional[Any]:
+        """Most specific declaration of *name* in *definition*'s supertypes.
+
+        The definition's own members win, then each supertype is searched
+        depth first, so a redefinition in the nearest subtype shadows the
+        original (issue #73).
+        """
+        if definition is None or depth > 12:
+            return None
+        if seen is None:
+            seen = set()
+        if id(definition) in seen:
+            return None
+        seen.add(id(definition))
+        found = self._find_effective_member(definition, name)
+        if found is not None:
+            return found
+        for super_name in self._definition_supertypes(definition, symtab):
+            info = None
+            if symtab is not None:
+                info = symtab._definition_features.get(super_name)
+                if info is None:
+                    info = symtab._definition_features.get(
+                        str(super_name).split("::")[-1]
+                    )
+            if not info or info.get("element") is None:
+                continue
+            found = self._resolve_member_in_lineage(
+                info["element"], name, symtab, depth + 1, seen
+            )
+            if found is not None:
+                return found
+        return None
+
+    def _definition_supertypes(
+        self, element: Any, symtab: Optional[SymbolTable]
+    ) -> list[str]:
+        """Ordered supertype names of a definition element (issue #73)."""
+        name = getattr(element, "name", None)
+        if name and symtab is not None:
+            info = symtab._definition_features.get(name)
+            if info and info.get("supertypes"):
+                return list(info["supertypes"])
+        grammar = getattr(element, "grammar", None)
+        if grammar is not None and symtab is not None:
+            try:
+                return list(symtab._extract_supertypes(grammar))
+            except Exception:
+                return []
+        return []
+
+    def _find_effective_member(self, container: Any, name: str) -> Optional[Any]:
+        """Direct member of *container* whose effective name is *name*.
+
+        An anonymous redefinition (``part : ColdShelfX :>> shelvesX``) has
+        no name of its own, so the redefined feature's simple name is used
+        (issue #73).
+        """
+        if not name:
+            return None
+        for child in getattr(container, "children", None) or []:
+            if getattr(child, "name", None) == name:
+                return child
+            for ref in getattr(child, "_redefined_refs", None) or []:
+                if str(ref).split("::")[-1] == name:
+                    return child
+        return None
+
+    def _context_feature_members(
+        self, element: Any, symtab: Optional[SymbolTable]
+    ) -> list[Any]:
+        """Elements whose *body* members are visible inside *element*.
+
+        A redefinition that adds members widens the feature scope of the
+        usages that subset it: in
+
+        ``part def ExtendedX :> StoreX { part :>> shelvesX { part extraBinsX; } }``
+
+        ``extraBinsX`` is a member of the redefining part, not of ``ShelfX``
+        (issue #73).
+        """
+        members: list[Any] = []
+        seen: set[int] = set()
+        visited: set[int] = set()
+        node = element
+        while node is not None and type(node).__name__ != "Model":
+            if getattr(node, "is_definition", False):
+                break
+            for found in self._feature_scope_members(node, symtab, visited):
+                if id(found) not in seen:
+                    seen.add(id(found))
+                    members.append(found)
+            node = getattr(node, "parent", None)
+        return members
+
+    def _feature_scope_members(
+        self,
+        usage: Any,
+        symtab: Optional[SymbolTable],
+        visited: set[int],
+        depth: int = 0,
+    ) -> list[Any]:
+        """Subsetting and redefinition targets of *usage*, transitively."""
+        if usage is None or symtab is None or depth > 20 or id(usage) in visited:
+            return []
+        visited.add(id(usage))
+        targets: list[Any] = []
+        for attr in ("_specializes_names", "_redefined_refs"):
+            for name in getattr(usage, attr, None) or []:
+                target = self._resolve_feature_by_name(usage, str(name), symtab)
+                if target is not None:
+                    targets.append(target)
+                    targets.extend(
+                        self._feature_scope_members(
+                            target, symtab, visited, depth + 1
+                        )
+                    )
+        return targets
 
     def _resolve_through_context(
         self,
@@ -4723,6 +4887,8 @@ class SemanticAnalyzer:
         """
         if element is None:
             return False
+        if ref_str.startswith("~"):
+            ref_str = ref_str.lstrip("~").strip()
         segments = [
             seg
             for part in ref_str.split(".")
@@ -4743,6 +4909,19 @@ class SemanticAnalyzer:
                 return True
             if self._walk_chain_segments(
                 segments[1:], current_element, current_type, symtab
+            ):
+                return True
+        # Members declared in the body of a redefinition are visible through
+        # the usage that subsets it (issue #73).
+        for context_member in self._context_feature_members(element, symtab):
+            member = self._find_effective_member(context_member, head)
+            if member is None:
+                continue
+            if len(segments) == 1:
+                return True
+            member_type = self._get_element_type(member)
+            if self._walk_chain_segments(
+                segments[1:], member, member_type, symtab
             ):
                 return True
         return False
@@ -7055,6 +7234,22 @@ class SemanticAnalyzer:
                 return name
 
         return None
+
+    def _get_element_types(self, element: Any) -> list[str]:
+        """All type names of *element*, in declaration order (issue #70).
+
+        A usage may be typed by several definitions at once
+        (``view testX : LeftX, RightX``), and every one of them contributes
+        members to the usage's feature scope.
+        """
+        names = [
+            str(n) for n in (getattr(element, "_typed_by_names", None) or [])
+            if n
+        ]
+        if names:
+            return names
+        single = self._get_element_type(element)
+        return [single] if single else []
 
     def _check_multiplicity_bounds_valid(self, model: Any) -> list[SemanticIssue]:
         """Multiplicity.bounds_valid: Lower bound must be <= upper bound.
