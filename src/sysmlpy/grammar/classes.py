@@ -6177,7 +6177,9 @@ class FeatureValue:
             elif self.isInitial:
                 output.append(":=")
         else:
-            output.append("=")
+            # Issue #78: `attribute c := 0;` parsed with isInitial=True but
+            # dumped as `c = 0;`, turning an initial value into a binding.
+            output.append(":=" if self.isInitial else "=")
         output.append(self.element.dump())
         return " ".join(output)
 

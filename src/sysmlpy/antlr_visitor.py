@@ -14356,28 +14356,28 @@ def _visit_usage_element_dict(usage_elem_ctx, prefix=None):
                 body_items = _get_usage_body_items(ctx)
                 occ_prefix = _get_occurrence_usage_prefix(ctx)
                 specialization = _build_full_specialization_from_ctx(ctx)
-                return _make_usage_dict("InteractionUsage", name, shortname, occ_prefix or prefix, structure=True, wrapped=True, body_items=body_items, specialization=specialization)
+                return _make_usage_dict("InteractionUsage", name, shortname, occ_prefix or prefix, structure=True, wrapped=True, body_items=body_items, specialization=specialization, valuepart=_get_usage_value_part(ctx))
             if hasattr(struct_elem, 'partUsage') and struct_elem.partUsage():
                 ctx = struct_elem.partUsage()
                 name, shortname = _get_usage_identification(ctx)
                 body_items = _get_usage_body_items(ctx)
                 occ_prefix = _get_occurrence_usage_prefix(ctx)
                 specialization = _build_full_specialization_from_ctx(ctx)
-                return _make_usage_dict("PartUsage", name, shortname, occ_prefix or prefix, structure=True, wrapped=True, body_items=body_items, specialization=specialization)
+                return _make_usage_dict("PartUsage", name, shortname, occ_prefix or prefix, structure=True, wrapped=True, body_items=body_items, specialization=specialization, valuepart=_get_usage_value_part(ctx))
             elif hasattr(struct_elem, 'itemUsage') and struct_elem.itemUsage():
                 ctx = struct_elem.itemUsage()
                 name, shortname = _get_usage_identification(ctx)
                 body_items = _get_usage_body_items(ctx)
                 occ_prefix = _get_occurrence_usage_prefix(ctx)
                 specialization = _build_full_specialization_from_ctx(ctx)
-                return _make_usage_dict("ItemUsage", name, shortname, occ_prefix or prefix, structure=True, wrapped=True, body_items=body_items, specialization=specialization)
+                return _make_usage_dict("ItemUsage", name, shortname, occ_prefix or prefix, structure=True, wrapped=True, body_items=body_items, specialization=specialization, valuepart=_get_usage_value_part(ctx))
             elif hasattr(struct_elem, 'portUsage') and struct_elem.portUsage():
                 ctx = struct_elem.portUsage()
                 name, shortname = _get_usage_identification(ctx)
                 body_items = _get_usage_body_items(ctx)
                 occ_prefix = _get_occurrence_usage_prefix(ctx)
                 specialization = _build_full_specialization_from_ctx(ctx)
-                return _make_usage_dict("PortUsage", name, shortname, occ_prefix or prefix, structure=True, wrapped=True, body_items=body_items, specialization=specialization)
+                return _make_usage_dict("PortUsage", name, shortname, occ_prefix or prefix, structure=True, wrapped=True, body_items=body_items, specialization=specialization, valuepart=_get_usage_value_part(ctx))
             elif hasattr(struct_elem, 'connectionUsage') and struct_elem.connectionUsage():
                 ctx = struct_elem.connectionUsage()
                 return _make_connection_usage_dict(ctx, prefix)
@@ -14430,7 +14430,7 @@ def _visit_usage_element_dict(usage_elem_ctx, prefix=None):
                 body_items = _get_usage_body_items(ctx)
                 occ_prefix = _get_occurrence_usage_prefix(ctx)
                 specialization = _build_full_specialization_from_ctx(ctx)
-                return _make_usage_dict("OccurrenceUsage", name, shortname, occ_prefix or prefix, structure=True, wrapped=True, body_items=body_items, specialization=specialization)
+                return _make_usage_dict("OccurrenceUsage", name, shortname, occ_prefix or prefix, structure=True, wrapped=True, body_items=body_items, specialization=specialization, valuepart=_get_usage_value_part(ctx))
 
         # Bare `occurrence <name>;` / `occurrence <name> : Type;` member.
         # Issue #62: OccurrenceUsageElement carries OccurrenceUsage directly,
@@ -14445,7 +14445,8 @@ def _visit_usage_element_dict(usage_elem_ctx, prefix=None):
             return _make_usage_dict(
                 "OccurrenceUsage", name, shortname, occ_prefix or prefix,
                 structure=False, wrapped=True, body_items=body_items,
-                specialization=specialization)
+                specialization=specialization,
+                valuepart=_get_usage_value_part(ctx))
         
         # Check behavior usage elements (action, state, etc.)
         if hasattr(occ_elem, 'behaviorUsageElement') and occ_elem.behaviorUsageElement():
@@ -14689,7 +14690,7 @@ def _visit_usage_element_dict(usage_elem_ctx, prefix=None):
     return None
 
 
-def _make_usage_dict(usage_type, name, shortname, prefix, structure=True, wrapped=True, body_items=None, typed_by=None, specialization=None):
+def _make_usage_dict(usage_type, name, shortname, prefix, structure=True, wrapped=True, body_items=None, typed_by=None, specialization=None, valuepart=None):
     """Build a usage dictionary for PartUsage/ItemUsage/PortUsage.
     
     Parameters
@@ -14745,7 +14746,10 @@ def _make_usage_dict(usage_type, name, shortname, prefix, structure=True, wrappe
             },
             "completion": {
                 "name": "UsageCompletion",
-                "valuepart": None,
+                # Issue #77: package-level item/part/port/interaction usages
+                # dropped their `= value` / `:= value` binding because this
+                # slot was hard-coded to None.
+                "valuepart": valuepart,
                 "body": {
                     "name": "UsageBody",
                     "body": {
