@@ -1,17 +1,29 @@
 # sysmlpy — Project Status
 
-Current version: **v0.106.12** (2026-12-19, in flight on `fix/issue79-perform-action-specialization`)
+Current version: **v0.106.13** (2026-12-19, in flight on `fix/issue81-view-rendering-member`)
 
-Current released version: **v0.106.11** (2026-12-19, on PyPI)
+Current released version: **v0.106.12** (2026-12-19, on PyPI)
 
 ---
 
-## In Flight (on `fix/issue79-perform-action-specialization`, unpublished)
+## In Flight (on `fix/issue81-view-rendering-member`, unpublished)
 
-- **#79 perform action declarations** — a named `perform action` keeps its
-  redefinitions (`:>>`), subsettings (`:>`) and multiplicity; an unnamed one
-  keeps its type.  Verified over the reporter's 7-form matrix, with and
-  without a name.
+- **#81 render members of a view body** — an explicit
+  `render rendering tableX : GridX :>> ... { view panelX ... }` keeps its
+  name, its type, its redefinition and its nested view through a load/save
+  round trip; the reference form keeps a single terminator.  Verified over
+  the reporter's eight placements plus negative controls.
+
+## Recent Highlights (0.106.13)
+
+- **`render` members of a view body (#81).**  The explicit form
+  `render rendering tableX : GridX :>> Views::View::viewRendering { view
+  panelX : ColumnX { ... } }` was dropped whole on load: the member, its
+  name and its nested view never reached the model, so the view body came
+  back as `render;`.  `RenderMember` now models the member and the body
+  loader unwraps the wrapper chain the explicit form does not have; the
+  rendering usage serializes with one terminator, and the reference form
+  dumps as `render gridX;` rather than `render gridX ;`.
 
 ## Recent Highlights (0.106.12)
 
