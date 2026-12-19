@@ -566,10 +566,21 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#in-flight-on-fixissue75-78-portions-values-unpublished" class="md-nav__link">
+  <a href="#in-flight-on-fixissue79-perform-action-specialization-unpublished" class="md-nav__link">
     <span class="md-ellipsis">
       
-        In Flight (on fix/issue75-78-portions-values, unpublished)
+        In Flight (on fix/issue79-perform-action-specialization, unpublished)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recent-highlights-010612" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recent Highlights (0.106.12)
       
     </span>
   </a>
@@ -1061,10 +1072,21 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#in-flight-on-fixissue75-78-portions-values-unpublished" class="md-nav__link">
+  <a href="#in-flight-on-fixissue79-perform-action-specialization-unpublished" class="md-nav__link">
     <span class="md-ellipsis">
       
-        In Flight (on fix/issue75-78-portions-values, unpublished)
+        In Flight (on fix/issue79-perform-action-specialization, unpublished)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recent-highlights-010612" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recent Highlights (0.106.12)
       
     </span>
   </a>
@@ -1488,18 +1510,26 @@
 
 
 <h1 id="sysmlpy-project-status">sysmlpy — Project Status<a class="headerlink" href="#sysmlpy-project-status" title="Permanent link">&para;</a></h1>
-<p>Current version: <strong>v0.106.11</strong> (2026-12-19, in flight on <code>fix/issue75-78-portions-values</code>)</p>
-<p>Current released version: <strong>v0.106.10</strong> (2026-12-19, on PyPI)</p>
+<p>Current version: <strong>v0.106.12</strong> (2026-12-19, in flight on <code>fix/issue79-perform-action-specialization</code>)</p>
+<p>Current released version: <strong>v0.106.11</strong> (2026-12-19, on PyPI)</p>
 <hr />
-<h2 id="in-flight-on-fixissue75-78-portions-values-unpublished">In Flight (on <code>fix/issue75-78-portions-values</code>, unpublished)<a class="headerlink" href="#in-flight-on-fixissue75-78-portions-values-unpublished" title="Permanent link">&para;</a></h2>
+<h2 id="in-flight-on-fixissue79-perform-action-specialization-unpublished">In Flight (on <code>fix/issue79-perform-action-specialization</code>, unpublished)<a class="headerlink" href="#in-flight-on-fixissue79-perform-action-specialization-unpublished" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>#75 shorthand portions</strong> — <code>timeslice</code>/<code>snapshot</code> without the <code>occurrence</code>
-  keyword load as <code>Occurrence</code>, keep their portion kind, and no longer trip
-  <code>INCOMPATIBLE_PART_DEFINITION</code>; explicit <code>part</code> spellings still report.</li>
-<li><strong>#77 package-level value bindings</strong> — <code>item</code>/<code>part</code>/<code>port</code>/
-  <code>interaction</code>/<code>occurrence</code> written directly in a package keep <code>= value</code>
-  and <code>:= value</code>.</li>
-<li><strong>#78 initial value serialization</strong> — <code>:=</code> is no longer dumped as <code>=</code>.</li>
+<li><strong>#79 perform action declarations</strong> — a named <code>perform action</code> keeps its
+  redefinitions (<code>:&gt;&gt;</code>), subsettings (<code>:&gt;</code>) and multiplicity; an unnamed one
+  keeps its type.  Verified over the reporter's 7-form matrix, with and
+  without a name.</li>
+</ul>
+<h2 id="recent-highlights-010612">Recent Highlights (0.106.12)<a class="headerlink" href="#recent-highlights-010612" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>perform action</code> declaration round-trip (#79).</strong>  The visitor rebuilt the
+  declaration from a bare typing in both branches of
+  <code>_visit_perform_action_usage_declaration</code>, so everything after the type in
+  <code>FeatureSpecializationPart</code> was discarded, and an unnamed declaration was
+  never built at all: <code>perform action runX : JobX [0..*] :&gt;&gt; slotX, otherX;</code>
+  came back as <code>perform action runX : JobX;</code>.  The whole specialization part is
+  now taken from the parse tree, and the declaration is built whether or not a
+  name is present.</li>
 </ul>
 <h2 id="recent-highlights-010611">Recent Highlights (0.106.11)<a class="headerlink" href="#recent-highlights-010611" title="Permanent link">&para;</a></h2>
 <ul>

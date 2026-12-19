@@ -593,6 +593,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010612-2026-12-19" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.12 (2026-12-19)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010611-2026-12-19" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -665,6 +676,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010612-2026-12-19" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.12 (2026-12-19)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010611-2026-12-19" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -696,6 +718,36 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010612-2026-12-19">0.106.12 (2026-12-19)<a class="headerlink" href="#010612-2026-12-19" title="Permanent link">&para;</a></h2>
+<p><strong>One declaration round-trip defect in <code>perform action</code> (#79, reported by
+Valmor F. de Almeida).</strong></p>
+<ul>
+<li><strong>A <code>perform action</code> keeps its full declaration (#79).</strong> The reporter's
+  matrix is seven declaration forms, each written once with a usage name and
+  once without:</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>perform action runX   : JobX [0..*] :&gt;&gt; slotX, otherX;
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>perform action        : JobX :&gt;&gt; slotX, otherX;
+</code></pre></div>
+<p>Both branches of <code>_visit_perform_action_usage_declaration()</code> re-derived a
+  declaration that held only the typing, so redefinitions (<code>:&gt;&gt;</code>),
+  subsettings (<code>:&gt;</code>) and multiplicity were dropped and the usage came back
+  short: <code>perform action runX : JobX [0..*] :&gt;&gt; slotX, otherX;</code> round-tripped
+  as <code>perform action runX : JobX;</code>. An unnamed declaration
+  (<code>perform action : JobX;</code>) lost even the type, because the declaration was
+  only built when a name was present, producing a bare <code>perform action;</code>. Both
+  branches now build the declaration from the whole
+  <code>FeatureSpecializationPart</code> via <code>_build_full_specialization_from_ud()</code>, and
+  the declaration is built whether or not a name is present.</p>
+<p>Verified over the reporter's 14 combinations (7 forms x named/unnamed): the
+  loaded element carries <code>_typed_by_names</code>, <code>_specializes_names</code> and
+  <code>_redefined_refs</code> as written, the saved text reproduces the declaration, and
+  a second save is byte-identical to the first. Negative controls still hold:
+  <code>perform action;</code> stays without a declaration, <code>perform action runX;</code> gains
+  no specialization, and an unknown type is preserved as written rather than
+  dropped. <code>analyze()</code> does not currently validate <code>perform action</code> typings at
+  all (it does not report <code>action aX : MissingY;</code> either), so that control is
+  a load-level one; typing validation for action usages is a separate gap.</p>
 <h2 id="010611-2026-12-19">0.106.11 (2026-12-19)<a class="headerlink" href="#010611-2026-12-19" title="Permanent link">&para;</a></h2>
 <p>**One occurrence portioning defect and two serialization defects (#75, #77,</p>
 <h1 id="78-all-reported-by-valmor-f-de-almeida">78, all reported by Valmor F. de Almeida).**<a class="headerlink" href="#78-all-reported-by-valmor-f-de-almeida" title="Permanent link">&para;</a></h1>
@@ -1240,8 +1292,8 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
   is (a non-occurrence usage kept in the tree, <code>DefinitionBodyItem →
   NonOccurrenceUsageMember → NonOccurrenceUsageElement</code> on the way back), with
   <code>source</code> / <code>target</code> / <code>ends</code> readable from the connector ends:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">p</span><span class="o">.</span><span class="n">children</span>                     <span class="c1"># [Attribute('x'), Succession(None)]</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">p</span><span class="o">.</span><span class="n">children</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="o">.</span><span class="n">target</span>  <span class="c1"># ('a', 'b')   — chains too: ('a.b', 'c.d')</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">p</span><span class="o">.</span><span class="n">children</span>                     <span class="c1"># [Attribute('x'), Succession(None)]</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">p</span><span class="o">.</span><span class="n">children</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="o">.</span><span class="n">target</span>  <span class="c1"># ('a', 'b')   — chains too: ('a.b', 'c.d')</span>
 </code></pre></div>
 <p>The <code>succession</code> keyword is preserved, multiple successions keep their order,
   and any position in the body works (first, middle, last).</p>
@@ -1261,11 +1313,11 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
   re-parse to identical text, contain no raw dicts, and print nothing.</strong>
   Measured on the 0.103.1 wheel against the 0.103.2 tree:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>              before   after
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>parse failures    1       0      Actions.sysml (reparse returned None)
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>not idempotent    2       0      SampledFunctions, VerificationCases
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>raw dicts         0       0
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>stdout noise      2       0      AnalysisCases, Cases
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>              before   after
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>parse failures    1       0      Actions.sysml (reparse returned None)
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>not idempotent    2       0      SampledFunctions, VerificationCases
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>raw dicts         0       0
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>stdout noise      2       0      AnalysisCases, Cases
 </code></pre></div>
 <ol>
 <li><strong><code>then perform body;</code> lost its target</strong> (<code>Actions.sysml</code> — the one file
@@ -1368,7 +1420,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
   is a comma list, but <code>Redefinitions.dump()</code> joined the targets with a plain
   space:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>attribute :&gt;&gt; ThermodynamicTemperatureUnit::quantityDimension TemperatureDifferenceUnit::quantityDimension {
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>attribute :&gt;&gt; ThermodynamicTemperatureUnit::quantityDimension TemperatureDifferenceUnit::quantityDimension {
 </code></pre></div>
 <p>which the grammar rejects. The whole <code>attribute</code> line then failed to load, so
   SI.sysml, USCustomaryUnits.sysml and ShapeItems.sysml were never re-parseable —
