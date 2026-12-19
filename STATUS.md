@@ -1,20 +1,28 @@
 # sysmlpy — Project Status
 
-Current version: **v0.106.11** (2026-12-19, in flight on `fix/issue75-78-portions-values`)
+Current version: **v0.106.12** (2026-12-19, in flight on `fix/issue79-perform-action-specialization`)
 
-Current released version: **v0.106.10** (2026-12-19, on PyPI)
+Current released version: **v0.106.11** (2026-12-19, on PyPI)
 
 ---
 
-## In Flight (on `fix/issue75-78-portions-values`, unpublished)
+## In Flight (on `fix/issue79-perform-action-specialization`, unpublished)
 
-- **#75 shorthand portions** — `timeslice`/`snapshot` without the `occurrence`
-  keyword load as `Occurrence`, keep their portion kind, and no longer trip
-  `INCOMPATIBLE_PART_DEFINITION`; explicit `part` spellings still report.
-- **#77 package-level value bindings** — `item`/`part`/`port`/
-  `interaction`/`occurrence` written directly in a package keep `= value`
-  and `:= value`.
-- **#78 initial value serialization** — `:=` is no longer dumped as `=`.
+- **#79 perform action declarations** — a named `perform action` keeps its
+  redefinitions (`:>>`), subsettings (`:>`) and multiplicity; an unnamed one
+  keeps its type.  Verified over the reporter's 7-form matrix, with and
+  without a name.
+
+## Recent Highlights (0.106.12)
+
+- **`perform action` declaration round-trip (#79).**  The visitor rebuilt the
+  declaration from a bare typing in both branches of
+  `_visit_perform_action_usage_declaration`, so everything after the type in
+  `FeatureSpecializationPart` was discarded, and an unnamed declaration was
+  never built at all: `perform action runX : JobX [0..*] :>> slotX, otherX;`
+  came back as `perform action runX : JobX;`.  The whole specialization part is
+  now taken from the parse tree, and the declaration is built whether or not a
+  name is present.
 
 ## Recent Highlights (0.106.11)
 

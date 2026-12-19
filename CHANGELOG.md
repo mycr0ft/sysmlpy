@@ -1,5 +1,40 @@
 # CHANGELOG
 
+## 0.106.12 (2026-12-19)
+
+**One declaration round-trip defect in `perform action` (#79, reported by
+Valmor F. de Almeida).**
+
+- **A `perform action` keeps its full declaration (#79).** The reporter's
+  matrix is seven declaration forms, each written once with a usage name and
+  once without:
+
+  ```sysml
+  perform action runX   : JobX [0..*] :>> slotX, otherX;
+  perform action        : JobX :>> slotX, otherX;
+  ```
+
+  Both branches of `_visit_perform_action_usage_declaration()` re-derived a
+  declaration that held only the typing, so redefinitions (`:>>`),
+  subsettings (`:>`) and multiplicity were dropped and the usage came back
+  short: `perform action runX : JobX [0..*] :>> slotX, otherX;` round-tripped
+  as `perform action runX : JobX;`. An unnamed declaration
+  (`perform action : JobX;`) lost even the type, because the declaration was
+  only built when a name was present, producing a bare `perform action;`. Both
+  branches now build the declaration from the whole
+  `FeatureSpecializationPart` via `_build_full_specialization_from_ud()`, and
+  the declaration is built whether or not a name is present.
+
+  Verified over the reporter's 14 combinations (7 forms x named/unnamed): the
+  loaded element carries `_typed_by_names`, `_specializes_names` and
+  `_redefined_refs` as written, the saved text reproduces the declaration, and
+  a second save is byte-identical to the first. Negative controls still hold:
+  `perform action;` stays without a declaration, `perform action runX;` gains
+  no specialization, and an unknown type is preserved as written rather than
+  dropped. `analyze()` does not currently validate `perform action` typings at
+  all (it does not report `action aX : MissingY;` either), so that control is
+  a load-level one; typing validation for action usages is a separate gap.
+
 ## 0.106.11 (2026-12-19)
 
 **One occurrence portioning defect and two serialization defects (#75, #77,
