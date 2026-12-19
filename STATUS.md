@@ -1,18 +1,30 @@
 # sysmlpy — Project Status
 
-Current version: **v0.106.13** (2026-12-19, in flight on `fix/issue81-view-rendering-member`)
+Current version: **v0.106.14** (2026-12-19, in flight on `fix/issue82-83-library-member-resolution`)
 
-Current released version: **v0.106.12** (2026-12-19, on PyPI)
+Current released version: **v0.106.13** (2026-12-19, on PyPI)
 
 ---
 
-## In Flight (on `fix/issue81-view-rendering-member`, unpublished)
+## In Flight (on `fix/issue82-83-library-member-resolution`, unpublished)
 
-- **#81 render members of a view body** — an explicit
-  `render rendering tableX : GridX :>> ... { view panelX ... }` keeps its
-  name, its type, its redefinition and its nested view through a load/save
-  round trip; the reference form keeps a single terminator.  Verified over
-  the reporter's eight placements plus negative controls.
+- **#82 member access through a library type** — a feature typed by
+  `KerML::Root::Namespace` or `SysML::Systems::MetadataUsage` resolves its
+  members instead of reporting every navigation; the typo control still
+  reports, and a local definition sharing the library leaf name does not
+  silence it.
+- **#83 parenthesized and cast receivers** — `(t).code` and `(t as Tag).code`
+  resolve alongside `t.code`; the diagnostic quotes the plain reference.
+
+## Recent Highlights (0.106.14)
+
+- **Library-typed and parenthesized receivers (#82, #83).**  `_fingerprint_for`
+  cached an empty name-to-file index whenever `get_symbols()` had answered from
+  the persisted facts, which left `model_for_name` unable to load any library
+  model and made every member access on a library-typed feature unresolvable.
+  Library-typed receivers now take their members from the library model rather
+  than from the model under analysis, and a parenthesized or cast receiver keeps
+  its navigation chain so `(t as Tag).code` walks a `Tag`.
 
 ## Recent Highlights (0.106.13)
 
