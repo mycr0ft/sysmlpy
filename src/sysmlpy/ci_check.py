@@ -67,8 +67,8 @@ KNOWN_LIMITED_CLASSES = (
 #: Codes that do not depend on the library index being model-loaded, and that were measured
 #: to produce no finding on the valid corpus (``tests/sysmlv2/validation/valid``, 35 files,
 #: 2026-11-15). Because they cost nothing in false positives they block in the default mode:
-#: an unresolved allocation endpoint or connector end is a defect in the model, not a gap in
-#: the analyzer's library knowledge.
+#: an unresolved allocation endpoint, connector end or interface end is a defect in the model,
+#: not a gap in the analyzer's library knowledge.
 #:
 #: ``INCOMPATIBLE_FEATURE_CHAIN`` is in this set only because its qualified-name false
 #: positive was fixed (a ``redefines Def::feat`` written inside a part typed by ``Def`` is an
@@ -76,6 +76,7 @@ KNOWN_LIMITED_CLASSES = (
 STRUCTURAL_CODES = (
     "ALLOCATION_ENDPOINT_UNRESOLVED",
     "UNRESOLVED_CONNECTOR_END",
+    "UNRESOLVED_INTERFACE_END",
     "INCOMPATIBLE_FEATURE_CHAIN",
 )
 

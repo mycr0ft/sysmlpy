@@ -2483,6 +2483,34 @@ def _find_declared_name(d: dict):
     return None
 
 
+def _interface_usage_name(node: dict):
+    """Declared name of an ``InterfaceUsage``, or ``None`` when anonymous.
+
+    The name rides ``InterfaceUsage.usage → InterfaceUsageDeclaration.declaration
+    → UsageDeclaration.declaration → FeatureDeclaration.identification``, one
+    level deeper than a ``ConnectionUsage``, which is why
+    ``_find_declared_name``'s bounded walk misses it.  Only the
+    ``usage``/``declaration`` spine is followed: a free search would pick up the
+    name of an ``end`` nested in an anonymous interface.
+    """
+    cur = node
+    for _ in range(6):
+        if not isinstance(cur, dict):
+            return None
+        if cur.get("declaredName"):
+            return cur["declaredName"]
+        ident = cur.get("identification")
+        if isinstance(ident, dict) and ident.get("declaredName"):
+            return ident["declaredName"]
+        nxt = cur.get("usage")
+        if not isinstance(nxt, dict):
+            nxt = cur.get("declaration")
+        cur = nxt
+        if not isinstance(cur, dict):
+            return None
+    return None
+
+
 def _port_direction(port_usage: dict):
     """The explicit direction keyword on a PortUsage dict, if any.
 
@@ -2525,6 +2553,78 @@ def _connector_end_chain(end: dict) -> list:
                 names.append(str(qn[-1]))
         return names
     return []
+
+
+def _feature_chain_tail(chain_rel: dict) -> list:
+    """Segment names of one ``OwnedFeatureChaining`` relationship."""
+    qn = (chain_rel.get("chainingFeature") or {}).get("names")
+    if isinstance(qn, list) and qn:
+        return [str(qn[-1])]
+    return []
+
+
+def _interface_end_path(node: dict) -> list:
+    """Segment names of an interface end, in either declaration form.
+
+    ``InterfaceEnd`` (the ``interface a.p to b.q`` forms) carries the
+    path as an ``OwnedReferenceSubsetting`` on an ``OwnedFeatureChain``,
+    exactly like a connector end.  ``DefaultInterfaceEnd`` (the
+    ``end p ::> a.p;`` body form) splits the path: the head sits on the
+    relationship's ``referencedFeature`` and the tail on the feature
+    chain, so the two halves have to be joined.
+    """
+    if not isinstance(node, dict):
+        return []
+    if node.get("name") == "InterfaceEnd":
+        return _connector_end_chain(node)
+    for rel in _find_named_dicts(node, "OwnedReferenceSubsetting"):
+        head = []
+        rf = rel.get("referencedFeature") or {}
+        names = rf.get("names")
+        if isinstance(names, list) and names:
+            head.append(str(names[-1]))
+        tail = []
+        for el in _as_list_dicts(rel.get("ownedRelatedElement")):
+            if el.get("name") != "OwnedFeatureChain":
+                continue
+            feat = el.get("feature") or {}
+            for chain_rel in _as_list_dicts(feat.get("ownedRelationship")):
+                if chain_rel.get("name") == "OwnedFeatureChaining":
+                    tail.extend(_feature_chain_tail(chain_rel))
+        return head + tail
+    return []
+
+
+def _interface_end_paths(interface: dict) -> list:
+    """End paths of one ``InterfaceUsage`` dict, in source order.
+
+    Binary, unary, n-ary and body-declared ends all appear as
+    ``InterfaceEnd`` / ``DefaultInterfaceEnd`` nodes somewhere under the
+    usage, so the collector walks the subtree and stops at nested
+    usages: a nested interface declares its own ends and is checked on
+    its own visit.
+    """
+    paths: list = []
+
+    def walk(node) -> None:
+        if isinstance(node, dict):
+            nm = node.get("name")
+            if nm in ("InterfaceEnd", "DefaultInterfaceEnd"):
+                path = _interface_end_path(node)
+                if path:
+                    paths.append(path)
+                return
+            if nm in ("InterfaceUsage", "ConnectionUsage") and node is not interface:
+                return
+            for v in node.values():
+                if isinstance(v, (dict, list)):
+                    walk(v)
+        elif isinstance(node, list):
+            for x in node:
+                walk(x)
+
+    walk(interface)
+    return paths
 
 
 def _usage_typed_by(usage: dict):
@@ -5611,12 +5711,20 @@ class SemanticAnalyzer:
         supertypes: dict = {}    # def name -> {superclassifier names}
         port_defs: set = set()   # local port def names (Goal 10)
         connections: list = []   # (name, scope_stack, [chain, ...])
+        interfaces: list = []    # (name, scope_stack, [chain, ...])
 
         def walk2(node, scope_stack):
             if isinstance(node, dict):
                 nm = node.get("name")
                 declared = _find_declared_name(node)
                 new_stack = scope_stack
+                if nm == "InterfaceUsage":
+                    # an anonymous interface has no declared name, so this
+                    # cannot live under the ``if declared`` gate below
+                    ends = _interface_end_paths(node)
+                    if ends:
+                        interfaces.append(
+                            (_interface_usage_name(node), scope_stack, ends))
                 if declared and isinstance(nm, str) and (
                         nm.endswith("Usage") or nm.endswith("Definition")
                         or nm == "Package"):
@@ -5681,6 +5789,8 @@ class SemanticAnalyzer:
                                 chains.append(chain)
                         if len(chains) == 2:
                             connections.append((declared, new_stack, chains))
+                    elif nm == "InterfaceUsage":
+                        pass  # ends are collected before this gate
                     elif nm.endswith("Usage"):
                         t = _usage_typed_by(node)
                         if t:
@@ -5860,6 +5970,122 @@ class SemanticAnalyzer:
                         f"({chains[0][-1]} -> {chains[1][-1]}); a "
                         "connection normally pairs 'out' with 'in'"),
                     reference=cname,
+                ))
+
+        def iface_end_problem(chain, scope_stack):
+            """Describe why an interface end path does not resolve.
+
+            Returns ``(kind, segment, container, owner)`` or ``None``
+            when the path resolves or cannot be verified.  ``kind`` is
+            ``missing-part`` (head not declared in the enclosing scope),
+            ``missing-member`` (segment absent from the head's type) or
+            ``wrong-owner`` (segment exists, but on another part's type).
+            Same conservatism as ``end_resolve``: containers typed by
+            library defs, unknown names and subclasses skip the check.
+            """
+            if not chain:
+                return None
+            head = chain[0]
+            cur = None
+            found = False
+            for scope in reversed(scope_stack):
+                ports = scope_ports.get(scope)
+                if ports is not None and head in ports:
+                    found = True
+                    break
+                t = member_typing.get((scope, head))
+                if t:
+                    cur, found = t, True
+                    break
+            if not found:
+                if head in part_typing or head in scope_ports:
+                    cur = part_typing.get(head)
+                    found = True
+            if not found:
+                return ("missing-part", head, None, None)
+            if len(chain) == 1:
+                return None
+            member_scopes = {s for (s, _m) in member_typing}
+            prev = chain[0]
+            for idx in range(1, len(chain)):
+                seg = chain[idx]
+                typed = None
+                matched = False
+                # Members can be declared on the head's type (the usual
+                # case) or on the head usage itself, as in
+                # ``part rearAxle : RearAxle { part leftHalfAxle ... }``
+                # (OMG 02-Parts Interconnection 2a).  Try the type first,
+                # then the usage name, before deciding anything.
+                for scope_name in (cur, prev):
+                    if not scope_name:
+                        continue
+                    ports = scope_ports.get(scope_name) or {}
+                    if seg in ports:
+                        matched = True
+                        typed = part_typing.get(seg)
+                    mt = member_typing.get((scope_name, seg))
+                    if mt is not None:
+                        matched, typed = True, mt
+                    if matched:
+                        break
+                if matched:
+                    if idx == len(chain) - 1:
+                        return None
+                    if typed is None:
+                        # member present, its type is unknown: cannot
+                        # follow the rest of the chain
+                        return None
+                    prev = seg
+                    cur = typed
+                    continue
+                if cur in supertypes:
+                    # inherited members are not in the local tables
+                    return None
+                # Report only against the head's own type: a member
+                # declared in the usage body is a subset of the type's
+                # members, so the usage name is never a safe container
+                # to accuse.
+                container = None
+                if cur and (cur in scope_ports or cur in member_scopes):
+                    container = cur
+                if container is None:
+                    # external/library container: cannot verify members
+                    return None
+                owner = None
+                for other, other_ports in scope_ports.items():
+                    if other != container and seg in other_ports:
+                        owner = other
+                        break
+                return ("missing-member" if owner is None else "wrong-owner",
+                        seg, container, owner)
+            return None
+
+        for iname, istack, chains in interfaces:
+            label = f"Interface '{iname}'" if iname else "Interface"
+            for chain in chains:
+                problem = iface_end_problem(chain, istack)
+                if problem is None:
+                    continue
+                kind, seg, container, owner = problem
+                path = ".".join(chain)
+                if kind == "missing-part":
+                    message = (f"{label} end '{path}': "
+                               f"'{seg}' is not declared in the "
+                               "enclosing scope")
+                elif kind == "wrong-owner":
+                    message = (f"{label} end '{path}': "
+                               f"'{seg}' is not accessible through "
+                               f"'{chain[0]}'; it is a feature of "
+                               f"'{owner}'")
+                else:
+                    message = (f"{label} end '{path}': "
+                               f"'{seg}' is not a feature of "
+                               f"'{container}'")
+                issues.append(SemanticIssue(
+                    severity="error",
+                    code="UNRESOLVED_INTERFACE_END",
+                    message=message,
+                    reference=iname or path,
                 ))
         return issues
 

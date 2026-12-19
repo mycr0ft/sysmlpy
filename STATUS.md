@@ -1,8 +1,8 @@
 # sysmlpy — Project Status
 
-Current version: **v0.106.4** (2026-12-18, tagged)
+Current version: **v0.106.9** (2026-12-18, tagged)
 
-Current released version: **v0.106.4** (2026-12-18, on PyPI; 0.106.2 superseded --
+Current released version: **v0.106.8** (2026-12-18, on PyPI; 0.106.2 superseded --
 its wheel shipped a stale library-facts snapshot forcing a slow first run)
 
 ---
@@ -10,6 +10,18 @@ its wheel shipped a stale library-facts snapshot forcing a slow first run)
 ## In Flight (on main, unreleased)
 
 (Nothing staged.)
+
+## Recent Highlights (0.106.9)
+
+- **Interface end paths are validated (#67 follow-up).**  A `connection` end that
+  names a missing feature was reported; the same path forms on an `interface`
+  (`interface leftX.zzz to rightX.bX;`, `interface linkX connect nosuchX.aX to
+  ...;`, `end pX ::> leftX.bX;`) resolved silently.  The new
+  `UNRESOLVED_INTERFACE_END` (error, CI-blocking) covers all three declaration
+  forms, distinguishes an undeclared part from a missing member and from a
+  member belonging to another part, and follows nested paths through part and
+  port typings.  Library-typed containers, untyped intermediate members and
+  specializations are skipped rather than guessed at.
 
 ## Recent Highlights (0.106.0)
 

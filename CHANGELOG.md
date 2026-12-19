@@ -1,61 +1,44 @@
 # CHANGELOG
 
-## 0.106.7 (2026-12-18)
+## 0.106.9 (2026-12-18)
 
-**Six resolution defects reported by Valmor F. de Almeida (#55, #57, #58, #59, #60, #61).**
+**Interface end paths are validated (#67 follow-up, reported by Valmor F. de
+Almeida).**
 
-- **#55 — an untyped redefining usage now inherits the feature scope of the
-  usage it subsets.** `part aisleX { part cartonX : CargoX :> {TARGET}; }`
-  resolves `CargoX` for `aisleX :> shelvesX` as well as for an explicit type,
-  and `missingX` is still `UNDEFINED_SYMBOL`. `_context_types_for_resolution()`
-  takes the symbol table and walks the `:>`/redefines chain with cycle
-  detection instead of looking only at the usage's own typing.
-- **#57 — `x.metadata` survives the round trip.** The grammar folded
-  `primaryExpression DOT METADATA` into a qualified name, so the accessor
-  reported the wrong element and `dump()` lost the suffix.
-  `MetadataAccessExpression` is now a class of its own, emitted by the visitor
-  between the invocation and feature-chain branches, and `x.metadata` resolves
-  to the metadata feature of `x`.
-- **#58 — free-form expression text is re-tokenized before resolution.**
-  Expression bodies that arrive as raw text were offered to the symbol table
-  verbatim, which can never resolve; candidate qualified/dotted references are
-  now extracted (keyword- and string-filtered) and offered instead, so
-  `ATypeX.metadata` resolves while `MissingX.metadata` stays unresolved.
-- **#59 — a requirement body is materialized.** `requirement def BoundX {
-  attribute lowX : Real; require constraint { lowX <= highX } }` dumped as a
-  bare `requirement def BoundX;` because body items arrive wrapped in
-  `NonOccurrenceUsageMember`/`DefinitionBodyItem` and were only searched for
-  nested requirements and docs, never dispatched to `_load_body_members()`.
-  Grammar declarations are also registered in the symbol table now, so
-  requirement attributes and calculation inputs resolve
-  (`tests/issue59_test.py` diffs the reference set of an intact model against
-  one with an undeclared name).
-- **#60 — a subject is visible, a performed action keeps its type, and an
-  expression is reported once.** Three defects off one model:
-  - `subject unitX : MeterX;` was invisible to every expression inside the
-    requirement. `_get_element_type()` and `_get_feature_type()` now consult a
-    tolerant declared-name walker instead of hard-coding the nesting depth of
-    one member kind, and the feature index reads the body of an action,
-    calculation or state definition, which lives on the definition grammar
-    itself rather than under `definition`.
-  - `perform action sampleX : ReadingX;` reported no type: its typing sits
-    inside `PerformActionUsageDeclaration`, which has no `declaration` at all.
-    Both the element loader and the semantic walker now follow
-    `declaration.children[0]` as well, so `unitX.sampleX.amountX` resolves and
-    `sampleX` carries `ReadingX`.
-  - an outer requirement re-reported every identifier of its children. The
-    owned-expression walk stops at a nested usage that declares one of the
-    element's own children, so `unitX.missingX` is one finding, owned by
-    `innerX` (OpenSysML reports exactly one `unresolved member: missingX` for
-    the same model).
-- **#61 — a qualified name descends through the typing of a leaf usage.**
-  `modeX::warmX` was rejected while `ModeX::warmX` resolved: `modeX` is an
-  attribute typed by the enumeration, and a leaf usage owns no scope of its
-  own, so the `::` descent found no members and stopped before the last
-  segment. The resolver now continues through the element's type when a
-  non-final segment yields no child scope, so `modeX::warmX` resolves and
-  `modeX::absentX` stays unresolved even when another enumeration declares
-  `absentX`. OpenSysML agrees on both.
+- **An interface end that names a feature its part does not have is now an
+  error.** The connector check resolved only `connection` ends, so
+  `interface leftX.zzz to rightX.bX`, `interface linkX connect nosuchX.aX to
+  rightX.bX` and `end pX ::> leftX.bX;` all loaded silently. The new
+  `UNRESOLVED_INTERFACE_END` (error, CI-blocking) covers the three
+  declaration forms (anonymous `to`, named `connect`, body `end ::>`), reports
+  which of the three failures it is, and follows nested paths
+  (`hostX.innerX.qX`) through part and port typings:
+
+  - `'zzz' is not a feature of 'LeftX'`
+  - `'nosuchX' is not declared in the enclosing scope`
+  - `'bX' is not accessible through 'leftX'; it is a feature of 'RightX'`
+
+  Messages name the interface itself when it has one, `Interface 'linkX' end
+  'leftX.zzz': ...`, and fall back to `Interface end 'leftX.zzz': ...` for the
+  anonymous form. `_interface_usage_name()` follows the `usage`/`declaration`
+  spine, because an `InterfaceUsage` hides its `declaredName` one level deeper
+  than a `ConnectionUsage` and the shared bounded search never reached it.
+  End paths also resolve through members declared in a part usage body, as in
+  `part rearAxle : RearAxle { part leftHalfAxle: HalfAxle; }`, not only through
+  the head's type.
+
+  `_interface_end_path()` reads both end grammars (`InterfaceEnd` carries the
+  path on one `OwnedFeatureChain`, `DefaultInterfaceEnd` splits it across
+  `referencedFeature` and the chain), and `_interface_end_paths()` collects
+  them per `InterfaceUsage` without descending into nested interfaces. As with
+  connector ends, library-typed containers, unknown head types, untyped
+  intermediate members and specializations are skipped rather than guessed at,
+  which keeps the code at zero false positives on the standard library.
+- Verified against the OMG corpus, not only unit tests: the diagnostic is
+  silent on all 56 files of `sysml/src/validation` and fires exactly once on a
+  copy of `02-Parts Interconnection/2a-Parts Interconnection.sysml` whose
+  `rearAxle.leftHalfAxle.axleToDiffPort` end is renamed to `nosuchPort`.
+- Regression test: `tests/interface_end_paths_test.py` (8 tests).
 
 ## 0.106.8 (2026-12-18)
 
@@ -143,6 +126,63 @@ from the same reports).**
 - Regression tests: `tests/issue62_test.py`, `tests/issue63_test.py`,
   `tests/issue64_test.py`, `tests/issue65_test.py`, `tests/issue66_test.py`,
   `tests/issue67_test.py`.
+
+## 0.106.7 (2026-12-18)
+
+**Six resolution defects reported by Valmor F. de Almeida (#55, #57, #58, #59, #60, #61).**
+
+- **#55 — an untyped redefining usage now inherits the feature scope of the
+  usage it subsets.** `part aisleX { part cartonX : CargoX :> {TARGET}; }`
+  resolves `CargoX` for `aisleX :> shelvesX` as well as for an explicit type,
+  and `missingX` is still `UNDEFINED_SYMBOL`. `_context_types_for_resolution()`
+  takes the symbol table and walks the `:>`/redefines chain with cycle
+  detection instead of looking only at the usage's own typing.
+- **#57 — `x.metadata` survives the round trip.** The grammar folded
+  `primaryExpression DOT METADATA` into a qualified name, so the accessor
+  reported the wrong element and `dump()` lost the suffix.
+  `MetadataAccessExpression` is now a class of its own, emitted by the visitor
+  between the invocation and feature-chain branches, and `x.metadata` resolves
+  to the metadata feature of `x`.
+- **#58 — free-form expression text is re-tokenized before resolution.**
+  Expression bodies that arrive as raw text were offered to the symbol table
+  verbatim, which can never resolve; candidate qualified/dotted references are
+  now extracted (keyword- and string-filtered) and offered instead, so
+  `ATypeX.metadata` resolves while `MissingX.metadata` stays unresolved.
+- **#59 — a requirement body is materialized.** `requirement def BoundX {
+  attribute lowX : Real; require constraint { lowX <= highX } }` dumped as a
+  bare `requirement def BoundX;` because body items arrive wrapped in
+  `NonOccurrenceUsageMember`/`DefinitionBodyItem` and were only searched for
+  nested requirements and docs, never dispatched to `_load_body_members()`.
+  Grammar declarations are also registered in the symbol table now, so
+  requirement attributes and calculation inputs resolve
+  (`tests/issue59_test.py` diffs the reference set of an intact model against
+  one with an undeclared name).
+- **#60 — a subject is visible, a performed action keeps its type, and an
+  expression is reported once.** Three defects off one model:
+  - `subject unitX : MeterX;` was invisible to every expression inside the
+    requirement. `_get_element_type()` and `_get_feature_type()` now consult a
+    tolerant declared-name walker instead of hard-coding the nesting depth of
+    one member kind, and the feature index reads the body of an action,
+    calculation or state definition, which lives on the definition grammar
+    itself rather than under `definition`.
+  - `perform action sampleX : ReadingX;` reported no type: its typing sits
+    inside `PerformActionUsageDeclaration`, which has no `declaration` at all.
+    Both the element loader and the semantic walker now follow
+    `declaration.children[0]` as well, so `unitX.sampleX.amountX` resolves and
+    `sampleX` carries `ReadingX`.
+  - an outer requirement re-reported every identifier of its children. The
+    owned-expression walk stops at a nested usage that declares one of the
+    element's own children, so `unitX.missingX` is one finding, owned by
+    `innerX` (OpenSysML reports exactly one `unresolved member: missingX` for
+    the same model).
+- **#61 — a qualified name descends through the typing of a leaf usage.**
+  `modeX::warmX` was rejected while `ModeX::warmX` resolved: `modeX` is an
+  attribute typed by the enumeration, and a leaf usage owns no scope of its
+  own, so the `::` descent found no members and stopped before the last
+  segment. The resolver now continues through the element's type when a
+  non-final segment yields no child scope, so `modeX::warmX` resolves and
+  `modeX::absentX` stays unresolved even when another enumeration declares
+  `absentX`. OpenSysML agrees on both.
 
 ## 0.106.5 (2026-12-18)
 
@@ -1301,6 +1341,19 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.
   the parser regenerated with the bundled 4.13.2 jar.
 
 ## 0.97.1 (2026-10-16)
+
+- **Boxes action-flow view: v2-native glyphs** (with diagramboxes
+  0.15.x-0.17.x): action usages/definitions render as chamfered
+  octagons and succession starts as the solid v2 start diamond;
+  named succession statements (`succession s1 first start then b;`)
+  bind their keyword ends (start/done/terminate) to the control
+  primitives, parented to the anchor action's owner box. Duplicate
+  flow/succession edges from wrapper re-collection are deduped
+  (`_edge_once`). Example: `examples/v2_action_flow_poc.py`
+  (validated 10/10 against the Intro deck's providePower figure).
+- Fixes the stale `__version__` string (shipped 0.96.4 inside the
+  0.97.0 wheel).
+
 ## 0.97.1 (2026-10-16)
 
 - **Boxes action-flow view: v2-native glyphs** (with diagramboxes
