@@ -593,6 +593,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010616-2026-12-19" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.16 (2026-12-19)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010615-2026-12-19" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -709,6 +720,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010616-2026-12-19" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.16 (2026-12-19)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010615-2026-12-19" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -784,6 +806,61 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010616-2026-12-19">0.106.16 (2026-12-19)<a class="headerlink" href="#010616-2026-12-19" title="Permanent link">&para;</a></h2>
+<p><strong>Five connection and rendering defects (#95, #96, #97, #98, #99, reported by
+Valmor F. de Almeida).</strong> Four concern <code>connection</code> usages written directly in a
+package body, one concerns the inherited body of a redefined view rendering.</p>
+<ul>
+<li>
+<p><strong>Anonymous connections lost their keyword (#95).</strong> <code>package P { connection; }</code>
+  dumped as <code>package P { ; }</code> and then as <code>package P;</code>, because <code>dump()</code> emitted
+  the <code>connection</code> keyword only when the declaration named something or
+  <code>connect ... to ...</code> carried a part. A connection with no connector part can
+  only have been written in the <code>connection</code> form, so the keyword is now emitted
+  whenever <code>part</code> is None. Anonymous templates survive as well:
+  <code>connection { end a; end b; }</code>.</p>
+</li>
+<li>
+<p><strong>Metadata prefixes were dropped on connection usages (#96).</strong>
+  <code>#derivation connection c;</code> came back as <code>connection c;</code> with no annotations.
+  Two causes: the visitor's connection builders copied an incoming <code>prefix</code>
+  argument that is None for a package-level connection instead of reading
+  <code>_get_occurrence_usage_prefix(ctx)</code>, and the package loader assigned
+  <code>c.grammar</code> directly, bypassing the loader that attaches the metadata
+  features. Both are fixed, for the package-level and the nested builder, so the
+  annotation is reachable and survives repeated saves.</p>
+</li>
+<li>
+<p><strong><code>end</code> before <code>requirement</code> was dropped (#97).</strong>
+  <code>connection def C { end part p; end requirement r; }</code> kept the part end and
+  returned <code>requirement r;</code>. The <code>end</code> restoration handled only
+  <code>StructureUsageElement</code>; a requirement end nests under
+  <code>BehaviorUsageElement</code>, whose usage carries its own occurrence prefix. Ends of
+  behavior usages are marked now, and <code>OccurrenceUsagePrefix</code> writes the <code>end</code>
+  before any prefix metadata, so <code>end #M requirement r;</code> keeps its order.</p>
+</li>
+<li>
+<p><strong><code>Connection.children</code> was empty for package-level connections (#98).</strong>
+  <code>connection def C { attribute x; }</code> at package level kept its text but
+  <code>find_one('C').children</code> stayed empty, so <code>model.find('x')</code> returned nothing.
+  The package loader now runs the shared connection loader, so the body members
+  exist as objects. Ends the loader does not model (<code>end a;</code>) are preserved
+  because a connection loaded from grammar keeps its parsed body instead of
+  rebuilding one from its children.</p>
+</li>
+<li>
+<p><strong>Inherited members of a redefined rendering were invisible (#99).</strong>
+  In <code>view def B :&gt; A { render rendering grid :&gt;&gt; grid { view cell :&gt; column; } }</code>
+  the nested <code>cell :&gt; column</code> reported <code>UNDEFINED_SYMBOL column</code>, whether <code>A</code>
+  declared <code>grid</code> inline or referred to it with <code>render grid;</code>. Three fixes:
+  <code>RenderMember</code> now extracts the specialization of its inner rendering usage,
+  so <code>:&gt;&gt; grid</code> is recorded; a member that redefines a supertype declaration no
+  longer shadows the original when the feature scope is computed (redefinition
+  lookup starts in the owning type's direct supertypes, KerML 7.3.4.5); and a
+  reference rendering is followed to the rendering it names. A genuine typo is
+  still reported.</p>
+</li>
+</ul>
 <h2 id="010615-2026-12-19">0.106.15 (2026-12-19)<a class="headerlink" href="#010615-2026-12-19" title="Permanent link">&para;</a></h2>
 <p><strong>Seven loader and resolution defects (#84, #85, #86, #89, #90, #91, #92,
 reported by Valmor F. de Almeida).</strong> Four lost content on the way back out and
