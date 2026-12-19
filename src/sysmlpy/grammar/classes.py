@@ -9530,8 +9530,10 @@ class TypedBy:
     def dump(self):
         output = []
         for relationship in self.relationships:
-            output.append(relationship.dump())
-        return self.keyword + "".join(output)
+            dumped = relationship.dump()
+            if dumped:
+                output.append(dumped)
+        return self.keyword + ", ".join(output)
 
     def get_definition(self):
         output = {"name": self.__class__.__name__, "ownedRelationship": []}
