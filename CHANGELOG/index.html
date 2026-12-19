@@ -593,10 +593,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#01067-2026-12-18" class="md-nav__link">
+  <a href="#01069-2026-12-18" class="md-nav__link">
     <span class="md-ellipsis">
       
-        0.106.7 (2026-12-18)
+        0.106.9 (2026-12-18)
       
     </span>
   </a>
@@ -608,6 +608,17 @@
     <span class="md-ellipsis">
       
         0.106.8 (2026-12-18)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#01067-2026-12-18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.7 (2026-12-18)
       
     </span>
   </a>
@@ -1204,10 +1215,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#01067-2026-12-18" class="md-nav__link">
+  <a href="#01069-2026-12-18" class="md-nav__link">
     <span class="md-ellipsis">
       
-        0.106.7 (2026-12-18)
+        0.106.9 (2026-12-18)
       
     </span>
   </a>
@@ -1219,6 +1230,17 @@
     <span class="md-ellipsis">
       
         0.106.8 (2026-12-18)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#01067-2026-12-18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.7 (2026-12-18)
       
     </span>
   </a>
@@ -1774,62 +1796,46 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
-<h2 id="01067-2026-12-18">0.106.7 (2026-12-18)<a class="headerlink" href="#01067-2026-12-18" title="Permanent link">&para;</a></h2>
-<p><strong>Six resolution defects reported by Valmor F. de Almeida (#55, #57, #58, #59, #60, #61).</strong></p>
+<h2 id="01069-2026-12-18">0.106.9 (2026-12-18)<a class="headerlink" href="#01069-2026-12-18" title="Permanent link">&para;</a></h2>
+<p><strong>Interface end paths are validated (#67 follow-up, reported by Valmor F. de
+Almeida).</strong></p>
 <ul>
-<li><strong>#55 — an untyped redefining usage now inherits the feature scope of the
-  usage it subsets.</strong> <code>part aisleX { part cartonX : CargoX :&gt; {TARGET}; }</code>
-  resolves <code>CargoX</code> for <code>aisleX :&gt; shelvesX</code> as well as for an explicit type,
-  and <code>missingX</code> is still <code>UNDEFINED_SYMBOL</code>. <code>_context_types_for_resolution()</code>
-  takes the symbol table and walks the <code>:&gt;</code>/redefines chain with cycle
-  detection instead of looking only at the usage's own typing.</li>
-<li><strong>#57 — <code>x.metadata</code> survives the round trip.</strong> The grammar folded
-  <code>primaryExpression DOT METADATA</code> into a qualified name, so the accessor
-  reported the wrong element and <code>dump()</code> lost the suffix.
-  <code>MetadataAccessExpression</code> is now a class of its own, emitted by the visitor
-  between the invocation and feature-chain branches, and <code>x.metadata</code> resolves
-  to the metadata feature of <code>x</code>.</li>
-<li><strong>#58 — free-form expression text is re-tokenized before resolution.</strong>
-  Expression bodies that arrive as raw text were offered to the symbol table
-  verbatim, which can never resolve; candidate qualified/dotted references are
-  now extracted (keyword- and string-filtered) and offered instead, so
-  <code>ATypeX.metadata</code> resolves while <code>MissingX.metadata</code> stays unresolved.</li>
-<li><strong>#59 — a requirement body is materialized.</strong> <code>requirement def BoundX {
-  attribute lowX : Real; require constraint { lowX &lt;= highX } }</code> dumped as a
-  bare <code>requirement def BoundX;</code> because body items arrive wrapped in
-  <code>NonOccurrenceUsageMember</code>/<code>DefinitionBodyItem</code> and were only searched for
-  nested requirements and docs, never dispatched to <code>_load_body_members()</code>.
-  Grammar declarations are also registered in the symbol table now, so
-  requirement attributes and calculation inputs resolve
-  (<code>tests/issue59_test.py</code> diffs the reference set of an intact model against
-  one with an undeclared name).</li>
-<li><strong>#60 — a subject is visible, a performed action keeps its type, and an
-  expression is reported once.</strong> Three defects off one model:</li>
-<li><code>subject unitX : MeterX;</code> was invisible to every expression inside the
-    requirement. <code>_get_element_type()</code> and <code>_get_feature_type()</code> now consult a
-    tolerant declared-name walker instead of hard-coding the nesting depth of
-    one member kind, and the feature index reads the body of an action,
-    calculation or state definition, which lives on the definition grammar
-    itself rather than under <code>definition</code>.</li>
-<li><code>perform action sampleX : ReadingX;</code> reported no type: its typing sits
-    inside <code>PerformActionUsageDeclaration</code>, which has no <code>declaration</code> at all.
-    Both the element loader and the semantic walker now follow
-    <code>declaration.children[0]</code> as well, so <code>unitX.sampleX.amountX</code> resolves and
-    <code>sampleX</code> carries <code>ReadingX</code>.</li>
-<li>an outer requirement re-reported every identifier of its children. The
-    owned-expression walk stops at a nested usage that declares one of the
-    element's own children, so <code>unitX.missingX</code> is one finding, owned by
-    <code>innerX</code> (OpenSysML reports exactly one <code>unresolved member: missingX</code> for
-    the same model).</li>
-<li><strong>#61 — a qualified name descends through the typing of a leaf usage.</strong>
-  <code>modeX::warmX</code> was rejected while <code>ModeX::warmX</code> resolved: <code>modeX</code> is an
-  attribute typed by the enumeration, and a leaf usage owns no scope of its
-  own, so the <code>::</code> descent found no members and stopped before the last
-  segment. The resolver now continues through the element's type when a
-  non-final segment yields no child scope, so <code>modeX::warmX</code> resolves and
-  <code>modeX::absentX</code> stays unresolved even when another enumeration declares
-  <code>absentX</code>. OpenSysML agrees on both.</li>
+<li>
+<p><strong>An interface end that names a feature its part does not have is now an
+  error.</strong> The connector check resolved only <code>connection</code> ends, so
+  <code>interface leftX.zzz to rightX.bX</code>, <code>interface linkX connect nosuchX.aX to
+  rightX.bX</code> and <code>end pX ::&gt; leftX.bX;</code> all loaded silently. The new
+  <code>UNRESOLVED_INTERFACE_END</code> (error, CI-blocking) covers the three
+  declaration forms (anonymous <code>to</code>, named <code>connect</code>, body <code>end ::&gt;</code>), reports
+  which of the three failures it is, and follows nested paths
+  (<code>hostX.innerX.qX</code>) through part and port typings:</p>
+</li>
+<li>
+<p><code>'zzz' is not a feature of 'LeftX'</code></p>
+</li>
+<li><code>'nosuchX' is not declared in the enclosing scope</code></li>
+<li><code>'bX' is not accessible through 'leftX'; it is a feature of 'RightX'</code></li>
 </ul>
+<p>Messages name the interface itself when it has one, <code>Interface 'linkX' end
+  'leftX.zzz': ...</code>, and fall back to <code>Interface end 'leftX.zzz': ...</code> for the
+  anonymous form. <code>_interface_usage_name()</code> follows the <code>usage</code>/<code>declaration</code>
+  spine, because an <code>InterfaceUsage</code> hides its <code>declaredName</code> one level deeper
+  than a <code>ConnectionUsage</code> and the shared bounded search never reached it.
+  End paths also resolve through members declared in a part usage body, as in
+  <code>part rearAxle : RearAxle { part leftHalfAxle: HalfAxle; }</code>, not only through
+  the head's type.</p>
+<p><code>_interface_end_path()</code> reads both end grammars (<code>InterfaceEnd</code> carries the
+  path on one <code>OwnedFeatureChain</code>, <code>DefaultInterfaceEnd</code> splits it across
+  <code>referencedFeature</code> and the chain), and <code>_interface_end_paths()</code> collects
+  them per <code>InterfaceUsage</code> without descending into nested interfaces. As with
+  connector ends, library-typed containers, unknown head types, untyped
+  intermediate members and specializations are skipped rather than guessed at,
+  which keeps the code at zero false positives on the standard library.
+- Verified against the OMG corpus, not only unit tests: the diagnostic is
+  silent on all 56 files of <code>sysml/src/validation</code> and fires exactly once on a
+  copy of <code>02-Parts Interconnection/2a-Parts Interconnection.sysml</code> whose
+  <code>rearAxle.leftHalfAxle.axleToDiffPort</code> end is renamed to <code>nosuchPort</code>.
+- Regression test: <code>tests/interface_end_paths_test.py</code> (8 tests).</p>
 <h2 id="01068-2026-12-18">0.106.8 (2026-12-18)<a class="headerlink" href="#01068-2026-12-18" title="Permanent link">&para;</a></h2>
 <p><strong>Three reports on nested views and part typing (#52, #53, #54, reported by
 Valmor F. de Almeida).</strong></p>
@@ -1915,6 +1921,62 @@ from the same reports).</strong></p>
 <li>Regression tests: <code>tests/issue62_test.py</code>, <code>tests/issue63_test.py</code>,
   <code>tests/issue64_test.py</code>, <code>tests/issue65_test.py</code>, <code>tests/issue66_test.py</code>,
   <code>tests/issue67_test.py</code>.</li>
+</ul>
+<h2 id="01067-2026-12-18">0.106.7 (2026-12-18)<a class="headerlink" href="#01067-2026-12-18" title="Permanent link">&para;</a></h2>
+<p><strong>Six resolution defects reported by Valmor F. de Almeida (#55, #57, #58, #59, #60, #61).</strong></p>
+<ul>
+<li><strong>#55 — an untyped redefining usage now inherits the feature scope of the
+  usage it subsets.</strong> <code>part aisleX { part cartonX : CargoX :&gt; {TARGET}; }</code>
+  resolves <code>CargoX</code> for <code>aisleX :&gt; shelvesX</code> as well as for an explicit type,
+  and <code>missingX</code> is still <code>UNDEFINED_SYMBOL</code>. <code>_context_types_for_resolution()</code>
+  takes the symbol table and walks the <code>:&gt;</code>/redefines chain with cycle
+  detection instead of looking only at the usage's own typing.</li>
+<li><strong>#57 — <code>x.metadata</code> survives the round trip.</strong> The grammar folded
+  <code>primaryExpression DOT METADATA</code> into a qualified name, so the accessor
+  reported the wrong element and <code>dump()</code> lost the suffix.
+  <code>MetadataAccessExpression</code> is now a class of its own, emitted by the visitor
+  between the invocation and feature-chain branches, and <code>x.metadata</code> resolves
+  to the metadata feature of <code>x</code>.</li>
+<li><strong>#58 — free-form expression text is re-tokenized before resolution.</strong>
+  Expression bodies that arrive as raw text were offered to the symbol table
+  verbatim, which can never resolve; candidate qualified/dotted references are
+  now extracted (keyword- and string-filtered) and offered instead, so
+  <code>ATypeX.metadata</code> resolves while <code>MissingX.metadata</code> stays unresolved.</li>
+<li><strong>#59 — a requirement body is materialized.</strong> <code>requirement def BoundX {
+  attribute lowX : Real; require constraint { lowX &lt;= highX } }</code> dumped as a
+  bare <code>requirement def BoundX;</code> because body items arrive wrapped in
+  <code>NonOccurrenceUsageMember</code>/<code>DefinitionBodyItem</code> and were only searched for
+  nested requirements and docs, never dispatched to <code>_load_body_members()</code>.
+  Grammar declarations are also registered in the symbol table now, so
+  requirement attributes and calculation inputs resolve
+  (<code>tests/issue59_test.py</code> diffs the reference set of an intact model against
+  one with an undeclared name).</li>
+<li><strong>#60 — a subject is visible, a performed action keeps its type, and an
+  expression is reported once.</strong> Three defects off one model:</li>
+<li><code>subject unitX : MeterX;</code> was invisible to every expression inside the
+    requirement. <code>_get_element_type()</code> and <code>_get_feature_type()</code> now consult a
+    tolerant declared-name walker instead of hard-coding the nesting depth of
+    one member kind, and the feature index reads the body of an action,
+    calculation or state definition, which lives on the definition grammar
+    itself rather than under <code>definition</code>.</li>
+<li><code>perform action sampleX : ReadingX;</code> reported no type: its typing sits
+    inside <code>PerformActionUsageDeclaration</code>, which has no <code>declaration</code> at all.
+    Both the element loader and the semantic walker now follow
+    <code>declaration.children[0]</code> as well, so <code>unitX.sampleX.amountX</code> resolves and
+    <code>sampleX</code> carries <code>ReadingX</code>.</li>
+<li>an outer requirement re-reported every identifier of its children. The
+    owned-expression walk stops at a nested usage that declares one of the
+    element's own children, so <code>unitX.missingX</code> is one finding, owned by
+    <code>innerX</code> (OpenSysML reports exactly one <code>unresolved member: missingX</code> for
+    the same model).</li>
+<li><strong>#61 — a qualified name descends through the typing of a leaf usage.</strong>
+  <code>modeX::warmX</code> was rejected while <code>ModeX::warmX</code> resolved: <code>modeX</code> is an
+  attribute typed by the enumeration, and a leaf usage owns no scope of its
+  own, so the <code>::</code> descent found no members and stopped before the last
+  segment. The resolver now continues through the element's type when a
+  non-final segment yields no child scope, so <code>modeX::warmX</code> resolves and
+  <code>modeX::absentX</code> stays unresolved even when another enumeration declares
+  <code>absentX</code>. OpenSysML agrees on both.</li>
 </ul>
 <h2 id="01065-2026-12-18">0.106.5 (2026-12-18)<a class="headerlink" href="#01065-2026-12-18" title="Permanent link">&para;</a></h2>
 <p><strong>Wildcard import of a nested package (#50, reported by Valmor F. de Almeida).</strong></p>
@@ -3079,6 +3141,19 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
   the parser regenerated with the bundled 4.13.2 jar.</li>
 </ul>
 <h2 id="0971-2026-10-16">0.97.1 (2026-10-16)<a class="headerlink" href="#0971-2026-10-16" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Boxes action-flow view: v2-native glyphs</strong> (with diagramboxes
+  0.15.x-0.17.x): action usages/definitions render as chamfered
+  octagons and succession starts as the solid v2 start diamond;
+  named succession statements (<code>succession s1 first start then b;</code>)
+  bind their keyword ends (start/done/terminate) to the control
+  primitives, parented to the anchor action's owner box. Duplicate
+  flow/succession edges from wrapper re-collection are deduped
+  (<code>_edge_once</code>). Example: <code>examples/v2_action_flow_poc.py</code>
+  (validated 10/10 against the Intro deck's providePower figure).</li>
+<li>Fixes the stale <code>__version__</code> string (shipped 0.96.4 inside the
+  0.97.0 wheel).</li>
+</ul>
 <h2 id="0971-2026-10-16_1">0.97.1 (2026-10-16)<a class="headerlink" href="#0971-2026-10-16_1" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Boxes action-flow view: v2-native glyphs</strong> (with diagramboxes
