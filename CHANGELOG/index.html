@@ -593,6 +593,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010614-2026-12-19" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.14 (2026-12-19)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010613-2026-12-19" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -687,6 +698,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010614-2026-12-19" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.14 (2026-12-19)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010613-2026-12-19" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -740,6 +762,41 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010614-2026-12-19">0.106.14 (2026-12-19)<a class="headerlink" href="#010614-2026-12-19" title="Permanent link">&para;</a></h2>
+<p><strong>Two resolution defects in <code>analyze()</code> (#82 and #83, reported by Valmor F. de
+Almeida).</strong> Both made legal references report <code>UNRESOLVED_EXPRESSION_IDENTIFIER</code>
+while the misspelled controls kept working, which is the wrong way round.</p>
+<ul>
+<li>
+<p><strong>Member access through a standard library type (#82).</strong> A feature typed by
+  <code>KerML::Root::Namespace</code> or <code>SysML::Systems::MetadataUsage</code> had every member
+  navigation reported, e.g. <code>n.ownedMember</code> on a <code>namespace</code> typed parameter.
+  <code>LibrarySymbolIndex._fingerprint_for()</code> snapshotted <code>_leaf_fp</code> even when
+  <code>get_symbols()</code> had answered from the persisted facts index and never walked
+  the sources, so the name-to-file index was cached empty for the rest of the
+  process and <code>model_for_name</code> could not load any library model. The scan now
+  runs whenever the side map is empty, whatever filled the symbol cache. A
+  second path indexed only definitions in the model under analysis, so a
+  library-typed receiver had no members at all: <code>_library_type_members()</code> reads
+  them from the library model, and the simple-name fallback is suppressed for a
+  qualified library type so an unrelated local definition sharing the leaf name
+  cannot lend it features it does not declare, keeping <code>n.typo</code> reported.</p>
+</li>
+<li>
+<p><strong>Parenthesized and cast receivers (#83).</strong> <code>(t).code</code> and <code>(t as Tag).code</code>
+  were rejected while <code>t.code</code> resolved. The visitor keeps the whole chain as
+  one reference name, and the resolver checked the segments as loose
+  identifiers. <code>_parenthesized_chain_references()</code> now extracts the reference
+  chain from a parenthesized receiver, unwrapping repeated parentheses, and
+  marks a cast with its cast type so <code>(t as Tag).code</code> navigates a <code>Tag</code> even
+  when <code>t</code> itself is untyped. Diagnostics quote the plain reference
+  (<code>t.code</code>), not the whole expression.</p>
+</li>
+</ul>
+<p>Verified against the reporter's two scripts plus negative controls: a
+misspelled member is still reported, a local definition shadowing the library
+leaf name does not silence the report, and the resolved reference stays the
+bare <code>receiver.member</code>. Full suite: 2263 passed, 80 skipped.</p>
 <h2 id="010613-2026-12-19">0.106.13 (2026-12-19)<a class="headerlink" href="#010613-2026-12-19" title="Permanent link">&para;</a></h2>
 <p><strong>One view-body round-trip defect in <code>render</code> members (#81, reported by
 Valmor F. de Almeida).</strong></p>
