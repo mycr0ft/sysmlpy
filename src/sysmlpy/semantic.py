@@ -4856,12 +4856,16 @@ class SemanticAnalyzer:
         symtab: Optional[SymbolTable],
         depth: int = 0,
         seen: Optional[set[int]] = None,
+        exclude: Optional[Any] = None,
     ) -> Optional[Any]:
         """Literal (not effective-name) member lookup along a supertype chain.
 
         Unlike :meth:`_find_effective_member` this ignores anonymous
         redefinitions, so the original declaration is reachable even when a
-        subtype redefines it.
+        subtype redefines it.  *exclude* skips one member (the redefinition
+        itself) while still descending into the supertypes, so a member that
+        redefines a sibling in its own body does not shadow the original
+        (issue #99).
         """
         if definition is None or depth > 12:
             return None
@@ -4871,6 +4875,8 @@ class SemanticAnalyzer:
             return None
         seen.add(id(definition))
         for child in getattr(definition, "children", None) or []:
+            if child is exclude:
+                continue
             if getattr(child, "name", None) == name:
                 return child
         for super_name in self._definition_supertypes(definition, symtab):
@@ -4922,7 +4928,76 @@ class SemanticAnalyzer:
             resolved = self._resolve_in_usage_type_scope(
                 element, str(name).split("::")[-1], symtab
             )
+        if resolved is None:
+            resolved = self._resolve_in_redefined_body(
+                element, str(name).split("::")[-1], symtab
+            )
         return resolved
+
+    def _resolve_in_redefined_body(
+        self, element: Any, name: str, symtab: Optional[SymbolTable]
+    ) -> Optional[Any]:
+        """Resolve *name* in the body of a member an enclosing usage redefines.
+
+        ``render rendering grid :>> grid { view cell :> column; }`` redefines a
+        rendering of the supertype. The members its nested body sees are the
+        ones declared in that original rendering's body, which belongs to no
+        scope the lookup walks (issue #99).  A reference form
+        (``render gridX``) is followed to the rendering it names.
+        """
+        if symtab is None or not name:
+            return None
+        node = getattr(element, "parent", None)
+        hops = 0
+        while node is not None and hops < 100:
+            targets = list(getattr(node, "_redefined_refs", None) or [])
+            for target in targets:
+                simple = str(target).split("::")[-1]
+                owner = getattr(node, "parent", None)
+                while owner is not None:
+                    if getattr(owner, "is_definition", False):
+                        found = self._find_literal_member_in_lineage(
+                            owner, simple, symtab, exclude=node
+                        )
+                        if found is not None:
+                            hit = self._find_member_deep(found, name, symtab)
+                            if hit is not None:
+                                return hit
+                    owner = getattr(owner, "parent", None)
+            node = getattr(node, "parent", None)
+            hops += 1
+        return None
+
+    def _find_member_deep(
+        self,
+        member: Any,
+        name: str,
+        symtab: Optional[SymbolTable],
+        depth: int = 0,
+        seen: Optional[set[int]] = None,
+    ) -> Optional[Any]:
+        """Find *name* among *member*'s body members, following references."""
+        if member is None or depth > 6:
+            return None
+        if seen is None:
+            seen = set()
+        if id(member) in seen:
+            return None
+        seen.add(id(member))
+        for child in getattr(member, "children", None) or []:
+            if getattr(child, "name", None) == name:
+                return child
+        for child in getattr(member, "children", None) or []:
+            hit = self._find_member_deep(child, name, symtab, depth + 1, seen)
+            if hit is not None:
+                return hit
+        for ref in getattr(member, "_referenced_refs", None) or []:
+            pointed = self._resolve_feature_by_name(member, str(ref), symtab)
+            if pointed is not None and pointed is not member:
+                hit = self._find_member_deep(pointed, name, symtab, depth + 1, seen)
+                if hit is not None:
+                    return hit
+        return None
 
     def _resolve_in_usage_type_scope(
         self, element: Any, name: str, symtab: Optional[SymbolTable]
@@ -5110,14 +5185,84 @@ class SemanticAnalyzer:
         for attr in ("_specializes_names", "_redefined_refs"):
             for name in getattr(usage, attr, None) or []:
                 target = self._resolve_feature_by_name(usage, str(name), symtab)
-                if target is not None:
+                if target is None or target is usage:
+                    # A member that redefines a declaration of its supertype
+                    # resolves to itself in the enclosing scope, which hides the
+                    # original: the scope belongs to the original (issue #99).
+                    original = self._redefined_declaration(usage, str(name), symtab)
+                    if original is not None:
+                        target = original
+                if target is not None and target is not usage:
                     targets.append(target)
                     targets.extend(
                         self._feature_scope_members(
                             target, symtab, visited, depth + 1
                         )
                     )
+                    # `render gridX` names another rendering; its body is the
+                    # body this member exposes (issue #99).
+                    for ref in getattr(target, "_referenced_refs", None) or []:
+                        pointed = self._resolve_reference_target(
+                            target, str(ref), symtab
+                        )
+                        if pointed is not None and pointed is not target:
+                            if id(pointed) not in visited:
+                                targets.append(pointed)
+                                targets.extend(
+                                    self._feature_scope_members(
+                                        pointed, symtab, visited, depth + 1
+                                    )
+                                )
         return targets
+
+    def _resolve_reference_target(
+        self, member: Any, ref: str, symtab: Optional[SymbolTable]
+    ) -> Optional[Any]:
+        """Resolve a ``render X`` reference from outside the member's own scope.
+
+        The member itself holds the name (``render grid;`` is a rendering named
+        ``grid`` that refers to another rendering of the same name), so lookup
+        starts one scope up and skips the member (issue #99).
+        """
+        if symtab is None or not ref:
+            return None
+        node = getattr(member, "parent", None)
+        hops = 0
+        while node is not None and hops < 100:
+            table = symtab._element_scopes.get(id(node))
+            if table is not None:
+                found = symtab._resolve_qualified_name(str(ref), table)
+                if found is not None and found is not member:
+                    return found
+            node = getattr(node, "parent", None)
+            hops += 1
+        return None
+
+    def _redefined_declaration(
+        self, usage: Any, name: str, symtab: Optional[SymbolTable]
+    ) -> Optional[Any]:
+        """The supertype declaration a member's redefinition stands for.
+
+        Redefinition lookup starts in the owning type's direct supertypes
+        (KerML 7.3.4.5), so the redefinition in a subtype must not shadow the
+        declaration it redefines when the body of that declaration is what
+        the nested members see (issues #84, #99).
+        """
+        if symtab is None or not name:
+            return None
+        simple = str(name).split("::")[-1]
+        node = getattr(usage, "parent", None)
+        hops = 0
+        while node is not None and hops < 100:
+            if getattr(node, "is_definition", False):
+                found = self._find_literal_member_in_lineage(
+                    node, simple, symtab, exclude=usage
+                )
+                if found is not None and found is not usage:
+                    return found
+            node = getattr(node, "parent", None)
+            hops += 1
+        return None
 
     def _resolve_through_context(
         self,

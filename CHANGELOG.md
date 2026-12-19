@@ -1,5 +1,55 @@
 # CHANGELOG
 
+## 0.106.16 (2026-12-19)
+
+**Five connection and rendering defects (#95, #96, #97, #98, #99, reported by
+Valmor F. de Almeida).** Four concern `connection` usages written directly in a
+package body, one concerns the inherited body of a redefined view rendering.
+
+- **Anonymous connections lost their keyword (#95).** `package P { connection; }`
+  dumped as `package P { ; }` and then as `package P;`, because `dump()` emitted
+  the `connection` keyword only when the declaration named something or
+  `connect ... to ...` carried a part. A connection with no connector part can
+  only have been written in the `connection` form, so the keyword is now emitted
+  whenever `part` is None. Anonymous templates survive as well:
+  `connection { end a; end b; }`.
+
+- **Metadata prefixes were dropped on connection usages (#96).**
+  `#derivation connection c;` came back as `connection c;` with no annotations.
+  Two causes: the visitor's connection builders copied an incoming `prefix`
+  argument that is None for a package-level connection instead of reading
+  `_get_occurrence_usage_prefix(ctx)`, and the package loader assigned
+  `c.grammar` directly, bypassing the loader that attaches the metadata
+  features. Both are fixed, for the package-level and the nested builder, so the
+  annotation is reachable and survives repeated saves.
+
+- **`end` before `requirement` was dropped (#97).**
+  `connection def C { end part p; end requirement r; }` kept the part end and
+  returned `requirement r;`. The `end` restoration handled only
+  `StructureUsageElement`; a requirement end nests under
+  `BehaviorUsageElement`, whose usage carries its own occurrence prefix. Ends of
+  behavior usages are marked now, and `OccurrenceUsagePrefix` writes the `end`
+  before any prefix metadata, so `end #M requirement r;` keeps its order.
+
+- **`Connection.children` was empty for package-level connections (#98).**
+  `connection def C { attribute x; }` at package level kept its text but
+  `find_one('C').children` stayed empty, so `model.find('x')` returned nothing.
+  The package loader now runs the shared connection loader, so the body members
+  exist as objects. Ends the loader does not model (`end a;`) are preserved
+  because a connection loaded from grammar keeps its parsed body instead of
+  rebuilding one from its children.
+
+- **Inherited members of a redefined rendering were invisible (#99).**
+  In `view def B :> A { render rendering grid :>> grid { view cell :> column; } }`
+  the nested `cell :> column` reported `UNDEFINED_SYMBOL column`, whether `A`
+  declared `grid` inline or referred to it with `render grid;`. Three fixes:
+  `RenderMember` now extracts the specialization of its inner rendering usage,
+  so `:>> grid` is recorded; a member that redefines a supertype declaration no
+  longer shadows the original when the feature scope is computed (redefinition
+  lookup starts in the owning type's direct supertypes, KerML 7.3.4.5); and a
+  reference rendering is followed to the rendering it names. A genuine typo is
+  still reported.
+
 ## 0.106.15 (2026-12-19)
 
 **Seven loader and resolution defects (#84, #85, #86, #89, #90, #91, #92,
