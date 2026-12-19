@@ -1,21 +1,31 @@
 # sysmlpy — Project Status
 
-Current version: **v0.106.10** (2026-12-19, in flight on `fix/issue70-73-typing`)
+Current version: **v0.106.11** (2026-12-19, in flight on `fix/issue75-78-portions-values`)
 
-Current released version: **v0.106.9** (2026-12-19, on PyPI)
+Current released version: **v0.106.10** (2026-12-19, on PyPI)
 
 ---
 
-## In Flight (on `fix/issue70-73-typing`, unpublished)
+## In Flight (on `fix/issue75-78-portions-values`, unpublished)
 
-- **#70 multiple typing** — `: LeftX, RightX` and `: LeftX : RightX` keep every
-  type, not just the first.
-- **#71 nested `port def`** — a port definition inside a usage body stays in
-  the model and round-trips.
-- **#72 conjugated port typing** — `~BusX` survives parsing, sets the
-  conjugation flag and is reported as written.
-- **#73 inherited feature scope** — members inherited over `:>` resolve,
-  nearest redefinition wins, members added in a redefinition body are visible.
+- **#75 shorthand portions** — `timeslice`/`snapshot` without the `occurrence`
+  keyword load as `Occurrence`, keep their portion kind, and no longer trip
+  `INCOMPATIBLE_PART_DEFINITION`; explicit `part` spellings still report.
+- **#77 package-level value bindings** — `item`/`part`/`port`/
+  `interaction`/`occurrence` written directly in a package keep `= value`
+  and `:= value`.
+- **#78 initial value serialization** — `:=` is no longer dumped as `=`.
+
+## Recent Highlights (0.106.11)
+
+- **Portioning and value serialization (#75, #77, #78).**  A bare `timeslice`
+  or `snapshot` is the SysML 2.0 7.9.3 shorthand of the `occurrence` form; the
+  grammar carried the portion kind but the model builder made it a `Part`, so
+  legal portions drew `INCOMPATIBLE_PART_DEFINITION`.  It now loads as an
+  `Occurrence` and still serializes with the keyword as written.  A
+  package-level `item`/`part`/`port` keeps its `= value` / `:= value` binding
+  instead of losing it in the completion slot, and `FeatureValue.dump()`
+  distinguishes an initial value (`:=`) from a binding (`=`) on the next save.
 
 ## Recent Highlights (0.106.10)
 

@@ -210,8 +210,12 @@ class TestPlantUMLGenerator:
 
         assert "<<individual part>>" in puml
         assert "<<part>>" in puml
-        assert "<<timeslice part>>" in puml
-        assert "<<snapshot part>>" in puml
+        # Issue #75: a bare `timeslice ts1;` is the shorthand of
+        # `timeslice occurrence ts1`, so the model now carries an
+        # Occurrence and the stereotype follows (it said "timeslice
+        # part" only because the portion was mistakenly built as a Part).
+        assert "<<timeslice occurrence>>" in puml
+        assert "<<snapshot occurrence>>" in puml
 
     def test_multiple_relationships(self):
         """Test complex model with multiple relationship types."""

@@ -1930,7 +1930,14 @@ class Usage(Searchable):
                 c.parent = self
                 self.children.append(c)
             elif class_name == "PortionUsage":
-                c = Part().load_from_grammar(sc)
+                # Issue #75: a bare `timeslice p : R;` / `snapshot p : R;`
+                # (no explicit `part`/`occurrence` keyword) is a portion of an
+                # occurrence, so it must surface as an Occurrence.  Building a
+                # Part here made every such member fail the part-definition
+                # check with INCOMPATIBLE_PART_DEFINITION whenever its type was
+                # an `occurrence def`.  PortionUsage.dump() still prints the
+                # timeslice/snapshot keyword from the retained grammar prefix.
+                c = Occurrence().load_from_grammar(sc)
                 c.parent = self
                 self.children.append(c)
             elif class_name == "AttributeUsage":
@@ -2023,7 +2030,9 @@ class Usage(Searchable):
                         r.parent = self
                         self.children.append(r)
                     elif inner.__class__.__name__ == "PortionUsage":
-                        c = Part().load_from_grammar(inner)
+                        # Issue #75: see the model-level note above; a bare
+                        # timeslice/snapshot is an occurrence portion.
+                        c = Occurrence().load_from_grammar(inner)
                         c.parent = self
                         self.children.append(c)
                     elif inner.__class__.__name__ == "OccurrenceUsage":

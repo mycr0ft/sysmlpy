@@ -1,5 +1,45 @@
 # CHANGELOG
 
+## 0.106.11 (2026-12-19)
+
+**One occurrence portioning defect and two serialization defects (#75, #77,
+#78, all reported by Valmor F. de Almeida).**
+
+- **A bare `timeslice`/`snapshot` loads as an occurrence portion (#75).**
+  SysML 2.0 7.9.3 lets `timeslice` and `snapshot` stand alone as the shorthand
+  of `timeslice occurrence` / `snapshot occurrence`. The grammar already
+  carried this correctly: `PortionUsage` with
+  `prefix.portionKind.kind = "timeslice"`, but both `_load_body_members()`
+  branches built a `Part`, so every shorthand portion was typed as a part and
+  `analyze()` reported `INCOMPATIBLE_PART_DEFINITION` against the
+  `occurrence def` it was typed by. `PortionUsage` now maps to `Occurrence`,
+  which keeps the retained grammar prefix and therefore still serializes as
+  `timeslice`/`snapshot` without inventing the `occurrence` keyword. The
+  reporter's negative controls still report: `part wrongX : MarkX` and
+  `snapshot part wrongX : MarkX` keep loading as `Part` and keep producing
+  `INCOMPATIBLE_PART_DEFINITION`. Nested `snapshot :>> startShot : MarkX`
+  redefinitions inside the timeslice now load as occurrences too.
+- **Package-level `item`/`part`/`port` usages keep their value binding
+  (#77).** `_make_usage_dict()` hard-coded `"valuepart": None` in the
+  `UsageCompletion` it builds, so `item y = x;` written directly in a package
+  body lost the `= x`, and `item y := x;` lost the `:= x`, while the same
+  declaration nested inside a `part def` was preserved. The builder now takes
+  a `valuepart` argument, the package-level `itemUsage`, `partUsage`,
+  `portUsage`, `interactionUsage` and `occurrenceUsage` branches pass
+  `_get_usage_value_part(ctx)`, and `valuepart` is no longer hard-coded to
+  `None`. Qualified values (`port y = Lib::x`) and initial values (`:=`)
+  round-trip through two save/load cycles, and a valueless declaration still
+  serializes without a synthesized empty value part.
+- **An initial value stays an initial value when serialized (#78).**
+  `FeatureValue.dump()` emitted `=` unconditionally whenever the `default`
+  keyword was absent, so `attribute c := 0;` came back as `attribute c = 0;`
+  on the next save, silently converting an initial value into a binding.
+  The non-default branch now emits `:=` when `isInitial` is set and `=` when
+  it is not, for every usage kind that carries a completion (`attribute`,
+  `item`, `part`, `port`, `ref`). `default = 0` and `default := 0` are
+  unchanged, and the `isInitial` / `isEqual` / `isDefault` flags survive a
+  reload.
+
 ## 0.106.10 (2026-12-19)
 
 **Four typing and feature-scope defects (#70, #71, #72, #73, all reported by
