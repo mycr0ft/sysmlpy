@@ -90,3 +90,28 @@ def test_issue_90_multiplicity_after_type_is_preserved():
 }"""
     text = sysmlpy.loads(source).dump()
     assert "part runX : JobX [0..1];" in text
+
+
+def test_issue_88_import_order_does_not_change_result():
+    """Swapping two imports must not turn a warning into UNDEFINED_SYMBOL."""
+    from sysmlpy.semantic import LibrarySymbolIndex
+
+    star, named = "Base::*", "ScalarValues::Real"
+    seen = []
+    for first, second in ((star, named), (named, star)):
+        LibrarySymbolIndex.clear_cache()
+        source = f"""package P {{
+        private import {first};
+        private import {second};
+        part def Box {{ part lids :> subparts; }}
+    }}"""
+        model = sysmlpy.loads(source)
+        seen.append(
+            [
+                (issue.severity, issue.code, issue.reference)
+                for issue in sysmlpy.analyze(model, style_checks=False)
+            ]
+        )
+    assert seen[0] == seen[1]
+    assert not [entry for entry in seen[0] if entry[1] == "UNDEFINED_SYMBOL"]
+
