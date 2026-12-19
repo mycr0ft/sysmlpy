@@ -420,7 +420,15 @@ class LibrarySymbolIndex:
         resolver need cheap in a cold process (LSP analysis).
         """
         if cls._leaf_fingerprint is None:
-            if cls._cache is None:
+            # Issue #82: ``get_symbols()`` is answered from the persisted facts
+            # index when it is available, and that path never walks the
+            # sources, so ``_leaf_fp`` is still empty here.  Snapshotting it
+            # unconditionally cached an empty fingerprint for the rest of the
+            # process, which left ``model_for_name`` unable to load any
+            # library model, so every member access on a library-typed feature
+            # was unresolvable during ``analyze()``.  Walk when the side map
+            # is empty, whatever built the symbol cache.
+            if not cls._leaf_fp:
                 for (filepath, _is_kerml) in cls._candidate_files(roots):
                     cls._leaf_fp_from_file(filepath)
             cls._leaf_fingerprint = dict(cls._leaf_fp)
@@ -2076,6 +2084,61 @@ _RESOLVABLE_REFERENCE = re.compile(
 _RAW_EXPRESSION_TOKEN = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*(?:\.\w+)*")
 _EXPRESSION_STRING_LITERAL = re.compile(r'"[^"]*"|\'[^\']*\'')
 _EXPRESSION_UNIT_BRACKETS = re.compile(r"\[[^\]]*\]")
+# A parenthesized or cast feature chain kept as one name by the visitor, e.g.
+# ``(t).code`` or ``(t as Tag).code`` (issue #83).
+_PARENTHESIZED_CHAIN = re.compile(
+    r"^\(\s*(?P<receiver>[^()]+?)\s*(?:as\s+(?P<cast>[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)\s*)?\)"
+    r"(?P<chain>(?:\.[A-Za-z_]\w*)+)$"
+)
+
+
+def _parenthesized_chain_references(text: str) -> Optional[list[str]]:
+    """Reference names inside a parenthesized or cast feature chain (#83).
+
+    ``_visit_owned_expression`` keeps ``(t).code`` and ``(t as Tag).code`` as a
+    single feature-reference name.  Tokenizing that text (issue #58) yielded the
+    bare segments, so ``code`` reached the resolver with no receiver type and
+    every such access was reported as unresolved.
+
+    Emit the receiver and the whole navigation instead: ``t.code`` resolves
+    through ``t``'s declared type, so valid accesses stay clean while
+    ``(t).typo`` still reports ``t.typo`` as unresolved.  A cast type is
+    returned separately so it is checked like any other type reference.
+
+    Returns ``None`` for any text this shape does not cover, leaving the
+    caller's tokenizer in charge.
+    """
+    # ``((t)).code`` is the same chain with the receiver wrapped twice.
+    while "((" in text and "))" in text:
+        text = text.replace("((", "(").replace("))", ")")
+    match = _PARENTHESIZED_CHAIN.match(text)
+    if match is None:
+        return None
+
+    receiver = match.group("receiver").strip()
+    chain = [segment for segment in match.group("chain").split(".") if segment]
+    references: list[str] = []
+    cast = match.group("cast")
+    if cast:
+        references.extend(_expression_reference_names(cast))
+    if _RESOLVABLE_REFERENCE.fullmatch(receiver):
+        navigation = ".".join([receiver] + chain)
+        if cast:
+            # A cast sets the type of the parenthesized expression, so the
+            # navigation must resolve against the cast type and not against
+            # the receiver's declared type (an untyped ``in t;`` has none).
+            # ``_resolve_feature_chain`` reads the annotation and the
+            # diagnostic is still reported for the plain navigation.
+            references.append(f"{navigation} as {cast}")
+        else:
+            references.append(navigation)
+        references.append(receiver)
+    else:
+        # The receiver is itself a compound expression: resolve what it
+        # contains, but do not report the navigation segments on their own,
+        # which is the false positive this function exists to remove.
+        references.extend(_expression_reference_names(receiver))
+    return references
 
 
 def _expression_reference_names(name: Any) -> list[str]:
@@ -2100,6 +2163,16 @@ def _expression_reference_names(name: Any) -> list[str]:
         return []
     if _RESOLVABLE_REFERENCE.fullmatch(text):
         return [text]
+
+    chain_references = _parenthesized_chain_references(text)
+    if chain_references is not None:
+        # Issue #83: a parenthesized or cast receiver must be resolved with
+        # the navigation that follows it, not as loose segments.
+        deduped: list[str] = []
+        for reference in chain_references:
+            if reference and reference not in deduped:
+                deduped.append(reference)
+        return deduped
 
     body = _EXPRESSION_STRING_LITERAL.sub(" ", text)
     body = _EXPRESSION_UNIT_BRACKETS.sub(" ", body)
@@ -4509,27 +4582,29 @@ class SemanticAnalyzer:
             if key in seen:
                 continue
             seen.add(key)
-            if self._is_resolved(ref_str, symtab, scope_path, lib_roots):
+            # Cast annotations are a resolver hint, not part of the source.
+            plain_ref = ref_str.rpartition(" as ")[0] or ref_str
+            if self._is_resolved(plain_ref, symtab, scope_path, lib_roots):
                 continue
             # Dotted feature chains (`wheel1.mass`): resolve the head, then
             # each successive step as a member of the previous step's element.
-            if "." in ref_str and self._resolve_feature_chain(
+            if "." in plain_ref and self._resolve_feature_chain(
                 ref_str, symtab, scope_path, lib_roots, element=element
             ):
                 continue
             # Single identifiers (and chains whose head could not be found
             # from the scope) may still be members of an enclosing usage's
             # declared type (v0.60.0).
-            if self._resolve_through_context(ref_str, symtab, element):
+            if self._resolve_through_context(plain_ref, symtab, element):
                 continue
             issues.append(SemanticIssue(
                 severity="error",
                 code="UNRESOLVED_EXPRESSION_IDENTIFIER",
-                message=f"Unresolved identifier '{ref_str}' in expression of "
+                message=f"Unresolved identifier '{plain_ref}' in expression of "
                         f"{type(element).__name__} "
-                        f"'{getattr(element, 'name', None) or '<anonymous>'}'",
+                        f"'{getattr(element, 'name', None) or '<anonymous>'}',",
                 element=element,
-                reference=ref_str,
+                reference=plain_ref,
             ))
         return issues
 
@@ -4562,6 +4637,16 @@ class SemanticAnalyzer:
         declared type of ``myCar``), *element*'s context types are tried
         via :meth:`_resolve_through_context`.
         """
+        cast_type: Optional[str] = None
+        if " as " in ref_str:
+            # ``_parenthesized_chain_references`` annotates a navigation rooted
+            # at a cast expression (``(t as Tag).code``) with the cast type.
+            # The cast fixes the type of the parenthesized expression, so the
+            # chain must be walked against it (issue #83).
+            plain, _, cast_name = ref_str.rpartition(" as ")
+            if plain and cast_name.strip():
+                ref_str, cast_type = plain, cast_name.strip()
+
         segments = ref_str.split(".")
         head = segments[0]
         if not self._is_resolved(head, symtab, scope_path, lib_roots):
@@ -4582,7 +4667,9 @@ class SemanticAnalyzer:
             return False
 
         # Type of the current navigation position (name of its definition).
-        current_type = self._get_element_type(current_element)
+        # A cast annotation wins: ``(t as Tag).code`` navigates a ``Tag``
+        # whatever ``t`` itself is declared as.
+        current_type = cast_type or self._get_element_type(current_element)
 
         return self._walk_chain_segments(
             segments[1:], current_element, current_type, symtab
@@ -4942,10 +5029,17 @@ class SemanticAnalyzer:
             return None
 
         # Accept qualified type names ('ScalarValues::Real') by trying the
-        # full name first, then the simple name.
+        # full name first, then the simple name.  The simple-name fallback is
+        # suppressed for a qualified standard library type (issue #82): an
+        # unrelated local definition that happens to share the leaf name must
+        # not lend the library type features it does not declare, or a typo
+        # such as ``n.typo`` against ``KerML::Root::Namespace`` would only be
+        # reported when no local ``Namespace`` existed.
         def_names = [current_type]
-        if "::" in current_type:
-            def_names.append(current_type.split("::")[-1])
+        if "::" in current_type and current_type not in symtab._definition_features:
+            library_members = self._library_type_members(current_type)
+            if not library_members:
+                def_names.append(current_type.split("::")[-1])
 
         for def_name in def_names:
             def_info = symtab._definition_features.get(def_name)
@@ -4976,7 +5070,72 @@ class SemanticAnalyzer:
 
             return member_element, feature_type
 
+        # Issue #82: a feature typed by a standard library definition never
+        # enters ``_definition_features``, which indexes only the model under
+        # analysis, so every member access on such a type was reported as an
+        # unresolved identifier.  Consult the library by the qualified name
+        # only: a bare ``Namespace`` must keep resolving through the model's
+        # own index so a local definition still shadows the library one.
+        if "::" in current_type and segment in self._library_type_members(current_type):
+            return None, None
+
         return None
+
+    _LIBRARY_TYPE_MEMBERS: dict[str, frozenset[str]] = {}
+
+    def _library_type_members(self, type_name: str) -> frozenset[str]:
+        """Member names a standard library definition declares (issue #82).
+
+        Only qualified library names are answered here.  Two halves of the
+        library are consulted: the SysML models that ``sysmlpy`` can load (a
+        ``metadata def`` such as ``MetadataUsage`` contributes the features of
+        its extracted definition body) and the KerML namespace tables built by
+        the library visitor (those carry ``Namespace`` and its kin, which no
+        model loader materialises).
+        """
+        cached = self._LIBRARY_TYPE_MEMBERS.get(type_name)
+        if cached is not None:
+            return cached
+
+        members: set[str] = set()
+        leaf = type_name.split("::")[-1]
+        index = SymbolTable()
+        for lib_model in LibrarySymbolIndex.model_for_name(None, {leaf}):
+            for element in lib_model.find():
+                if getattr(element, "name", None) != leaf:
+                    continue
+                # ``model_for_name`` matches on the leaf, so confirm the
+                # enclosing package path actually ends with the qualified
+                # name before trusting the element's features.
+                if not self._element_name_suffix(element).endswith(type_name):
+                    continue
+                grammar = getattr(element, "grammar", None)
+                if grammar is None:
+                    continue
+                members |= index._extract_features(grammar)
+
+        table = LibrarySymbolIndex.library_namespace_table(type_name)
+        if table is not None:
+            members |= set(getattr(table, "_symbols", {}) or {})
+
+        result = frozenset(members)
+        self._LIBRARY_TYPE_MEMBERS[type_name] = result
+        return result
+
+    @staticmethod
+    def _element_name_suffix(element: Any) -> str:
+        """Dotted-free qualified name of *element*, root package included."""
+        parts: list[str] = []
+        node = element
+        for _ in range(32):
+            name = getattr(node, "name", None)
+            if not name:
+                break
+            parts.append(str(name))
+            node = getattr(node, "parent", None)
+            if node is None:
+                break
+        return "::".join(reversed(parts))
 
     @staticmethod
     def _find_member(element: Any, name: str) -> Optional[Any]:
@@ -7221,7 +7380,12 @@ class SemanticAnalyzer:
                         continue
                     names = getattr(qn, "names", [])
                     if names:
-                        return names[-1]
+                        # Issue #82: keep the written qualified name.  A
+                        # library type such as ``KerML::Root::Namespace`` can
+                        # only be resolved against the library by its full
+                        # name, so the short name must not be substituted for
+                        # it here.
+                        return "::".join(str(n) for n in names)
 
         # Fall back to the generic walk (issue #60): some usages keep their
         # typing on ``grammar.usage`` / ``grammar.declaration`` directly rather
@@ -7931,7 +8095,8 @@ def _typing_name_of(node: Any) -> Optional[str]:
             qn = getattr(type_ref, "type", None) if type_ref is not None else None
             names = getattr(qn, "names", []) if qn is not None else None
             if names:
-                return names[-1]
+                # Issue #82: the written qualified name, not its last segment.
+                return "::".join(str(n) for n in names)
     return None
 
 
