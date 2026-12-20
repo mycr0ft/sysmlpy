@@ -452,6 +452,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../crosscheck/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cross-check vs Other Implementations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../LSP/" class="md-nav__link">
         
   
@@ -591,6 +618,39 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#010624-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.24 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#010623-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.23 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#010622-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.22 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#010621-2026-12-20" class="md-nav__link">
@@ -803,6 +863,39 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010624-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.24 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#010623-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.23 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#010622-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.22 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010621-2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -972,6 +1065,140 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010624-2026-12-20">0.106.24 (2026-12-20)<a class="headerlink" href="#010624-2026-12-20" title="Permanent link">&para;</a></h2>
+<p><strong>#139/#140 (same defect, reported twice): redefinition of a member shadowed
+by a same-named package-level definition.</strong>  In <code>connection def B :&gt; A {
+flow :&gt;&gt; f { ... } }</code> with <code>private import P::*</code>, name lookup for the
+redefinition target <code>f</code> hit the imported package-level <code>flow f</code> instead of
+<code>A::f</code>, so <code>end x :&gt;&gt; baseSrc</code> inside the body reported
+<code>UNDEFINED_SYMBOL baseSrc</code> (false positive) while <code>otherDst</code> from the wrong
+flow passed (false negative).  <code>_feature_scope_members()</code> now prefers the
+supertype-lineage declaration (<code>_redefined_declaration()</code>, KerML 7.3.4.5)
+over the scope hit for <code>_redefined_refs</code>.  Regression: <code>tests/issue_139_test.py</code>.
+Also regenerated <code>src/sysmlpy/library_facts.json</code> for the 0.106.23 version
+bump (597 namespaces / 4742 members / 6478 re-exports), which un-breaks
+<code>tests/library_facts_test.py</code> on CI.</p>
+<h2 id="010623-2026-12-20">0.106.23 (2026-12-20)<a class="headerlink" href="#010623-2026-12-20" title="Permanent link">&para;</a></h2>
+<p><strong>Second issue sweep (#138, #142, #144) from the same external reporter:
+nested usages are now real model elements, control-flow nodes are findable by
+name, and parenthesised cast chains resolve.</strong></p>
+<ul>
+<li><strong>#138 — <code>find()</code> and traceability missed usages nested in behaviour
+  bodies.</strong>  Two paths dropped them.  <code>Action._process_nested_usage()</code> built a
+  model element only for grammar members whose class name contained <em>Action</em>
+  and discarded everything else, so <code>requirement r1;</code> inside an action body
+  was parsed and never became an element; the dispatch is now an explicit
+  <code>_nested_usage_class()</code> map covering action, state, calculation, constraint,
+  requirement and attribute members.  <code>State._extract_entry_action()</code>,
+  <code>_extract_exit_action()</code> and <code>_extract_do_action()</code> parked the grammar node
+  in <code>entry_actions</code>/<code>exit_actions</code>/<code>do_actions</code> without building anything, so
+  <code>do action run { requirement r2; }</code> left <code>State.children</code> empty and <code>run</code>
+  and <code>r2</code> were unreachable; they now load the performed action through
+  <code>_attach_performed_action()</code> and append it to <code>children</code>.  The grammar nodes
+  stay in their lists, so <code>dump()</code> still emits each member once.</li>
+<li><strong>#142 — control-flow nodes matched neither <code>find(name)</code> nor
+  <code>find(sysml_type=...)</code>.</strong>  <code>fork f;</code>, <code>join j;</code>, <code>merge me;</code> and <code>decide d;</code>
+  were kept as grammar objects in <code>Action.children</code> (so <code>traverse()</code> saw them)
+  but carried the name in <code>declared_name</code> and no <code>sysml_type</code> at all;
+  <code>terminate stop;</code> did not even reach <code>children</code> because <code>TerminateNode</code> was
+  missing from <code>_extract_nested_action</code>'s control-flow tuple.  <code>IfNode</code>,
+  <code>WhileLoopNode</code>, <code>ForLoopNode</code> and <code>TerminateNode</code> now share a
+  <code>_ControlFlowNodeView</code> base that resolves <code>name</code> through the declaration
+  chain and reports <code>sysml_type</code> from the node keyword.</li>
+<li><strong>#144 — parenthesised cast chains were not resolved or checked.</strong>  The
+  single <code>_PARENTHESIZED_CHAIN</code> pattern could not tell an inner cast's <code>)</code>
+  from the outer chain's, so <code>((t as Tag) as Tag).code</code> never resolved and
+  <code>(t as Tag).typo</code> went unreported.  Replaced by depth-aware
+  <code>_matching_paren()</code> / <code>_strip_outer_parens()</code> / <code>_top_level_as_split()</code> with
+  a qualified-name-only <code>_CAST_TYPE_RE</code>, so conditional and nested casts both
+  resolve while real typos still report <code>UNRESOLVED_EXPRESSION_IDENTIFIER</code>.</li>
+</ul>
+<p>Regressions: <code>tests/issue_138_test.py</code>, <code>tests/issue_142_test.py</code>,
+<code>tests/issue_144_test.py</code>.  Full suite: 2451 passed, 80 skipped.</p>
+<h2 id="010622-2026-12-20">0.106.22 (2026-12-20)<a class="headerlink" href="#010622-2026-12-20" title="Permanent link">&para;</a></h2>
+<p><strong>Issue sweep: nine reports (#128–#137) fixed, each with a regression file,
+plus a library-resolution rewrite driven by cross-checking against OpenSysML
+and the reference implementation.</strong></p>
+<ul>
+<li><strong>#128 — <code>ActionUsage</code> typing dropped.</strong>  <code>ReferenceCollector._extract_from_grammar()</code>
+  drilled a fixed grammar path (<code>usage.declaration.declaration.specialization</code>)
+  that describes an attribute or a part, so an action's typing was invisible and
+  the action resolved to no definition.  The drill now falls back to a generic
+  <code>_typing_name_of</code> walk whenever it yields nothing.</li>
+<li><strong>#129 — <code>use case</code> members lost in three places.</strong>  The visitor had no
+  <code>includeUseCaseUsage</code> branch, the loader no <code>UseCaseUsage</code> branch, and
+  <code>PackageMember</code> emitted <code>"prefix": None</code> where the dumper expected a member
+  prefix.  All three are fixed; the member survives a round trip.</li>
+<li><strong>#130 — requirement attributes vanished.</strong>  <code>requirement def R { attribute x; }</code>
+  loaded with an empty <code>children</code> list, so the member was unreachable and
+  <code>dump()</code> dropped it.  The loader now populates <code>children</code> <em>and</em>
+  <code>req_attributes</code>, and <code>dump()</code> prefers <code>children</code> so the member appears once.</li>
+<li><strong>#131 — short package names resolved to the wrong definition.</strong>  <code>package &lt;A&gt;
+  Alpha</code> declares <code>A::Box</code>, but a written <code>A::Box</code> fell through to a leaf-name
+  match and picked whichever <code>Box</code> was registered first.  Five coordinated
+  changes: a namespace short-name map, a writer in <code>_register_element_scope</code>,
+  <code>_resolve_namespace_alias()</code>, a qualified-first branch in
+  <code>_lookup_type_definition</code>, and <code>resolve_definition_key()</code> applied to the
+  current type before the leaf fallback.</li>
+<li><strong>#133 — calculation <code>return</code> evaluated as a member.</strong>  <code>calc def C { attribute
+  x = 1; return y = 2; }</code> evaluated to <code>1</code>: the <code>ReturnParameterMember</code> grammar
+  form was dropped, so the evaluator fell back to the last member expression.
+  The evaluator now keeps the return member (<code>_return_reference_name()</code>), and
+  the calculation evaluates to <code>2</code> with the <code>return</code> written first or last.</li>
+<li><strong>#134 — two-step access through a library feature stopped after one hop.</strong>
+  Library member lookup answered "does this feature exist", not "what is its
+  declared type", so <code>n.ownedMember.owner</code> had no type to navigate from.
+  The tables now carry the declared type.</li>
+<li><strong>#135 — inherited <code>annotatedElement</code> unresolved in a metadata definition.</strong>
+  A <code>metadata def</code> implicitly specializes <code>SysML::MetadataItem</code> (SysML 2.0
+  §7.27.2), which reaches <code>KerML::Metaobject::annotatedElement : Element[1..*]</code>,
+  but no supertype was recorded and library declarations never enter the model
+  index, so <code>annotatedElement.owner</code> stopped after the first step (and the bare
+  name was reported as an implicit library import).  The implicit supertype is
+  now indexed, the feature scope of a definition includes the definition itself,
+  and a lineage miss falls through to the library's own supertype chain.</li>
+<li><strong>#136 — <code>:&gt;&gt; name : Type</code> lost one of its two facts.</strong>  A reference carries
+  the feature it redefines and its declared type independently; the loader
+  collapsed them, so <code>dump()</code> emitted the member without <code>:&gt;&gt;</code>.  Both are kept
+  (<code>_redefined_by_name</code> / <code>_typed_by_name</code>), and <code>Reference.dump()</code> serializes
+  from the grammar when one is present.</li>
+<li><strong>#137 — member access on a library type unresolved.</strong>  <code>in n : KerML::Root::Namespace;
+  n.owner</code> reported an unresolved identifier because the standard library's
+  members are not model elements.  Library member/supertype tables now answer
+  for them, a local definition still shadows the library one, and typos are
+  still reported.</li>
+<li><strong>Library resolution: re-exports and relative names.</strong>  <code>library_facts.json</code>
+  is regenerated with <code>LibraryPackage</code>/<code>Namespace</code> treated as member-bearing,
+  imports resolved relative to their enclosing package, and recursive
+  re-exports expanded under the <em>resolved source</em> namespace.  The analyzer
+  canonicalizes a written library name to the namespace that declares it
+  (<code>SysML::ActionDefinition</code> → <code>SysML::Systems::ActionDefinition</code>) and falls
+  back to the single declarer of a leaf name, so member and supertype reads
+  are keyed on declarations rather than on the spelling a model happens to use.</li>
+<li><strong><code>DUPLICATE_NAME</code> on redefinitions.</strong>  A metadata definition may give one
+  inherited feature two types; scope registration now treats two redefinitions
+  of the same inherited name as alternatives rather than a clash.</li>
+<li><strong>Cross-check harness against independent implementations.</strong>  <code>scripts/crosscheck.py</code>
+  runs a model through sysmlpy, OpenSysML (<code>-validate</code>) and the OMG reference
+  implementation's Jupyter kernel, reduces each to one verdict per file and reports
+  disagreements; <code>tests/reference_crosscheck_test.py</code> pins the measured verdicts in
+  <code>tests/fixtures/reference_crosscheck/expectations.json</code> so sysmlpy, OpenSysML and
+  the reference cannot change their answer unnoticed. Every divergence must carry a
+  reason, and an entry whose backends now agree fails as stale. The reference kernel
+  is driven head-less (one per case directory, so multi-file resolution is
+  exercised) and skips when the kernel, <code>jupyter_client</code> or its API service is
+  absent. Two divergences are recorded: an action typed by a use case is accepted
+  here and rejected by both others (<code>i129ctl</code>, a sysmlpy gap), and <code>return z</code> over an
+  attribute <code>z</code> draws a duplicate-member warning from the reference alone (<code>i133b</code>).
+  See <a href="docs/crosscheck.md">docs/crosscheck.md</a>.</li>
+<li><strong>Regressions caught before release.</strong>  Three behaviours broke under the new
+  reference and library code and are fixed here: <code>Reference.dump()</code> no longer
+  assumes a grammar (a reference built in code has none), a bare <code>:&gt;&gt; X</code>
+  without an explicit type keeps the redefined feature as its typing, and an
+  enclosing element no longer re-reports the identifiers of a nested member
+  that is modeled as its own child (#60) — the single finding is now owned by
+  the member that declares the initializer.</li>
+</ul>
 <h2 id="010621-2026-12-20">0.106.21 (2026-12-20)<a class="headerlink" href="#010621-2026-12-20" title="Permanent link">&para;</a></h2>
 <p><strong>Issue sweep: eight reports (#120–#127) fixed, each with a regression file.</strong></p>
 <ul>
