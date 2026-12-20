@@ -4029,7 +4029,18 @@ class Action(Usage):
                 node_type = action_node.__class__.__name__
                 
                 # Handle control flow nodes (if/while/for/control)
-                if node_type in ("IfNode", "WhileLoopNode", "ForLoopNode", "ControlNode"):
+                # Issue #142: `terminate stop;` arrives as a TerminateNode and
+                # matched none of the branches below, so it was dropped from
+                # Action.children entirely — the grammar kept it, only the dump
+                # survived.  It is a control node like the others, so it joins
+                # them here.
+                if node_type in (
+                    "IfNode",
+                    "WhileLoopNode",
+                    "ForLoopNode",
+                    "ControlNode",
+                    "TerminateNode",
+                ):
                     self._control_flow_nodes.append(action_node)
                     self.children.append(action_node)
                     return
@@ -4184,10 +4195,31 @@ class Action(Usage):
                         elif hasattr(usage, 'declaration'):
                             self._process_nested_usage(usage)
     
+    #: Model class for each grammar usage nonterminal that can appear as a
+    #: nested action-body member.  ``_process_nested_usage`` used to build an
+    #: ``Action`` for anything whose grammar class contained ``Action`` and
+    #: drop every other kind, so ``state s;``, ``calc c;``, ``constraint k;``
+    #: and ``requirement r;`` inside an action body never reached the element
+    #: tree — ``find("r")``, ``find(sysml_type="requirement")`` and
+    #: ``extract_traceability()`` all came back empty while ``dump()`` was
+    #: right, because the grammar had kept them (issue #138).
+    @staticmethod
+    def _nested_usage_class(usage_type):
+        """Model class for a nested usage's grammar nonterminal, or ``None``."""
+        return {
+            "ActionUsage": Action,
+            "PerformActionUsage": Action,
+            "StateUsage": State,
+            "CalculationUsage": Calculation,
+            "ConstraintUsage": Constraint,
+            "RequirementUsage": Requirement,
+            "AttributeUsage": Attribute,
+        }.get(usage_type)
+
     def _process_nested_usage(self, usage):
         """Process a nested usage element (ActionUsage, StateUsage, etc.)."""
         usage_type = usage.__class__.__name__
-        
+
         # Get name from declaration
         name = None
         if hasattr(usage, 'declaration') and usage.declaration:
@@ -4197,16 +4229,24 @@ class Action(Usage):
                 decl = decl.declaration
             if hasattr(decl, 'identification') and decl.identification:
                 name = decl.identification.declaredName
-        
+
         if not name:
             return
-        
-        if 'Action' in usage_type:
-            nested_action = Action(name=name)
-            nested_action.parent = self
-            nested_action.load_from_grammar(usage)
-            self._nested_actions.append(nested_action)
-            self.children.append(nested_action)
+
+        cls = self._nested_usage_class(usage_type)
+        if cls is None:
+            return
+        # ``satisfy``/``verify`` members reference a requirement rather than
+        # owning one; they ride the requirement's own body extraction.
+        if usage_type in ("SatisfyRequirementUsage", "VerifyRequirementUsage"):
+            return
+
+        nested = cls(name=name)
+        nested.parent = self
+        nested.load_from_grammar(usage)
+        if isinstance(nested, Action):
+            self._nested_actions.append(nested)
+        self.children.append(nested)
     
     def _get_definition(self, child=None):
         # Sync self.name to grammar before getting definition
@@ -5651,6 +5691,34 @@ class Transition(Searchable):
         return f"Transition({', '.join(parts)})"
 
 
+class _PerformedActionGrammar:
+    """``do action run { ... }`` seen as a single action usage (issue #138).
+
+    ``entry``/``exit``/``do`` members wrap a ``StateActionUsage``, whose
+    ``pau`` holds the performed action's declaration and whose ``body`` holds
+    its statements.  ``Action.load_from_grammar()`` wants both on one object,
+    so this shim joins them.
+    """
+
+    def __init__(self, usage):
+        performed = getattr(usage, "pau", None)
+        declaration = getattr(performed, "declaration", None)
+        # ``PerformActionUsageDeclaration`` wraps the ``UsageDeclaration`` that
+        # actually carries the name; unwrap it so the generic loader's
+        # ``declaration.declaration.identification`` path finds it.
+        for child in getattr(declaration, "children", None) or ():
+            if getattr(child, "declaration", None) is not None:
+                declaration = child
+                break
+        self.declaration = declaration
+        self.body = getattr(usage, "body", None)
+        self.prefix = getattr(usage, "prefix", None)
+        self.keyword = "action"
+
+    def dump(self):
+        return ""
+
+
 class State(_BehaviorUsage):
     sysml_type = 'state'
     """SysML v2 State Machine state usage/definition.
@@ -5845,21 +5913,40 @@ class State(_BehaviorUsage):
     
     def _extract_entry_action(self, entry_member):
         """Extract entry action from EntryActionMember."""
-        if hasattr(entry_member, 'children') and entry_member.children:
-            action = entry_member.children
-            self.entry_actions.append(action)
-    
+        usage = getattr(entry_member, 'children', None)
+        if usage:
+            self.entry_actions.append(usage)
+            self._attach_performed_action(usage)
+
     def _extract_exit_action(self, exit_member):
         """Extract exit action from ExitActionMember."""
-        if hasattr(exit_member, 'children') and exit_member.children:
-            action = exit_member.children
-            self.exit_actions.append(action)
-    
+        usage = getattr(exit_member, 'children', None)
+        if usage:
+            self.exit_actions.append(usage)
+            self._attach_performed_action(usage)
+
     def _extract_do_action(self, do_member):
         """Extract do action from DoActionMember."""
-        if hasattr(do_member, 'children') and do_member.children:
-            action = do_member.children
-            self.do_actions.append(action)
+        usage = getattr(do_member, 'children', None)
+        if usage:
+            self.do_actions.append(usage)
+            self._attach_performed_action(usage)
+
+    def _attach_performed_action(self, usage):
+        """Load an ``entry``/``exit``/``do`` action as a child (issue #138).
+
+        The grammar node used to be parked in ``entry_actions`` /
+        ``exit_actions`` / ``do_actions`` and never turned into a model
+        element, so ``find('run')`` and ``extract_traceability()`` could not
+        reach the action or anything in its body.  The grammar node stays in
+        its list (the dump re-emits it from there); the loaded ``Action`` is
+        what search and traversal walk.
+        """
+        action = Action()
+        action.load_from_grammar(_PerformedActionGrammar(usage))
+        action.parent = self
+        self.children.append(action)
+        return action
 
 
 class Constraint(_NonOccurrenceUsage):

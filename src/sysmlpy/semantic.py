@@ -2399,12 +2399,11 @@ _RESOLVABLE_REFERENCE = re.compile(
 _RAW_EXPRESSION_TOKEN = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*(?:\.\w+)*")
 _EXPRESSION_STRING_LITERAL = re.compile(r'"[^"]*"|\'[^\']*\'')
 _EXPRESSION_UNIT_BRACKETS = re.compile(r"\[[^\]]*\]")
-# A parenthesized or cast feature chain kept as one name by the visitor, e.g.
-# ``(t).code`` or ``(t as Tag).code`` (issue #83).
-_PARENTHESIZED_CHAIN = re.compile(
-    r"^\(\s*(?P<receiver>[^()]+?)\s*(?:as\s+(?P<cast>[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)\s*)?\)"
-    r"(?P<chain>(?:\.[A-Za-z_]\w*)*)"
-)
+#: A cast type: a qualified name, never dotted.
+_CAST_TYPE_RE = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
+#: The navigation that may follow a parenthesized receiver: ``.code``,
+#  ``. a . b``.
+_CHAIN_TAIL = re.compile(r"(?:\s*\.\s*[A-Za-z_]\w*)+")
 #: Separator in a cast-annotated feature chain: ``b.tag|Tag.code`` navigates
 #  ``b.tag`` and then continues the navigation against the cast type ``Tag``
 #  (issue #103).  A cast type never contains a dot, so the first dotted
@@ -2446,61 +2445,169 @@ def _split_cast_chain(ref_str: str) -> tuple[str, list[str], Optional[str], list
     return ref_str, [seg for seg in ref_str.split(".") if seg], None, []
 
 
-def _parenthesized_chain_references(text: str) -> Optional[list[str]]:
-    """Reference names inside a parenthesized or cast feature chain (#83).
+def _matching_paren(text: str, start: int) -> int:
+    """Index of the ``)`` closing the ``(`` at *start*, or ``-1``."""
+    depth = 0
+    for index in range(start, len(text)):
+        char = text[index]
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return index
+    return -1
 
-    ``_visit_owned_expression`` keeps ``(t).code`` and ``(t as Tag).code`` as a
-    single feature-reference name.  Tokenizing that text (issue #58) yielded the
-    bare segments, so ``code`` reached the resolver with no receiver type and
-    every such access was reported as unresolved.
+
+def _strip_outer_parens(text: str) -> Optional[str]:
+    """Contents of *text* when it is one balanced parenthesized group."""
+    value = text.strip()
+    if not value.startswith("(") or _matching_paren(value, 0) != len(value) - 1:
+        return None
+    return value[1:-1]
+
+
+def _top_level_as_split(text: str) -> tuple[str, Optional[str]]:
+    """Split a trailing top-level `` as Cast`` off *text*.
+
+    Only a cast at parenthesis depth zero counts: in ``(t as Tag) as Tag`` the
+    inner cast belongs to the inner group (issue #144).
+    """
+    depth = 0
+    position = -1
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        elif depth == 0 and text.startswith(" as ", index):
+            position = index
+        index += 1
+    if position < 0:
+        return text, None
+    value = text[:position].strip()
+    cast = text[position + 4:].strip()
+    if not value or _CAST_TYPE_RE.fullmatch(cast) is None:
+        return text, None
+    return value, cast
+
+
+def _cast_receiver(text: str) -> tuple[Optional[str], Optional[str], list[str]]:
+    """Resolve a parenthesized / cast receiver to ``(navigation, cast, refs)``.
+
+    ``text`` is the receiver as written, parentheses included.  The result
+    names the receiver the way the resolver understands it: ``t`` typed by
+    ``Tag`` for ``(t as Tag)`` and for ``((t as Tag) as Tag)``, since a cast on
+    an already-cast expression does not change the navigation base.  When the
+    receiver is a compound expression there is no single navigation; its
+    references come back instead (issue #144).
+    """
+    value = text.strip()
+    inner = _strip_outer_parens(value)
+    if inner is not None:
+        value = inner.strip()
+    without_cast, cast = _top_level_as_split(value)
+    if cast is not None:
+        value = without_cast
+    inner = _strip_outer_parens(value)
+    if inner is not None:
+        navigation, inner_cast, references = _cast_receiver(inner)
+        return navigation, cast or inner_cast, references
+    if _RESOLVABLE_REFERENCE.fullmatch(value):
+        return value, cast, []
+    return None, cast, _expression_reference_names(value)
+
+
+def _tokenized_references(text: str) -> list[str]:
+    """Bare references inside free-form expression text.
+
+    Keywords, string literals and unit brackets are dropped and a trailing
+    ``.metadata`` suffix stripped (metadata access is an operator, not a name,
+    issue #57).
+    """
+    body = _EXPRESSION_STRING_LITERAL.sub(" ", text)
+    body = _EXPRESSION_UNIT_BRACKETS.sub(" ", body)
+    references: list[str] = []
+    for token in _RAW_EXPRESSION_TOKEN.findall(body):
+        if token in _RAW_EXPRESSION_KEYWORDS:
+            continue
+        if token.endswith(".metadata"):
+            token = token[: -len(".metadata")]
+        if token:
+            references.append(token)
+    return references
+
+
+def _parenthesized_chain_references(text: str) -> Optional[list[str]]:
+    """Reference names inside parenthesized or cast feature chains (#83, #144).
+
+    ``_visit_owned_expression`` keeps the forms the structured emitter cannot
+    represent as a single feature-reference name, so ``(t).code``,
+    ``(t as Tag).code`` and ``if true ? (t as Tag).code else 0`` all arrive
+    here as one string.  Tokenizing that text (issue #58) yielded the bare
+    segments, so ``code`` reached the resolver with no receiver type and every
+    such access was reported as unresolved.
 
     Emit the receiver and the whole navigation instead: ``t.code`` resolves
     through ``t``'s declared type, so valid accesses stay clean while
     ``(t).typo`` still reports ``t.typo`` as unresolved.  A cast type is
     returned separately so it is checked like any other type reference.
 
-    Returns ``None`` for any text this shape does not cover, leaving the
-    caller's tokenizer in charge.
-    """
-    # ``((t)).code`` is the same chain with the receiver wrapped twice.
-    while "((" in text and "))" in text:
-        text = text.replace("((", "(").replace("))", ")")
-    match = _PARENTHESIZED_CHAIN.match(text)
-    if match is None:
-        return None
+    The scan is depth-aware and position-independent: earlier versions only
+    matched a chain at the very start of the text with a parenthesis-free
+    receiver, so a conditional expression (``if true ? (t as Tag).code else
+    0``) and a nested cast (``((t as Tag) as Tag).code``) both fell through to
+    the tokenizer, which lost the receiver and reported ``code`` on its own
+    (issue #144).  Text before and after each chain is still tokenized, so the
+    rest of a composite expression is resolved as usual (#110).
 
-    receiver = match.group("receiver").strip()
-    chain = [segment for segment in match.group("chain").split(".") if segment]
+    Returns ``None`` when the text holds no such chain, leaving the caller's
+    tokenizer in charge.
+    """
     references: list[str] = []
-    cast = match.group("cast")
-    if cast:
-        references.extend(_expression_reference_names(cast))
-    if _RESOLVABLE_REFERENCE.fullmatch(receiver):
-        if cast:
-            # A cast sets the type of the parenthesized expression, so the
-            # navigation continues against the cast type from that point on.
-            # The annotation keeps the cast position: ``b.tag|Tag.code``
-            # navigates ``b.tag`` and then walks ``code`` on ``Tag``
-            # (issue #103); earlier it read ``b.tag.code as Tag``, which
-            # navigated ``tag`` on ``Tag`` and failed.
-            references.append(
-                _CAST_SEPARATOR.join([receiver, ".".join([cast] + chain)])
-            )
-        else:
-            navigation = ".".join([receiver] + chain)
+    found = False
+    cursor = 0
+    index = 0
+    while index < len(text):
+        if text[index] != "(":
+            index += 1
+            continue
+        close = _matching_paren(text, index)
+        if close < 0:
+            break
+        tail = _CHAIN_TAIL.match(text, close + 1)
+        if tail is None:
+            index += 1
+            continue
+
+        found = True
+        references.extend(_tokenized_references(text[cursor:index]))
+        navigation, cast, compound_refs = _cast_receiver(text[index:close + 1])
+        chain = [segment.strip() for segment in tail.group(0).split(".") if segment.strip()]
+        if navigation is not None:
+            if cast:
+                # A cast sets the type of the parenthesized expression, so the
+                # navigation continues against the cast type from that point
+                # on; the annotation keeps the cast position (issue #103).
+                references.append(_CAST_SEPARATOR.join([navigation, ".".join([cast] + chain)]))
+                references.append(cast)
+            else:
+                references.append(".".join([navigation] + chain))
             references.append(navigation)
-        references.append(receiver)
-    else:
-        # The receiver is itself a compound expression: resolve what it
-        # contains, but do not report the navigation segments on their own,
-        # which is the false positive this function exists to remove.
-        references.extend(_expression_reference_names(receiver))
-    # The visitor also hands over whole expressions that merely *start* with a
-    # parenthesized chain (``(tag).code == null`` — issue #110).  The chain is
-    # resolved above; the rest of the expression is tokenized as usual.
-    rest = text[match.end():]
-    if rest:
-        references.extend(_expression_reference_names(rest))
+        else:
+            # The receiver is itself a compound expression: resolve what it
+            # contains, but do not report the navigation segments on their
+            # own, which is the false positive this function exists to remove.
+            references.extend(compound_refs)
+
+        cursor = tail.end()
+        index = tail.end()
+
+    if not found:
+        return None
+    references.extend(_tokenized_references(text[cursor:]))
     return references
 
 
@@ -2516,10 +2623,7 @@ def _expression_reference_names(name: Any) -> list[str]:
     (issue #58).
 
     A name that is already resolvable is returned unchanged; anything else is
-    tokenized into the qualified/feature-chain references it contains, with
-    keywords, string literals and unit brackets dropped and a trailing
-    ``.metadata`` suffix stripped (metadata access is an operator, not a name,
-    issue #57).
+    split into the qualified/feature-chain references it contains.
     """
     text = str(name)
     if not text:
@@ -2537,17 +2641,7 @@ def _expression_reference_names(name: Any) -> list[str]:
                 deduped.append(reference)
         return deduped
 
-    body = _EXPRESSION_STRING_LITERAL.sub(" ", text)
-    body = _EXPRESSION_UNIT_BRACKETS.sub(" ", body)
-    references: list[str] = []
-    for token in _RAW_EXPRESSION_TOKEN.findall(body):
-        if token in _RAW_EXPRESSION_KEYWORDS:
-            continue
-        if token.endswith(".metadata"):
-            token = token[: -len(".metadata")]
-        if token:
-            references.append(token)
-    return references
+    return _tokenized_references(text)
 
 
 def _walk_expression_identifiers(expr_dict: Any) -> list[str]:

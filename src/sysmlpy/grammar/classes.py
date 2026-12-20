@@ -1874,6 +1874,58 @@ class ForLoopNodeDeclaration:
         }
 
 
+def _declaration_name(node, depth=0):
+    """First declared name reachable from a node's declaration chain.
+
+    Control-flow nodes keep the usage name in one of three places: directly
+    in ``declared_name`` (``fork f``), in a ``declaration`` child
+    (``ActionNodeUsageDeclaration`` for ``terminate`` and ``for``), or in an
+    ``identification`` child.  Reading through the chain is what a model
+    element's ``name`` means, so the alias below stays truthful for all of
+    them (issue #142).
+    """
+    if node is None or depth > 4:
+        return None
+    name = getattr(node, "declared_name", None)
+    if name:
+        return name
+    for attribute in ("identification", "declaration"):
+        child = getattr(node, attribute, None)
+        if child is None or child is node:
+            continue
+        name = _declaration_name(child, depth + 1)
+        if name:
+            return name
+    return None
+
+
+class _ControlFlowNodeView:
+    """Model-element view onto an action-body control-flow grammar node.
+
+    ``Action.children`` holds these nodes as grammar objects (see
+    ``Action._extract_nested_action``), so ``find()``, ``find_all()`` and
+    ``traverse()`` all walk them, but the name lived in ``declared_name``
+    and the kind in ``keyword``.  A named ``fork f;`` therefore matched
+    neither ``find("f")`` nor ``find(sysml_type="fork")`` while the
+    equivalent ``action f;`` matched both (issue #142).
+
+    Both aliases are read-only properties, and ``dump()`` /
+    ``get_definition()`` still enumerate the explicit fields, so the
+    serialized model is unchanged.
+    """
+
+    #: SysML keyword used when the node stores no ``keyword`` of its own.
+    KEYWORD = None
+
+    @property
+    def name(self):
+        return _declaration_name(self)
+
+    @property
+    def sysml_type(self):
+        return getattr(self, "keyword", None) or self.KEYWORD
+
+
 class ControlNodeDeclaration:
     # ControlNodeDeclaration :
     # 	ActionNodeUsageDeclaration? (JOIN | FORK | MERGE | DECIDE)
@@ -3387,7 +3439,9 @@ class AcceptNode:
         return output
 
 
-class IfNode:
+class IfNode(_ControlFlowNodeView):
+    KEYWORD = "if"
+
     # IfNode :
     # 	prefix=OccurrenceUsagePrefix IF condition thenBody (ELSE elseBody)?
     # ;
@@ -3446,7 +3500,9 @@ class IfNode:
         return output
 
 
-class WhileLoopNode:
+class WhileLoopNode(_ControlFlowNodeView):
+    KEYWORD = "while"
+
     # WhileLoopNode :
     # 	prefix=OccurrenceUsagePrefix (WHILE condition | LOOP) body (UNTIL untilCondition)?
     # ;
@@ -3500,7 +3556,9 @@ class WhileLoopNode:
         return output
 
 
-class ForLoopNode:
+class ForLoopNode(_ControlFlowNodeView):
+    KEYWORD = "for"
+
     # ForLoopNode :
     # 	prefix=OccurrenceUsagePrefix forLoopNodeDeclaration actionBody
     # ;
@@ -3547,7 +3605,7 @@ class ForLoopNode:
         return output
 
 
-class ControlNode:
+class ControlNode(_ControlFlowNodeView):
     # ControlNode :
     # 	prefix=OccurrenceUsagePrefix keyword actionBody
     # ;
@@ -3597,7 +3655,9 @@ class ControlNode:
         return output
 
 
-class TerminateNode:
+class TerminateNode(_ControlFlowNodeView):
+    KEYWORD = "terminate"
+
     # TerminateNode :
     # 	prefix=OccurrenceUsagePrefix actionNodeUsageDeclaration? TERMINATE nodeParameterMember? actionBody
     # ;

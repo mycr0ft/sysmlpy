@@ -1,5 +1,44 @@
 # CHANGELOG
 
+## 0.106.23 (2026-12-20)
+
+**Second issue sweep (#138, #142, #144) from the same external reporter:
+nested usages are now real model elements, control-flow nodes are findable by
+name, and parenthesised cast chains resolve.**
+
+- **#138 — `find()` and traceability missed usages nested in behaviour
+  bodies.**  Two paths dropped them.  `Action._process_nested_usage()` built a
+  model element only for grammar members whose class name contained *Action*
+  and discarded everything else, so `requirement r1;` inside an action body
+  was parsed and never became an element; the dispatch is now an explicit
+  `_nested_usage_class()` map covering action, state, calculation, constraint,
+  requirement and attribute members.  `State._extract_entry_action()`,
+  `_extract_exit_action()` and `_extract_do_action()` parked the grammar node
+  in `entry_actions`/`exit_actions`/`do_actions` without building anything, so
+  `do action run { requirement r2; }` left `State.children` empty and `run`
+  and `r2` were unreachable; they now load the performed action through
+  `_attach_performed_action()` and append it to `children`.  The grammar nodes
+  stay in their lists, so `dump()` still emits each member once.
+- **#142 — control-flow nodes matched neither `find(name)` nor
+  `find(sysml_type=...)`.**  `fork f;`, `join j;`, `merge me;` and `decide d;`
+  were kept as grammar objects in `Action.children` (so `traverse()` saw them)
+  but carried the name in `declared_name` and no `sysml_type` at all;
+  `terminate stop;` did not even reach `children` because `TerminateNode` was
+  missing from `_extract_nested_action`'s control-flow tuple.  `IfNode`,
+  `WhileLoopNode`, `ForLoopNode` and `TerminateNode` now share a
+  `_ControlFlowNodeView` base that resolves `name` through the declaration
+  chain and reports `sysml_type` from the node keyword.
+- **#144 — parenthesised cast chains were not resolved or checked.**  The
+  single `_PARENTHESIZED_CHAIN` pattern could not tell an inner cast's `)`
+  from the outer chain's, so `((t as Tag) as Tag).code` never resolved and
+  `(t as Tag).typo` went unreported.  Replaced by depth-aware
+  `_matching_paren()` / `_strip_outer_parens()` / `_top_level_as_split()` with
+  a qualified-name-only `_CAST_TYPE_RE`, so conditional and nested casts both
+  resolve while real typos still report `UNRESOLVED_EXPRESSION_IDENTIFIER`.
+
+Regressions: `tests/issue_138_test.py`, `tests/issue_142_test.py`,
+`tests/issue_144_test.py`.  Full suite: 2451 passed, 80 skipped.
+
 ## 0.106.22 (2026-12-20)
 
 **Issue sweep: nine reports (#128–#137) fixed, each with a regression file,
