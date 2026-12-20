@@ -820,6 +820,61 @@ class ActorUsage:
         }
 
 
+class StakeholderMember:
+    # StakeholderMember :
+    #   prefix=MemberPrefix ownedRelatedElement = StakeholderUsage
+    # ;
+    # Issue #118: `requirementBodyItem` admits `stakeholderMember`, but the
+    # module had no grammar class for it — `RequirementBodyItem` already
+    # dispatched on the name, so a stakeholder-bearing requirement body would
+    # have raised NameError.  Mirrors ActorMember.
+    def __init__(self, definition):
+        self.prefix = None
+        if valid_definition(definition, self.__class__.__name__):
+            if definition["prefix"] is not None:
+                self.prefix = MemberPrefix(definition["prefix"])
+            self.child = StakeholderUsage(definition["ownedRelatedElement"])
+
+    def dump(self):
+        if self.prefix is None:
+            return self.child.dump()
+        else:
+            return " ".join([self.prefix.dump(), self.child.dump()])
+
+    def get_definition(self):
+        return {
+            "name": self.__class__.__name__,
+            "prefix": self.prefix.get_definition() if self.prefix else None,
+            "ownedRelatedElement": self.child.get_definition() if self.child else None,
+        }
+
+
+class StakeholderUsage:
+    # StakeholderUsage :
+    #   'stakeholder' keyword+=UsageExtensionKeyword* usage=Usage
+    # ;
+    def __init__(self, definition):
+        self.stakeholder = "stakeholder"
+        self.keyword = []
+        if valid_definition(definition, self.__class__.__name__):
+            for keyword in definition["keyword"]:
+                self.keyword.append(UsageExtensionKeyword(keyword))
+            self.child = Usage(definition["usage"])
+
+    def dump(self):
+        parts = [self.stakeholder]
+        parts.extend([x.dump() for x in self.keyword])
+        parts.append(self.child.dump())
+        return " ".join(filter(None, parts))
+
+    def get_definition(self):
+        return {
+            "name": self.__class__.__name__,
+            "keyword": [k.get_definition() for k in self.keyword],
+            "usage": self.child.get_definition() if self.child else None,
+        }
+
+
 class RequirementConstraintMember:
     # RequirementConstraintMember :
     # 	prefix=MemberPrefix kind = RequirementConstraintKind

@@ -10105,8 +10105,32 @@ def _visit_requirement_body_item_dict(item_ctx):
                 "ownedRelationship": constraint_dict
             }
     
-    # Check for actorMember (skip for now)
-    # Check for stakeholderMember (skip for now)
+    # Check for actorMember (issue #118: the arm was missing entirely, so
+    # `actor e : Person;` inside a requirement body produced no item and the
+    # member vanished on load — #105 fixed only the case-body path).
+    if hasattr(item_ctx, 'actorMember') and item_ctx.actorMember():
+        am = item_ctx.actorMember()
+        if isinstance(am, list):
+            am = am[0]
+        actor_dict = _visit_actor_member_dict(am)
+        if actor_dict:
+            return {
+                "name": "RequirementBodyItem",
+                "ownedRelationship": actor_dict
+            }
+
+    # Check for stakeholderMember (issue #118)
+    if hasattr(item_ctx, 'stakeholderMember') and item_ctx.stakeholderMember():
+        shm = item_ctx.stakeholderMember()
+        if isinstance(shm, list):
+            shm = shm[0]
+        stakeholder_dict = _visit_stakeholder_member_dict(shm)
+        if stakeholder_dict:
+            return {
+                "name": "RequirementBodyItem",
+                "ownedRelationship": stakeholder_dict
+            }
+
     # Check for framedConcernMember (skip for now)
     # requirementVerificationMember (v0.62.0: requirement traceability)
     if hasattr(item_ctx, 'requirementVerificationMember') and item_ctx.requirementVerificationMember():
@@ -10409,6 +10433,60 @@ def _visit_actor_member_dict(am_ctx):
         "prefix": prefix,
         "ownedRelatedElement": {
             "name": "ActorUsage",
+            "keyword": keywords,
+            "usage": usage_dict
+        }
+    }
+
+
+def _visit_stakeholder_member_dict(shm_ctx):
+    """Visit a stakeholderMember and return a StakeholderMember dict.
+
+    stakeholderMember : memberPrefix stakeholderUsage ;
+    stakeholderUsage : STAKEHOLDER usageExtensionKeyword* usage ;
+
+    Issue #118: `requirementBodyItem` admits stakeholder members, but the
+    visitor had no arm and the grammar module had no class for them, so the
+    member was dropped with no diagnostic.  Mirrors `_visit_actor_member_dict`.
+    """
+    if shm_ctx is None:
+        return None
+
+    prefix = None
+    if hasattr(shm_ctx, 'memberPrefix') and shm_ctx.memberPrefix():
+        mp = shm_ctx.memberPrefix()
+        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+            prefix = {
+                "name": "MemberPrefix",
+                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+            }
+
+    usage_dict = None
+    if hasattr(shm_ctx, 'stakeholderUsage') and shm_ctx.stakeholderUsage():
+        su = shm_ctx.stakeholderUsage()
+        if isinstance(su, list):
+            su = su[0]
+
+        keywords = []
+        if hasattr(su, 'usageExtensionKeyword') and su.usageExtensionKeyword():
+            kw_list = su.usageExtensionKeyword()
+            if not isinstance(kw_list, list):
+                kw_list = [kw_list]
+            for kw in kw_list:
+                if hasattr(kw, 'getText'):
+                    keywords.append({"name": "UsageExtensionKeyword", "keyword": kw.getText()})
+
+        if hasattr(su, 'usage') and su.usage():
+            usage_ctx = su.usage()
+            if isinstance(usage_ctx, list):
+                usage_ctx = usage_ctx[0]
+            usage_dict = _visit_usage_for_subject(usage_ctx)
+
+    return {
+        "name": "StakeholderMember",
+        "prefix": prefix,
+        "ownedRelatedElement": {
+            "name": "StakeholderUsage",
             "keyword": keywords,
             "usage": usage_dict
         }

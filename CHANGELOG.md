@@ -1,5 +1,38 @@
 # CHANGELOG
 
+## 0.106.20 (2026-12-20)
+
+**`actor` and `stakeholder` survive a round trip through requirement bodies
+(issue #118).**
+
+- `requirement def R { actor e : Person; ... }` and
+  `requirement r : RD { stakeholder boss : Person; ... }` both lost those
+  members on load: `_visit_requirement_body_item_dict()` carried
+  `# Check for actorMember (skip for now)` arms, so the visitor emitted no
+  `RequirementBodyItem` for them.  Issue #105 fixed only the *case*-body
+  path (`use case def`), which runs through a different rule.
+- The grammar module had no `StakeholderMember` / `StakeholderUsage` classes
+  at all, even though `RequirementBodyItem.__init__` already dispatched on
+  the name — a stakeholder-bearing body would have raised `NameError` rather
+  than dropping the member.  Both classes now exist and mirror the actor
+  pair.
+- `usage.Stakeholder` is the public model element (`sysml_type =
+  'stakeholder'`), the counterpart of `Actor`; it keeps the
+  `StakeholderUsage` wrapper in `self.grammar` so `dump()` re-emits the
+  `stakeholder` keyword.  Both `Requirement.load_from_grammar()` and the
+  shared `_load_body_members()` dispatch now build it.
+- `stakeholder` is legal *only* in a requirement body: the SysML v2 pilot
+  grammar lists `stakeholderMember` among `requirementBodyItem` and not
+  among `caseBodyItem`.  So there is no use-case-side fix to make; a
+  `stakeholder` written inside a `use case` body is invalid input that
+  ANTLR error-recovery swallows today.
+- Still dropped with no diagnostic: `frame concern …` members
+  (`framedConcernMember`), which need a recursive `requirementBody` of their
+  own.  Documented on the issue as the remaining gap.
+- Regression gate: `tests/issue_118_test.py` (6 tests) covers requirement
+  definition and usage bodies, the two-round-trip idempotence, the
+  `analyze()` silence, and the #105 use-case actor path.
+
 ## 0.106.19 (2026-12-20)
 
 **`pip install 'sysmlpy[sim]'` now actually runs a simulation.**
