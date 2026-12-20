@@ -8112,86 +8112,21 @@ def _make_nested_flow_connection_usage_dict(ctx, prefix=None):
 
 def _make_nested_succession_flow_usage_dict(ctx, prefix=None):
     """Create a nested SuccessionFlowConnectionUsage dictionary.
-    
+
     Grammar:
       successionFlowUsage
         : occurrenceUsagePrefix SUCCESSION FLOW flowDeclaration definitionBody
+
+    Issue #112: the two flow forms share ``flowDeclaration`` handling, so the
+    declaration (name, type specialization, multiplicity) and the body are
+    built by the flow-connection builder and only the element tag changes.
+    Keeping a second, abbreviated builder here is what lost ``f : T [*]``
+    and rewrote ``succession flow f : T [*];`` as a bare ``succession flow;``.
     """
-    name = None
-    shortname = None
-    from_end = None
-    to_end = None
-    
-    if ctx is not None:
-        fd = None
-        if hasattr(ctx, 'flowDeclaration') and ctx.flowDeclaration():
-            fd = ctx.flowDeclaration()
-        
-        if fd:
-            # Extract flow ends (FROM x TO y)
-            if hasattr(fd, 'flowEndMember') and fd.flowEndMember():
-                flow_ends = fd.flowEndMember()
-                if isinstance(flow_ends, list) and len(flow_ends) >= 2:
-                    from_end = _build_flow_end_member_dict(flow_ends[0])
-                    to_end = _build_flow_end_member_dict(flow_ends[1])
-            
-            # Get name from usageDeclaration
-            if hasattr(fd, 'usageDeclaration') and fd.usageDeclaration():
-                ud = fd.usageDeclaration()
-                if ud and hasattr(ud, 'identification') and ud.identification():
-                    ident = ud.identification()
-                    if hasattr(ident, 'name'):
-                        name_list = ident.name()
-                        if name_list and isinstance(name_list, list):
-                            if len(name_list) == 2:
-                                shortname = name_list[0].getText()
-                                name = name_list[1].getText()
-                        elif len(name_list) == 1:
-                            name_text = name_list[0].getText()
-                            name = name_text
-    
-    declaration = None
-    if name or shortname:
-        declaration = {
-            "name": "UsageDeclaration",
-            "declaration": {
-                "name": "FeatureDeclaration",
-                "identification": {
-                    "name": "Identification",
-                    "declaredShortName": shortname,
-                    "declaredName": name
-                },
-                "specialization": specialization
-            }
-        }
-    else:
-        declaration = {
-            "name": "FlowConnectionDeclaration",
-            "declaration": None,
-            "valuepart": None,
-            "ownedRelationship_of": None,
-            "ownedRelationship_from": from_end,
-            "ownedRelationship_to": to_end
-        }
-    
-    return {
-        "name": "UsageElement",
-        "ownedRelatedElement": {
-            "name": "OccurrenceUsageElement",
-            "ownedRelatedElement": {
-                "name": "StructureUsageElement",
-                "ownedRelatedElement": {
-                    "name": "SuccessionFlowConnectionUsage",
-                    "prefix": prefix,
-                    "declaration": declaration,
-                    "body": {
-                        "name": "DefinitionBody",
-                        "ownedRelatedElement": []
-                    }
-                }
-            }
-        }
-    }
+    definition = _make_nested_flow_connection_usage_dict(ctx, prefix)
+    element = definition["ownedRelatedElement"]["ownedRelatedElement"]
+    element["ownedRelatedElement"]["name"] = "SuccessionFlowConnectionUsage"
+    return definition
 
 
 def _make_nested_perform_action_usage_dict(ctx, prefix=None):
@@ -9979,6 +9914,16 @@ def _visit_case_body_item_dict(item_ctx):
         if subject_dict:
             return {"name": "CaseBodyItem", "ownedRelationship": subject_dict}
     
+    # actorMember  (Issue #105: previously unhandled, so actor declarations
+    # in a use case / case body were dropped on load)
+    if hasattr(item_ctx, 'actorMember') and item_ctx.actorMember():
+        am = item_ctx.actorMember()
+        if isinstance(am, list):
+            am = am[0]
+        actor_dict = _visit_actor_member_dict(am)
+        if actor_dict:
+            return {"name": "CaseBodyItem", "item": None, "ownedRelationship": actor_dict}
+
     # returnParameterMember → wraps in CalculationBodyItem
     if hasattr(item_ctx, 'returnParameterMember') and item_ctx.returnParameterMember():
         rpm = item_ctx.returnParameterMember()
@@ -10412,6 +10357,60 @@ def _visit_usage_for_subject(usage_ctx):
                     "ownedRelatedElement": []
                 }
             }
+        }
+    }
+
+
+def _visit_actor_member_dict(am_ctx):
+    """Visit an actorMember and return an ActorMember dict.
+
+    actorMember : memberPrefix actorUsage ;
+    actorUsage : ACTOR usageExtensionKeyword* usage ;
+
+    Issue #105: `_visit_case_body_item_dict` had no `actorMember` arm at all, so
+    `actor d : Driver;` inside a use case body produced no item and the member
+    vanished on load.  This mirrors `_visit_subject_member_dict`.
+    """
+    if am_ctx is None:
+        return None
+
+    prefix = None
+    if hasattr(am_ctx, 'memberPrefix') and am_ctx.memberPrefix():
+        mp = am_ctx.memberPrefix()
+        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+            prefix = {
+                "name": "MemberPrefix",
+                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+            }
+
+    usage_dict = None
+    if hasattr(am_ctx, 'actorUsage') and am_ctx.actorUsage():
+        au = am_ctx.actorUsage()
+        if isinstance(au, list):
+            au = au[0]
+
+        keywords = []
+        if hasattr(au, 'usageExtensionKeyword') and au.usageExtensionKeyword():
+            kw_list = au.usageExtensionKeyword()
+            if not isinstance(kw_list, list):
+                kw_list = [kw_list]
+            for kw in kw_list:
+                if hasattr(kw, 'getText'):
+                    keywords.append({"name": "UsageExtensionKeyword", "keyword": kw.getText()})
+
+        if hasattr(au, 'usage') and au.usage():
+            usage_ctx = au.usage()
+            if isinstance(usage_ctx, list):
+                usage_ctx = usage_ctx[0]
+            usage_dict = _visit_usage_for_subject(usage_ctx)
+
+    return {
+        "name": "ActorMember",
+        "prefix": prefix,
+        "ownedRelatedElement": {
+            "name": "ActorUsage",
+            "keyword": keywords,
+            "usage": usage_dict
         }
     }
 
@@ -16122,6 +16121,21 @@ def _visit_case_body_item(cbi):
                     "ownedRelationship": inner
                 }
     
+    # Handle actorMember (Issue #105: use case / case bodies silently dropped
+    # `actor x : T;` because this builder had no actor arm)
+    if hasattr(cbi, 'actorMember') and cbi.actorMember():
+        am = cbi.actorMember()
+        if isinstance(am, list):
+            am = am[0]
+        if am:
+            inner = _visit_actor_member_dict(am)
+            if inner:
+                return {
+                    "name": "CaseBodyItem",
+                    "item": None,
+                    "ownedRelationship": inner
+                }
+
     # Handle objectiveMember
     if hasattr(cbi, 'objectiveMember') and cbi.objectiveMember():
         om = cbi.objectiveMember()
