@@ -593,6 +593,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010620-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.20 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010619-2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -781,6 +792,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010620-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.20 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010619-2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -928,6 +950,38 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010620-2026-12-20">0.106.20 (2026-12-20)<a class="headerlink" href="#010620-2026-12-20" title="Permanent link">&para;</a></h2>
+<p><strong><code>actor</code> and <code>stakeholder</code> survive a round trip through requirement bodies
+(issue #118).</strong></p>
+<ul>
+<li><code>requirement def R { actor e : Person; ... }</code> and
+  <code>requirement r : RD { stakeholder boss : Person; ... }</code> both lost those
+  members on load: <code>_visit_requirement_body_item_dict()</code> carried
+  <code># Check for actorMember (skip for now)</code> arms, so the visitor emitted no
+  <code>RequirementBodyItem</code> for them.  Issue #105 fixed only the <em>case</em>-body
+  path (<code>use case def</code>), which runs through a different rule.</li>
+<li>The grammar module had no <code>StakeholderMember</code> / <code>StakeholderUsage</code> classes
+  at all, even though <code>RequirementBodyItem.__init__</code> already dispatched on
+  the name — a stakeholder-bearing body would have raised <code>NameError</code> rather
+  than dropping the member.  Both classes now exist and mirror the actor
+  pair.</li>
+<li><code>usage.Stakeholder</code> is the public model element (<code>sysml_type =
+  'stakeholder'</code>), the counterpart of <code>Actor</code>; it keeps the
+  <code>StakeholderUsage</code> wrapper in <code>self.grammar</code> so <code>dump()</code> re-emits the
+  <code>stakeholder</code> keyword.  Both <code>Requirement.load_from_grammar()</code> and the
+  shared <code>_load_body_members()</code> dispatch now build it.</li>
+<li><code>stakeholder</code> is legal <em>only</em> in a requirement body: the SysML v2 pilot
+  grammar lists <code>stakeholderMember</code> among <code>requirementBodyItem</code> and not
+  among <code>caseBodyItem</code>.  So there is no use-case-side fix to make; a
+  <code>stakeholder</code> written inside a <code>use case</code> body is invalid input that
+  ANTLR error-recovery swallows today.</li>
+<li>Still dropped with no diagnostic: <code>frame concern …</code> members
+  (<code>framedConcernMember</code>), which need a recursive <code>requirementBody</code> of their
+  own.  Documented on the issue as the remaining gap.</li>
+<li>Regression gate: <code>tests/issue_118_test.py</code> (6 tests) covers requirement
+  definition and usage bodies, the two-round-trip idempotence, the
+  <code>analyze()</code> silence, and the #105 use-case actor path.</li>
+</ul>
 <h2 id="010619-2026-12-20">0.106.19 (2026-12-20)<a class="headerlink" href="#010619-2026-12-20" title="Permanent link">&para;</a></h2>
 <p><strong><code>pip install 'sysmlpy[sim]'</code> now actually runs a simulation.</strong></p>
 <ul>
