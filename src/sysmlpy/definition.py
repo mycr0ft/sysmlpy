@@ -11,7 +11,7 @@ import uuid as uuidlib
 from typing import TypeVar
 
 from sysmlpy.formatting import classtree
-from sysmlpy.navigate import Searchable
+from sysmlpy.navigate import Searchable, check_traverse_callback
 from sysmlpy.grammar.classes import (
     Identification,
     PackageMember,
@@ -38,6 +38,24 @@ class Model(Searchable):
     across all child packages and their contents."""
 
     sysml_type = None  # Model is the root, not a SysML element itself
+
+    def _children_of_type(self, *sysml_types):
+        """Model-level kind accessors descend through the top-level packages.
+
+        Issue #125: ``loads()`` always wraps source in a Model whose only
+        children are Packages, so the direct-children accessors inherited from
+        :class:`~sysmlpy.navigate.Searchable` returned ``[]`` for every model
+        the loader can produce (``package.requirements`` worked,
+        ``model.requirements`` did not).  Package lookups stay direct; every
+        other kind aggregates the top-level packages' direct children, which
+        keeps the documented "one level below" contract.
+        """
+        direct = super()._children_of_type(*sysml_types)
+        if "package" in sysml_types:
+            return direct
+        for package in self.packages:
+            direct.extend(package._children_of_type(*sysml_types))
+        return direct
 
     def __init__(self):
         """Initialize an empty root model container.
@@ -329,7 +347,7 @@ class Model(Searchable):
 
     # ── Convenience functions ───────────────────────────────────────────
 
-    def find_all(self, type=None, name=None):
+    def find_all(self, type=None, name=None, sysml_type=None):
         """Recursively find all matching elements across all packages.
 
         Parameters
@@ -338,12 +356,16 @@ class Model(Searchable):
             Filter by SysML type (e.g. 'part', Part).
         name : str, optional
             Filter by element name.
+        sysml_type : str or class, optional
+            Keyword alias for *type* (issue #126).
 
         Returns
         -------
         list
             All matching elements across the full tree.
         """
+        if sysml_type is not None:
+            type = sysml_type
         results = []
         for child in self.children:
             if hasattr(child, "find_all"):
@@ -375,10 +397,17 @@ class Model(Searchable):
         return counts
 
     def traverse(self, callback, depth=0):
-        """Walk all packages and their trees, calling callback for each element."""
-        for child in self.children:
+        """Walk all packages and their trees, calling callback for each element.
+
+        ``callback`` is called as ``callback(element, depth)`` — two positional
+        arguments (issue #126 item 2; the old docstring claimed one).
+        """
+        if depth == 0:
+            check_traverse_callback(callback)
+        for child in list(self.children) + list(self._search_extras()):
+            callback(child, depth)
             if hasattr(child, "traverse"):
-                child.traverse(callback, depth)
+                child.traverse(callback, depth + 1)
 
     def to_dict(self):
         """Export the model as a nested dictionary."""
@@ -1699,7 +1728,7 @@ class Package(Searchable):
 
     # ── Convenience functions ───────────────────────────────────────────
 
-    def find_all(self, type=None, name=None):
+    def find_all(self, type=None, name=None, sysml_type=None):
         """Recursively find all matching elements in this package and children.
 
         Parameters
@@ -1708,12 +1737,16 @@ class Package(Searchable):
             Filter by SysML type (e.g. 'part', Part).
         name : str, optional
             Filter by element name.
+        sysml_type : str or class, optional
+            Keyword alias for *type* (issue #126).
 
         Returns
         -------
         list
             All matching elements across the full tree.
         """
+        if sysml_type is not None:
+            type = sysml_type
         results = []
         for child in self.children:
             match = True
@@ -1765,11 +1798,14 @@ class Package(Searchable):
         Parameters
         ----------
         callback : callable
-            Called as callback(element, depth) for each element.
+            Called as ``callback(element, depth)`` for each element — two
+            positional arguments (issue #126 item 2).
         depth : int
             Current depth level (internal use).
         """
-        for child in self.children:
+        if depth == 0:
+            check_traverse_callback(callback)
+        for child in list(self.children) + list(self._search_extras()):
             callback(child, depth)
             if hasattr(child, "traverse"):
                 child.traverse(callback, depth + 1)

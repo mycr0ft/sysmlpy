@@ -128,12 +128,19 @@ def test_references_operator_resolves_via_redefined_name():
     # ``ref attribute ::> X`` wraps the attribute in the ReferenceUsage;
     # use ``attributes`` (not ``find`` by name — ``name`` is a UUID sentinel
     # because no identification was given on the feature).
-    def find_attrs(node):
+    def find_attrs(node, seen=None):
+        # ``Model`` accessors now descend one package level (issue #125), so a
+        # plain walk visits the same attribute from both the model and its
+        # package.  Dedupe by identity: the assertion is about which features
+        # exist, not how many times the walk reaches them.
+        seen = set() if seen is None else seen
         out = []
-        if hasattr(node, 'attributes'):
-            out.extend(node.attributes)
+        for a in getattr(node, 'attributes', []):
+            if id(a) not in seen:
+                seen.add(id(a))
+                out.append(a)
         for c in getattr(node, 'children', []):
-            out.extend(find_attrs(c))
+            out.extend(find_attrs(c, seen))
         return out
     attrs = find_attrs(model)
     names = sorted(a.redefined_name for a in attrs)

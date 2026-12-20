@@ -875,6 +875,104 @@ class StakeholderUsage:
         }
 
 
+class FramedConcernMember:
+    # FramedConcernMember :
+    #   prefix=MemberPrefix FRAME ownedRelatedElement = FramedConcernUsage
+    # ;
+    # Issue #127: `requirementBodyItem` admits `framedConcernMember`, and
+    # `RequirementBodyItem` already dispatched on the name, but the module had
+    # no grammar class for the production, so the visitor arm skipped it and
+    # `frame concern c;` vanished from both the model and `dump()` with no
+    # diagnostic.  Mirrors ActorMember.
+    def __init__(self, definition):
+        self.prefix = None
+        self.child = None
+        if valid_definition(definition, self.__class__.__name__):
+            if definition.get("prefix") is not None:
+                self.prefix = MemberPrefix(definition["prefix"])
+            self.child = FramedConcernUsage(definition["ownedRelatedElement"])
+
+    def dump(self):
+        if self.prefix is None:
+            return self.child.dump()
+        else:
+            return " ".join([self.prefix.dump(), self.child.dump()])
+
+    def get_definition(self):
+        return {
+            "name": self.__class__.__name__,
+            "prefix": self.prefix.get_definition() if self.prefix else None,
+            "ownedRelatedElement": self.child.get_definition() if self.child else None,
+        }
+
+
+class FramedConcernUsage:
+    # FramedConcernUsage :
+    #     ownedReferenceSubsetting featureSpecializationPart? requirementBody
+    #   | ( usageExtensionKeyword* CONCERN | usageExtensionKeyword+ )
+    #     constraintUsageDeclaration requirementBody
+    # ;
+    # Issue #127.  `frame concern c;` in a requirement body names a concern
+    # that scopes the requirement (SysML v2 §7.22.2).  The reference-first
+    # alternative covers `frame concern :> SafetyConcern;`.
+    keyword = "frame concern"
+
+    def __init__(self, definition):
+        self.keyword = "frame concern"
+        self.keywords = []
+        self.declaration = None
+        self.owned_reference_subsetting = None
+        self.specialization = None
+        self.body = RequirementBody(None)
+        if definition is not None and valid_definition(definition, self.__class__.__name__):
+            for keyword in definition.get("keyword") or []:
+                self.keywords.append(UsageExtensionKeyword(keyword))
+            if definition.get("declaration") is not None:
+                self.declaration = UsageDeclaration(definition["declaration"])
+            if definition.get("ownedReferenceSubsetting") is not None:
+                self.owned_reference_subsetting = OwnedReferenceSubsetting(
+                    definition["ownedReferenceSubsetting"]
+                )
+            specialization = definition.get("specialization")
+            if isinstance(specialization, str) and specialization.strip():
+                # Kept as source text: only the reference-first alternative
+                # reaches this field, and rebuilding a featureSpecializationPart
+                # tree just to re-emit its text would cost more than it is worth.
+                self.specialization = specialization.strip()
+            if definition.get("body") is not None:
+                self.body = RequirementBody(definition["body"])
+
+    def dump(self):
+        parts = [self.keyword]
+        parts.extend([x.dump() for x in self.keywords])
+        if self.declaration is not None:
+            parts.append(self.declaration.dump())
+        if self.owned_reference_subsetting is not None:
+            parts.append(":> " + self.owned_reference_subsetting.dump())
+        if self.specialization:
+            parts.append(self.specialization)
+        parts = [x.strip() for x in parts if x and x.strip()]
+        body = self.body.dump() if self.body is not None else ";"
+        if body.strip() == ";":
+            return " ".join(parts) + ";"
+        return " ".join(parts) + " " + body
+
+    def get_definition(self):
+        return {
+            "name": self.__class__.__name__,
+            "keyword": [k.get_definition() for k in self.keywords],
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
+            "ownedReferenceSubsetting": (
+                self.owned_reference_subsetting.get_definition()
+                if self.owned_reference_subsetting else None
+            ),
+            "specialization": self.specialization,
+            "body": self.body.get_definition() if self.body else None,
+        }
+
+
 class RequirementConstraintMember:
     # RequirementConstraintMember :
     # 	prefix=MemberPrefix kind = RequirementConstraintKind
@@ -5325,17 +5423,23 @@ class OccurrenceDefinitionPrefix:
                 self.prefixMetadata.append(MetadataFeature(pm))
 
     def dump(self):
+        # Issue #120 follow-up: the grammar only accepts the keyword prefixes
+        # before the `#M` metadata annotation —
+        # `abstract #M requirement def R;` and `individual #M ...` parse,
+        # `#M individual ...` is a syntax error. Order is therefore
+        # basic prefix, INDIVIDUAL, then the prefix metadata.
         output = []
-        for pm in getattr(self, "prefixMetadata", None) or []:
-            # the prefix form serializes `#<name>`, not the `@`-form
-            nm = _prefix_metadata_name(pm)
-            if nm:
-                output.append("#" + nm)
         if self.prefix is not None:
             output.append(self.prefix.dump())
 
         if self.isIndividual:
             output.append("individual")
+
+        for pm in getattr(self, "prefixMetadata", None) or []:
+            # the prefix form serializes `#<name>`, not the `@`-form
+            nm = _prefix_metadata_name(pm)
+            if nm:
+                output.append("#" + nm)
 
         for kw in self.keywords:
             output.append(kw)
