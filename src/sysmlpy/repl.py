@@ -384,7 +384,10 @@ def _run_command(session: ReplSession, line: str,
         if session.sim is None:
             output("(no simulator session — run %sim first)")
             return True
-        session.sim.step()
+        fired = session.sim.step()
+        note = session.sim.log[-1].note if session.sim.log else ""
+        if not fired and note:
+            output(f"no step: {note}")
         output(f"state: {session.sim.state!r}")
         return True
 

@@ -206,13 +206,78 @@ class TestFiring:
         assert sim.step() is True
         assert sim.state == "b"
 
-    def test_step_uses_guarded_signal_when_no_completion(self):
-        sim = _sim()
-        sim.set_value("key", False)
-        assert sim.step() is False  # guard false, nothing fires
-        sim.set_value("key", True)
+    def test_step_refuses_signal_transition(self):
+        # FUTURE.md item 1 reproducer, verbatim: a step in a state that
+        # waits for a message used to fire the message transition as
+        # though the message had arrived, then cascade.
+        sim = _sim("""
+        package P {
+            attribute def msg_x;
+            state def M {
+                entry; then waiting;
+                state waiting;
+                state done;
+                transition t first waiting accept msg_x then done;
+            }
+        }
+        """, focus="M")
+        assert sim.state == "waiting"
+        assert sim.step() is False
+        assert sim.state == "waiting"
+        assert sim.log[-1].trigger == "msg_x"   # the log names it
+        assert "send()" in sim.log[-1].note
+        assert sim.send("msg_x") is True
+        assert sim.state == "done"
+
+    def test_step_refuses_signal_even_when_guard_holds(self):
+        sim = _sim("""
+        package P {
+            attribute def msg_x;
+            attribute speed : Real = 80;
+            state def M {
+                entry; then waiting;
+                state waiting;
+                state done;
+                transition t first waiting accept msg_x when speed > 5 then done;
+            }
+        }
+        """, focus="M")
+        assert sim.step() is False
+        assert sim.state == "waiting"
+        assert sim.send("msg_x") is True
+        assert sim.state == "done"
+
+    def test_step_fires_time_trigger(self):
+        sim = _sim("""
+        package M {
+            state def Machine {
+                entry; then idle;
+                state idle;
+                state op;
+                transition go first idle accept after 30 [s] then op;
+            }
+        }
+        """)
+        (transition,) = sim.descriptor.transitions
+        assert transition.trigger.startswith("after")
+        assert transition.trigger != "s"   # not the unit name
         assert sim.step() is True
-        assert sim.state == "engaged"
+        assert sim.state == "op"
+
+    def test_send_does_not_fire_completion_transition(self):
+        sim = _sim("""
+        package M {
+            state def Machine {
+                entry; then a;
+                state a;
+                state b;
+                transition auto first a then b;
+            }
+        }
+        """)
+        assert sim.send("auto") is False
+        assert sim.send("Go") is False
+        assert sim.state == "a"
 
     def test_reset_returns_to_initial(self):
         sim = _sim()

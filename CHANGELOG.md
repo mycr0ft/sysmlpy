@@ -1,5 +1,28 @@
 # CHANGELOG
 
+## 0.106.18 (2026-12-20)
+
+**`step()` no longer fires signal transitions (FUTURE.md item 1).**
+
+- `StateSimulator.step()` fired *any* enabled transition leaving the
+  current state, including ones with an `accept` signal trigger, so a
+  simulation could advance on a message no sender ever sent and silently
+  "verify" behaviour that never happened.  A step now fires only locally
+  generated events: completion transitions first, then time triggers
+  (`accept after 30 [s]`).  A signal transition is left for `send()`, and
+  the step log names the trigger and points at `send()` instead of
+  returning a bare `False`.
+- `send()` stays the only path for signal triggers, and never fires a
+  completion transition.
+- Time triggers were mis-extracted as well: `accept after 30 [s]` surfaced
+  as a signal named `s`, the unit name leaking through the generic
+  qualified-name fallback.  They now render as `after 30[s]` / `at …`,
+  the text the classifier and `send()` accept.
+- Regression tests: `tests/sim_test.py::test_step_refuses_signal_transition`,
+  `::test_step_fires_time_trigger`, `::test_send_does_not_fire_completion_transition`.
+  The mission-sequence and spacecraft-comms showcase drives still advance
+  on `step()` (both machines are driven by time triggers).
+
 ## 0.106.17 (2026-12-20)
 
 **Thirteen resolver, loader and dump defects (#102-#114, reported by Valmor F.
