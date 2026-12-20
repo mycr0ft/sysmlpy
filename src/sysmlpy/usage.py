@@ -1885,7 +1885,7 @@ class Usage(Searchable):
                 sc = child
             elif child.__class__.__name__ in (
                 "CalculationDefinition", "ConstraintDefinition",
-                "StateDefinition", "ActorMember",
+                "StateDefinition", "ActorMember", "StakeholderMember",
             ):
                 # v0.64.0 (Goal 4): definitions without a .definition
                 # wrapper (calc def / constraint def) — dispatch on the
@@ -1994,6 +1994,15 @@ class Usage(Searchable):
                 # `dump()` showed the actor.  ActorUsage wraps a plain Usage,
                 # so load that and keep the wrapper for the keyword.
                 c = Actor().load_from_grammar(sc)
+                c.parent = self
+                self.children.append(c)
+            elif class_name == "StakeholderMember":
+                # Issue #118: counterpart of the ActorMember arm above;
+                # `stakeholder` only appears in requirement bodies per the
+                # SysML v2 grammar, but the shared dispatch is the right home
+                # because `_load_body_members` is what requirement bodies use
+                # when they arrive through a generic usage path.
+                c = Stakeholder().load_from_grammar(sc)
                 c.parent = self
                 self.children.append(c)
             elif class_name == "EndFeatureUsage":
@@ -4810,6 +4819,15 @@ class Requirement(Usage):
                         actor = Actor().load_from_grammar(item.child)
                         actor.parent = self
                         self.children.append(actor)
+                    elif child_class == "StakeholderMember":
+                        # Issue #118: `stakeholder boss : Person;` in a
+                        # requirement body is legal grammar but reached no
+                        # arm, so it vanished from the model with no
+                        # diagnostic.  Stakeholder wraps a plain Usage like
+                        # Actor does.
+                        stakeholder = Stakeholder().load_from_grammar(item.child)
+                        stakeholder.parent = self
+                        self.children.append(stakeholder)
                     elif child_class == "RequirementVerificationMember":
                         self._extract_verification_member(item.child)
 
@@ -6191,6 +6209,32 @@ class Actor(Usage):
         else:
             super().load_from_grammar(grammar)
             self.keyword = getattr(grammar, "actor", None) or "actor"
+        return self
+
+
+class Stakeholder(Usage):
+    """Stakeholder usage — ``stakeholder boss : Person;`` in a requirement body.
+
+    Issue #118: ``stakeholder`` was dropped from every requirement body with no
+    diagnostic.  Only ``requirementBodyItem`` admits the member in the SysML v2
+    grammar, so this is the counterpart of :class:`Actor` on the requirement
+    side.  ``self.grammar`` keeps the ``StakeholderUsage`` wrapper so
+    ``dump()`` re-emits the ``stakeholder`` keyword.
+    """
+
+    sysml_type = 'stakeholder'
+
+    def load_from_grammar(self, grammar):
+        """Load the wrapped ``Usage`` grammar, keeping the stakeholder wrapper."""
+        if type(grammar).__name__ == "StakeholderMember":
+            grammar = getattr(grammar, "child", None) or grammar
+        inner = getattr(grammar, "child", None)
+        if inner is not None and type(inner).__name__ == "Usage":
+            super().load_from_grammar(inner)
+            self.grammar = grammar
+        else:
+            super().load_from_grammar(grammar)
+            self.keyword = getattr(grammar, "stakeholder", None) or "stakeholder"
         return self
 
 
