@@ -272,6 +272,12 @@ def _payload_trigger_guard(trigger_member: dict) -> tuple:
     (The earlier generic QualifiedName search tripped over the guard
     here: ``accept Engage when key`` was reported as trigger ``key`` —
     the guard's own feature name.)
+
+    A time trigger (``accept after 30 [s]`` / ``accept at t > 5``) has no
+    ``identification`` at all, so it used to fall through to the generic
+    QualifiedName search and surface as a signal named ``s``.  It is
+    rendered here as ``after 30 [s]`` / ``at …`` — the same text the
+    simulator's time-trigger classifier and ``send`` accept.
     """
     from sysmlpy.evaluator import _expression_text
 
@@ -290,6 +296,19 @@ def _payload_trigger_guard(trigger_member: dict) -> tuple:
             if trigger_expr.get("name") != "TriggerExpression":
                 continue
             kind = trigger_expr.get("kind") or {}
+            if kind.get("isAfter") or kind.get("isAt"):
+                expr_text = None
+                for oem in _as_list(trigger_expr.get("ownedRelationship")):
+                    expr = (oem.get("ownedRelatedElement") or {}).get(
+                        "expression")
+                    if expr:
+                        expr_text = _expression_text(expr) or \
+                            _qualified_name_leaf(expr)
+                        if expr_text:
+                            break
+                word = "after" if kind.get("isAfter") else "at"
+                trigger = f"{word} {expr_text}" if expr_text else word
+                break
             if not kind.get("isWhen"):
                 continue
             for oem in _as_list(trigger_expr.get("ownedRelationship")):

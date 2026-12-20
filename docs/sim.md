@@ -88,7 +88,7 @@ sim.state                     # 'off'
 sim.available()               # [('Engage', 'key', True)] — (trigger, guard, passes now)
 sim.send("Engage")            # True -> state 'engaged'
 sim.set_value("speed", 70)    # what-if override for guards
-sim.step()                    # fire the first enabled transition
+sim.step()                    # fire the next locally generated event
 sim.log                       # every fired/blocked attempt, with guard results
 sim.reset()                   # back to the initial state, log cleared
 ```
@@ -103,6 +103,13 @@ sim.reset()                   # back to the initial state, log cleared
   in declaration order (first guard that holds wins).
 - **Completion transitions** (no `accept`) fire automatically on
   entering a state (UML run-to-completion) and manually via `step()`.
+- **`step()` fires only locally generated events**: completion
+  transitions first, then time triggers (`accept after 30 [s]`,
+  `accept at t > 5`).  A signal trigger (`accept Engage`) never fires on
+  a step, not even when its guard holds — that would invent a message
+  arrival the model never sent, so deliver it with `send()`.  The step
+  log names the trigger and points at `send()` instead of returning a
+  silent `False`.
 - **Guards** (`when <expr>`) evaluate against the model's attribute
   values (`collect_values`, pint `Quantity`-aware) plus `set_value`
   overrides; a guard that cannot evaluate blocks the transition and is

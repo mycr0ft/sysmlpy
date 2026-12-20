@@ -64,6 +64,11 @@ Scope of this MVP (deliberate cuts, tracked in TODO.md):
 - completion transitions (no ``accept`` trigger) fire automatically on
   entering a state (run-to-completion), and manually via
   :meth:`StateSimulator.step`
+- :meth:`StateSimulator.step` fires only locally generated events:
+  completion transitions, then time triggers (``accept after …`` /
+  ``accept at …``).  Signal transitions fire only via
+  :meth:`StateSimulator.send`, so a simulation cannot invent a message
+  arrival the modelled system never sent
 """
 
 from __future__ import annotations
@@ -225,6 +230,20 @@ _ASSIGNMENT_RE = re.compile(r"^\s*([\w.]+)\s*:=\s*(.+?)\s*$", re.S)
 def _mangle(name: str) -> str:
     """Sanitize a SysML name into a pytransitions event identifier."""
     return re.sub(r"\W", "_", name) or "anon"
+
+
+#: Rendered form of a time trigger, e.g. ``after 30 [s]`` or ``at t > 5``.
+_TIME_TRIGGER_RE = re.compile(r"^(?:after|at)\b", re.IGNORECASE)
+
+
+def _is_time_trigger(trigger: str) -> bool:
+    """True when *trigger* is a time event rather than a signal event.
+
+    Time events (``accept after …`` / ``accept at …``) are produced by
+    the clock, so a run-to-completion step may fire them; signal events
+    must arrive through :meth:`StateSimulator.send`.
+    """
+    return bool(_TIME_TRIGGER_RE.match((trigger or "").strip()))
 
 
 class MachineDescriptor(NamedTuple):
@@ -1014,13 +1033,16 @@ class StateSimulator:
         return False
 
     def step(self) -> bool:
-        """Fire the first enabled transition from the current state.
+        """Advance one run-to-completion step.
 
-        Completion transitions (no trigger) are preferred; otherwise
-        the first signal transition whose guard holds fires.  With
-        co-active parallel regions (v0.89.0) each region is offered
-        the step in declaration order.
+        Only locally generated events fire here: completion transitions
+        (no trigger) first, then time triggers (``accept after …`` /
+        ``accept at …``), which the clock -- not a sender -- produces.
+        Signal transitions (``accept Go``) are never fired by a step: an
+        invented arrival would let a model "verify" behaviour that never
+        happened, so deliver those with :meth:`send`.
         """
+        deferred = None
         for current in self._all_active_leaves():
             indices = [i for i, t in enumerate(self.descriptor.transitions)
                        if t.source == current]
@@ -1030,11 +1052,22 @@ class StateSimulator:
                         return self._fire(i)
             for i in indices:
                 t = self.descriptor.transitions[i]
-                if t.trigger and self._eval_guard(i):
-                    return self._fire(i)
+                if not t.trigger:
+                    continue
+                if _is_time_trigger(t.trigger):
+                    if self._eval_guard(i):
+                        return self._fire(i)
+                elif deferred is None:
+                    deferred = (current, t.trigger)
+        note = "no enabled transition"
+        refused = None
+        if deferred is not None:
+            refused = deferred[1]
+            note = (f"{refused!r} is a signal trigger from "
+                    f"{deferred[0]!r}; deliver it with send()")
         self.log.append(StepRecord(
-            self.state, None, None, None, None, [], False,
-            note="no enabled transition"))
+            self.state, refused, None, None, None, [], False,
+            note=note))
         return False
 
     def reset(self):
