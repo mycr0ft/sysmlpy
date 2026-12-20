@@ -683,7 +683,9 @@ machine becomes executable — triggers fire transitions, guards are
 evaluated <strong>for real</strong> against the model's attribute values (pint-aware,
 via the v0.64 expression evaluator), effects are logged, and the live
 state is shown while you drive.</p>
-<p>Requires the optional <code>sim</code> extra:</p>
+<p>Requires the optional <code>sim</code> extra, which pulls in both <code>transitions</code> and
+<code>diagramboxes</code> (the simulator reads the state machine through
+<code>sysmlpy.boxes_view</code>, so the <code>sim</code> extra is self-sufficient):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>poetry<span class="w"> </span>install<span class="w"> </span>-E<span class="w"> </span>sim<span class="w">          </span><span class="c1"># or: pip install 'sysmlpy[sim]'</span>
 </code></pre></div>
 <h2 id="quickstart">Quickstart<a class="headerlink" href="#quickstart" title="Permanent link">&para;</a></h2>

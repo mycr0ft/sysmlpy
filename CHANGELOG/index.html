@@ -593,6 +593,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010619-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.19 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010618-2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -770,6 +781,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010619-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.19 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010618-2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -906,6 +928,28 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010619-2026-12-20">0.106.19 (2026-12-20)<a class="headerlink" href="#010619-2026-12-20" title="Permanent link">&para;</a></h2>
+<p><strong><code>pip install 'sysmlpy[sim]'</code> now actually runs a simulation.</strong></p>
+<ul>
+<li>The <code>sim</code> extra installed only <code>transitions</code>, but <code>StateSimulator</code> reads
+  the machine through <code>sysmlpy.boxes_view</code>, which hard-requires
+  <code>diagramboxes</code>.  On a clean machine the documented one-line install
+  therefore produced a simulator that died on construction with
+  <code>ImportError: boxes_view requires the 'diagramboxes' package</code>.  The <code>sim</code>
+  extra now pulls in <code>diagramboxes</code> as well, so the documented install is
+  self-sufficient (verified by installing the published wheel into an empty
+  venv and driving the FUTURE.md reproducer to <code>done</code>).</li>
+<li><code>boxes_view</code>'s <code>ImportError</code> pointed at a local checkout
+  (<code>pip install -e ~/boxes</code>), which is wrong for anyone installing from
+  PyPI — <code>diagramboxes</code> is published there.  It now says
+  <code>pip install 'sysmlpy[boxes]'</code> (or <code>pip install diagramboxes</code>).</li>
+<li><code>docs/index.md</code> and <code>docs/sim.md</code> state that the <code>sim</code> extra covers
+  rendering as well.</li>
+<li>Regression gate: <code>tests/extras_test.py</code> parses <code>[tool.poetry.extras]</code> and
+  asserts the <code>sim</code> extra names every distribution the simulator cannot
+  start without, that <code>boxes</code> keeps <code>diagramboxes</code>, and that neither guard
+  message regresses to a checkout path.</li>
+</ul>
 <h2 id="010618-2026-12-20">0.106.18 (2026-12-20)<a class="headerlink" href="#010618-2026-12-20" title="Permanent link">&para;</a></h2>
 <p><strong><code>step()</code> no longer fires signal transitions (FUTURE.md item 1).</strong></p>
 <ul>
