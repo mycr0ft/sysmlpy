@@ -5909,6 +5909,14 @@ class SemanticAnalyzer:
                 if qualified:
                     return qualified
             table = getattr(table, "_parent", None)
+        # issue #141: a bare library name reached through a star import
+        # (`private import KerML::*` re-exports `Element` via
+        # `KerML::Kernel`/`Core`/`Root`) is not recorded in the model
+        # table, so qualify it through the library facts' sole declarer —
+        # the same canonicalisation `_resolve_library_reference` applies.
+        qualified = self._library_symbol_qualified_name(type_name)
+        if qualified:
+            return qualified
         return type_name
 
     def _library_symbol_qualified_name(self, name: str) -> Optional[str]:

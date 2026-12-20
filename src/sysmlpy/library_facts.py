@@ -278,6 +278,7 @@ def _walk_container(node: Any, qn: str, facts: Dict[str, dict], depth: int = 0) 
             # a package's own body is walked under its qualified name
             _walk_body(node, child_qn, namespace, facts, depth)
             return
+        member_qn = qn
         if name:
             # a non-package member belongs to the current namespace
             container = facts.setdefault(qn, _new_ns())
@@ -285,8 +286,13 @@ def _walk_container(node: Any, qn: str, facts: Dict[str, dict], depth: int = 0) 
             container["members"][name] = kind
             if declared["shortname"] and _is_name(declared["shortname"]):
                 container["shortnames"][_clean_name(declared["shortname"])] = name
+            # a member's own body resolves under its qualified name, matching
+            # the KerML branch above (issue #143): nested features like
+            # `columnView` belong to `Views::asElementTable`, not to `Views`
+            # (this also makes `e.ownedElement` resolvable, issue #141)
+            member_qn = f"{qn}::{name}" if qn else name
         # a kind-less/nested definition still has a body worth walking
-        _walk_body(node, qn, facts.setdefault(qn, _new_ns()), facts, depth)
+        _walk_body(node, member_qn, facts.setdefault(member_qn, _new_ns()), facts, depth)
         return
 
     # wrappers / memberships / elements: keep looking for members and imports
