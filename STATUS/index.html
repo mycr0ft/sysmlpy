@@ -566,10 +566,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#in-flight-on-fixissue82-83-library-member-resolution-unpublished" class="md-nav__link">
+  <a href="#in-flight-on-fixissue102-114-backlog-unpublished" class="md-nav__link">
     <span class="md-ellipsis">
       
-        In Flight (on fix/issue82-83-library-member-resolution, unpublished)
+        In Flight (on fix/issue102-114-backlog, unpublished)
       
     </span>
   </a>
@@ -1094,10 +1094,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#in-flight-on-fixissue82-83-library-member-resolution-unpublished" class="md-nav__link">
+  <a href="#in-flight-on-fixissue102-114-backlog-unpublished" class="md-nav__link">
     <span class="md-ellipsis">
       
-        In Flight (on fix/issue82-83-library-member-resolution, unpublished)
+        In Flight (on fix/issue102-114-backlog, unpublished)
       
     </span>
   </a>
@@ -1554,18 +1554,30 @@
 
 
 <h1 id="sysmlpy-project-status">sysmlpy — Project Status<a class="headerlink" href="#sysmlpy-project-status" title="Permanent link">&para;</a></h1>
-<p>Current version: <strong>v0.106.14</strong> (2026-12-19, in flight on <code>fix/issue82-83-library-member-resolution</code>)</p>
-<p>Current released version: <strong>v0.106.13</strong> (2026-12-19, on PyPI)</p>
+<p>Current version: <strong>v0.106.17</strong> (2026-12-20, in flight on <code>fix/issue102-114-backlog</code>)</p>
+<p>Current released version: <strong>v0.106.16</strong> (2026-12-19, on PyPI)</p>
 <hr />
-<h2 id="in-flight-on-fixissue82-83-library-member-resolution-unpublished">In Flight (on <code>fix/issue82-83-library-member-resolution</code>, unpublished)<a class="headerlink" href="#in-flight-on-fixissue82-83-library-member-resolution-unpublished" title="Permanent link">&para;</a></h2>
+<h2 id="in-flight-on-fixissue102-114-backlog-unpublished">In Flight (on <code>fix/issue102-114-backlog</code>, unpublished)<a class="headerlink" href="#in-flight-on-fixissue102-114-backlog-unpublished" title="Permanent link">&para;</a></h2>
+<p>Thirteen defect reports from Valmor F. de Almeida against 0.106.16, all fixed
+with a regression test per report (<code>tests/issue_102_114_backlog_test.py</code>):</p>
 <ul>
-<li><strong>#82 member access through a library type</strong> — a feature typed by
-  <code>KerML::Root::Namespace</code> or <code>SysML::Systems::MetadataUsage</code> resolves its
-  members instead of reporting every navigation; the typo control still
-  reports, and a local definition sharing the library leaf name does not
-  silence it.</li>
-<li><strong>#83 parenthesized and cast receivers</strong> — <code>(t).code</code> and <code>(t as Tag).code</code>
-  resolve alongside <code>t.code</code>; the diagnostic quotes the plain reference.</li>
+<li><strong>#102 imported-type member access</strong> — <code>e.ownedElement</code> through a
+  <code>KerML::Root::Element</code>-typed parameter resolves.</li>
+<li><strong>#103 cast receivers in chains</strong> — <code>(b.tag as Tag).code</code> analyses like
+  <code>(b.tag).code</code>.</li>
+<li><strong>#104 inheritance through a declared short name</strong> — <code>view def B :&gt; bv</code>
+  reaches the base's members.</li>
+<li><strong>#105 use-case actors</strong> — <code>actor engineer : Person;</code> reaches <code>children</code>
+  as an <code>Actor</code>.</li>
+<li><strong>#106 redefined flow names</strong> — <code>flow :&gt;&gt; f</code> keeps <code>name == "f"</code>.</li>
+<li><strong>#107 plain <code>end</code> in flow and connection bodies</strong> — the end feature is
+  checked for undefined references and surfaces as a child.</li>
+<li><strong>#108 flow body loading</strong>, <strong>#112 succession-flow fidelity</strong>, <strong>#113 flows
+  in action bodies</strong>, <strong>#114 <code>Action.dump()</code></strong> — bodies survive save.</li>
+<li><strong>#109 qualified supertypes</strong> — <code>:&gt; StandardViewDefinitions::gv</code> is no
+  longer read as a self-inheritance cycle.</li>
+<li><strong>#110 null comparisons on parenthesised chains</strong>, <strong>#111 metadata
+  definition values</strong> — the resolver no longer loses either.</li>
 </ul>
 <h2 id="recent-highlights-010614">Recent Highlights (0.106.14)<a class="headerlink" href="#recent-highlights-010614" title="Permanent link">&para;</a></h2>
 <ul>

@@ -593,6 +593,45 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010617-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.17 (2026-12-20)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.106.17 (2026-12-20)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#semantic-resolution" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Semantic resolution
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bodies-ends-and-save-round-trips" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bodies, ends and save round-trips
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010616-2026-12-19" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -720,6 +759,45 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010617-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.17 (2026-12-20)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.106.17 (2026-12-20)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#semantic-resolution" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Semantic resolution
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bodies-ends-and-save-round-trips" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bodies, ends and save round-trips
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010616-2026-12-19" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -806,6 +884,87 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010617-2026-12-20">0.106.17 (2026-12-20)<a class="headerlink" href="#010617-2026-12-20" title="Permanent link">&para;</a></h2>
+<p><strong>Thirteen resolver, loader and dump defects (#102-#114, reported by Valmor F.
+de Almeida).</strong> Every report was reproduced against 0.106.16 and pinned by a
+regression test in <code>tests/issue_102_114_backlog_test.py</code>.</p>
+<h3 id="semantic-resolution">Semantic resolution<a class="headerlink" href="#semantic-resolution" title="Permanent link">&para;</a></h3>
+<ul>
+<li>
+<p><strong>Member access through an imported library type (#102).</strong> <code>e.ownedElement</code>
+  on a parameter typed by an imported <code>KerML::Root::Element</code> reported every
+  navigation as undefined. Type names are now qualified against the enclosing
+  scope chain before member lookup (<code>_qualify_type_name</code>), and the chain walk
+  carries that scope, so the imported definition is found while a genuine typo
+  still reports and an unimported name still fails.</p>
+</li>
+<li>
+<p><strong>Cast receivers inside parenthesised chains (#103, #110).</strong> <code>(b.tag as Tag).code</code>
+  was rejected where <code>(b.tag).code</code> resolved, and a null comparison on the same
+  receiver was rejected where the bare access was accepted. The chain matcher
+  now keeps the trailing navigation segments, the cast is carried explicitly
+  (<code>b.tag|Tag.code</code>) so the resolver can walk the cast type, and the emitter no
+  longer returns <code>None</code> for the comparison forms. Negative controls
+  (<code>(b.tag as Tag).nocode</code>) still report.</p>
+</li>
+<li>
+<p><strong>Inheritance through a declared short name (#104).</strong> <code>view def B :&gt; bv</code>
+  silently lost the base's members: <code>_definition_features</code> is keyed by declared
+  name only, so every supertype spelled as a short name was dropped from the
+  lineage walk. New <code>SymbolTable.definition_info()</code> resolves the written form
+  through <code>resolve_definition_key</code> against the local and root tables; the three
+  lineage/type sites use it. Short names are also harvested from a definition's
+  <code>definition</code> branch now (they were only read from <code>usage</code>/<code>declaration</code>), and
+  kept in a separate <code>_definition_short_names</code> map so a member usage sharing the
+  short name cannot shadow the alias.</p>
+</li>
+<li>
+<p><strong>Qualified supertypes are not self-cycles (#109).</strong> <code>view def &lt;gv&gt; V :&gt;
+  StandardViewDefinitions::gv</code> reported <code>CYCLIC_SPECIALIZATION</code>. The short-name
+  scan ran on the last segment of a <em>qualified</em> reference and matched the
+  view's own alias. Qualified references now only match index keys spelling the
+  same path; the alias scan applies to bare names. Real cycles (<code>A :&gt; B</code>,
+  <code>B :&gt; A</code>, and <code>part def &lt;a&gt; A :&gt; a</code>) still report.</p>
+</li>
+<li>
+<p><strong>Metadata definition bodies (#111).</strong> <code>attribute x = Missing();</code> inside
+  <code>metadata def</code> analysed clean because the metadata loader assigned <code>grammar</code>
+  directly, leaving <code>children</code> empty. Both metadata branches go through the
+  shared <code>load_from_grammar</code>, as the item and allocation branches already did.</p>
+</li>
+</ul>
+<h3 id="bodies-ends-and-save-round-trips">Bodies, ends and save round-trips<a class="headerlink" href="#bodies-ends-and-save-round-trips" title="Permanent link">&para;</a></h3>
+<ul>
+<li>
+<p><strong>Use-case actors (#105).</strong> <code>actor engineer : Person;</code> survived <code>dump()</code> but
+  never reached <code>children</code>: the case body builder emitted an <code>ActorMember</code>
+  that the member dispatch did not recognise, and <code>UseCase.load_from_grammar</code>
+  never loaded body members at all. Added a public <code>Actor(Usage)</code> element, an
+  <code>ActorMember</code> arm, the pass-through in the loader prologue, and body loading
+  in the use-case loader. (Actors written directly in a <code>requirement</code> body are
+  still dropped by the visitor — a separate pre-existing gap, not addressed
+  here.)</p>
+</li>
+<li>
+<p><strong>Plain <code>end</code> in flow and connection bodies (#107).</strong> The reference in
+  <code>flow f { end x :&gt;&gt; missingEnd; }</code> was never checked, and the end feature was
+  absent from <code>children</code> while <code>end occurrence x</code> was not. The reference
+  collector now walks <code>end</code> declarations at the top of a body, a plain end
+  surfaces as a child of the same shape as the occurrence form, and
+  <code>StructureUsageElement</code> accepts an <code>EndFeatureUsage</code> child so the body-loaded
+  guard does not trip on it. Note: this aligns <code>connection</code> ends with
+  occurrence ends, which changes what <code>Connection.children</code> carries.</p>
+</li>
+<li>
+<p><strong>Flows in action bodies (#113), flow body loading (#108), succession-flow
+  fidelity (#112), <code>Action.dump()</code> (#114).</strong> Ordinary and succession flows in an
+  action body were dropped on load; <code>Flow</code> bypassed the body-loaded guard, so
+  re-serialisation lost the body; the abbreviated succession-flow builder
+  discarded name, type and multiplicity; and <code>Action.dump()</code> emitted from the
+  declaration while <code>children</code> held body members. All four now preserve the
+  body through dump → parse → dump.</p>
+</li>
+</ul>
 <h2 id="010616-2026-12-19">0.106.16 (2026-12-19)<a class="headerlink" href="#010616-2026-12-19" title="Permanent link">&para;</a></h2>
 <p><strong>Five connection and rendering defects (#95, #96, #97, #98, #99, reported by
 Valmor F. de Almeida).</strong> Four concern <code>connection</code> usages written directly in a
