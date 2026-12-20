@@ -593,6 +593,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010618-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.18 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010617-2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -759,6 +770,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010618-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.18 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010617-2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -884,6 +906,28 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010618-2026-12-20">0.106.18 (2026-12-20)<a class="headerlink" href="#010618-2026-12-20" title="Permanent link">&para;</a></h2>
+<p><strong><code>step()</code> no longer fires signal transitions (FUTURE.md item 1).</strong></p>
+<ul>
+<li><code>StateSimulator.step()</code> fired <em>any</em> enabled transition leaving the
+  current state, including ones with an <code>accept</code> signal trigger, so a
+  simulation could advance on a message no sender ever sent and silently
+  "verify" behaviour that never happened.  A step now fires only locally
+  generated events: completion transitions first, then time triggers
+  (<code>accept after 30 [s]</code>).  A signal transition is left for <code>send()</code>, and
+  the step log names the trigger and points at <code>send()</code> instead of
+  returning a bare <code>False</code>.</li>
+<li><code>send()</code> stays the only path for signal triggers, and never fires a
+  completion transition.</li>
+<li>Time triggers were mis-extracted as well: <code>accept after 30 [s]</code> surfaced
+  as a signal named <code>s</code>, the unit name leaking through the generic
+  qualified-name fallback.  They now render as <code>after 30[s]</code> / <code>at …</code>,
+  the text the classifier and <code>send()</code> accept.</li>
+<li>Regression tests: <code>tests/sim_test.py::test_step_refuses_signal_transition</code>,
+  <code>::test_step_fires_time_trigger</code>, <code>::test_send_does_not_fire_completion_transition</code>.
+  The mission-sequence and spacecraft-comms showcase drives still advance
+  on <code>step()</code> (both machines are driven by time triggers).</li>
+</ul>
 <h2 id="010617-2026-12-20">0.106.17 (2026-12-20)<a class="headerlink" href="#010617-2026-12-20" title="Permanent link">&para;</a></h2>
 <p><strong>Thirteen resolver, loader and dump defects (#102-#114, reported by Valmor F.
 de Almeida).</strong> Every report was reproduced against 0.106.16 and pinned by a

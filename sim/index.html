@@ -746,7 +746,7 @@ state is shown while you drive.</p>
 <a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="n">sim</span><span class="o">.</span><span class="n">available</span><span class="p">()</span>               <span class="c1"># [('Engage', 'key', True)] — (trigger, guard, passes now)</span>
 <a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="n">sim</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="s2">"Engage"</span><span class="p">)</span>            <span class="c1"># True -&gt; state 'engaged'</span>
 <a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="n">sim</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="s2">"speed"</span><span class="p">,</span> <span class="mi">70</span><span class="p">)</span>    <span class="c1"># what-if override for guards</span>
-<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="n">sim</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>                    <span class="c1"># fire the first enabled transition</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="n">sim</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>                    <span class="c1"># fire the next locally generated event</span>
 <a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="n">sim</span><span class="o">.</span><span class="n">log</span>                       <span class="c1"># every fired/blocked attempt, with guard results</span>
 <a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="n">sim</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>                   <span class="c1"># back to the initial state, log cleared</span>
 </code></pre></div>
@@ -760,6 +760,13 @@ state is shown while you drive.</p>
   in declaration order (first guard that holds wins).</li>
 <li><strong>Completion transitions</strong> (no <code>accept</code>) fire automatically on
   entering a state (UML run-to-completion) and manually via <code>step()</code>.</li>
+<li><strong><code>step()</code> fires only locally generated events</strong>: completion
+  transitions first, then time triggers (<code>accept after 30 [s]</code>,
+  <code>accept at t &gt; 5</code>).  A signal trigger (<code>accept Engage</code>) never fires on
+  a step, not even when its guard holds — that would invent a message
+  arrival the model never sent, so deliver it with <code>send()</code>.  The step
+  log names the trigger and points at <code>send()</code> instead of returning a
+  silent <code>False</code>.</li>
 <li><strong>Guards</strong> (<code>when &lt;expr&gt;</code>) evaluate against the model's attribute
   values (<code>collect_values</code>, pint <code>Quantity</code>-aware) plus <code>set_value</code>
   overrides; a guard that cannot evaluate blocks the transition and is
