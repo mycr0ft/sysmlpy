@@ -5720,6 +5720,17 @@ class SemanticAnalyzer:
         for attr in ("_specializes_names", "_redefined_refs"):
             for name in getattr(usage, attr, None) or []:
                 target = self._resolve_feature_by_name(usage, str(name), symtab)
+                if attr == "_redefined_refs":
+                    # A redefinition names a declaration of a supertype, and
+                    # plain name lookup can instead hit a same-named
+                    # importable definition in an enclosing package (e.g.
+                    # `flow :>> f` inside `connection def B :> A` when
+                    # package P also declares `flow f`). The redefined
+                    # declaration is the member whose body is visible here,
+                    # so prefer it over the scope hit (issue #139).
+                    original = self._redefined_declaration(usage, str(name), symtab)
+                    if original is not None:
+                        target = original
                 if target is None or target is usage:
                     # A member that redefines a declaration of its supertype
                     # resolves to itself in the enclosing scope, which hides the

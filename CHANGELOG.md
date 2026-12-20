@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 0.106.24 (2026-12-20)
+
+**#139/#140 (same defect, reported twice): redefinition of a member shadowed
+by a same-named package-level definition.**  In `connection def B :> A {
+flow :>> f { ... } }` with `private import P::*`, name lookup for the
+redefinition target `f` hit the imported package-level `flow f` instead of
+`A::f`, so `end x :>> baseSrc` inside the body reported
+`UNDEFINED_SYMBOL baseSrc` (false positive) while `otherDst` from the wrong
+flow passed (false negative).  `_feature_scope_members()` now prefers the
+supertype-lineage declaration (`_redefined_declaration()`, KerML 7.3.4.5)
+over the scope hit for `_redefined_refs`.  Regression: `tests/issue_139_test.py`.
+Also regenerated `src/sysmlpy/library_facts.json` for the 0.106.23 version
+bump (597 namespaces / 4742 members / 6478 re-exports), which un-breaks
+`tests/library_facts_test.py` on CI.
+
 ## 0.106.23 (2026-12-20)
 
 **Second issue sweep (#138, #142, #144) from the same external reporter:
