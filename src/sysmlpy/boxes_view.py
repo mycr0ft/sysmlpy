@@ -46,7 +46,7 @@ try:
 except ImportError as _exc:  # pragma: no cover
     raise ImportError(
         "boxes_view requires the 'diagramboxes' package. Install with:\n"
-        "  pip install -e ~/boxes   (or)   poetry run pip install -e ../boxes"
+        "  pip install 'sysmlpy[boxes]'   (or)   pip install diagramboxes"
     ) from _exc
 
 
