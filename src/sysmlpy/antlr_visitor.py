@@ -11730,6 +11730,17 @@ def _visit_nested_occurrence_usage(occ_elem):
             if result and result.get("name") == "PackageMember":
                 return result.get("ownedRelatedElement")
             return result
+        elif hasattr(behav_elem, 'includeUseCaseUsage') and behav_elem.includeUseCaseUsage():
+            # Issue #129: `include use case u;` as a direct member of a
+            # part/item/occurrence definition body was visited but produced
+            # nothing, because only the plain `use case` alternative had an
+            # arm here (the case-body arm added for issue #89 lives in
+            # _visit_behavior_usage_member, which this path never reaches).
+            result = _make_include_use_case_usage_dict(
+                behav_elem.includeUseCaseUsage(), None)
+            if result and result.get("name") == "PackageMember":
+                return result.get("ownedRelatedElement")
+            return result
         elif hasattr(behav_elem, 'stateUsage') and behav_elem.stateUsage():
             # Phase 0: state usages live in a BehaviorUsageElement too.
             ctx = behav_elem.stateUsage()

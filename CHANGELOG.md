@@ -1,5 +1,144 @@
 # CHANGELOG
 
+## 0.106.24 (2026-12-20)
+
+**#139/#140 (same defect, reported twice): redefinition of a member shadowed
+by a same-named package-level definition.**  In `connection def B :> A {
+flow :>> f { ... } }` with `private import P::*`, name lookup for the
+redefinition target `f` hit the imported package-level `flow f` instead of
+`A::f`, so `end x :>> baseSrc` inside the body reported
+`UNDEFINED_SYMBOL baseSrc` (false positive) while `otherDst` from the wrong
+flow passed (false negative).  `_feature_scope_members()` now prefers the
+supertype-lineage declaration (`_redefined_declaration()`, KerML 7.3.4.5)
+over the scope hit for `_redefined_refs`.  Regression: `tests/issue_139_test.py`.
+Also regenerated `src/sysmlpy/library_facts.json` for the 0.106.23 version
+bump (597 namespaces / 4742 members / 6478 re-exports), which un-breaks
+`tests/library_facts_test.py` on CI.
+
+## 0.106.23 (2026-12-20)
+
+**Second issue sweep (#138, #142, #144) from the same external reporter:
+nested usages are now real model elements, control-flow nodes are findable by
+name, and parenthesised cast chains resolve.**
+
+- **#138 — `find()` and traceability missed usages nested in behaviour
+  bodies.**  Two paths dropped them.  `Action._process_nested_usage()` built a
+  model element only for grammar members whose class name contained *Action*
+  and discarded everything else, so `requirement r1;` inside an action body
+  was parsed and never became an element; the dispatch is now an explicit
+  `_nested_usage_class()` map covering action, state, calculation, constraint,
+  requirement and attribute members.  `State._extract_entry_action()`,
+  `_extract_exit_action()` and `_extract_do_action()` parked the grammar node
+  in `entry_actions`/`exit_actions`/`do_actions` without building anything, so
+  `do action run { requirement r2; }` left `State.children` empty and `run`
+  and `r2` were unreachable; they now load the performed action through
+  `_attach_performed_action()` and append it to `children`.  The grammar nodes
+  stay in their lists, so `dump()` still emits each member once.
+- **#142 — control-flow nodes matched neither `find(name)` nor
+  `find(sysml_type=...)`.**  `fork f;`, `join j;`, `merge me;` and `decide d;`
+  were kept as grammar objects in `Action.children` (so `traverse()` saw them)
+  but carried the name in `declared_name` and no `sysml_type` at all;
+  `terminate stop;` did not even reach `children` because `TerminateNode` was
+  missing from `_extract_nested_action`'s control-flow tuple.  `IfNode`,
+  `WhileLoopNode`, `ForLoopNode` and `TerminateNode` now share a
+  `_ControlFlowNodeView` base that resolves `name` through the declaration
+  chain and reports `sysml_type` from the node keyword.
+- **#144 — parenthesised cast chains were not resolved or checked.**  The
+  single `_PARENTHESIZED_CHAIN` pattern could not tell an inner cast's `)`
+  from the outer chain's, so `((t as Tag) as Tag).code` never resolved and
+  `(t as Tag).typo` went unreported.  Replaced by depth-aware
+  `_matching_paren()` / `_strip_outer_parens()` / `_top_level_as_split()` with
+  a qualified-name-only `_CAST_TYPE_RE`, so conditional and nested casts both
+  resolve while real typos still report `UNRESOLVED_EXPRESSION_IDENTIFIER`.
+
+Regressions: `tests/issue_138_test.py`, `tests/issue_142_test.py`,
+`tests/issue_144_test.py`.  Full suite: 2451 passed, 80 skipped.
+
+## 0.106.22 (2026-12-20)
+
+**Issue sweep: nine reports (#128–#137) fixed, each with a regression file,
+plus a library-resolution rewrite driven by cross-checking against OpenSysML
+and the reference implementation.**
+
+- **#128 — `ActionUsage` typing dropped.**  `ReferenceCollector._extract_from_grammar()`
+  drilled a fixed grammar path (`usage.declaration.declaration.specialization`)
+  that describes an attribute or a part, so an action's typing was invisible and
+  the action resolved to no definition.  The drill now falls back to a generic
+  `_typing_name_of` walk whenever it yields nothing.
+- **#129 — `use case` members lost in three places.**  The visitor had no
+  `includeUseCaseUsage` branch, the loader no `UseCaseUsage` branch, and
+  `PackageMember` emitted `"prefix": None` where the dumper expected a member
+  prefix.  All three are fixed; the member survives a round trip.
+- **#130 — requirement attributes vanished.**  `requirement def R { attribute x; }`
+  loaded with an empty `children` list, so the member was unreachable and
+  `dump()` dropped it.  The loader now populates `children` *and*
+  `req_attributes`, and `dump()` prefers `children` so the member appears once.
+- **#131 — short package names resolved to the wrong definition.**  `package <A>
+  Alpha` declares `A::Box`, but a written `A::Box` fell through to a leaf-name
+  match and picked whichever `Box` was registered first.  Five coordinated
+  changes: a namespace short-name map, a writer in `_register_element_scope`,
+  `_resolve_namespace_alias()`, a qualified-first branch in
+  `_lookup_type_definition`, and `resolve_definition_key()` applied to the
+  current type before the leaf fallback.
+- **#133 — calculation `return` evaluated as a member.**  `calc def C { attribute
+  x = 1; return y = 2; }` evaluated to `1`: the `ReturnParameterMember` grammar
+  form was dropped, so the evaluator fell back to the last member expression.
+  The evaluator now keeps the return member (`_return_reference_name()`), and
+  the calculation evaluates to `2` with the `return` written first or last.
+- **#134 — two-step access through a library feature stopped after one hop.**
+  Library member lookup answered "does this feature exist", not "what is its
+  declared type", so `n.ownedMember.owner` had no type to navigate from.
+  The tables now carry the declared type.
+- **#135 — inherited `annotatedElement` unresolved in a metadata definition.**
+  A `metadata def` implicitly specializes `SysML::MetadataItem` (SysML 2.0
+  §7.27.2), which reaches `KerML::Metaobject::annotatedElement : Element[1..*]`,
+  but no supertype was recorded and library declarations never enter the model
+  index, so `annotatedElement.owner` stopped after the first step (and the bare
+  name was reported as an implicit library import).  The implicit supertype is
+  now indexed, the feature scope of a definition includes the definition itself,
+  and a lineage miss falls through to the library's own supertype chain.
+- **#136 — `:>> name : Type` lost one of its two facts.**  A reference carries
+  the feature it redefines and its declared type independently; the loader
+  collapsed them, so `dump()` emitted the member without `:>>`.  Both are kept
+  (`_redefined_by_name` / `_typed_by_name`), and `Reference.dump()` serializes
+  from the grammar when one is present.
+- **#137 — member access on a library type unresolved.**  `in n : KerML::Root::Namespace;
+  n.owner` reported an unresolved identifier because the standard library's
+  members are not model elements.  Library member/supertype tables now answer
+  for them, a local definition still shadows the library one, and typos are
+  still reported.
+- **Library resolution: re-exports and relative names.**  `library_facts.json`
+  is regenerated with `LibraryPackage`/`Namespace` treated as member-bearing,
+  imports resolved relative to their enclosing package, and recursive
+  re-exports expanded under the *resolved source* namespace.  The analyzer
+  canonicalizes a written library name to the namespace that declares it
+  (`SysML::ActionDefinition` → `SysML::Systems::ActionDefinition`) and falls
+  back to the single declarer of a leaf name, so member and supertype reads
+  are keyed on declarations rather than on the spelling a model happens to use.
+- **`DUPLICATE_NAME` on redefinitions.**  A metadata definition may give one
+  inherited feature two types; scope registration now treats two redefinitions
+  of the same inherited name as alternatives rather than a clash.
+- **Cross-check harness against independent implementations.**  `scripts/crosscheck.py`
+  runs a model through sysmlpy, OpenSysML (`-validate`) and the OMG reference
+  implementation's Jupyter kernel, reduces each to one verdict per file and reports
+  disagreements; `tests/reference_crosscheck_test.py` pins the measured verdicts in
+  `tests/fixtures/reference_crosscheck/expectations.json` so sysmlpy, OpenSysML and
+  the reference cannot change their answer unnoticed. Every divergence must carry a
+  reason, and an entry whose backends now agree fails as stale. The reference kernel
+  is driven head-less (one per case directory, so multi-file resolution is
+  exercised) and skips when the kernel, `jupyter_client` or its API service is
+  absent. Two divergences are recorded: an action typed by a use case is accepted
+  here and rejected by both others (`i129ctl`, a sysmlpy gap), and `return z` over an
+  attribute `z` draws a duplicate-member warning from the reference alone (`i133b`).
+  See [docs/crosscheck.md](docs/crosscheck.md).
+- **Regressions caught before release.**  Three behaviours broke under the new
+  reference and library code and are fixed here: `Reference.dump()` no longer
+  assumes a grammar (a reference built in code has none), a bare `:>> X`
+  without an explicit type keeps the redefined feature as its typing, and an
+  enclosing element no longer re-reports the identifiers of a nested member
+  that is modeled as its own child (#60) — the single finding is now owned by
+  the member that declares the initializer.
+
 ## 0.106.21 (2026-12-20)
 
 **Issue sweep: eight reports (#120–#127) fixed, each with a regression file.**

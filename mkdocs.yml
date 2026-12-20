@@ -36,6 +36,7 @@ nav:
   - Vee Link (SysML-STEP): vee-link.md
   - Jupyter %%sysml How-to: jupyter.md
   - Jupyter %%sysml magic: sysml-magics.md
+  - Cross-check vs Other Implementations: crosscheck.md
   - LSP Server: LSP.md
   - LSP in Neovim & VS Code: LSP_EDITORS.md
   - Status: STATUS.md

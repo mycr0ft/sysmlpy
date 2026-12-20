@@ -586,6 +586,73 @@ class LibrarySymbolIndex:
             models.append(model)
         return [m for m in models if m is not None]
 
+    _kerml_docs: "dict[str, Any]" = {}
+    _type_nodes: "dict[str, Any]" = {}
+
+    @classmethod
+    def kerml_doc(cls, filepath: str) -> "Any | None":
+        """Parsed dict of a ``.kerml`` library source, cached (issue #137)."""
+        if filepath in cls._kerml_docs:
+            return cls._kerml_docs[filepath]
+        doc = None
+        try:
+            from sysmlpy.kerml import parse_to_dict as _kerml_parse_to_dict
+            doc = _kerml_parse_to_dict(Path(filepath).read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001 — an unreadable source answers nothing
+            doc = None
+        cls._kerml_docs[filepath] = doc
+        return doc
+
+    @classmethod
+    def library_type_node(cls, type_name: str) -> "Any | None":
+        """The raw KerML dict node declaring *type_name* (issue #137).
+
+        The facts index records a namespace's member names but neither its
+        supertypes nor the types of those members, so a resolver reading only
+        ``library_namespace_table`` could not see that ``KerML::Root::Namespace``
+        specializes ``Element`` (hence ``n.owner``) or that ``n.ownedMember``
+        is itself an ``Element`` (hence ``n.ownedMember.owner``).  The visitor
+        dict keeps both (``specializes``, per-feature ``typed_by``); read it for
+        the declaring type only, on demand, and cache per qualified name.
+        """
+        if not type_name:
+            return None
+        if type_name in cls._type_nodes:
+            return cls._type_nodes[type_name]
+        result = None
+        leaf = type_name.split("::")[-1]
+        if cls._leaf_fingerprint is None:
+            cls._fingerprint_for(None)
+        for fp_key in sorted(cls._leaf_fp.get(leaf, ())):
+            if not fp_key.endswith(".kerml"):
+                continue
+            doc = cls.kerml_doc(fp_key)
+            if doc is None:
+                continue
+
+            def walk(el: Any, namespace: list[str]) -> "Any | None":
+                if not isinstance(el, dict):
+                    return None
+                raw = el.get("declaredName") or el.get("declaredShortName")
+                nm = raw.strip("'\"") if isinstance(raw, str) else ""
+                here = namespace + ([nm] if nm else [])
+                if nm == leaf and "::".join(here) == type_name:
+                    return el
+                for child in el.get("children", []) or []:
+                    hit = walk(child, here)
+                    if hit is not None:
+                        return hit
+                return None
+
+            for child in doc.get("children", []) or []:
+                result = walk(child, [])
+                if result is not None:
+                    break
+            if result is not None:
+                break
+        cls._type_nodes[type_name] = result
+        return result
+
     @classmethod
     def library_namespace_table(
         cls,
@@ -1061,6 +1128,14 @@ class SymbolTable:
         #  from ``_symbols`` because a member usage may carry the same simple
         #  name and would otherwise shadow the alias.
         self._definition_short_names: dict[str, Any] = {}
+        #: declared SHORT name of a namespace -> qualified paths it names
+        #  (issue #131).  `package <A> Alpha { part def Box; }` makes the
+        #  written reference `A::Box` name `Alpha::Box`; without this the
+        #  definition index only knew `Alpha::Box` and the qualified lookup
+        #  fell back to the bare key `Box`, which points at whichever
+        #  `Box` was registered first -- so the reported error depended on
+        #  file order.
+        self._namespace_short_names: dict[str, list[str]] = {}
         #: simple name of the element that owns this scope (None on the root
         #  table).  Used to build qualified definition keys -- issue #47.
         self.scope_name: Optional[str] = None
@@ -1111,14 +1186,36 @@ class SymbolTable:
 
     # -- public API ----------------------------------------------------------
 
+    @staticmethod
+    def _redefines_name(element: Any, name: str) -> bool:
+        """True when *element* is a ``:>``/``:>>`` redefinition of *name*.
+
+        A metadata definition may give one inherited feature two types
+        (``:> annotatedElement : PartDefinition;`` and ``:> annotatedElement :
+        PartUsage;``).  Both members carry the inherited name, but they are
+        alternative redefinitions, not a clash in the enclosing scope.
+        """
+        refs = getattr(element, "_redefined_refs", None) or ()
+        if name in refs:
+            return True
+        if getattr(element, "_redefined_by_name", None) == name:
+            return True
+        return getattr(element, "redefines", None) == name
+
     def register(self, name: str, element: Any) -> None:
         """Register *element* under *name* in this scope.
 
         If *name* is already registered, the duplicate is tracked in
-        ``_duplicate_names`` but the original symbol is kept.
+        ``_duplicate_names`` but the original symbol is kept.  Two
+        redefinitions of the same inherited feature are not a duplicate.
         """
         if name in self._symbols:
-            self._duplicate_names.append((name, element))
+            existing = self._symbols[name]
+            if not (
+                self._redefines_name(existing, name)
+                and self._redefines_name(element, name)
+            ):
+                self._duplicate_names.append((name, element))
         else:
             self._symbols[name] = element
 
@@ -1188,6 +1285,13 @@ class SymbolTable:
                        if key.endswith("::" + simple)]
         if len(matches) == 1:
             return matches[0]
+        # issue #131: `A::Box` where `package <A> Alpha` declares the short
+        # name.  Retry the qualified key against the namespace the short name
+        # stands for before falling through to the simple-name search below.
+        if len(matches) == 0 and "::" in name:
+            resolved = self._resolve_namespace_alias(name)
+            if resolved is not None:
+                return resolved
         # issue #85: a definition can be referenced by its declared short name
         # (`view def <bv> BaseView`).  The symbol table registers that alias in
         # the scope that declares it, which is usually a child scope such as a
@@ -1222,6 +1326,37 @@ class SymbolTable:
                 if len(matches) == 1:
                     return matches[0]
         return None
+
+    def _resolve_namespace_alias(self, name: str) -> Optional[str]:
+        """Return the index key a namespace-short-name reference names.
+
+        ``package <A> Alpha { part def Box; }`` indexes ``Alpha::Box``; a
+        written ``A::Box`` is retried here as ``Alpha::Box`` (issue #131).
+        Only an unambiguous alias resolves: if two packages declare the same
+        short name the reference stays unresolved rather than picking one.
+        """
+        prefix, _, rest = name.partition("::")
+        if not prefix or not rest:
+            return None
+        targets: list[str] = []
+        stack, seen = [self], set()
+        while stack:
+            table = stack.pop()
+            if id(table) in seen:
+                continue
+            seen.add(id(table))
+            for qualified in table._namespace_short_names.get(prefix, ()):
+                if qualified not in targets:
+                    targets.append(qualified)
+            stack.extend(table._children.values())
+        if len(targets) != 1:
+            return None
+        candidate = targets[0] + "::" + rest
+        if candidate in self._definition_features:
+            return candidate
+        matches = [key for key in self._definition_features
+                   if key.endswith("::" + candidate)]
+        return matches[0] if len(matches) == 1 else None
 
     def definition_info(self, name: Any) -> Optional[dict[str, Any]]:
         """Return the inheritance-index entry for a definition reference.
@@ -1292,6 +1427,16 @@ class SymbolTable:
             # qualified-name descent can follow the ELEMENT into the table
             # that holds it even when the name reached us through an import
             table._register_element_scope(element, child_table)
+            # issue #131: remember the namespace a declared short name stands
+            # for, so `A::Box` can be retried as `Alpha::Box`.
+            if getattr(element, "is_definition", False) or elem_type in (
+                    "Package", "LibraryPackage"):
+                qualified = child_table.qualified_prefix()
+                for short in LibrarySymbolIndex._grammar_short_names(element):
+                    if short and short != name:
+                        bucket = table._namespace_short_names.setdefault(short, [])
+                        if qualified and qualified not in bucket:
+                            bucket.append(qualified)
 
         # Collect imports from package grammar body
         if elem_type == "Package":
@@ -1637,6 +1782,16 @@ class SymbolTable:
         # Extract supertype names from grammar
         supertypes = self._extract_supertypes(grammar)
 
+        # Issue #135: a `metadata def` implicitly specializes
+        # ``SysML::MetadataItem`` (SysML 2.0, 7.27.2).  Without that link the
+        # definition has no lineage to ``KerML::Metaobject``, so the
+        # inherited ``annotatedElement : Element[1..*]`` is invisible and
+        # ``annotatedElement.owner`` stops after the first access step.
+        if self._is_metadata_definition(grammar) and not any(
+            str(s).split("::")[-1] == "MetadataItem" for s in supertypes
+        ):
+            supertypes.append("SysML::MetadataItem")
+
         # Extract feature names defined directly in this definition
         features = self._extract_features(grammar)
 
@@ -1682,6 +1837,16 @@ class SymbolTable:
                     supertypes.append("::".join(str(n) for n in names))
 
         return supertypes
+
+    @staticmethod
+    def _is_metadata_definition(grammar: Any) -> bool:
+        """True when *grammar* is a ``metadata def`` declaration.
+
+        Issue #135: metadata definitions are the one definition kind whose
+        supertype comes from the language, not the model text, so the
+        loader needs to recognise the grammar node by its kind name.
+        """
+        return type(grammar).__name__ == "MetadataDefinition"
 
     def _definition_declaration(self, grammar: Any) -> Any:
         """Return the declaration node of a definition grammar.
@@ -1981,6 +2146,29 @@ class ReferenceCollector:
     def _extract_from_grammar(
         self, grammar: Any, element: Any, results: list[tuple[str, Any, list[str], str]], scope_path: list[str]
     ) -> None:
+        # Issue #128: the drill below (``usage.declaration.declaration.
+        # specialization``) describes an attribute or a part, but not every
+        # usage kind.  An ActionUsage nests its typing one wrapper deeper, so
+        # `action b : Nope;` contributed no reference at all and an undefined
+        # type in a typing position was accepted silently, while the same
+        # name in a part or item typing position was reported.  When the
+        # fixed drill finds nothing, recover the written type with the same
+        # generic walk that recovers these kinds' declared type.
+        start = len(results)
+        self._extract_from_grammar_decl(grammar, element, results, scope_path)
+        if len(results) != start:
+            return
+        usage = getattr(grammar, "usage", None)
+        if usage is None:
+            usage = grammar
+        typed = _typing_name_of(usage) or _typing_name_of(
+            getattr(grammar, "declaration", None))
+        if typed:
+            results.append((typed, element, scope_path, "typing"))
+
+    def _extract_from_grammar_decl(
+        self, grammar: Any, element: Any, results: list[tuple[str, Any, list[str], str]], scope_path: list[str]
+    ) -> None:
         # Declarations of body members that never load as children are read
         # straight from the parsed body (issue #107: `end x :>> missingEnd;`
         # was silently accepted because a plain end stays an EndFeatureUsage
@@ -2211,12 +2399,11 @@ _RESOLVABLE_REFERENCE = re.compile(
 _RAW_EXPRESSION_TOKEN = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*(?:\.\w+)*")
 _EXPRESSION_STRING_LITERAL = re.compile(r'"[^"]*"|\'[^\']*\'')
 _EXPRESSION_UNIT_BRACKETS = re.compile(r"\[[^\]]*\]")
-# A parenthesized or cast feature chain kept as one name by the visitor, e.g.
-# ``(t).code`` or ``(t as Tag).code`` (issue #83).
-_PARENTHESIZED_CHAIN = re.compile(
-    r"^\(\s*(?P<receiver>[^()]+?)\s*(?:as\s+(?P<cast>[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)\s*)?\)"
-    r"(?P<chain>(?:\.[A-Za-z_]\w*)*)"
-)
+#: A cast type: a qualified name, never dotted.
+_CAST_TYPE_RE = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
+#: The navigation that may follow a parenthesized receiver: ``.code``,
+#  ``. a . b``.
+_CHAIN_TAIL = re.compile(r"(?:\s*\.\s*[A-Za-z_]\w*)+")
 #: Separator in a cast-annotated feature chain: ``b.tag|Tag.code`` navigates
 #  ``b.tag`` and then continues the navigation against the cast type ``Tag``
 #  (issue #103).  A cast type never contains a dot, so the first dotted
@@ -2258,61 +2445,169 @@ def _split_cast_chain(ref_str: str) -> tuple[str, list[str], Optional[str], list
     return ref_str, [seg for seg in ref_str.split(".") if seg], None, []
 
 
-def _parenthesized_chain_references(text: str) -> Optional[list[str]]:
-    """Reference names inside a parenthesized or cast feature chain (#83).
+def _matching_paren(text: str, start: int) -> int:
+    """Index of the ``)`` closing the ``(`` at *start*, or ``-1``."""
+    depth = 0
+    for index in range(start, len(text)):
+        char = text[index]
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return index
+    return -1
 
-    ``_visit_owned_expression`` keeps ``(t).code`` and ``(t as Tag).code`` as a
-    single feature-reference name.  Tokenizing that text (issue #58) yielded the
-    bare segments, so ``code`` reached the resolver with no receiver type and
-    every such access was reported as unresolved.
+
+def _strip_outer_parens(text: str) -> Optional[str]:
+    """Contents of *text* when it is one balanced parenthesized group."""
+    value = text.strip()
+    if not value.startswith("(") or _matching_paren(value, 0) != len(value) - 1:
+        return None
+    return value[1:-1]
+
+
+def _top_level_as_split(text: str) -> tuple[str, Optional[str]]:
+    """Split a trailing top-level `` as Cast`` off *text*.
+
+    Only a cast at parenthesis depth zero counts: in ``(t as Tag) as Tag`` the
+    inner cast belongs to the inner group (issue #144).
+    """
+    depth = 0
+    position = -1
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        elif depth == 0 and text.startswith(" as ", index):
+            position = index
+        index += 1
+    if position < 0:
+        return text, None
+    value = text[:position].strip()
+    cast = text[position + 4:].strip()
+    if not value or _CAST_TYPE_RE.fullmatch(cast) is None:
+        return text, None
+    return value, cast
+
+
+def _cast_receiver(text: str) -> tuple[Optional[str], Optional[str], list[str]]:
+    """Resolve a parenthesized / cast receiver to ``(navigation, cast, refs)``.
+
+    ``text`` is the receiver as written, parentheses included.  The result
+    names the receiver the way the resolver understands it: ``t`` typed by
+    ``Tag`` for ``(t as Tag)`` and for ``((t as Tag) as Tag)``, since a cast on
+    an already-cast expression does not change the navigation base.  When the
+    receiver is a compound expression there is no single navigation; its
+    references come back instead (issue #144).
+    """
+    value = text.strip()
+    inner = _strip_outer_parens(value)
+    if inner is not None:
+        value = inner.strip()
+    without_cast, cast = _top_level_as_split(value)
+    if cast is not None:
+        value = without_cast
+    inner = _strip_outer_parens(value)
+    if inner is not None:
+        navigation, inner_cast, references = _cast_receiver(inner)
+        return navigation, cast or inner_cast, references
+    if _RESOLVABLE_REFERENCE.fullmatch(value):
+        return value, cast, []
+    return None, cast, _expression_reference_names(value)
+
+
+def _tokenized_references(text: str) -> list[str]:
+    """Bare references inside free-form expression text.
+
+    Keywords, string literals and unit brackets are dropped and a trailing
+    ``.metadata`` suffix stripped (metadata access is an operator, not a name,
+    issue #57).
+    """
+    body = _EXPRESSION_STRING_LITERAL.sub(" ", text)
+    body = _EXPRESSION_UNIT_BRACKETS.sub(" ", body)
+    references: list[str] = []
+    for token in _RAW_EXPRESSION_TOKEN.findall(body):
+        if token in _RAW_EXPRESSION_KEYWORDS:
+            continue
+        if token.endswith(".metadata"):
+            token = token[: -len(".metadata")]
+        if token:
+            references.append(token)
+    return references
+
+
+def _parenthesized_chain_references(text: str) -> Optional[list[str]]:
+    """Reference names inside parenthesized or cast feature chains (#83, #144).
+
+    ``_visit_owned_expression`` keeps the forms the structured emitter cannot
+    represent as a single feature-reference name, so ``(t).code``,
+    ``(t as Tag).code`` and ``if true ? (t as Tag).code else 0`` all arrive
+    here as one string.  Tokenizing that text (issue #58) yielded the bare
+    segments, so ``code`` reached the resolver with no receiver type and every
+    such access was reported as unresolved.
 
     Emit the receiver and the whole navigation instead: ``t.code`` resolves
     through ``t``'s declared type, so valid accesses stay clean while
     ``(t).typo`` still reports ``t.typo`` as unresolved.  A cast type is
     returned separately so it is checked like any other type reference.
 
-    Returns ``None`` for any text this shape does not cover, leaving the
-    caller's tokenizer in charge.
-    """
-    # ``((t)).code`` is the same chain with the receiver wrapped twice.
-    while "((" in text and "))" in text:
-        text = text.replace("((", "(").replace("))", ")")
-    match = _PARENTHESIZED_CHAIN.match(text)
-    if match is None:
-        return None
+    The scan is depth-aware and position-independent: earlier versions only
+    matched a chain at the very start of the text with a parenthesis-free
+    receiver, so a conditional expression (``if true ? (t as Tag).code else
+    0``) and a nested cast (``((t as Tag) as Tag).code``) both fell through to
+    the tokenizer, which lost the receiver and reported ``code`` on its own
+    (issue #144).  Text before and after each chain is still tokenized, so the
+    rest of a composite expression is resolved as usual (#110).
 
-    receiver = match.group("receiver").strip()
-    chain = [segment for segment in match.group("chain").split(".") if segment]
+    Returns ``None`` when the text holds no such chain, leaving the caller's
+    tokenizer in charge.
+    """
     references: list[str] = []
-    cast = match.group("cast")
-    if cast:
-        references.extend(_expression_reference_names(cast))
-    if _RESOLVABLE_REFERENCE.fullmatch(receiver):
-        if cast:
-            # A cast sets the type of the parenthesized expression, so the
-            # navigation continues against the cast type from that point on.
-            # The annotation keeps the cast position: ``b.tag|Tag.code``
-            # navigates ``b.tag`` and then walks ``code`` on ``Tag``
-            # (issue #103); earlier it read ``b.tag.code as Tag``, which
-            # navigated ``tag`` on ``Tag`` and failed.
-            references.append(
-                _CAST_SEPARATOR.join([receiver, ".".join([cast] + chain)])
-            )
-        else:
-            navigation = ".".join([receiver] + chain)
+    found = False
+    cursor = 0
+    index = 0
+    while index < len(text):
+        if text[index] != "(":
+            index += 1
+            continue
+        close = _matching_paren(text, index)
+        if close < 0:
+            break
+        tail = _CHAIN_TAIL.match(text, close + 1)
+        if tail is None:
+            index += 1
+            continue
+
+        found = True
+        references.extend(_tokenized_references(text[cursor:index]))
+        navigation, cast, compound_refs = _cast_receiver(text[index:close + 1])
+        chain = [segment.strip() for segment in tail.group(0).split(".") if segment.strip()]
+        if navigation is not None:
+            if cast:
+                # A cast sets the type of the parenthesized expression, so the
+                # navigation continues against the cast type from that point
+                # on; the annotation keeps the cast position (issue #103).
+                references.append(_CAST_SEPARATOR.join([navigation, ".".join([cast] + chain)]))
+                references.append(cast)
+            else:
+                references.append(".".join([navigation] + chain))
             references.append(navigation)
-        references.append(receiver)
-    else:
-        # The receiver is itself a compound expression: resolve what it
-        # contains, but do not report the navigation segments on their own,
-        # which is the false positive this function exists to remove.
-        references.extend(_expression_reference_names(receiver))
-    # The visitor also hands over whole expressions that merely *start* with a
-    # parenthesized chain (``(tag).code == null`` — issue #110).  The chain is
-    # resolved above; the rest of the expression is tokenized as usual.
-    rest = text[match.end():]
-    if rest:
-        references.extend(_expression_reference_names(rest))
+        else:
+            # The receiver is itself a compound expression: resolve what it
+            # contains, but do not report the navigation segments on their
+            # own, which is the false positive this function exists to remove.
+            references.extend(compound_refs)
+
+        cursor = tail.end()
+        index = tail.end()
+
+    if not found:
+        return None
+    references.extend(_tokenized_references(text[cursor:]))
     return references
 
 
@@ -2328,10 +2623,7 @@ def _expression_reference_names(name: Any) -> list[str]:
     (issue #58).
 
     A name that is already resolvable is returned unchanged; anything else is
-    tokenized into the qualified/feature-chain references it contains, with
-    keywords, string literals and unit brackets dropped and a trailing
-    ``.metadata`` suffix stripped (metadata access is an operator, not a name,
-    issue #57).
+    split into the qualified/feature-chain references it contains.
     """
     text = str(name)
     if not text:
@@ -2349,17 +2641,7 @@ def _expression_reference_names(name: Any) -> list[str]:
                 deduped.append(reference)
         return deduped
 
-    body = _EXPRESSION_STRING_LITERAL.sub(" ", text)
-    body = _EXPRESSION_UNIT_BRACKETS.sub(" ", body)
-    references: list[str] = []
-    for token in _RAW_EXPRESSION_TOKEN.findall(body):
-        if token in _RAW_EXPRESSION_KEYWORDS:
-            continue
-        if token.endswith(".metadata"):
-            token = token[: -len(".metadata")]
-        if token:
-            references.append(token)
-    return references
+    return _tokenized_references(text)
 
 
 def _walk_expression_identifiers(expr_dict: Any) -> list[str]:
@@ -2976,6 +3258,30 @@ def _first_declared_name(node: Any, depth: int = 0) -> Optional[str]:
     return None
 
 
+def _shallow_declared_name(node: Any, depth: int = 0) -> Optional[str]:
+    """``declaredName`` of *node* itself, never of a nested declaration.
+
+    Descends only through the wrapper keys a declaration nests inside
+    (``usage``/``definition``/``declaration``), so a member deeper in the
+    subtree cannot answer for this node.  Used to decide whether a nested
+    member is modeled as a child of the element being walked.
+    """
+    if depth > 6 or not isinstance(node, dict):
+        return None
+    ident = node.get("identification")
+    if isinstance(ident, dict):
+        name = ident.get("declaredName")
+        if isinstance(name, str) and name:
+            return name
+    for key in ("usage", "definition", "declaration"):
+        child = node.get(key)
+        if isinstance(child, dict):
+            found = _shallow_declared_name(child, depth + 1)
+            if found:
+                return found
+    return None
+
+
 def _find_owned_expressions(node: Any, owned_names: frozenset = frozenset()) -> list[dict]:
     """Locate every ``OwnedExpression`` dict in a grammar definition tree.
 
@@ -2992,8 +3298,19 @@ def _find_owned_expressions(node: Any, owned_names: frozenset = frozenset()) -> 
             if n.get("name") == "OwnedExpression":
                 out.append(n)
                 return
-            if not is_root and owned_names and "body" in n:
-                declared = _first_declared_name(n)
+            # Issue #130: a nested member that is modeled as a child of this
+            # element (it now reaches `children` whether or not it declares a
+            # body) is walked in its own namespace, so descending into it here
+            # made the enclosing element re-report its identifiers.  A
+            # body-bearing member is matched on any declared name in its
+            # subtree (original #60 rule); a bodyless one must match on its
+            # own declaration only, or an unrelated expression deeper in the
+            # tree would be dropped.
+            if not is_root and owned_names:
+                if "body" in n:
+                    declared = _first_declared_name(n)
+                else:
+                    declared = _shallow_declared_name(n)
                 if declared is not None and declared in owned_names:
                     return
             for v in n.values():
@@ -4275,6 +4592,27 @@ _KNOWN_LIBRARY_SIMPLE_NAMES: frozenset[str] = frozenset(
 )
 
 
+class _LibraryFeature:
+    """Stand-in for a library feature reached through inheritance.
+
+    Issue #135: members inherited from a standard library supertype
+    (``KerML::Metaobject::annotatedElement``) are not model elements, so the
+    lineage walk has nothing to hand back.  This object carries the two
+    facts the rest of resolution needs: the feature's name and its declared
+    type, which lets a chained access keep resolving.
+    """
+
+    __slots__ = ("name", "typed_by_name", "children")
+
+    def __init__(self, name: str, typed_by_name: Any = None) -> None:
+        self.name = name
+        self.typed_by_name = typed_by_name
+        self.children: list[Any] = []
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"<_LibraryFeature {self.name}: {self.typed_by_name}>"
+
+
 class SemanticAnalyzer:
     """Analyzes a parsed SysML model for semantic issues."""
 
@@ -4935,6 +5273,16 @@ class SemanticAnalyzer:
         node = element
         while node is not None and type(node).__name__ != "Model":
             if getattr(node, "is_definition", False):
+                # Issue #135: the definition's own members are reachable
+                # through the symbol table's scope walk, but the features it
+                # inherits from a standard library supertype are not.  Adding
+                # the definition itself as a feature scope lets the library
+                # lineage of ``metadata def M`` (``SysML::MetadataItem`` ->
+                # ``KerML::Metaobject``) supply ``annotatedElement``.
+                enclosing = getattr(node, "name", None)
+                if enclosing and str(enclosing) not in seen:
+                    seen.add(str(enclosing))
+                    types.append(str(enclosing))
                 break
             for declared in self._feature_scope_types(node, symtab, visited):
                 if declared not in seen:
@@ -5222,8 +5570,43 @@ class SemanticAnalyzer:
                 found = self._resolve_member_in_lineage(node, name, symtab)
                 if found is not None:
                     return found
+                # Issue #135: the lineage above stops at the model boundary.
+                # A ``metadata def`` inherits ``annotatedElement`` from
+                # ``SysML::MetadataItem`` -> ``KerML::Metaobject``, and
+                # library types never enter ``_definition_features``.
+                found = self._resolve_library_inherited_feature(node, name, symtab)
+                if found is not None:
+                    return found
             node = getattr(node, "parent", None)
             hops += 1
+        return None
+
+    def _resolve_library_inherited_feature(
+        self, definition: Any, name: str, symtab: Optional[SymbolTable]
+    ) -> Optional[Any]:
+        """Feature *name* inherited from a standard library supertype.
+
+        Issue #135: ``metadata def M`` implicitly specializes
+        ``SysML::MetadataItem`` (see :meth:`_index_definition`), which
+        reaches ``KerML::Metaobject``'s ``annotatedElement : Element[1..*]``.
+        Library declarations have no ``_definition_features`` entry, so the
+        model-side lineage walk in :meth:`_resolve_member_in_lineage` never
+        enters them and every inherited library feature looked unbound.
+        """
+        if not name or symtab is None:
+            return None
+        for super_name in self._definition_supertypes(definition, symtab):
+            queue = [str(super_name)]
+            seen: set[str] = set()
+            while queue and len(seen) < 128:
+                current = queue.pop(0)
+                if current in seen:
+                    continue
+                seen.add(current)
+                typed = self._library_member_types(current).get(name)
+                if typed is not None:
+                    return _LibraryFeature(name, typed)
+                queue.extend(self._library_type_supertypes(current))
         return None
 
     def _resolve_member_in_lineage(
@@ -5337,6 +5720,17 @@ class SemanticAnalyzer:
         for attr in ("_specializes_names", "_redefined_refs"):
             for name in getattr(usage, attr, None) or []:
                 target = self._resolve_feature_by_name(usage, str(name), symtab)
+                if attr == "_redefined_refs":
+                    # A redefinition names a declaration of a supertype, and
+                    # plain name lookup can instead hit a same-named
+                    # importable definition in an enclosing package (e.g.
+                    # `flow :>> f` inside `connection def B :> A` when
+                    # package P also declares `flow f`). The redefined
+                    # declaration is the member whose body is visible here,
+                    # so prefer it over the scope hit (issue #139).
+                    original = self._redefined_declaration(usage, str(name), symtab)
+                    if original is not None:
+                        target = original
                 if target is None or target is usage:
                     # A member that redefines a declaration of its supertype
                     # resolves to itself in the enclosing scope, which hides the
@@ -5568,9 +5962,18 @@ class SemanticAnalyzer:
         # reported when no local ``Namespace`` existed.
         def_names = [current_type]
         if "::" in current_type and current_type not in symtab._definition_features:
-            library_members = self._library_type_members(current_type)
-            if not library_members:
-                def_names.append(current_type.split("::")[-1])
+            # issue #131: `A::Box` names the definition indexed as
+            # `Alpha::Box` when the package declares `A` as a short name.
+            # Rewrite it before the leaf-name fallback runs, or the fallback
+            # picks whichever same-named definition was registered first and
+            # the diagnostics depend on file order.
+            aliased = symtab.resolve_definition_key(current_type)
+            if aliased is not None:
+                def_names = [aliased]
+            else:
+                library_members = self._library_type_members(current_type)
+                if not library_members:
+                    def_names.append(current_type.split("::")[-1])
 
         for def_name in def_names:
             def_info = symtab._definition_features.get(def_name)
@@ -5601,6 +6004,21 @@ class SemanticAnalyzer:
 
             return member_element, feature_type
 
+        # Issue #135: a model definition can inherit a feature from a
+        # standard library supertype (``metadata def M`` specializes
+        # ``SysML::MetadataItem``, which reaches ``KerML::Metaobject``'s
+        # ``annotatedElement : Element[1..*]``).  Library declarations never
+        # enter ``_definition_features``, so the loop above cannot see them.
+        for def_name in def_names:
+            def_info = symtab._definition_features.get(def_name)
+            if not def_info or def_info.get("element") is None:
+                continue
+            inherited = self._resolve_library_inherited_feature(
+                def_info["element"], segment, symtab
+            )
+            if inherited is not None:
+                return inherited, getattr(inherited, "typed_by_name", None)
+
         # Issue #82: a feature typed by a standard library definition never
         # enters ``_definition_features``, which indexes only the model under
         # analysis, so every member access on such a type was reported as an
@@ -5608,14 +6026,90 @@ class SemanticAnalyzer:
         # only: a bare ``Namespace`` must keep resolving through the model's
         # own index so a local definition still shadows the library one.
         if "::" in current_type and segment in self._library_type_members(current_type):
-            return None, None
+            # Issue #134: hand back the member's own type when the library
+            # states one, so a chained access (``n.ownedMember.owner``) keeps
+            # resolving instead of stopping after the first step.
+            return None, self._library_member_types(current_type).get(segment)
 
         return None
 
     _LIBRARY_TYPE_MEMBERS: dict[str, frozenset[str]] = {}
+    _LIBRARY_MEMBER_TYPES: dict[str, dict[str, str]] = {}
+    _LIBRARY_TYPE_SUPERTYPES: dict[str, tuple[str, ...]] = {}
 
-    def _library_type_members(self, type_name: str) -> frozenset[str]:
-        """Member names a standard library definition declares (issue #82).
+    def _canonical_library_name(self, type_name: str) -> str:
+        """Written library name -> the qualified name of its declaration.
+
+        A model writes ``SysML::ActionDefinition``, but the standard library
+        declares it in ``SysML::Systems`` and re-exports it.  Member and
+        supertype reads are keyed on declaring packages, so the re-exported
+        spelling found no declaration at all and ``annotatedElement.owner``
+        (issue #135) stopped after the first access step.
+        """
+        if "::" not in type_name:
+            return type_name
+        try:
+            from sysmlpy import library_facts
+
+            facts = library_facts.get(None)
+            declaring = facts.declaring_namespace(type_name)
+        except Exception:  # noqa: BLE001 — no facts index: keep the written name
+            return type_name
+        if not declaring:
+            # No re-export answers for the written qualifier: the table may
+            # key the declaration under a package the umbrella name cannot
+            # name (``SysML::MetadataItem`` vs ``Metadata::MetadataItem``),
+            # so fall back to the single declarer of the leaf (issue #135).
+            try:
+                return facts.sole_declaration(type_name.rpartition("::")[2].strip()) or type_name
+            except Exception:  # noqa: BLE001
+                return type_name
+        leaf = type_name.rpartition("::")[2].strip()
+        candidate = f"{declaring}::{leaf}"
+        # ``declaring_namespace`` answers for the *re-exporting* package, so
+        # ``SysML::MetadataItem`` came back as itself: the tables key
+        # declarations (``Metadata::MetadataItem``), not the umbrella package
+        # a model is allowed to write.  A name the tables do not key as a
+        # declaration cannot answer member or supertype reads, so fall back
+        # to the single declarer of the leaf name (issue #135).
+        try:
+            keyed = candidate in facts.facts
+        except Exception:  # noqa: BLE001
+            keyed = False
+        if keyed:
+            return candidate
+        try:
+            sole = facts.sole_declaration(leaf)
+        except Exception:  # noqa: BLE001
+            sole = None
+        return sole or candidate
+
+    def _resolve_library_reference(self, type_name: str) -> str:
+        """Canonical declaring name for a library type, qualified or written bare.
+
+        Library sources name imported types relatively, so a supertype table
+        holds ``Classifier`` (declared in ``KerML::Core``) and
+        ``SysML::Systems::Behavior`` for a ``Behavior`` that ``Systems`` imports
+        from ``KerML::Kernel``.  A table read keyed on either spelling finds no
+        declaration and the supertype walk stops one step in, which is why
+        ``annotatedElement.owner`` never reached ``Element::owner`` (#135).
+        """
+        canonical = self._canonical_library_name(type_name)
+        if canonical != type_name:
+            return canonical
+        leaf = type_name.rpartition("::")[2].strip()
+        if not leaf:
+            return type_name
+        try:
+            from sysmlpy import library_facts
+
+            sole = library_facts.get(None).sole_declaration(leaf)
+        except Exception:  # noqa: BLE001
+            return type_name
+        return sole or type_name
+
+    def _library_own_members(self, type_name: str) -> frozenset[str]:
+        """Member names a standard library definition declares itself.
 
         Only qualified library names are answered here.  Two halves of the
         library are consulted: the SysML models that ``sysmlpy`` can load (a
@@ -5624,11 +6118,8 @@ class SemanticAnalyzer:
         the library visitor (those carry ``Namespace`` and its kin, which no
         model loader materialises).
         """
-        cached = self._LIBRARY_TYPE_MEMBERS.get(type_name)
-        if cached is not None:
-            return cached
-
         members: set[str] = set()
+        type_name = self._canonical_library_name(type_name)
         leaf = type_name.split("::")[-1]
         index = SymbolTable()
         for lib_model in LibrarySymbolIndex.model_for_name(None, {leaf}):
@@ -5649,8 +6140,160 @@ class SemanticAnalyzer:
         if table is not None:
             members |= set(getattr(table, "_symbols", {}) or {})
 
+        return frozenset(members)
+
+    def _qualify_library_reference(self, owner: str, ref: str) -> str:
+        """Resolve a library-relative type name against its owning package.
+
+        A KerML body writes ``specializes Element`` and ``typed_by Element``
+        with bare names; the resolver needs ``KerML::Root::Element`` so the
+        next access step keeps answering from the library.
+        """
+        ref = (ref or "").strip().strip("'\"")
+        if not ref or "::" in ref:
+            return ref
+        try:
+            from sysmlpy import library_facts
+            facts = library_facts.get(None)
+        except Exception:  # noqa: BLE001 — no facts index: leave the name bare
+            return ref
+        pkg = owner.rsplit("::", 1)[0] if "::" in owner else ""
+        while pkg:
+            candidate = f"{pkg}::{ref}"
+            try:
+                if facts.exists(candidate):
+                    return candidate
+            except Exception:  # noqa: BLE001
+                break
+            pkg = pkg.rsplit("::", 1)[0] if "::" in pkg else ""
+        return ref
+
+    def _library_type_supertypes(self, type_name: str) -> tuple[str, ...]:
+        """Supertypes a standard library definition specializes (issue #137)."""
+        cached = self._LIBRARY_TYPE_SUPERTYPES.get(type_name)
+        if cached is not None:
+            return cached
+        type_name = self._canonical_library_name(type_name)
+        cached = self._LIBRARY_TYPE_SUPERTYPES.get(type_name)
+        if cached is not None:
+            return cached
+        found: list[str] = []
+        leaf = type_name.split("::")[-1]
+        index = SymbolTable()
+        for lib_model in LibrarySymbolIndex.model_for_name(None, {leaf}):
+            for element in lib_model.find():
+                if getattr(element, "name", None) != leaf:
+                    continue
+                if not self._element_name_suffix(element).endswith(type_name):
+                    continue
+                grammar = getattr(element, "grammar", None)
+                if grammar is None:
+                    continue
+                found.extend(index._extract_supertypes(grammar))
+        node = LibrarySymbolIndex.library_type_node(type_name)
+        if node is not None:
+            found.extend(str(s) for s in (node.get("specializes") or []))
+        result = tuple(
+            dict.fromkeys(
+                q
+                for q in (
+                    self._resolve_library_reference(self._qualify_library_reference(type_name, s))
+                    for s in found
+                )
+                if q
+            )
+        )
+        self._LIBRARY_TYPE_SUPERTYPES[type_name] = result
+        return result
+
+    def _library_type_members(self, type_name: str) -> frozenset[str]:
+        """Every member a standard library type answers, inherited included.
+
+        Issue #137: a namespace inherits most of what it answers from
+        ``Element`` (``owner``, ``ownedRelationship``, ``name``), so reading
+        only the declared body made ``n.owner`` an unresolved identifier while
+        ``n.ownedMember`` resolved.
+        """
+        cached = self._LIBRARY_TYPE_MEMBERS.get(type_name)
+        if cached is not None:
+            return cached
+
+        members = set(self._library_own_members(type_name))
+        seen = {type_name}
+        stack = list(self._library_type_supertypes(type_name))
+        while stack:
+            sup = stack.pop()
+            if not sup or sup in seen:
+                continue
+            seen.add(sup)
+            members |= self._library_own_members(sup)
+            stack.extend(self._library_type_supertypes(sup))
+
         result = frozenset(members)
         self._LIBRARY_TYPE_MEMBERS[type_name] = result
+        return result
+
+    def _library_member_types(self, type_name: str) -> dict[str, str]:
+        """Member name -> qualified type name for a library type (issue #134).
+
+        ``n.ownedMember.owner`` needs to know that ``ownedMember`` is typed by
+        ``Element``; without a type the resolver stopped after the first step
+        and the chained access lost its type.
+        """
+        cached = self._LIBRARY_MEMBER_TYPES.get(type_name)
+        if cached is not None:
+            return cached
+
+        type_name = self._canonical_library_name(type_name)
+        cached = self._LIBRARY_MEMBER_TYPES.get(type_name)
+        if cached is not None:
+            return cached
+
+        result: dict[str, str] = {}
+        leaf = type_name.split("::")[-1]
+        for lib_model in LibrarySymbolIndex.model_for_name(None, {leaf}):
+            for element in lib_model.find():
+                if getattr(element, "name", None) != leaf:
+                    continue
+                if not self._element_name_suffix(element).endswith(type_name):
+                    continue
+                for child in getattr(element, "children", []) or []:
+                    name = getattr(child, "name", None)
+                    typed = getattr(child, "_typed_by_name", None)
+                    if name and typed:
+                        result.setdefault(
+                            str(name),
+                            self._resolve_library_reference(
+                                self._qualify_library_reference(type_name, str(typed))
+                            ),
+                        )
+        node = LibrarySymbolIndex.library_type_node(type_name)
+        if node is not None:
+            for child in node.get("children", []) or []:
+                if not isinstance(child, dict):
+                    continue
+                raw = child.get("declaredName") or child.get("declaredShortName")
+                name = raw.strip("'\"") if isinstance(raw, str) else ""
+                typed = (child.get("typed_by") or [None])[0]
+                if name and typed:
+                    result.setdefault(
+                        name,
+                        self._resolve_library_reference(
+                            self._qualify_library_reference(type_name, str(typed))
+                        ),
+                    )
+
+        seen = {type_name}
+        stack = list(self._library_type_supertypes(type_name))
+        while stack:
+            sup = stack.pop()
+            if not sup or sup in seen:
+                continue
+            seen.add(sup)
+            for name, typed in self._library_member_types(sup).items():
+                result.setdefault(name, typed)
+
+        self._LIBRARY_MEMBER_TYPES[type_name] = result
         return result
 
     @staticmethod
@@ -7842,6 +8485,16 @@ class SemanticAnalyzer:
         to the inheritance pass.
         """
         short = name.rsplit("::", 1)[-1]
+        # issue #131: honour a qualified reference before falling back to its
+        # last segment.  Reducing `A::Box` to `Box` and then searching every
+        # scope returned whichever `Box` happened to be registered first, so
+        # the same model produced different diagnostics depending on the order
+        # the files were loaded in.
+        if "::" in name:
+            info = symtab.definition_info(name)
+            element = info.get("element") if info else None
+            if element is not None:
+                return element
         node = from_element
         hops = 0
         while node is not None and hops < 100:

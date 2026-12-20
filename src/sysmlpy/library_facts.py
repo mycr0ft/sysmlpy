@@ -56,7 +56,8 @@ _DECL_KEYS = ("declaration", "definition", "usage", "identification", "prefix",
 # (the visitor's metaclass names); anything else (memberships, elements,
 # wrappers) is traversed for nested members instead.
 _MEMBER_KINDS = frozenset({
-    "Package", "PartDefinition", "PartUsage", "ItemDefinition", "ItemUsage",
+    "Package", "LibraryPackage", "Namespace",
+    "PartDefinition", "PartUsage", "ItemDefinition", "ItemUsage",
     "AttributeDefinition", "AttributeUsage", "PortDefinition", "PortUsage",
     "ActionDefinition", "ActionUsage", "StateDefinition", "StateUsage",
     "CalculationDefinition", "CalculationUsage", "ConstraintDefinition",
@@ -364,6 +365,31 @@ def _walk_body(node: Dict[str, Any], qn: str, namespace: dict,
 EXPANSION_ROUNDS = 16
 
 
+def _resolve_import_target(facts: Dict[str, dict], qn: str, target: str) -> str:
+    """The namespace an import actually names, relative to its own scope.
+
+    Library files write imports relative to their enclosing package: inside
+    ``package SysML``, ``public import Systems::*`` names ``SysML::Systems``,
+    not a top-level ``Systems``.  Storing the target as written left the
+    re-export derivation with no source, so ``SysML`` re-exported nothing and
+    every ``SysML::<member>`` reference in a model was undefined.
+    """
+    if not target:
+        return target
+    if target in facts:
+        return target
+    parts = qn.split("::") if qn else []
+    while parts:
+        candidate = "::".join(parts + [target])
+        if candidate in facts:
+            return candidate
+        parts.pop()
+    candidate = "::".join([target])
+    if candidate in facts:
+        return candidate
+    return target
+
+
 def _expand_once(facts: Dict[str, dict], only: Optional[Iterable[str]] = None) -> bool:
     """One derive pass: re-exports of N := public star-imports' visible members."""
     changed = False
@@ -376,7 +402,8 @@ def _expand_once(facts: Dict[str, dict], only: Optional[Iterable[str]] = None) -
         for imp in namespace["imports"]:
             if not imp["star"] or imp["visibility"] != "public":
                 continue
-            source = facts.get(imp["target"])
+            source_qn = _resolve_import_target(facts, qn, imp["target"])
+            source = facts.get(source_qn)
             if source is None:
                 continue
             # A star import brings members into scope **with their short names**:
@@ -390,7 +417,7 @@ def _expand_once(facts: Dict[str, dict], only: Optional[Iterable[str]] = None) -
                 derived.setdefault(name, kind)
             if imp["recursive"]:
                 for child in source["children"]:
-                    child_ns = facts.get(f"{imp['target']}::{child}")
+                    child_ns = facts.get(f"{source_qn}::{child}")
                     if child_ns:
                         for name, kind in child_ns["members"].items():
                             derived.setdefault(name, kind)
@@ -701,6 +728,33 @@ class LibraryFacts:
 
     def __init__(self, facts: Dict[str, dict]):
         self.facts = facts
+        self._declared: Optional[Dict[str, list]] = None
+
+    # -- declarations ---------------------------------------------------
+    def declared_in(self, name: str) -> list:
+        """Namespaces that declare *name* (declarations only, not re-exports)."""
+        leaf = _clean_name(name)
+        if self._declared is None:
+            index: Dict[str, list] = {}
+            for qn, ns in self.facts.items():
+                for member in ns["members"]:
+                    index.setdefault(member, []).append(qn)
+            self._declared = index
+        return list(self._declared.get(leaf, ()))
+
+    def sole_declaration(self, name: str) -> Optional[str]:
+        """Qualified name of the one namespace declaring *name*, else ``None``.
+
+        Library sources name imported types relatively (``Class``, imported
+        into ``SysML::Systems`` from ``KerML::Kernel``), so a table read keyed
+        on the written spelling finds nothing.  When exactly one namespace
+        declares the name the substitution is unambiguous.
+        """
+        decls = self.declared_in(name)
+        if len(decls) != 1:
+            return None
+        leaf = _clean_name(name)
+        return f"{decls[0]}::{leaf}"
 
     # -- namespaces -----------------------------------------------------
     def namespace(self, qn: str) -> Optional[dict]:
@@ -723,6 +777,37 @@ class LibraryFacts:
     def children(self, qn: str) -> list:
         ns = self.facts.get(qn)
         return list(ns["children"]) if ns else []
+
+    def declaring_namespace(self, ref: str) -> Optional[str]:
+        """Qualified name of the namespace that *declares* the last segment.
+
+        ``SysML::ActionDefinition`` is a public re-export of
+        ``SysML::Systems::ActionDefinition``; readers keyed on declaring
+        packages (member lists, supertypes) need the latter.
+        """
+        if not ref or "::" not in ref:
+            return None
+        head, _, tail = ref.rpartition("::")
+        ns = self.facts.get(head)
+        if ns is None:
+            return None
+        tail = _clean_name(tail)
+        if tail in ns["members"]:
+            return head
+        queue = [f"{head}::{child}" for child in ns["children"]]
+        seen = set()
+        while queue:
+            qn = queue.pop(0)
+            if qn in seen:
+                continue
+            seen.add(qn)
+            child = self.facts.get(qn)
+            if child is None:
+                continue
+            if tail in child["members"]:
+                return qn
+            queue.extend(f"{qn}::{c}" for c in child["children"])
+        return None
 
     # -- names ----------------------------------------------------------
     def resolve(self, name: str) -> Optional[str]:

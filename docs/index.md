@@ -38,6 +38,7 @@ support.
 ### Tooling
 - [LSP](LSP.md) — language server for editors
 - [LSP Editor Setup](LSP_EDITORS.md) — per-editor integration guides
+- [Cross-check vs Other Implementations](crosscheck.md) — sysmlpy vs OpenSysML and the OMG reference kernel, pinned
 - [PlantUML Examples](plantuml-examples/) — rendered view gallery
 - [Stable Element Identities](stable-identities.md) — scoping for
   idempotent interchange: parse uuid4 vs interchange uuid5 today, and

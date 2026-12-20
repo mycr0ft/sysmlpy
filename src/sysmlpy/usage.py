@@ -1956,6 +1956,16 @@ class Usage(Searchable):
                 s = State(definition=True).load_from_grammar(sc)
                 s.parent = self
                 self.children.append(s)
+            elif class_name == "ActionDefinition":
+                # Issue #128: `action def A;` as a direct member of a
+                # part/occurrence body arrives bare (no .definition
+                # wrapper, no .children), so it matched no arm.  The
+                # grammar kept it but `children` did not, and _ensure_body()
+                # rebuilds a nonempty body from children — dropping the
+                # definition from `dump()` as well.
+                a = Action(definition=True).load_from_grammar(sc)
+                a.parent = self
+                self.children.append(a)
             elif class_name == "ItemDefinition":
                 c = Item(definition=True).load_from_grammar(sc)
                 c.parent = self
@@ -2564,6 +2574,18 @@ def _load_behavior_child(parent, inner, inner_name):
         c.grammar = inner
         c.name = _name_from_declaration(inner)
         c._extract_specialization_info(inner)
+        return c
+    if inner_name == "UseCaseUsage":
+        # Issue #129: `include use case u;` inside a part/item/occurrence
+        # definition body now reaches the loader (the visitor arm was
+        # missing), but this dispatch had no UseCaseUsage branch either, so
+        # the member was dropped a second time.  ``include_kind`` is carried
+        # on the grammar node so dump() re-emits the `include` spelling.
+        c = UseCase()
+        c.grammar = inner
+        c.name = _name_from_declaration(inner)
+        c._extract_specialization_info(inner)
+        c.include_kind = getattr(inner, "include", None)
         return c
     if inner_name == "AllocationUsage":
         # issue #30: the shared loader flattens the body members
@@ -4007,7 +4029,18 @@ class Action(Usage):
                 node_type = action_node.__class__.__name__
                 
                 # Handle control flow nodes (if/while/for/control)
-                if node_type in ("IfNode", "WhileLoopNode", "ForLoopNode", "ControlNode"):
+                # Issue #142: `terminate stop;` arrives as a TerminateNode and
+                # matched none of the branches below, so it was dropped from
+                # Action.children entirely — the grammar kept it, only the dump
+                # survived.  It is a control node like the others, so it joins
+                # them here.
+                if node_type in (
+                    "IfNode",
+                    "WhileLoopNode",
+                    "ForLoopNode",
+                    "ControlNode",
+                    "TerminateNode",
+                ):
                     self._control_flow_nodes.append(action_node)
                     self.children.append(action_node)
                     return
@@ -4162,10 +4195,31 @@ class Action(Usage):
                         elif hasattr(usage, 'declaration'):
                             self._process_nested_usage(usage)
     
+    #: Model class for each grammar usage nonterminal that can appear as a
+    #: nested action-body member.  ``_process_nested_usage`` used to build an
+    #: ``Action`` for anything whose grammar class contained ``Action`` and
+    #: drop every other kind, so ``state s;``, ``calc c;``, ``constraint k;``
+    #: and ``requirement r;`` inside an action body never reached the element
+    #: tree — ``find("r")``, ``find(sysml_type="requirement")`` and
+    #: ``extract_traceability()`` all came back empty while ``dump()`` was
+    #: right, because the grammar had kept them (issue #138).
+    @staticmethod
+    def _nested_usage_class(usage_type):
+        """Model class for a nested usage's grammar nonterminal, or ``None``."""
+        return {
+            "ActionUsage": Action,
+            "PerformActionUsage": Action,
+            "StateUsage": State,
+            "CalculationUsage": Calculation,
+            "ConstraintUsage": Constraint,
+            "RequirementUsage": Requirement,
+            "AttributeUsage": Attribute,
+        }.get(usage_type)
+
     def _process_nested_usage(self, usage):
         """Process a nested usage element (ActionUsage, StateUsage, etc.)."""
         usage_type = usage.__class__.__name__
-        
+
         # Get name from declaration
         name = None
         if hasattr(usage, 'declaration') and usage.declaration:
@@ -4175,16 +4229,24 @@ class Action(Usage):
                 decl = decl.declaration
             if hasattr(decl, 'identification') and decl.identification:
                 name = decl.identification.declaredName
-        
+
         if not name:
             return
-        
-        if 'Action' in usage_type:
-            nested_action = Action(name=name)
-            nested_action.parent = self
-            nested_action.load_from_grammar(usage)
-            self._nested_actions.append(nested_action)
-            self.children.append(nested_action)
+
+        cls = self._nested_usage_class(usage_type)
+        if cls is None:
+            return
+        # ``satisfy``/``verify`` members reference a requirement rather than
+        # owning one; they ride the requirement's own body extraction.
+        if usage_type in ("SatisfyRequirementUsage", "VerifyRequirementUsage"):
+            return
+
+        nested = cls(name=name)
+        nested.parent = self
+        nested.load_from_grammar(usage)
+        if isinstance(nested, Action):
+            self._nested_actions.append(nested)
+        self.children.append(nested)
     
     def _get_definition(self, child=None):
         # Sync self.name to grammar before getting definition
@@ -4361,30 +4423,41 @@ class UseCase(Usage):
                 "ownedRelatedElement": grammar_def,
             }
         else:
+            # Issue #129: a use case *usage* (e.g. `include use case u;`
+            # inside a part definition body) was wrapped as a
+            # DefinitionElement and then as a DefinitionMember, so the
+            # body rebuild produced a definition-shaped member for a
+            # usage and the enclosing definition dropped it.  Mirror
+            # Action._get_definition: OccurrenceUsageElement ->
+            # OccurrenceUsageMember inside a definition body.
             package = {
-                "name": "UsageElement",
-                "ownedRelatedElement": {
-                    "name": "OccurrenceUsageElement",
-                    "ownedRelatedElement": {
-                        "name": "BehaviorUsageElement",
-                        "ownedRelationship": grammar_def
-                    }
-                }
+                "name": "BehaviorUsageElement",
+                "ownedRelationship": grammar_def,
             }
+            package = {"name": "OccurrenceUsageElement", "ownedRelatedElement": package}
 
         if child == "DefinitionBody":
             package = {
-                "name": "DefinitionMember",
+                "name": ("DefinitionMember" if self.is_definition
+                         else "OccurrenceUsageMember"),
                 "prefix": None,
                 "ownedRelatedElement": [package],
             }
             package = {"name": "DefinitionBodyItem", "ownedRelationship": [package]}
         elif child == "PackageBody" or child == None:
-            package = {
-                "name": "PackageMember",
-                "ownedRelatedElement": package,
-                "prefix": None,
-            }
+            if self.is_definition:
+                package = {
+                    "name": "PackageMember",
+                    "ownedRelatedElement": package,
+                    "prefix": None,
+                }
+            else:
+                package = {"name": "UsageElement", "ownedRelatedElement": package}
+                package = {
+                    "name": "PackageMember",
+                    "ownedRelatedElement": package,
+                    "prefix": None,
+                }
 
         return package
 
@@ -4744,7 +4817,18 @@ class Requirement(Usage):
             else:
                 body_items.append(f"actor {actor_name};")
 
+        # Issue #130: attributes now live in `children` *and* in
+        # `req_attributes`; dump from the child (it carries type, default and
+        # body) and only fall back to the tuple for attributes added
+        # programmatically via `req_attributes`.
+        _attr_child_names = {
+            getattr(c, "name", None)
+            for c in self.children
+            if c.__class__.__name__ == "Attribute"
+        }
         for attr_name, attr_type in self.req_attributes:
+            if attr_name in _attr_child_names:
+                continue
             if attr_type:
                 body_items.append(f"attribute {attr_name} : {attr_type};")
             else:
@@ -5012,6 +5096,18 @@ class Requirement(Usage):
                     # members ride _extract_verification_member); no
                     # Requirement child belongs here.
                     pass
+                elif target_cls == "AttributeUsage":
+                    # Issue #130: `attribute x;` inside a requirement body
+                    # arrived as AttributeUsage, which had no arm here, so
+                    # the attribute never reached `children` and
+                    # `req_attributes` stayed empty; dump() then dropped the
+                    # declaration entirely.  Both are populated so the
+                    # model-side API and the text agree.
+                    attr = Attribute().load_from_grammar(target)
+                    attr.parent = self
+                    self.children.append(attr)
+                    self.req_attributes.append(
+                        (attr.name, getattr(attr, "_typed_by_name", None)))
                 elif target_cls and "Requirement" in target_cls:
                     print(f"[Requirement] Unhandled nested requirement type: {target_cls}")
 
@@ -5595,6 +5691,34 @@ class Transition(Searchable):
         return f"Transition({', '.join(parts)})"
 
 
+class _PerformedActionGrammar:
+    """``do action run { ... }`` seen as a single action usage (issue #138).
+
+    ``entry``/``exit``/``do`` members wrap a ``StateActionUsage``, whose
+    ``pau`` holds the performed action's declaration and whose ``body`` holds
+    its statements.  ``Action.load_from_grammar()`` wants both on one object,
+    so this shim joins them.
+    """
+
+    def __init__(self, usage):
+        performed = getattr(usage, "pau", None)
+        declaration = getattr(performed, "declaration", None)
+        # ``PerformActionUsageDeclaration`` wraps the ``UsageDeclaration`` that
+        # actually carries the name; unwrap it so the generic loader's
+        # ``declaration.declaration.identification`` path finds it.
+        for child in getattr(declaration, "children", None) or ():
+            if getattr(child, "declaration", None) is not None:
+                declaration = child
+                break
+        self.declaration = declaration
+        self.body = getattr(usage, "body", None)
+        self.prefix = getattr(usage, "prefix", None)
+        self.keyword = "action"
+
+    def dump(self):
+        return ""
+
+
 class State(_BehaviorUsage):
     sysml_type = 'state'
     """SysML v2 State Machine state usage/definition.
@@ -5789,21 +5913,40 @@ class State(_BehaviorUsage):
     
     def _extract_entry_action(self, entry_member):
         """Extract entry action from EntryActionMember."""
-        if hasattr(entry_member, 'children') and entry_member.children:
-            action = entry_member.children
-            self.entry_actions.append(action)
-    
+        usage = getattr(entry_member, 'children', None)
+        if usage:
+            self.entry_actions.append(usage)
+            self._attach_performed_action(usage)
+
     def _extract_exit_action(self, exit_member):
         """Extract exit action from ExitActionMember."""
-        if hasattr(exit_member, 'children') and exit_member.children:
-            action = exit_member.children
-            self.exit_actions.append(action)
-    
+        usage = getattr(exit_member, 'children', None)
+        if usage:
+            self.exit_actions.append(usage)
+            self._attach_performed_action(usage)
+
     def _extract_do_action(self, do_member):
         """Extract do action from DoActionMember."""
-        if hasattr(do_member, 'children') and do_member.children:
-            action = do_member.children
-            self.do_actions.append(action)
+        usage = getattr(do_member, 'children', None)
+        if usage:
+            self.do_actions.append(usage)
+            self._attach_performed_action(usage)
+
+    def _attach_performed_action(self, usage):
+        """Load an ``entry``/``exit``/``do`` action as a child (issue #138).
+
+        The grammar node used to be parked in ``entry_actions`` /
+        ``exit_actions`` / ``do_actions`` and never turned into a model
+        element, so ``find('run')`` and ``extract_traceability()`` could not
+        reach the action or anything in its body.  The grammar node stays in
+        its list (the dump re-emits it from there); the loaded ``Action`` is
+        what search and traversal walk.
+        """
+        action = Action()
+        action.load_from_grammar(_PerformedActionGrammar(usage))
+        action.parent = self
+        self.children.append(action)
+        return action
 
 
 class Constraint(_NonOccurrenceUsage):
@@ -6977,6 +7120,15 @@ class Reference(Usage):
         # v0.100.1: the MemberPrefix grammar object for a member-level
         # visibility (`private ref …`); None unless loaded from grammar.
         self.member_prefix = None
+        # Issue #136: `:>> name` (redefinition target) and `: Type` (typing)
+        # are separate facts.  Default them so callers can read the
+        # attributes without a getattr guard; the grammar loader overwrites
+        # both when the declaration carries a specialization part.  A
+        # subclass may have recorded them already, so never clobber.
+        if not hasattr(self, "_redefined_by_name"):
+            self._redefined_by_name = None
+        if not hasattr(self, "_typed_by_name"):
+            self._typed_by_name = None
 
     def set_type(self, type_obj):
         """Set the type this reference points to.
@@ -7035,11 +7187,28 @@ class Reference(Usage):
             if _spec is not None:
                 import re as _re
                 spec_text = _spec.dump()
-                _names = _re.findall(r"(?:::>|:>>|:)\s*([A-Za-z_][\w:]*(?:::[\w:]+)?)",
-                                     spec_text)
-                self._typed_by_name = _names[0] if _names else None
+                # Issue #136: the two parts of `:>> peer : Node` say
+                # different things.  `:>>` names the feature being
+                # redefined; only the bare `: Type` part is a typing.
+                # Reading every name off one pattern made the redefinition
+                # target come back as the type, so `typed_by_name` answered
+                # `peer` and a chained access (`peer.code`) was resolved
+                # against the wrong element.
+                _redef = _re.findall(r"(?::>>|:>)\s*([A-Za-z_][\w:]*)", spec_text)
+                _typing = _re.findall(
+                    r"(?<![:>]):(?![:>])\s*([A-Za-z_][\w:]*)", spec_text)
+                self._redefined_by_name = _redef[0] if _redef else None
+                # A bare `:>> X` redefinition is typed by the feature it
+                # redefines, which is the historical contract for value
+                # members (`ref :>> description`); an explicit `: Type`
+                # always wins.  Writing None here erased the inherited
+                # typing and broke that contract.
+                if _typing:
+                    self._typed_by_name = _typing[0]
+                elif _redef:
+                    self._typed_by_name = _redef[0]
                 if not getattr(ident, "declaredName", None):
-                    self.name = _names[0] if _names else self.name
+                    self.name = _redef[0] if _redef else self.name
             self.is_definition = False
             self._attach_nested_prefix_metadata(grammar)
             return self
@@ -7198,7 +7367,15 @@ class Reference(Usage):
             }
         return package
 
-    def dump(self):
+    def dump(self, child=None):
+        # Issue #136: a parsed reference still holds its grammar, so
+        # serialize from it.  The synthesized form below only emits
+        # `ref <name> : <type>` and silently dropped the written `:>>`
+        # redefinition, so `:>> peer : Node` came back as `ref peer;`.
+        # A reference built in code has no grammar at all.
+        grammar = getattr(self, "grammar", None)
+        if grammar is not None:
+            return super().dump(child)
         name_str = getattr(self, 'name', "") or ""
         type_str = ""
 

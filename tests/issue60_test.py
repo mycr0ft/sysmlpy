@@ -57,8 +57,14 @@ def test_subject_feature_is_resolved_through_a_performed_action():
 
 
 def test_missing_segment_is_reported_once_by_its_own_owner():
+    # One finding, not two: the enclosing requirement must not re-report an
+    # expression that belongs to a nested member.  The owner is now the
+    # attribute that declares the initializer (`resultX`) rather than the
+    # requirement around it, because issue #130 made that attribute a modeled
+    # child that carries its own scope; before that it was only reachable
+    # through the requirement's grammar, which is what caused the duplicate.
     assert _unresolved(TEMPLATE, "unitX.missingX") == [
-        ("innerX", "unitX.missingX")
+        ("resultX", "unitX.missingX")
     ]
 
 
