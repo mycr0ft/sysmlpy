@@ -593,6 +593,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010621-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.21 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010620-2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -792,6 +803,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010621-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.21 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010620-2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -950,6 +972,51 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010621-2026-12-20">0.106.21 (2026-12-20)<a class="headerlink" href="#010621-2026-12-20" title="Permanent link">&para;</a></h2>
+<p><strong>Issue sweep: eight reports (#120–#127) fixed, each with a regression file.</strong></p>
+<ul>
+<li><strong>#120 — <code>individual</code> lost from requirement definitions.</strong>  The visitor read
+  <code>basicDefinitionPrefix</code> only, but <code>individual</code> sits on the enclosing
+  <code>occurrenceDefinitionPrefix</code> (SysML v2 §7.9.4).  <code>_get_occurrence_definition_prefix()</code>
+  in <code>antlr_visitor.py</code> now also reports <code>isIndividual</code>.  The same issue
+  exposed a <em>serializer</em> defect: <code>OccurrenceDefinitionPrefix.dump()</code> hoisted
+  the <code>#M</code> metadata annotation ahead of <code>abstract</code>/<code>variation</code>/<code>individual</code>,
+  and the grammar only accepts <code>#M</code> last — every element combining a metadata
+  annotation with a keyword prefix re-dumped to text that did not parse.
+  <code>tests/issue_120_test.py</code> gates the matrix.</li>
+<li><strong>#121 — <code>Transition.effect</code> always <code>None</code>.</strong>  <code>_extract_effect()</code> in
+  <code>usage.py</code> tested <code>hasattr(effect_member.children, "declaration")</code> on the
+  <em>list</em> of children, so the branch never fired; it now unwraps the list and
+  falls back to the member itself.</li>
+<li><strong>#122 — <code>doc</code> was <code>None</code> for state and action bodies while <code>dump()</code> kept the
+  comment.</strong>  <code>State.load_from_grammar()</code> and <code>Action.load_from_grammar()</code> hand-roll
+  their body dispatch and had no <code>Documentation</code>/<code>CommentSysML</code> arm; <code>Action.__init__</code>
+  also never initialised <code>doc</code>.  Both arms added, <code>self.doc = None</code> set.</li>
+<li><strong>#123 — <code>verify</code> members inside a verification objective were never
+  resolved.</strong>  <code>semantic.py</code> only scanned <code>subject</code>; it now walks the objective
+  body for <code>VerifyRequirementUsage</code> references.</li>
+<li><strong>#124 — <code>verified_requirements</code> empty for <code>verify requirement X;</code>.</strong>  That
+  spelling carries its reference in a nested <code>declaredName</code>, not in <code>ors</code>.  A
+  shared <code>_verify_usage_reference()</code> walks the declaration instead.</li>
+<li><strong>#125 — model-level accessors were always empty.</strong>  A <code>Model</code>'s only direct
+  children are <code>Package</code>s, so <code>model.requirements</code>, <code>model.parts</code>, … filtered
+  nothing but packages.  <code>Model._children_of_type()</code> now descends one package
+  level for non-<code>package</code> kinds, and <code>verifications</code> exists for the first time.</li>
+<li><strong>#126 — search and traversal inconsistencies (items 1–3).</strong>  <code>find_one()</code>
+  accepts <code>type=</code> again (with a <code>DeprecationWarning</code> pointing at
+  <code>sysml_type=</code>), <code>traverse()</code> rejects a callback of the wrong arity instead
+  of failing inside the walk, and <code>Transition</code> is now a <code>Searchable</code> reachable
+  through a new <code>_search_extras()</code> hook that <code>find</code>, <code>find_all</code> and <code>traverse</code>
+  all honour.  Item 4 (a node's <code>children</code> being scalar rather than a list) is
+  <em>not</em> fixed: the obvious <code>ChildList</code> subclass breaks
+  <code>Package.load_from_grammar</code>'s <code>children.__class__.__name__</code> dispatch and
+  silently drops model text, so it needs a loader-boundary normalisation pass
+  rather than a type alias.</li>
+<li><strong>#127 — <code>frame concern</code> dropped from requirement bodies and dumps.</strong>  The
+  visitor had an explicit <code># Check for framedConcernMember (skip for now)</code> arm
+  and the grammar module had no <code>FramedConcernMember</code> class; both now exist and
+  <code>Requirement.dump()</code> re-emits the captured <code>frame concern …;</code> text.</li>
+</ul>
 <h2 id="010620-2026-12-20">0.106.20 (2026-12-20)<a class="headerlink" href="#010620-2026-12-20" title="Permanent link">&para;</a></h2>
 <p><strong><code>actor</code> and <code>stakeholder</code> survive a round trip through requirement bodies
 (issue #118).</strong></p>
