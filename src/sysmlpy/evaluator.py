@@ -195,6 +195,19 @@ def _declared_name(decl):
     return None
 
 
+def _return_reference_name(rpm):
+    """Declared name of a value-less return parameter (`return z;`), or None.
+
+    The visitor emits `return z;` as a ReturnParameterMember wrapping a
+    DefaultReferenceUsage whose declaration names the result feature and
+    whose value part is empty.
+    """
+    usage = _find_first(rpm, "DefaultReferenceUsage")
+    if usage is None:
+        return None
+    return _declared_name(usage.get("declaration"))
+
+
 def _find_first(node, want_name):
     """Depth-first search for the first dict with node['name'] == want_name."""
     if isinstance(node, dict):
@@ -422,6 +435,25 @@ class _Collector:
             oe = rem.get("ownedRelatedElement")
             if isinstance(oe, dict) and oe.get("name") == "OwnedExpression":
                 return oe
+        # Issue #133: the result may also be bound directly on the return
+        # parameter (`return y = 2;`), which the visitor emits as a
+        # ReturnParameterMember holding a DefaultReferenceUsage with a value
+        # part.  That member must win over the generic first-expression
+        # fallback, otherwise an earlier attribute's value is returned.
+        rpm = _find_first(body, "ReturnParameterMember")
+        if rpm is not None:
+            oe = _find_first(rpm, "OwnedExpression")
+            if oe is not None:
+                return oe
+            # `return z;` *names* the result rather than binding it, so the
+            # body's first expression (an unrelated attribute value) is not
+            # the answer: resolve the named feature instead.
+            ref = _return_reference_name(rpm)
+            if ref:
+                try:
+                    return _parse_expression_text(ref)
+                except EvaluationError:
+                    pass
         return _find_first(body, "OwnedExpression")
 
     @staticmethod
