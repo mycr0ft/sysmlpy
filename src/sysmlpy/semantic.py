@@ -828,7 +828,7 @@ class LibrarySymbolIndex:
                     s = s[1:-1].strip()
                 if s and s not in out:
                     out.append(s)
-            for key in ("usage", "declaration", "identification"):
+            for key in ("usage", "declaration", "identification", "definition"):
                 sub = getattr(node, key, None)
                 if isinstance(sub, str) or sub is None:
                     continue
@@ -1057,6 +1057,10 @@ class SymbolTable:
         self._imported_symbols: dict[str, Any] = {}  # Resolved imported symbols
         self._import_visibility: dict[str, str] = {}  # symbol_name -> "private"|"public"|"protected"
         self._definition_features: dict[str, dict[str, Any]] = {}  # definition_name -> {element, features, supertypes}
+        #: declared short name -> definition element (issue #104).  Kept apart
+        #  from ``_symbols`` because a member usage may carry the same simple
+        #  name and would otherwise shadow the alias.
+        self._definition_short_names: dict[str, Any] = {}
         #: simple name of the element that owns this scope (None on the root
         #  table).  Used to build qualified definition keys -- issue #47.
         self.scope_name: Optional[str] = None
@@ -1171,8 +1175,17 @@ class SymbolTable:
         if name in self._definition_features:
             return name
         simple = name.split("::")[-1]
-        matches = [key for key in self._definition_features
-                   if key.endswith("::" + simple)]
+        if "::" in name:
+            # Issue #109: a QUALIFIED reference names a member of that
+            # namespace, so it may only match keys that spell the same path.
+            # Matching on the last segment alone let `Std::gv` fall through to
+            # the LOCAL short name `gv` of the view that was specializing it,
+            # which then read as a self-inheritance cycle.
+            matches = [key for key in self._definition_features
+                       if key == name or key.endswith("::" + name)]
+        else:
+            matches = [key for key in self._definition_features
+                       if key.endswith("::" + simple)]
         if len(matches) == 1:
             return matches[0]
         # issue #85: a definition can be referenced by its declared short name
@@ -1181,7 +1194,7 @@ class SymbolTable:
         # package, while the definition index only carries the declared name.
         # Resolve the alias anywhere in the tree, then retry with the element's
         # own name.
-        if len(matches) == 0:
+        if len(matches) == 0 and "::" not in name:
             declared_names = set()
             stack, seen = [self], set()
             while stack:
@@ -1189,6 +1202,11 @@ class SymbolTable:
                 if id(table) in seen:
                     continue
                 seen.add(id(table))
+                aliased = table._definition_short_names.get(simple)
+                if aliased is not None:
+                    declared = getattr(aliased, "name", None)
+                    if isinstance(declared, str) and declared:
+                        declared_names.add(declared)
                 element = table._symbols.get(simple)
                 declared = getattr(element, "name", None)
                 if (isinstance(declared, str) and declared and declared != simple
@@ -1203,6 +1221,28 @@ class SymbolTable:
                            if key.endswith("::" + declared)]
                 if len(matches) == 1:
                     return matches[0]
+        return None
+
+    def definition_info(self, name: Any) -> Optional[dict[str, Any]]:
+        """Return the inheritance-index entry for a definition reference.
+
+        The reference may be a qualified path, a simple name or a declared
+        short name (``view def <bv> BaseView`` written as ``:> bv``).
+        Resolution goes through :meth:`resolve_definition_key`, so the
+        issue-#85 short-name alias works here too.  Issue #104: the
+        inheritance walks used to index this dict with the written text
+        directly, so every supertype spelled as a short-name alias was
+        silently dropped and its members became unreachable.
+        """
+        if not name:
+            return None
+        root: SymbolTable = self._root()
+        for table in (self, root):
+            key = table.resolve_definition_key(str(name))
+            if key is not None:
+                info = table._definition_features.get(key)
+                if info is not None:
+                    return info
         return None
 
     def build_from_model(self, model: Any, lib_roots: list[Path] | None = None) -> None:
@@ -1228,6 +1268,10 @@ class SymbolTable:
             for short in LibrarySymbolIndex._grammar_short_names(element):
                 if short and short != name:
                     table.register(short, element)
+                    if getattr(element, "is_definition", False):
+                        # issue #104: keep the alias out of reach of member
+                        # usages that share the same simple name
+                        table._definition_short_names.setdefault(short, element)
 
         # Track definitions and their features/supertypes for inheritance resolution
         elem_type = type(element).__name__
@@ -1851,6 +1895,48 @@ class SymbolTable:
 # Reference Collector
 # ---------------------------------------------------------------------------
 
+_GRAMMAR_WRAPPER_SUFFIXES = ("Member", "Element", "Body", "BodyItem")
+
+
+def _grammar_end_features(node: Any, seen: Optional[set[int]] = None) -> list[Any]:
+    """Every ``EndFeatureUsage`` in a parsed body that did not become a child.
+
+    A plain ``end x :>> y;`` stays an ``EndFeatureUsage`` in the grammar — only
+    ``end occurrence`` and interface ends load as model children — so the
+    collector never saw its declaration (issue #107).  Walk the structural
+    wrappers (``DefinitionBody`` → ``DefinitionBodyItem`` →
+    ``NonOccurrenceUsageMember`` → ``NonOccurrenceUsageElement``) and stop at
+    any node that is a usage/definition in its own right: those load as child
+    elements and are collected when the walk reaches them, and descending
+    into them here would attribute a nested body's ends to the wrong element.
+    """
+
+    ends: list[Any] = []
+    if seen is None:
+        seen = set()
+    if isinstance(node, (list, tuple)):
+        for item in node:
+            ends.extend(_grammar_end_features(item, seen))
+        return ends
+    if node is None or isinstance(node, (str, bytes, int, float, bool)):
+        return ends
+
+    if id(node) in seen:
+        return ends
+    seen.add(id(node))
+
+    class_name = type(node).__name__
+    if class_name == "EndFeatureUsage":
+        ends.append(node)
+        return ends
+    if not class_name.endswith(_GRAMMAR_WRAPPER_SUFFIXES):
+        return ends
+
+    for value in vars(node).values():
+        ends.extend(_grammar_end_features(value, seen))
+    return ends
+
+
 class ReferenceCollector:
     """Collect all qualified-name references from a model's grammar tree.
 
@@ -1895,6 +1981,19 @@ class ReferenceCollector:
     def _extract_from_grammar(
         self, grammar: Any, element: Any, results: list[tuple[str, Any, list[str], str]], scope_path: list[str]
     ) -> None:
+        # Declarations of body members that never load as children are read
+        # straight from the parsed body (issue #107: `end x :>> missingEnd;`
+        # was silently accepted because a plain end stays an EndFeatureUsage
+        # in the grammar and no element carries its declaration).  Allocation
+        # definitions keep their body under `definition`, so they are not
+        # reached here and cannot report an end twice alongside their
+        # dedicated ALLOCATION_END_TYPE_UNRESOLVED check.
+        for end in _grammar_end_features(getattr(grammar, "body", None)):
+            end_decl = getattr(end, "declaration", None)
+            end_spec = getattr(end_decl, "specialization", None) if end_decl is not None else None
+            if end_spec is not None:
+                self._collect_specialization_part(end_spec, element, results, scope_path)
+
         usage = getattr(grammar, "usage", None)
         if usage is None:
             usage = grammar
@@ -2116,8 +2215,47 @@ _EXPRESSION_UNIT_BRACKETS = re.compile(r"\[[^\]]*\]")
 # ``(t).code`` or ``(t as Tag).code`` (issue #83).
 _PARENTHESIZED_CHAIN = re.compile(
     r"^\(\s*(?P<receiver>[^()]+?)\s*(?:as\s+(?P<cast>[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)\s*)?\)"
-    r"(?P<chain>(?:\.[A-Za-z_]\w*)+)$"
+    r"(?P<chain>(?:\.[A-Za-z_]\w*)*)"
 )
+#: Separator in a cast-annotated feature chain: ``b.tag|Tag.code`` navigates
+#  ``b.tag`` and then continues the navigation against the cast type ``Tag``
+#  (issue #103).  A cast type never contains a dot, so the first dotted
+#  segment after the separator is unambiguous.
+_CAST_SEPARATOR = "|"
+
+
+def _split_cast_chain(ref_str: str) -> tuple[str, list[str], Optional[str], list[str]]:
+    """Split a cast-annotated feature chain into its parts (issue #103).
+
+    Returns ``(plain, before, cast_type, after)``: the reference as written
+    (for diagnostics), the navigation segments up to the cast, the cast type
+    (``None`` when the chain carries no cast), and the segments navigated
+    after it.  ``b.tag|Tag.code`` yields ``("b.tag.code", ["b","tag"], "Tag",
+    ["code"])``; a plain ``wheel.mass`` yields ``("wheel.mass",
+    ["wheel","mass"], None, [])``.
+
+    The earlier annotation (``b.tag.code as Tag``) lost the cast position and
+    resolved ``tag`` against ``Tag`` instead of against the receiver's type,
+    so casts on a member access were always reported as unresolved.
+    """
+    before_part, separator, after_part = ref_str.partition(_CAST_SEPARATOR)
+    if separator:
+        cast_segments = [seg for seg in after_part.split(".") if seg]
+        if not cast_segments:
+            return ref_str, [seg for seg in before_part.split(".") if seg], None, []
+        before = [seg for seg in before_part.split(".") if seg]
+        after = cast_segments[1:]
+        plain = ".".join(before + after)
+        return plain, before, cast_segments[0], after
+    if " as " in ref_str:
+        # Legacy annotation: the cast fixes the type of the chain's head
+        # (``(t as Tag).code`` reached the resolver as ``t.code as Tag``).
+        plain, _, cast_name = ref_str.rpartition(" as ")
+        cast_name = cast_name.strip()
+        if plain and cast_name:
+            segments = [seg for seg in plain.split(".") if seg]
+            return plain, segments[:1], cast_name, segments[1:]
+    return ref_str, [seg for seg in ref_str.split(".") if seg], None, []
 
 
 def _parenthesized_chain_references(text: str) -> Optional[list[str]]:
@@ -2150,15 +2288,18 @@ def _parenthesized_chain_references(text: str) -> Optional[list[str]]:
     if cast:
         references.extend(_expression_reference_names(cast))
     if _RESOLVABLE_REFERENCE.fullmatch(receiver):
-        navigation = ".".join([receiver] + chain)
         if cast:
             # A cast sets the type of the parenthesized expression, so the
-            # navigation must resolve against the cast type and not against
-            # the receiver's declared type (an untyped ``in t;`` has none).
-            # ``_resolve_feature_chain`` reads the annotation and the
-            # diagnostic is still reported for the plain navigation.
-            references.append(f"{navigation} as {cast}")
+            # navigation continues against the cast type from that point on.
+            # The annotation keeps the cast position: ``b.tag|Tag.code``
+            # navigates ``b.tag`` and then walks ``code`` on ``Tag``
+            # (issue #103); earlier it read ``b.tag.code as Tag``, which
+            # navigated ``tag`` on ``Tag`` and failed.
+            references.append(
+                _CAST_SEPARATOR.join([receiver, ".".join([cast] + chain)])
+            )
         else:
+            navigation = ".".join([receiver] + chain)
             references.append(navigation)
         references.append(receiver)
     else:
@@ -2166,6 +2307,12 @@ def _parenthesized_chain_references(text: str) -> Optional[list[str]]:
         # contains, but do not report the navigation segments on their own,
         # which is the false positive this function exists to remove.
         references.extend(_expression_reference_names(receiver))
+    # The visitor also hands over whole expressions that merely *start* with a
+    # parenthesized chain (``(tag).code == null`` — issue #110).  The chain is
+    # resolved above; the rest of the expression is tokenized as usual.
+    rest = text[match.end():]
+    if rest:
+        references.extend(_expression_reference_names(rest))
     return references
 
 
@@ -4611,7 +4758,7 @@ class SemanticAnalyzer:
                 continue
             seen.add(key)
             # Cast annotations are a resolver hint, not part of the source.
-            plain_ref = ref_str.rpartition(" as ")[0] or ref_str
+            plain_ref = _split_cast_chain(ref_str)[0] or ref_str
             if self._is_resolved(plain_ref, symtab, scope_path, lib_roots):
                 continue
             # Dotted feature chains (`wheel1.mass`): resolve the head, then
@@ -4665,20 +4812,13 @@ class SemanticAnalyzer:
         declared type of ``myCar``), *element*'s context types are tried
         via :meth:`_resolve_through_context`.
         """
-        cast_type: Optional[str] = None
-        if " as " in ref_str:
-            # ``_parenthesized_chain_references`` annotates a navigation rooted
-            # at a cast expression (``(t as Tag).code``) with the cast type.
-            # The cast fixes the type of the parenthesized expression, so the
-            # chain must be walked against it (issue #83).
-            plain, _, cast_name = ref_str.rpartition(" as ")
-            if plain and cast_name.strip():
-                ref_str, cast_type = plain, cast_name.strip()
-
-        segments = ref_str.split(".")
-        head = segments[0]
+        plain_ref, before, cast_type, after = _split_cast_chain(ref_str)
+        segments = before + after
+        head = segments[0] if segments else ""
+        if not head:
+            return False
         if not self._is_resolved(head, symtab, scope_path, lib_roots):
-            return self._resolve_through_context(ref_str, symtab, element)
+            return self._resolve_through_context(plain_ref, symtab, element)
 
         # Locate the head element by walking to its scope
         current_table = symtab
@@ -4695,13 +4835,40 @@ class SemanticAnalyzer:
             return False
 
         # Type of the current navigation position (name of its definition).
-        # A cast annotation wins: ``(t as Tag).code`` navigates a ``Tag``
-        # whatever ``t`` itself is declared as.
-        current_type = cast_type or self._get_element_type(current_element)
+        current_type = self._get_element_type(current_element)
+
+        if cast_type is not None:
+            # A cast fixes the type of the parenthesized receiver, so the
+            # segments inside the parentheses still navigate from the head
+            # (``b.tag`` on ``b``'s type) and the segments after them navigate
+            # from the cast type (``code`` on ``Tag`` — issue #103).
+            if len(before) > 1 and not self._walk_chain_segments(
+                before[1:], current_element, current_type, symtab, scope_path
+            ):
+                return False
+            start = self._type_definition_element(cast_type, symtab)
+            return self._walk_chain_segments(
+                after, start if start is not None else current_element,
+                cast_type, symtab, scope_path,
+            )
 
         return self._walk_chain_segments(
-            segments[1:], current_element, current_type, symtab
+            segments[1:], current_element, current_type, symtab, scope_path
         )
+
+    def _type_definition_element(
+        self, type_name: str, symtab: SymbolTable
+    ) -> Optional[Any]:
+        """Definition element named *type_name*, or ``None`` when unindexed.
+
+        Used as the navigation origin after a cast: the cast type, not the
+        receiver's own declaration, owns the features that follow it.
+        """
+        for key in (type_name, str(type_name).split("::")[-1]):
+            info = symtab._definition_features.get(key)
+            if info and info.get("element") is not None:
+                return info["element"]
+        return None
 
     def _walk_chain_segments(
         self,
@@ -4709,6 +4876,7 @@ class SemanticAnalyzer:
         current_element: Any,
         current_type: Optional[str],
         symtab: SymbolTable,
+        scope_path: Sequence[str] = (),
     ) -> bool:
         """Walk the remaining *segments* of a feature chain.
 
@@ -4732,7 +4900,7 @@ class SemanticAnalyzer:
             # 2) Type-definition navigation (v0.60.0): look `segment` up as
             #    a feature of the current element's declared type.
             resolved = self._resolve_segment_through_type(
-                segment, current_type, symtab
+                segment, current_type, symtab, scope_path
             )
             if resolved is None:
                 return False
@@ -4880,13 +5048,7 @@ class SemanticAnalyzer:
             if getattr(child, "name", None) == name:
                 return child
         for super_name in self._definition_supertypes(definition, symtab):
-            info = None
-            if symtab is not None:
-                info = symtab._definition_features.get(super_name)
-                if info is None:
-                    info = symtab._definition_features.get(
-                        str(super_name).split("::")[-1]
-                    )
+            info = symtab.definition_info(super_name) if symtab is not None else None
             if not info or info.get("element") is None:
                 continue
             found = self._find_literal_member_in_lineage(
@@ -5037,11 +5199,7 @@ class SemanticAnalyzer:
         """Search the definition named *type_name* and its supertypes."""
         if symtab is None or not type_name:
             return None
-        info = symtab._definition_features.get(type_name)
-        if info is None:
-            info = symtab._definition_features.get(
-                str(type_name).split("::")[-1]
-            )
+        info = symtab.definition_info(type_name)
         if not info or info.get("element") is None:
             return None
         return self._resolve_member_in_lineage(info["element"], name, symtab)
@@ -5093,13 +5251,7 @@ class SemanticAnalyzer:
         if found is not None:
             return found
         for super_name in self._definition_supertypes(definition, symtab):
-            info = None
-            if symtab is not None:
-                info = symtab._definition_features.get(super_name)
-                if info is None:
-                    info = symtab._definition_features.get(
-                        str(super_name).split("::")[-1]
-                    )
+            info = symtab.definition_info(super_name) if symtab is not None else None
             if not info or info.get("element") is None:
                 continue
             found = self._resolve_member_in_lineage(
@@ -5324,11 +5476,71 @@ class SemanticAnalyzer:
                 return True
         return False
 
+    def _qualify_type_name(
+        self,
+        type_name: Optional[str],
+        symtab: SymbolTable,
+        scope_path: Sequence[str] = (),
+    ) -> Optional[str]:
+        """Qualified name of *type_name* as seen from *scope_path* (issue #102).
+
+        A type usage records the type name as written, so ``in e : Element;``
+        keeps the leaf name even when ``Element`` reaches the scope through
+        ``private import KerML::Root::Element``.  Member lookup then searched
+        a definition called ``Element``, found none, and reported the
+        navigation as unresolved.  Resolve the written name against the
+        scope's own definitions and imports first, so the library members of
+        the imported type are consulted.
+
+        Names already qualified, and names that the model itself declares,
+        are returned unchanged: a local definition shadows an import.
+        """
+        if not type_name or "::" in type_name:
+            return type_name
+
+        table: Optional[SymbolTable] = symtab
+        for scope_name in scope_path:
+            if table is None:
+                break
+            table = table._children.get(scope_name, table)
+
+        while table is not None:
+            if type_name in table._definition_features:
+                return type_name
+            imported = table._imported_symbols.get(type_name)
+            if isinstance(imported, str):
+                return imported
+            if imported is not None:
+                qualified = self._library_symbol_qualified_name(type_name)
+                if qualified:
+                    return qualified
+            table = getattr(table, "_parent", None)
+        return type_name
+
+    def _library_symbol_qualified_name(self, name: str) -> Optional[str]:
+        """Qualified name of the library element called *name*, if unique.
+
+        Wildcard imports record the symbol object, which carries no qualified
+        name, so the library facts are asked which namespace declares it.
+        """
+        try:
+            from sysmlpy import library_facts
+
+            facts = library_facts.get(None)
+        except Exception:  # pragma: no cover - library index unavailable
+            return None
+        namespace = facts.resolve(name)
+        if not namespace:
+            return None
+        qualified = f"{namespace}::{name}"
+        return qualified if facts.exists(qualified) else None
+
     def _resolve_segment_through_type(
         self,
         segment: str,
         current_type: Optional[str],
         symtab: SymbolTable,
+        scope_path: Sequence[str] = (),
     ) -> Optional[tuple[Any, Optional[str]]]:
         """Resolve *segment* as a feature of the definition named *current_type*.
 
@@ -5338,6 +5550,14 @@ class SemanticAnalyzer:
         """
         if current_type is None:
             return None
+
+        # A type named through an import is recorded as written (``Element``
+        # after ``private import KerML::Root::Element``); qualify it against
+        # the referencing scope so its library members are consulted
+        # (issue #102).
+        qualified_type = self._qualify_type_name(current_type, symtab, scope_path)
+        if qualified_type is not None:
+            current_type = qualified_type
 
         # Accept qualified type names ('ScalarValues::Real') by trying the
         # full name first, then the simple name.  The simple-name fallback is

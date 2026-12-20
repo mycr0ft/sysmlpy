@@ -765,6 +765,61 @@ class SubjectUsage:
         }
 
 
+class ActorMember:
+    # ActorMember :
+    #   prefix=MemberPrefix ownedRelatedElement = ActorUsage
+    # ;
+    # Issue #105: the actor member of a case body had no grammar class at all —
+    # `CaseBodyItem` could construct one but nothing in the module defined it,
+    # so an actor-bearing case body failed to load.
+    def __init__(self, definition):
+        self.prefix = None
+        if valid_definition(definition, self.__class__.__name__):
+            if definition["prefix"] is not None:
+                self.prefix = MemberPrefix(definition["prefix"])
+            self.child = ActorUsage(definition["ownedRelatedElement"])
+
+    def dump(self):
+        if self.prefix is None:
+            return self.child.dump()
+        else:
+            return " ".join([self.prefix.dump(), self.child.dump()])
+
+    def get_definition(self):
+        return {
+            "name": self.__class__.__name__,
+            "prefix": self.prefix.get_definition() if self.prefix else None,
+            "ownedRelatedElement": self.child.get_definition() if self.child else None,
+        }
+
+
+class ActorUsage:
+    # ActorUsage :
+    #   'actor' keyword+=UsageExtensionKeyword* usage=Usage
+    # ;
+    def __init__(self, definition):
+        self.actor = "actor"
+        self.keyword = []
+        if valid_definition(definition, self.__class__.__name__):
+            for keyword in definition["keyword"]:
+                self.keyword.append(UsageExtensionKeyword(keyword))
+            self.child = Usage(definition["usage"])
+
+    def dump(self):
+        parts = [self.actor]
+        parts.extend([x.dump() for x in self.keyword])
+        child_dump = self.child.dump()
+        parts.append(child_dump)
+        return " ".join(filter(None, parts))
+
+    def get_definition(self):
+        return {
+            "name": self.__class__.__name__,
+            "keyword": [k.get_definition() for k in self.keyword],
+            "usage": self.child.get_definition() if self.child else None,
+        }
+
+
 class RequirementConstraintMember:
     # RequirementConstraintMember :
     # 	prefix=MemberPrefix kind = RequirementConstraintKind
@@ -7385,6 +7440,12 @@ class StructureUsageElement:
             elif name == "OccurrenceUsage":
                 # Issue #62: bare occurrence usage
                 self.children = OccurrenceUsage(definition["ownedRelatedElement"])
+            elif name == "EndFeatureUsage":
+                # Issue #107: `part def V { end sub : Wheel; }` — the plain
+                # `end` wrapper. Without this arm `children` stayed unset and
+                # any caller of get_definition() (the body-loaded guard) died
+                # with AttributeError on the unhandled member.
+                self.children = EndFeatureUsage(definition["ownedRelatedElement"])
             else:
                 print(f"NonOccurrenceUsageElement: unhandled {name}")  # pragma: no cover
 

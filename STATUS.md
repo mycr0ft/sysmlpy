@@ -1,20 +1,33 @@
 # sysmlpy — Project Status
 
-Current version: **v0.106.14** (2026-12-19, in flight on `fix/issue82-83-library-member-resolution`)
+Current version: **v0.106.17** (2026-12-20, in flight on `fix/issue102-114-backlog`)
 
-Current released version: **v0.106.13** (2026-12-19, on PyPI)
+Current released version: **v0.106.16** (2026-12-19, on PyPI)
 
 ---
 
-## In Flight (on `fix/issue82-83-library-member-resolution`, unpublished)
+## In Flight (on `fix/issue102-114-backlog`, unpublished)
 
-- **#82 member access through a library type** — a feature typed by
-  `KerML::Root::Namespace` or `SysML::Systems::MetadataUsage` resolves its
-  members instead of reporting every navigation; the typo control still
-  reports, and a local definition sharing the library leaf name does not
-  silence it.
-- **#83 parenthesized and cast receivers** — `(t).code` and `(t as Tag).code`
-  resolve alongside `t.code`; the diagnostic quotes the plain reference.
+Thirteen defect reports from Valmor F. de Almeida against 0.106.16, all fixed
+with a regression test per report (`tests/issue_102_114_backlog_test.py`):
+
+- **#102 imported-type member access** — `e.ownedElement` through a
+  `KerML::Root::Element`-typed parameter resolves.
+- **#103 cast receivers in chains** — `(b.tag as Tag).code` analyses like
+  `(b.tag).code`.
+- **#104 inheritance through a declared short name** — `view def B :> bv`
+  reaches the base's members.
+- **#105 use-case actors** — `actor engineer : Person;` reaches `children`
+  as an `Actor`.
+- **#106 redefined flow names** — `flow :>> f` keeps `name == "f"`.
+- **#107 plain `end` in flow and connection bodies** — the end feature is
+  checked for undefined references and surfaces as a child.
+- **#108 flow body loading**, **#112 succession-flow fidelity**, **#113 flows
+  in action bodies**, **#114 `Action.dump()`** — bodies survive save.
+- **#109 qualified supertypes** — `:> StandardViewDefinitions::gv` is no
+  longer read as a self-inheritance cycle.
+- **#110 null comparisons on parenthesised chains**, **#111 metadata
+  definition values** — the resolver no longer loses either.
 
 ## Recent Highlights (0.106.14)
 

@@ -1,5 +1,78 @@
 # CHANGELOG
 
+## 0.106.17 (2026-12-20)
+
+**Thirteen resolver, loader and dump defects (#102-#114, reported by Valmor F.
+de Almeida).** Every report was reproduced against 0.106.16 and pinned by a
+regression test in `tests/issue_102_114_backlog_test.py`.
+
+### Semantic resolution
+
+- **Member access through an imported library type (#102).** `e.ownedElement`
+  on a parameter typed by an imported `KerML::Root::Element` reported every
+  navigation as undefined. Type names are now qualified against the enclosing
+  scope chain before member lookup (`_qualify_type_name`), and the chain walk
+  carries that scope, so the imported definition is found while a genuine typo
+  still reports and an unimported name still fails.
+
+- **Cast receivers inside parenthesised chains (#103, #110).** `(b.tag as Tag).code`
+  was rejected where `(b.tag).code` resolved, and a null comparison on the same
+  receiver was rejected where the bare access was accepted. The chain matcher
+  now keeps the trailing navigation segments, the cast is carried explicitly
+  (`b.tag|Tag.code`) so the resolver can walk the cast type, and the emitter no
+  longer returns `None` for the comparison forms. Negative controls
+  (`(b.tag as Tag).nocode`) still report.
+
+- **Inheritance through a declared short name (#104).** `view def B :> bv`
+  silently lost the base's members: `_definition_features` is keyed by declared
+  name only, so every supertype spelled as a short name was dropped from the
+  lineage walk. New `SymbolTable.definition_info()` resolves the written form
+  through `resolve_definition_key` against the local and root tables; the three
+  lineage/type sites use it. Short names are also harvested from a definition's
+  `definition` branch now (they were only read from `usage`/`declaration`), and
+  kept in a separate `_definition_short_names` map so a member usage sharing the
+  short name cannot shadow the alias.
+
+- **Qualified supertypes are not self-cycles (#109).** `view def <gv> V :>
+  StandardViewDefinitions::gv` reported `CYCLIC_SPECIALIZATION`. The short-name
+  scan ran on the last segment of a *qualified* reference and matched the
+  view's own alias. Qualified references now only match index keys spelling the
+  same path; the alias scan applies to bare names. Real cycles (`A :> B`,
+  `B :> A`, and `part def <a> A :> a`) still report.
+
+- **Metadata definition bodies (#111).** `attribute x = Missing();` inside
+  `metadata def` analysed clean because the metadata loader assigned `grammar`
+  directly, leaving `children` empty. Both metadata branches go through the
+  shared `load_from_grammar`, as the item and allocation branches already did.
+
+### Bodies, ends and save round-trips
+
+- **Use-case actors (#105).** `actor engineer : Person;` survived `dump()` but
+  never reached `children`: the case body builder emitted an `ActorMember`
+  that the member dispatch did not recognise, and `UseCase.load_from_grammar`
+  never loaded body members at all. Added a public `Actor(Usage)` element, an
+  `ActorMember` arm, the pass-through in the loader prologue, and body loading
+  in the use-case loader. (Actors written directly in a `requirement` body are
+  still dropped by the visitor — a separate pre-existing gap, not addressed
+  here.)
+
+- **Plain `end` in flow and connection bodies (#107).** The reference in
+  `flow f { end x :>> missingEnd; }` was never checked, and the end feature was
+  absent from `children` while `end occurrence x` was not. The reference
+  collector now walks `end` declarations at the top of a body, a plain end
+  surfaces as a child of the same shape as the occurrence form, and
+  `StructureUsageElement` accepts an `EndFeatureUsage` child so the body-loaded
+  guard does not trip on it. Note: this aligns `connection` ends with
+  occurrence ends, which changes what `Connection.children` carries.
+
+- **Flows in action bodies (#113), flow body loading (#108), succession-flow
+  fidelity (#112), `Action.dump()` (#114).** Ordinary and succession flows in an
+  action body were dropped on load; `Flow` bypassed the body-loaded guard, so
+  re-serialisation lost the body; the abbreviated succession-flow builder
+  discarded name, type and multiplicity; and `Action.dump()` emitted from the
+  declaration while `children` held body members. All four now preserve the
+  body through dump → parse → dump.
+
 ## 0.106.16 (2026-12-19)
 
 **Five connection and rendering defects (#95, #96, #97, #98, #99, reported by

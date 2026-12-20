@@ -1361,9 +1361,13 @@ class Package(Searchable):
                 a.parent = self
                 self.children.append(a)
             elif inner_class == "MetadataDefinition":
-                m = Metadata(definition=True)
-                m.grammar = inner_element
-                if hasattr(inner_element, 'definition') and inner_element.definition:
+                # Issue #111: go through the shared loader like the item and
+                # allocation branches do.  Assigning ``grammar`` directly left
+                # ``children`` empty, so no body expression was ever reachable
+                # and an undefined call (`attribute x = Missing();`) analysed
+                # clean.
+                m = Metadata(definition=True).load_from_grammar(inner_element)
+                if m.name is None and hasattr(inner_element, 'definition') and inner_element.definition:
                     if hasattr(inner_element.definition, 'declaration') and inner_element.definition.declaration:
                         decl = inner_element.definition.declaration
                         if hasattr(decl, 'identification') and decl.identification:
@@ -1371,9 +1375,8 @@ class Package(Searchable):
                 m.parent = self
                 self.children.append(m)
             elif inner_class == "MetadataUsage":
-                m = Metadata()
-                m.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and inner_element.declaration:
+                m = Metadata().load_from_grammar(inner_element)
+                if m.name is None and hasattr(inner_element, 'declaration') and inner_element.declaration:
                     decl = inner_element.declaration
                     if hasattr(decl, 'declaration') and decl.declaration:
                         feat_decl = decl.declaration

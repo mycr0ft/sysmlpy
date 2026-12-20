@@ -80,7 +80,11 @@ def test_issue_98_connection_children_are_reachable():
 def test_issue_98_ends_survive_when_children_are_loaded():
     source = "package P { connection def D { end a; end b; attribute x; } }"
     model = sysmlpy.loads(source)
-    assert [child.name for child in model.find_one("D").children] == ["x"]
+    # Issue #107: a plain `end` now surfaces as a model child, the same way
+    # `end occurrence a` always has, so the end features are reachable through
+    # `children` and not only through the retained grammar.
+    assert [child.name for child in model.find_one("D").children] == [
+        "a", "b", "x"]
     first, second = _round_trip(source)
     assert "end a; end b; attribute x;" in first
     assert first == second

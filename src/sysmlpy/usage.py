@@ -1726,14 +1726,34 @@ class Usage(Searchable):
             # This type uses 'declaration' directly (RequirementDefinition, UseCaseDefinition, some usages)
             decl = grammar.declaration
             u_name = None
+            if isinstance(decl, list):
+                decl = decl[0] if decl else None
 
-            # Check nested declaration for Usage (UsageDeclaration -> FeatureDeclaration)
-            nested_decl = getattr(decl, 'declaration', None)
-            if nested_decl and hasattr(nested_decl, 'identification') and nested_decl.identification:
-                u_name = nested_decl.identification.declaredName
-            # Check direct identification (for RequirementDefinition, UseCaseDefinition)
-            elif hasattr(decl, 'identification') and decl.identification:
-                u_name = decl.identification.declaredName
+            # Issue #106: a nested flow carries its name one level deeper than
+            # ``UsageDeclaration`` -- FlowConnectionDeclaration ->
+            # UsageDeclaration -> FeatureDeclaration -> Identification.  The
+            # old two-step lookup only checked the first two levels, so
+            # ``flow f { ... }`` loaded with ``name is None``; the analyzer
+            # then failed to match the redefining flow against its base and
+            # reported both ends of a ``:>> f`` redefinition as
+            # UNDEFINED_SYMBOL.  Descend the declaration chain until a node
+            # actually carries an Identification, bounded so a malformed tree
+            # cannot loop.
+            node = decl
+            hops = 0
+            while node is not None and hops < 4:
+                ident = getattr(node, 'identification', None)
+                if isinstance(ident, list):
+                    ident = ident[0] if ident else None
+                if ident is not None:
+                    u_name = getattr(ident, 'declaredName', None)
+                    if u_name is not None:
+                        break
+                nxt = getattr(node, 'declaration', None)
+                if isinstance(nxt, list):
+                    nxt = nxt[0] if nxt else None
+                node = nxt
+                hops += 1
             # Prefixed usages (e.g. ViewUsage, ViewDefinition) and other
             # declaration-based types carry their body directly on
             # ``grammar.body`` rather than nested under
@@ -1865,7 +1885,7 @@ class Usage(Searchable):
                 sc = child
             elif child.__class__.__name__ in (
                 "CalculationDefinition", "ConstraintDefinition",
-                "StateDefinition",
+                "StateDefinition", "ActorMember",
             ):
                 # v0.64.0 (Goal 4): definitions without a .definition
                 # wrapper (calc def / constraint def) — dispatch on the
@@ -1968,6 +1988,30 @@ class Usage(Searchable):
                 c = Occurrence().load_from_grammar(sc)
                 c.parent = self
                 self.children.append(c)
+            elif class_name == "ActorMember":
+                # Issue #105: `actor x : P;` in a case body reached no arm, so
+                # a use case / requirement body kept an empty `children` while
+                # `dump()` showed the actor.  ActorUsage wraps a plain Usage,
+                # so load that and keep the wrapper for the keyword.
+                c = Actor().load_from_grammar(sc)
+                c.parent = self
+                self.children.append(c)
+            elif class_name == "EndFeatureUsage":
+                # Issue #107 part (a): a plain `end x;` inside a flow or
+                # connection body carries no `occurrence` keyword, so it
+                # matched no member arm and the end feature vanished from
+                # `children` (only `dump()` still showed it, from the retained
+                # grammar).  `end occurrence x;` lands in the occurrence arm
+                # below; mirror that public shape so both spellings agree.
+                c = Occurrence()
+                c.grammar = sc
+                ident = getattr(getattr(sc, "declaration", None),
+                                "identification", None)
+                name = getattr(ident, "declaredName", None)
+                if name:
+                    c.name = name
+                c.parent = self
+                self.children.append(c)
             elif class_name == "AttributeUsage":
                 c = Attribute().load_from_grammar(sc)
                 c.parent = self
@@ -2003,6 +2047,19 @@ class Usage(Searchable):
                 # Issue #41: keep `first a then b;` in the element tree, or the
                 # body rebuild drops it when the body has other members.
                 c = Succession().load_from_grammar(sc)
+                c.parent = self
+                self.children.append(c)
+            elif class_name == "FlowConnectionUsage":
+                # Issue #113: an OccurrenceUsageMember payload arrives already
+                # unwrapped (its StructureUsageElement is unwrapped above), so
+                # the flow branch nested under ``StructureUsageElement`` never
+                # ran and both flow kinds were dropped from the tree.
+                c = Flow().load_from_grammar(sc)
+                c.parent = self
+                self.children.append(c)
+            elif class_name == "SuccessionFlowConnectionUsage":
+                c = Flow().load_from_grammar(sc)
+                c.is_succession = True
                 c.parent = self
                 self.children.append(c)
             elif class_name == "BindingConnector":
@@ -3758,6 +3815,15 @@ class Action(Usage):
                         # Extract in/out parameters from NonOccurrenceUsageMember -> DefaultReferenceUsage
                         if child_name == "NonOccurrenceUsageMember":
                             self._extract_parameter_from_non_occurrence(child)
+                        elif child_name == "OccurrenceUsageMember":
+                            # Issue #113: `flow f;` / `succession flow;` arrive
+                            # as ActionBodyItem -> OccurrenceUsageMember ->
+                            # OccurrenceUsageElement -> StructureUsageElement.
+                            # This dispatch only knew the parameter-bearing
+                            # NonOccurrenceUsageMember, so both flow kinds were
+                            # skipped: the grammar kept them (dump was right)
+                            # but Action.children never saw them.
+                            self._extract_occurrence_member(child)
                         elif child_name == "BehaviorUsageMember":
                             self._extract_behavior_usage(child)
                         elif child_name == "ActionNodeMember":
@@ -3819,6 +3885,27 @@ class Action(Usage):
             if target:
                 self._succession_targets.append(target)
     
+    def _extract_occurrence_member(self, member):
+        """Surface a non-parameter occurrence member (issue #113).
+
+        ``flow f;`` and ``succession flow;`` in an action body are
+        ActionBodyItem -> OccurrenceUsageMember -> OccurrenceUsageElement ->
+        StructureUsageElement -> FlowConnectionUsage /
+        SuccessionFlowConnectionUsage.  The parameters ride the sibling
+        NonOccurrenceUsageMember, so nothing here is an in/out item: route the
+        payload through the shared body dispatch, which knows both flow kinds.
+        """
+        elements = getattr(member, 'children', None)
+        if not isinstance(elements, list):
+            elements = [elements] if elements is not None else []
+        payload = []
+        for element in elements:
+            usage = getattr(element, 'children', None)
+            if usage is not None:
+                payload.append(usage)
+        if payload:
+            self._load_body_members(payload)
+
     def _extract_parameter_from_non_occurrence(self, non_occ_member):
         """Extract in/out parameter from NonOccurrenceUsageMember -> NonOccurrenceUsageElement -> DefaultReferenceUsage."""
         if hasattr(non_occ_member, 'children'):
@@ -4164,7 +4251,17 @@ class Action(Usage):
         if getattr(self, '_referenced_refs', None):
             suffix_parts.append(" ::> " + ", ".join(self._referenced_refs))
         type_suffix = "".join(suffix_parts)
-        
+
+        # Issue #114: the parsed body is authoritative. ``children`` holds the
+        # nested members, but ``end x;`` and other body items that are not
+        # public-API children only survive in the grammar, so rebuilding the
+        # body from ``params`` silently truncated it. Dump the retained body
+        # text and keep the synthesized header, which stays correct for
+        # programmatically built actions (empty grammar body).
+        body = getattr(self.grammar, "body", None)
+        if body is not None and getattr(body, "children", None):
+            return f"{keyword} {name_str}{type_suffix} {body.dump()}"
+
         if params:
             return f"{keyword} {name_str}{type_suffix} {{ " + "; ".join(params) + "; }"
         else:
@@ -4406,6 +4503,20 @@ class UseCase(Usage):
 
         self._extract_specialization_info(grammar)
         self.include_kind = getattr(grammar, 'include', None)
+
+        # Issue #105: the case body never reached ``children`` — this loader
+        # only recorded the name, so a body with `actor engineer : Person;`
+        # analysed and navigated as empty while `dump()` re-emitted it from the
+        # grammar.  Route the body items through the shared member dispatch.
+        body = getattr(grammar, "body", None)
+        items = (getattr(body, "items", None)
+                 or getattr(body, "children", None) or [])
+        members = [getattr(item, "child", item) for item in items]
+        members = [m for m in members if m is not None]
+        if members:
+            self._load_body_members(members)
+            self.actors = [(c.name, c._typed_by_name) for c in self.children
+                           if type(c).__name__ == "Actor"]
 
         return self
 
@@ -4695,7 +4806,10 @@ class Requirement(Usage):
                     elif child_class == "SubjectMember":
                         self._extract_subject_member(item.child)
                     elif child_class == "ActorMember":
-                        pass  # could extract actors
+                        # Issue #105: surface the actor instead of dropping it.
+                        actor = Actor().load_from_grammar(item.child)
+                        actor.parent = self
+                        self.children.append(actor)
                     elif child_class == "RequirementVerificationMember":
                         self._extract_verification_member(item.child)
 
@@ -5789,6 +5903,26 @@ class Flow(Usage):
         if shortname is not None:
             self._set_name(shortname, short=True)
 
+    def load_from_grammar(self, grammar):
+        """Load a parsed flow, keeping the parsed body authoritative.
+
+        Issue #108: an untyped ``end`` declaration (``end x;``) is not a
+        public-API child, so a body rebuilt from ``children`` drops it while
+        keeping the sibling members, and ``flow f { end x; attribute a; }``
+        reloaded as ``flow f { attribute a; }``. As with connections (#98)
+        the parsed body serializes verbatim and the children stay the read
+        side of the same text.
+        """
+        element = super().load_from_grammar(grammar)
+        self._body_loaded_from_grammar = True
+        return element
+
+    def _ensure_body(self, subgrammar="usage"):
+        """Serialize children into the grammar body, except after a parse."""
+        if getattr(self, "_body_loaded_from_grammar", False):
+            return self
+        return super()._ensure_body(subgrammar)
+
 
 class Calculation(_NonOccurrenceUsage):
     sysml_type = 'calculation'
@@ -6033,6 +6167,31 @@ class Allocation(Usage):
     @property
     def target_elements(self):
         return _resolve_names_to_elements(self, self.target)
+
+
+class Actor(Usage):
+    """Actor usage — ``actor engineer : Person;`` in a case body.
+
+    Issue #105: the case body used to lose actor declarations entirely.  The
+    grammar side now carries them (``ActorMember`` → ``ActorUsage`` → ``Usage``),
+    and this element is the public model child; ``self.grammar`` keeps the
+    ``ActorUsage`` wrapper so ``dump()`` re-emits the ``actor`` keyword.
+    """
+
+    sysml_type = 'actor'
+
+    def load_from_grammar(self, grammar):
+        """Load the wrapped ``Usage`` grammar, keeping the actor wrapper."""
+        if type(grammar).__name__ == "ActorMember":
+            grammar = getattr(grammar, "child", None) or grammar
+        inner = getattr(grammar, "child", None)
+        if inner is not None and type(inner).__name__ == "Usage":
+            super().load_from_grammar(inner)
+            self.grammar = grammar
+        else:
+            super().load_from_grammar(grammar)
+            self.keyword = getattr(grammar, "actor", None) or "actor"
+        return self
 
 
 class Metadata(_NonOccurrenceUsage):
