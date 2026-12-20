@@ -1,0 +1,249 @@
+{
+ "_note": "Measured verdicts for the cross-check fixtures. Regenerate with `scripts/crosscheck.py --record` after confirming any change is a real improvement, then explain every divergence in `divergences`; the test fails while a divergence still says UNEXPLAINED.",
+ "versions": {
+  "sysmlpy": "0.106.22",
+  "reference_release": "SysML-v2-Release fb97b75 (2026-09-11)",
+  "reference_api": "http://sysml2.intercax.com:9000",
+  "opensysml": "sysml v0.12.1-998-gddc4a547fe"
+ },
+ "generated": "2026-12-20T12:06:37",
+ "cases": {
+  "i128": {
+   "opensysml": "clean",
+   "files": {
+    "m.sysml": {
+     "sysmlpy": "clean",
+     "sysmlpy_codes": [],
+     "reference": "clean"
+    }
+   }
+  },
+  "i128ctl": {
+   "opensysml": "error",
+   "files": {
+    "m.sysml": {
+     "sysmlpy": "error",
+     "sysmlpy_codes": [
+      "UNDEFINED_SYMBOL"
+     ],
+     "reference": "error"
+    }
+   }
+  },
+  "i129": {
+   "opensysml": "clean",
+   "files": {
+    "m.sysml": {
+     "sysmlpy": "clean",
+     "sysmlpy_codes": [],
+     "reference": "clean"
+    }
+   }
+  },
+  "i129ctl": {
+   "opensysml": "error",
+   "files": {
+    "m.sysml": {
+     "sysmlpy": "clean",
+     "sysmlpy_codes": [],
+     "reference": "error"
+    }
+   }
+  },
+  "i130": {
+   "opensysml": "clean",
+   "files": {
+    "m.sysml": {
+     "sysmlpy": "clean",
+     "sysmlpy_codes": [],
+     "reference": "clean"
+    }
+   }
+  },
+  "i130ctl": {
+   "opensysml": "clean",
+   "files": {
+    "m.sysml": {
+     "sysmlpy": "clean",
+     "sysmlpy_codes": [],
+     "reference": "clean"
+    }
+   }
+  },
+  "i131a": {
+   "opensysml": "error",
+   "files": {
+    "alpha.sysml": {
+     "sysmlpy": "error",
+     "sysmlpy_codes": [
+      "UNDEFINED_SYMBOL"
+     ],
+     "reference": "error"
+    },
+    "beta.sysml": {
+     "sysmlpy": "clean",
+     "sysmlpy_codes": [],
+     "reference": "clean"
+    }
+   }
+  },
+  "i131b": {
+   "opensysml": "error",
+   "files": {
+    "alpha.sysml": {
+     "sysmlpy": "error",
+     "sysmlpy_codes": [
+      "UNDEFINED_SYMBOL"
+     ],
+     "reference": "error"
+    },
+    "beta.sysml": {
+     "sysmlpy": "clean",
+     "sysmlpy_codes": [],
+     "reference": "clean"
+    }
+   }
+  },
+  "i131c": {
+   "opensysml": "error",
+   "files": {
+    "1_beta.sysml": {
+     "sysmlpy": "clean",
+     "sysmlpy_codes": [],
+     "reference": "clean"
+    },
+    "2_alpha.sysml": {
+     "sysmlpy": "error",
+     "sysmlpy_codes": [
+      "UNDEFINED_SYMBOL"
+     ],
+     "reference": "error"
+    }
+   }
+  },
+  "i133": {
+   "opensysml": "clean",
+   "files": {
+    "m.sysml": {
+     "sysmlpy": "clean",
+     "sysmlpy_codes": [],
+     "reference": "clean"
+    }
+   }
+  },
+  "i133b": {
+   "opensysml": "clean",
+   "files": {
+    "m.sysml": {
+     "sysmlpy": "clean",
+     "sysmlpy_codes": [],
+     "reference": "warning"
+    }
+   }
+  },
+  "i134": {
+   "opensysml": "clean",
+   "files": {
+    "m.sysml": {
+     "sysmlpy": "clean",
+     "sysmlpy_codes": [],
+     "reference": "clean"
+    }
+   }
+  },
+  "i134ctl": {
+   "opensysml": "error",
+   "files": {
+    "m.sysml": {
+     "sysmlpy": "error",
+     "sysmlpy_codes": [
+      "UNRESOLVED_EXPRESSION_IDENTIFIER"
+     ],
+     "reference": "error"
+    }
+   }
+  },
+  "i135": {
+   "opensysml": "clean",
+   "files": {
+    "m.sysml": {
+     "sysmlpy": "clean",
+     "sysmlpy_codes": [],
+     "reference": "clean"
+    }
+   }
+  },
+  "i135ctl": {
+   "opensysml": "error",
+   "files": {
+    "m.sysml": {
+     "sysmlpy": "error",
+     "sysmlpy_codes": [
+      "UNRESOLVED_EXPRESSION_IDENTIFIER"
+     ],
+     "reference": "error"
+    }
+   }
+  },
+  "i136": {
+   "opensysml": "clean",
+   "files": {
+    "m.sysml": {
+     "sysmlpy": "clean",
+     "sysmlpy_codes": [],
+     "reference": "clean"
+    }
+   }
+  },
+  "i136b": {
+   "opensysml": "clean",
+   "files": {
+    "m.sysml": {
+     "sysmlpy": "clean",
+     "sysmlpy_codes": [],
+     "reference": "clean"
+    }
+   }
+  },
+  "i137": {
+   "opensysml": "clean",
+   "files": {
+    "m.sysml": {
+     "sysmlpy": "clean",
+     "sysmlpy_codes": [],
+     "reference": "clean"
+    }
+   }
+  },
+  "i137ctl": {
+   "opensysml": "error",
+   "files": {
+    "m.sysml": {
+     "sysmlpy": "error",
+     "sysmlpy_codes": [
+      "UNRESOLVED_EXPRESSION_IDENTIFIER"
+     ],
+     "reference": "error"
+    }
+   }
+  }
+ },
+ "divergences": [
+  {
+   "case": "i129ctl",
+   "file": "m.sysml",
+   "sysmlpy": "clean",
+   "reference": "error",
+   "opensysml": "error",
+   "why": "known sysmlpy gap: `action z : u` types an action by a use case. Both external implementations reject it ('An action must be typed by action definitions'); sysmlpy accepts any definition kind as an action type. Found by this cross-check; not yet enforced."
+  },
+  {
+   "case": "i133b",
+   "file": "m.sysml",
+   "sysmlpy": "clean",
+   "reference": "warning",
+   "opensysml": "clean",
+   "why": "reference-side only: `attribute z = 7; return z;` draws 'Duplicate of other owned member name' twice from the reference; sysmlpy and OpenSysML are both clean. Looks like the reference treating the return expression's referenced feature as a declaration; recorded, not matched."
+  }
+ ]
+}
