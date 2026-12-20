@@ -278,7 +278,7 @@ description = "UML/SysML block diagrams in your terminal (and SVG)"
 optional = true
 python-versions = "<4.0,>=3.10"
 groups = ["main"]
-markers = "python_version >= \"3.10\" and extra == \"boxes\""
+markers = "python_version >= \"3.10\" and (extra == \"sim\" or extra == \"boxes\")"
 files = [
     {file = "diagramboxes-0.18.5-py3-none-any.whl", hash = "sha256:93c37d12ef5000091f838819b889dd766ad3b32ac2c945d3217685629a6abfe5"},
     {file = "diagramboxes-0.18.5.tar.gz", hash = "sha256:2ccfc8b475edd7b1b8f885d4273a863e02d07bee27ce3eecfcc795d3772df5a9"},
@@ -297,7 +297,7 @@ description = "Drawing in terminal with unicode braille characters"
 optional = true
 python-versions = "*"
 groups = ["main"]
-markers = "python_version >= \"3.10\" and extra == \"boxes\""
+markers = "python_version >= \"3.10\" and (extra == \"sim\" or extra == \"boxes\")"
 files = [
     {file = "drawille-0.2.0-py3-none-any.whl", hash = "sha256:01b2dba1019ffc9567985c4c9902bcf9bf37e21d930f3049184b1051db07eeba"},
     {file = "drawille-0.2.0.tar.gz", hash = "sha256:815343e1162c58052d4cb652ef970f6771edd90042d549ecc6e453c9736aa1ad"},
@@ -1546,10 +1546,10 @@ graph = ["networkx"]
 jupyter = ["ipython"]
 kuzu = ["kuzu"]
 reqif = ["reqif"]
-sim = ["transitions"]
+sim = ["diagramboxes", "transitions"]
 xlsx = ["openpyxl"]
 
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.9"
-content-hash = "765154595ff42c86b352f553aa3ab664221ed2cdb08219c9012b58b5f73730c8"
+content-hash = "8c4cb09cd8d53b922fb881ea082c6e7883e1a3286e9ffb51107f25147699c6b8"

@@ -6,7 +6,9 @@ evaluated **for real** against the model's attribute values (pint-aware,
 via the v0.64 expression evaluator), effects are logged, and the live
 state is shown while you drive.
 
-Requires the optional `sim` extra:
+Requires the optional `sim` extra, which pulls in both `transitions` and
+`diagramboxes` (the simulator reads the state machine through
+`sysmlpy.boxes_view`, so the `sim` extra is self-sufficient):
 
 ```bash
 poetry install -E sim          # or: pip install 'sysmlpy[sim]'

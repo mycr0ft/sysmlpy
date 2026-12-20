@@ -62,7 +62,7 @@ pip install sysmlpy[graph]    # NetworkX graph analysis
 pip install sysmlpy[kuzu]     # Kùzu embedded graph database
 pip install sysmlpy[cayley]   # Cayley graph database client
 pip install sysmlpy[xlsx]     # Excel export
-pip install sysmlpy[sim]      # State-machine simulation
+pip install sysmlpy[sim]      # State-machine simulation (+ rendering via diagramboxes)
 ```
 
 ## Basic Usage

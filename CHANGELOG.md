@@ -1,5 +1,28 @@
 # CHANGELOG
 
+## 0.106.19 (2026-12-20)
+
+**`pip install 'sysmlpy[sim]'` now actually runs a simulation.**
+
+- The `sim` extra installed only `transitions`, but `StateSimulator` reads
+  the machine through `sysmlpy.boxes_view`, which hard-requires
+  `diagramboxes`.  On a clean machine the documented one-line install
+  therefore produced a simulator that died on construction with
+  `ImportError: boxes_view requires the 'diagramboxes' package`.  The `sim`
+  extra now pulls in `diagramboxes` as well, so the documented install is
+  self-sufficient (verified by installing the published wheel into an empty
+  venv and driving the FUTURE.md reproducer to `done`).
+- `boxes_view`'s `ImportError` pointed at a local checkout
+  (`pip install -e ~/boxes`), which is wrong for anyone installing from
+  PyPI — `diagramboxes` is published there.  It now says
+  `pip install 'sysmlpy[boxes]'` (or `pip install diagramboxes`).
+- `docs/index.md` and `docs/sim.md` state that the `sim` extra covers
+  rendering as well.
+- Regression gate: `tests/extras_test.py` parses `[tool.poetry.extras]` and
+  asserts the `sim` extra names every distribution the simulator cannot
+  start without, that `boxes` keeps `diagramboxes`, and that neither guard
+  message regresses to a checkout path.
+
 ## 0.106.18 (2026-12-20)
 
 **`step()` no longer fires signal transitions (FUTURE.md item 1).**
