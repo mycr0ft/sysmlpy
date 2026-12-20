@@ -1,5 +1,51 @@
 # CHANGELOG
 
+## 0.106.21 (2026-12-20)
+
+**Issue sweep: eight reports (#120–#127) fixed, each with a regression file.**
+
+- **#120 — `individual` lost from requirement definitions.**  The visitor read
+  `basicDefinitionPrefix` only, but `individual` sits on the enclosing
+  `occurrenceDefinitionPrefix` (SysML v2 §7.9.4).  `_get_occurrence_definition_prefix()`
+  in `antlr_visitor.py` now also reports `isIndividual`.  The same issue
+  exposed a *serializer* defect: `OccurrenceDefinitionPrefix.dump()` hoisted
+  the `#M` metadata annotation ahead of `abstract`/`variation`/`individual`,
+  and the grammar only accepts `#M` last — every element combining a metadata
+  annotation with a keyword prefix re-dumped to text that did not parse.
+  `tests/issue_120_test.py` gates the matrix.
+- **#121 — `Transition.effect` always `None`.**  `_extract_effect()` in
+  `usage.py` tested `hasattr(effect_member.children, "declaration")` on the
+  *list* of children, so the branch never fired; it now unwraps the list and
+  falls back to the member itself.
+- **#122 — `doc` was `None` for state and action bodies while `dump()` kept the
+  comment.**  `State.load_from_grammar()` and `Action.load_from_grammar()` hand-roll
+  their body dispatch and had no `Documentation`/`CommentSysML` arm; `Action.__init__`
+  also never initialised `doc`.  Both arms added, `self.doc = None` set.
+- **#123 — `verify` members inside a verification objective were never
+  resolved.**  `semantic.py` only scanned `subject`; it now walks the objective
+  body for `VerifyRequirementUsage` references.
+- **#124 — `verified_requirements` empty for `verify requirement X;`.**  That
+  spelling carries its reference in a nested `declaredName`, not in `ors`.  A
+  shared `_verify_usage_reference()` walks the declaration instead.
+- **#125 — model-level accessors were always empty.**  A `Model`'s only direct
+  children are `Package`s, so `model.requirements`, `model.parts`, … filtered
+  nothing but packages.  `Model._children_of_type()` now descends one package
+  level for non-`package` kinds, and `verifications` exists for the first time.
+- **#126 — search and traversal inconsistencies (items 1–3).**  `find_one()`
+  accepts `type=` again (with a `DeprecationWarning` pointing at
+  `sysml_type=`), `traverse()` rejects a callback of the wrong arity instead
+  of failing inside the walk, and `Transition` is now a `Searchable` reachable
+  through a new `_search_extras()` hook that `find`, `find_all` and `traverse`
+  all honour.  Item 4 (a node's `children` being scalar rather than a list) is
+  *not* fixed: the obvious `ChildList` subclass breaks
+  `Package.load_from_grammar`'s `children.__class__.__name__` dispatch and
+  silently drops model text, so it needs a loader-boundary normalisation pass
+  rather than a type alias.
+- **#127 — `frame concern` dropped from requirement bodies and dumps.**  The
+  visitor had an explicit `# Check for framedConcernMember (skip for now)` arm
+  and the grammar module had no `FramedConcernMember` class; both now exist and
+  `Requirement.dump()` re-emits the captured `frame concern …;` text.
+
 ## 0.106.20 (2026-12-20)
 
 **`actor` and `stakeholder` survive a round trip through requirement bodies

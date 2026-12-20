@@ -6198,9 +6198,13 @@ class SemanticAnalyzer:
         """
         issues: list[SemanticIssue] = []
         for element, scope_path in self._walk_usages(model):
-            # verify members live inside Requirement grammar trees
-            # (no VerifyRequirementUsage object of their own)
-            if type(element).__name__ != "Requirement":
+            # verify members live inside requirement *and* verification case
+            # grammar trees (no VerifyRequirementUsage object of their own).
+            # Issue #123: the case body was never scanned, so a typo'd target
+            # inside an objective vanished without a diagnostic.
+            kind = type(element).__name__
+            if kind not in ("Requirement", "VerificationCase",
+                            "VerificationDefinition"):
                 continue
             grammar = getattr(element, "grammar", None)
             if grammar is None:
@@ -6211,29 +6215,49 @@ class SemanticAnalyzer:
                 continue
             if not isinstance(grammar_def, dict):
                 continue
+            owner = ("requirement" if kind == "Requirement"
+                     else "verification case")
             for vr in _find_named_dicts(grammar_def, "VerifyRequirementUsage"):
-                ors = vr.get("ors")
-                if not isinstance(ors, dict):
-                    continue
-                rf = ors.get("referencedFeature") or {}
-                # referencedFeature *is* the QualifiedName node here
-                names = rf.get("names") if isinstance(rf, dict) else None
-                if not names:
-                    continue
-                ref = "::".join(str(n) for n in names)
-                if self._is_resolved(ref, symtab, scope_path, lib_roots):
-                    continue
-                issues.append(SemanticIssue(
-                    severity="error",
-                    code="UNRESOLVED_VERIFY_TARGET",
-                    message=(
-                        f"verify target '{ref}' in requirement "
-                        f"'{getattr(element, 'name', '<anonymous>')}' "
-                        "does not resolve to a defined element"),
-                    element=element,
-                    reference=ref,
-                ))
+                for ref in self._verify_ref_names(vr):
+                    if self._is_resolved(ref, symtab, scope_path, lib_roots):
+                        continue
+                    issues.append(SemanticIssue(
+                        severity="error",
+                        code="UNRESOLVED_VERIFY_TARGET",
+                        message=(
+                            f"verify target '{ref}' in {owner} "
+                            f"'{getattr(element, 'name', '<anonymous>')}' "
+                            "does not resolve to a defined element"),
+                        element=element,
+                        reference=ref,
+                    ))
         return issues
+
+    @staticmethod
+    def _verify_ref_names(vr: dict) -> list[str]:
+        """Requirement reference(s) carried by a VerifyRequirementUsage dict.
+
+        Two spellings reach here: ``verify <ref>;`` (an ``ors`` holding a
+        referencedFeature) and ``verify requirement <ref>;`` (a nested
+        declaration chain ending in an Identification).  Issue #123: the
+        second spelling produced no diagnostic because only ``ors`` was read.
+        """
+        ors = vr.get("ors")
+        if isinstance(ors, dict):
+            rf = ors.get("referencedFeature") or {}
+            names = rf.get("names") if isinstance(rf, dict) else None
+            if names:
+                return ["::".join(str(n) for n in names)]
+            return []
+        decl = vr.get("declaration")
+        depth = 0
+        while isinstance(decl, dict) and depth < 5:
+            ident = decl.get("identification")
+            if isinstance(ident, dict) and ident.get("declaredName"):
+                return [str(ident["declaredName"])]
+            decl = decl.get("declaration")
+            depth += 1
+        return []
 
     def _check_allocation_ends(
         self,

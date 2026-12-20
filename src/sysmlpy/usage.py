@@ -3792,6 +3792,9 @@ class Action(Usage):
         self.action_inputs = []
         self.action_outputs = []
         self._nested_actions = []
+        # Issue #122: Action.__init__ does not chain to Usage.__init__, so
+        # the attribute was absent entirely instead of just empty.
+        self.doc = None
         
         # Check for 'declaration' directly (for definitions like ActionDefinition, RequirementDefinition)
         decl = getattr(grammar, 'declaration', None)
@@ -3821,8 +3824,15 @@ class Action(Usage):
                 if hasattr(item, 'children'):
                     for child in item.children:
                         child_name = child.__class__.__name__
+                        # Issue #122: comments in an action body were never
+                        # dispatched here, so ``doc`` stayed None while the
+                        # grammar (and dump) kept the comment.
+                        if child_name in ("Documentation", "CommentSysML"):
+                            text = _comment_body_to_text(getattr(child, 'body', ''))
+                            if text:
+                                self.doc = text
                         # Extract in/out parameters from NonOccurrenceUsageMember -> DefaultReferenceUsage
-                        if child_name == "NonOccurrenceUsageMember":
+                        elif child_name == "NonOccurrenceUsageMember":
                             self._extract_parameter_from_non_occurrence(child)
                         elif child_name == "OccurrenceUsageMember":
                             # Issue #113: `flow f;` / `succession flow;` arrive
@@ -4566,6 +4576,11 @@ class Requirement(Usage):
         self.actors = []
         self.verified_by = []
         self.doc = None
+        # Issue #127: `frame concern c;` members.  Names go in
+        # ``framed_concerns``; the member text is kept alongside so the
+        # element-level dump can re-emit it.
+        self.framed_concerns = []
+        self._framed_concern_dumps = []
         self.req_attributes = []
         self.req_constraints = []
         self.assume_constraints = []
@@ -4741,6 +4756,12 @@ class Requirement(Usage):
         for expr in self.assume_constraints:
             body_items.append(f"assume constraint {{ {expr} }}")
 
+        # Issue #127: `frame concern c;` lives on the grammar (there is no
+        # dedicated model class for it), so the element-level dump has to
+        # re-emit the recorded member text itself.
+        for framed in self._framed_concern_dumps:
+            body_items.append(framed)
+
         for child in self.children:
             body_items.append(child.dump())
 
@@ -4828,6 +4849,18 @@ class Requirement(Usage):
                         stakeholder = Stakeholder().load_from_grammar(item.child)
                         stakeholder.parent = self
                         self.children.append(stakeholder)
+                    elif child_class == "FramedConcernMember":
+                        # Issue #127: `frame concern c;` parsed fine but
+                        # reached no arm here, so the concern vanished from
+                        # the model even though the grammar (and therefore
+                        # dump()) carried it.  Record the name for
+                        # navigation and the member text for the
+                        # element-level dump().
+                        framed = getattr(item.child, "child", None)
+                        framed_name = self._framed_concern_name(framed)
+                        if framed_name:
+                            self.framed_concerns.append(framed_name)
+                        self._framed_concern_dumps.append(item.child.dump())
                     elif child_class == "RequirementVerificationMember":
                         self._extract_verification_member(item.child)
 
@@ -4865,6 +4898,32 @@ class Requirement(Usage):
         if self.is_satisfy:
             return _resolve_names_to_elements(self, self.satisfying)
         return []
+
+    @staticmethod
+    def _framed_concern_name(framed):
+        """Name of a ``FramedConcernUsage`` grammar node (issue #127).
+
+        Alt 1 (``frame concern c;``, ``frame concern c :> Safety;``) carries
+        the name in its ``constraintUsageDeclaration``; the reference-first
+        alt 0 (``frame concern :> SafetyConcern;``) has no declaration, so
+        the reference text is the closest thing to a name.
+        """
+        if framed is None:
+            return None
+        decl = getattr(framed, 'declaration', None)
+        if decl is not None:
+            node = getattr(decl, 'declaration', None) or decl
+            ident = getattr(node, 'identification', None)
+            if ident is not None:
+                name = getattr(ident, 'declaredName', None)
+                if name:
+                    return name
+        ors = getattr(framed, 'owned_reference_subsetting', None)
+        if ors is not None and hasattr(ors, 'dump'):
+            text = (ors.dump() or '').strip().rstrip(';').strip()
+            if text and text != ':>':
+                return text
+        return None
 
     def _extract_subject_member(self, subject_member):
         """Extract (name, type) from a SubjectMember grammar object (v0.62.0).
@@ -5312,9 +5371,14 @@ class _NonOccurrenceUsage(Usage):
         return package
 
 
-class Transition:
+class Transition(Searchable):
     """Represents a state machine transition.
-    
+
+    Also a :class:`~sysmlpy.navigate.Searchable`, so ``find``/``find_all`` and
+    ``isinstance(x, Searchable)`` agree with ``state.transitions`` (issue #126
+    item 3: transitions were invisible to the search API).  It has no SysML
+    children of its own.
+
     Attributes:
         name: Transition name (if any)
         source: Source state name (for explicit transitions)
@@ -5325,6 +5389,10 @@ class Transition:
         is_entry: Whether this is an entry transition
         parent: Parent State element
     """
+
+    sysml_type = "transition"
+    is_definition = False
+
     def __init__(self):
         self.name = None
         self.source = None
@@ -5333,6 +5401,7 @@ class Transition:
         self.target = None
         self.effect = None
         self.is_entry = False
+        self.children = []
         self.grammar = None
         self.parent = None
         self.typed_by_name = None
@@ -5466,11 +5535,32 @@ class Transition:
             self.guard = guard_member.children.dump()
     
     def _extract_effect(self, effect_member):
-        """Extract effect from EffectBehaviorMember."""
-        if hasattr(effect_member, 'children') and effect_member.children:
-            effect = effect_member.children
-            if hasattr(effect, 'declaration') and effect.declaration:
-                self.effect = effect.declaration.dump()
+        """Extract effect from EffectBehaviorMember.
+
+        Issue #121: the member wraps a single ``EffectBehaviorUsage`` (a list
+        in some grammar revisions), and that wrapper never carries a
+        ``declaration`` of its own — the performed action hangs off its
+        ``usage`` child. Guarding on the wrapper's attribute left
+        ``self.effect`` at None even though ``dump()`` re-emitted the text.
+        """
+        payload = getattr(effect_member, 'children', None)
+        if isinstance(payload, list):
+            payload = payload[0] if payload else None
+        if payload is None:
+            return
+        for candidate in (getattr(payload, 'usage', None), payload):
+            if candidate is None:
+                continue
+            node = getattr(candidate, 'declaration', None)
+            if node is None:
+                node = candidate
+            dump = getattr(node, 'dump', None)
+            if not callable(dump):
+                continue
+            text = (dump() or '').strip()
+            if text:
+                self.effect = text
+                return
     
     def _extract_target(self, succession_member):
         """Extract target from TransitionSuccessionMember."""
@@ -5514,6 +5604,17 @@ class State(_BehaviorUsage):
         State(name='Idle')                   # state Idle;
         State(definition=True, name='Mode')  # state def Mode;
     """
+
+    def _search_extras(self):
+        """Expose ``transitions`` to ``find``/``find_all``/``traverse`` (issue #126 item 3).
+
+        Transitions are parsed into ``self.transitions`` rather than
+        ``self.children`` so that ``dump()`` and the child-count accessors keep
+        describing only SysML members.  Search, however, is about "everything
+        reachable from here", and a state machine's edges are exactly that.
+        """
+        return list(getattr(self, "transitions", []))
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize a State usage or definition.
 
@@ -5600,7 +5701,15 @@ class State(_BehaviorUsage):
             for member in item.children:
                 member_name = member.__class__.__name__
                 
-                if member_name == 'BehaviorUsageMember':
+                if member_name in ('Documentation', 'CommentSysML'):
+                    # Issue #122: the state body loader hand-rolls its
+                    # dispatch and never routed comments through
+                    # _load_body_members, so ``doc`` stayed None while
+                    # dump() still re-emitted the comment.
+                    text = _comment_body_to_text(getattr(member, 'body', ''))
+                    if text:
+                        self.doc = text
+                elif member_name == 'BehaviorUsageMember':
                     self._extract_state_from_behavior_member(member)
                 elif member_name == 'TargetTransitionUsageMember':
                     self._extract_transition(member)
@@ -6744,6 +6853,32 @@ class VerificationCase(_BehaviorUsage):
 
     # -- verified requirements (issue #23) ----------------------------------
     @staticmethod
+    def _verify_usage_reference(member):
+        """Name the requirement a ``VerifyRequirementUsage`` references.
+
+        Issue #124: the long spelling ``verify requirement X;`` carries no
+        ``ors`` — the reference is a declared name nested three levels down
+        (CalculationUsageDeclaration → UsageDeclaration → FeatureDeclaration
+        → Identification). Only the shorter ``verify X;`` spelling was read,
+        so ``verified_requirements`` came back empty for the long form.
+        """
+        ors = getattr(member, "ors", None)
+        if ors is not None:
+            ref = ors.dump().strip().rstrip(";").strip()
+            if ref:
+                return ref
+        decl = getattr(member, "declaration", None)
+        depth = 0
+        while decl is not None and depth < 5:
+            ident = getattr(decl, "identification", None)
+            name = getattr(ident, "declaredName", None) if ident is not None else None
+            if name:
+                return name
+            decl = getattr(decl, "declaration", None)
+            depth += 1
+        return None
+
+    @staticmethod
     def _verification_requirement_names(body):
         """Collect `verify <ref>` targets from a requirement-like body.
 
@@ -6760,11 +6895,9 @@ class VerificationCase(_BehaviorUsage):
             if member.__class__.__name__ == "RequirementVerificationMember":
                 member = getattr(member, "child", None)
             if member is not None and member.__class__.__name__ == "VerifyRequirementUsage":
-                ors = getattr(member, "ors", None)
-                if ors is not None:
-                    ref = ors.dump().strip().rstrip(";").strip()
-                    if ref and ref not in names:
-                        names.append(ref)
+                ref = VerificationCase._verify_usage_reference(member)
+                if ref and ref not in names:
+                    names.append(ref)
         return names
 
     @property
@@ -6790,11 +6923,9 @@ class VerificationCase(_BehaviorUsage):
                 # direct verify member, if a grammar revision ever allows it
                 member = getattr(child, "child", None)
                 if member is not None and member.__class__.__name__ == "VerifyRequirementUsage":
-                    ors = getattr(member, "ors", None)
-                    if ors is not None:
-                        ref = ors.dump().strip().rstrip(";").strip()
-                        if ref and ref not in names:
-                            names.append(ref)
+                    ref = self._verify_usage_reference(member)
+                    if ref and ref not in names:
+                        names.append(ref)
         return names
 
 

@@ -1401,7 +1401,8 @@ def _get_occurrence_definition_prefix(ctx):
     """Extract OccurrenceDefinitionPrefix from a definition context (for 'abstract' etc.)."""
     is_abstract = False
     is_variation = False
-    
+    is_individual = False
+
     odp_ctx = None
     if hasattr(ctx, 'occurrenceDefinitionPrefix') and ctx.occurrenceDefinitionPrefix():
         odp = ctx.occurrenceDefinitionPrefix()
@@ -1409,10 +1410,15 @@ def _get_occurrence_definition_prefix(ctx):
             bdp = odp.basicDefinitionPrefix()
             is_abstract = hasattr(bdp, 'ABSTRACT') and bdp.ABSTRACT() is not None
             is_variation = hasattr(bdp, 'VARIATION') and bdp.VARIATION() is not None
+        # Issue #120: the grammar puts INDIVIDUAL on the occurrence prefix
+        # itself (``basicDefinitionPrefix? ( INDIVIDUAL ...)?``), not inside
+        # basicDefinitionPrefix, so it was never read and ``loads()`` dropped
+        # the keyword from ``individual requirement def R;``.
+        is_individual = hasattr(odp, 'INDIVIDUAL') and odp.INDIVIDUAL() is not None
         odp_ctx = odp
     # not every definition kind carries an occurrence prefix
     prefix_metadata = _collect_prefix_metadata(odp_ctx)
-    if not is_abstract and not is_variation and not prefix_metadata:
+    if not is_abstract and not is_variation and not is_individual and not prefix_metadata:
         return None
     
     return {
@@ -1425,7 +1431,7 @@ def _get_occurrence_definition_prefix(ctx):
             "isAbstract": "abstract" if is_abstract else None,
             "isVariation": "variation" if is_variation else None,
         },
-        "isIndividual": None,
+        "isIndividual": "individual" if is_individual else None,
         "ownedRelationship": [],
         "keyword": [],
         # Issue #24: `#M` prefix metadata (PrefixMetadataMember)
@@ -10131,7 +10137,21 @@ def _visit_requirement_body_item_dict(item_ctx):
                 "ownedRelationship": stakeholder_dict
             }
 
-    # Check for framedConcernMember (skip for now)
+    # Check for framedConcernMember (issue #127: the arm was a bare
+    # "skip for now", so `frame concern c;` parsed fine and then disappeared —
+    # RequirementBodyItem already dispatched on "FramedConcernMember", but no
+    # grammar class existed either.)
+    if hasattr(item_ctx, 'framedConcernMember') and item_ctx.framedConcernMember():
+        fcm = item_ctx.framedConcernMember()
+        if isinstance(fcm, list):
+            fcm = fcm[0]
+        concern_dict = _visit_framed_concern_member_dict(fcm)
+        if concern_dict:
+            return {
+                "name": "RequirementBodyItem",
+                "ownedRelationship": concern_dict
+            }
+
     # requirementVerificationMember (v0.62.0: requirement traceability)
     if hasattr(item_ctx, 'requirementVerificationMember') and item_ctx.requirementVerificationMember():
         rvm = item_ctx.requirementVerificationMember()
@@ -10145,6 +10165,141 @@ def _visit_requirement_body_item_dict(item_ctx):
             }
     
     return None
+
+
+def _visit_framed_concern_member_dict(fcm_ctx):
+    """Visit a framedConcernMember and return its member dict.
+
+    Grammar (issue #127):
+      framedConcernMember : memberPrefix FRAME framedConcernUsage ;
+      framedConcernUsage
+          : ownedReferenceSubsetting featureSpecializationPart? requirementBody
+          | ( usageExtensionKeyword* CONCERN | usageExtensionKeyword+ )
+            constraintUsageDeclaration requirementBody
+          ;
+
+    The concern's name lives in the constraintUsageDeclaration (alt 1); the
+    reference-first alternative carries an ownedReferenceSubsetting instead
+    (``frame concern :> SafetyConcern;``).  Mirrors
+    ``_visit_stakeholder_member_dict``.
+    """
+    if fcm_ctx is None:
+        return None
+
+    prefix = None
+    if hasattr(fcm_ctx, 'memberPrefix') and fcm_ctx.memberPrefix():
+        mp = fcm_ctx.memberPrefix()
+        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+            prefix = {
+                "name": "MemberPrefix",
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
+            }
+
+    usage_ctx = None
+    if hasattr(fcm_ctx, 'framedConcernUsage') and fcm_ctx.framedConcernUsage():
+        usage_ctx = fcm_ctx.framedConcernUsage()
+        if isinstance(usage_ctx, list):
+            usage_ctx = usage_ctx[0]
+
+    keywords = []
+    declaration = None
+    referenced = None
+    specialization_text = None
+    body_items = []
+
+    if usage_ctx is not None:
+        raw_keywords = None
+        if hasattr(usage_ctx, 'usageExtensionKeyword'):
+            raw_keywords = usage_ctx.usageExtensionKeyword()
+        if raw_keywords is not None:
+            if not isinstance(raw_keywords, list):
+                raw_keywords = [raw_keywords]
+            for kw in raw_keywords:
+                if hasattr(kw, 'getText'):
+                    keywords.append({
+                        "name": "UsageExtensionKeyword",
+                        "keyword": kw.getText(),
+                    })
+
+        cud = None
+        if hasattr(usage_ctx, 'constraintUsageDeclaration') and usage_ctx.constraintUsageDeclaration():
+            cud = usage_ctx.constraintUsageDeclaration()
+            if isinstance(cud, list):
+                cud = cud[0]
+
+        ud = None
+        if cud is not None and hasattr(cud, 'usageDeclaration') and cud.usageDeclaration():
+            ud = cud.usageDeclaration()
+            if isinstance(ud, list):
+                ud = ud[0]
+
+        if ud is not None:
+            name = None
+            shortname = None
+            if hasattr(ud, 'identification') and ud.identification():
+                ident = ud.identification()
+                if hasattr(ident, 'name') and ident.name():
+                    name_list = ident.name()
+                    if not isinstance(name_list, list):
+                        name_list = [name_list]
+                    if len(name_list) == 2:
+                        shortname = name_list[0].getText()
+                        name = name_list[1].getText()
+                    elif len(name_list) == 1:
+                        name, shortname = _extract_name_shortname(
+                            name_list[0].getText()
+                        )
+            declaration = {
+                "name": "UsageDeclaration",
+                "declaration": {
+                    "name": "FeatureDeclaration",
+                    "identification": {
+                        "name": "Identification",
+                        "declaredShortName": shortname,
+                        "declaredName": name,
+                    },
+                    "specialization": _build_full_specialization_from_ud(ud),
+                },
+            }
+        else:
+            ors = None
+            if hasattr(usage_ctx, 'ownedReferenceSubsetting'):
+                ors = usage_ctx.ownedReferenceSubsetting()
+            if ors is not None:
+                if isinstance(ors, list):
+                    ors = ors[0]
+                referenced = _build_owned_reference_subsetting_dict(ors)
+            fsp = None
+            if hasattr(usage_ctx, 'featureSpecializationPart'):
+                fsp = usage_ctx.featureSpecializationPart()
+            if fsp is not None:
+                if isinstance(fsp, list):
+                    fsp = fsp[0]
+                if hasattr(fsp, 'getText'):
+                    specialization_text = fsp.getText()
+
+        body_ctx = None
+        if hasattr(usage_ctx, 'requirementBody'):
+            body_ctx = usage_ctx.requirementBody()
+        if body_ctx is not None:
+            if isinstance(body_ctx, list):
+                body_ctx = body_ctx[0]
+            body_items = _visit_requirement_body_dict(body_ctx)
+
+    return {
+        "name": "FramedConcernMember",
+        "prefix": prefix,
+        "ownedRelatedElement": {
+            "name": "FramedConcernUsage",
+            "keyword": keywords,
+            "declaration": declaration,
+            "ownedReferenceSubsetting": referenced,
+            "specialization": specialization_text,
+            "body": {"name": "RequirementBody", "item": body_items},
+        },
+    }
 
 
 def _visit_requirement_verification_member_dict(rvm_ctx):
