@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## 0.106.25 (2026-12-20)
+
+**#146: redefinition of an attribute declared by a `requirement def`.**
+`RequirementBody` stores its members in `items` (wrapper objects carrying
+the member in `child`), not `children`, so `SymbolTable._extract_features()`
+returned an empty set for `requirement def R { attribute a; }` and
+`requirement r : R { attribute :>> a; }` reported `UNDEFINED_SYMBOL a`.
+`_extract_features()` now falls back to `body.items` when `children` is
+absent (also covers `CaseBody`/`InterfaceBody`). Regression:
+`tests/issue_146_test.py`.
+
+**#147: qualified subsetting target into a standard-library package.**
+`attribute x :> ISQBase::length;` tripped
+`INCOMPATIBLE_FEATURE_CHAIN` because the chaining check only exempted
+prefixes findable via `symtab.lookup`, which misses library namespaces.
+New `_qualified_name_targets_library_namespace()` detects ``::`` prefixes
+that are library namespaces in `library_facts` (namespace entries carry
+`members`/`children`/`reexports`; leaf members have no entry) and exempts
+them the same way. Regression: `tests/issue_147_test.py`.
+
 ## 0.106.24 (2026-12-20)
 
 **#139/#140 (same defect, reported twice): redefinition of a member shadowed

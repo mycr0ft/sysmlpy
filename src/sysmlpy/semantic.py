@@ -1892,6 +1892,12 @@ class SymbolTable:
         body = self._definition_body(grammar)
         members = getattr(body, "children", None) if body is not None else None
         if members is None:
+            # RequirementBody, CaseBody and InterfaceBody store their members in
+            # ``items`` (each item a wrapper carrying the member in ``child``),
+            # not ``children``; without this those definitions always looked
+            # empty and redefinitions of their members misfired (#146).
+            members = getattr(body, "items", None)
+        if members is None:
             return features
         if not isinstance(members, (list, tuple)):
             # Some body nodes carry a single part as ``children`` rather than
@@ -8202,6 +8208,31 @@ class SemanticAnalyzer:
             # This is a basic check - full type compatibility requires more analysis
             pass
 
+    def _qualified_name_targets_library_namespace(self, qualified: str) -> bool:
+        """True when every ``::`` prefix of *qualified* is a library namespace.
+
+       Library namespaces (e.g. ``ISQBase``) are not model symbols, so
+        ``symtab.lookup`` cannot find them and the chaining check must not
+        treat the first segment as a feature of the enclosing type (#147).
+        """
+        try:
+            from sysmlpy import library_facts
+
+            facts = library_facts.get(None)
+        except Exception:  # pragma: no cover - library index unavailable
+            return False
+        for prefix in qualified.split("::")[:-1]:
+            entry = facts.namespace(prefix)
+            # A library namespace entry carries ``members`` (packages like
+            # ISQBase) or ``children``/``reexports`` (KerML); a leaf member
+            # such as ``length`` has no entry of its own, which is exactly
+            # the discriminator needed here (#147).
+            if entry is not None and (
+                entry.get("members") or entry.get("children") or entry.get("reexports")
+            ):
+                return True
+        return False
+
     def _check_feature_chaining_compatible(self, model: Any, symtab: SymbolTable) -> list[SemanticIssue]:
         """Feature.chaining_compatible: Chained features must have compatible types.
 
@@ -8250,6 +8281,11 @@ class SemanticAnalyzer:
                 # A package-qualified name (``Pkg::Def::feat``): the prefix is a
                 # namespace, so the segments are not features of the context and
                 # the cross-reference pass owns the check.
+                continue
+            elif parts and self._qualified_name_targets_library_namespace(ref_str):
+                # A standard-library qualified name (``ISQBase::length``): the
+                # package prefix is not a model symbol either, so the same
+                # exemption applies (#147).
                 continue
 
             # Check each part in the chain starting from the context type
