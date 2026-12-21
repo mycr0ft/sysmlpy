@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 0.106.28 (2026-12-21)
+
+**#157: qualified library members of `Items::Item` and `Parts::Part` resolve.**
+Parsed `ItemDefinition`/`PartDefinition` visitor dicts store their members under
+`definition.body`, but `library_facts._walk_body()` looked only for `body` or
+`completion` directly on the container node. The bundled library index therefore
+had empty member maps for `Items::Item` and `Parts::Part`, so fully qualified
+redefinition targets (`Items::Item::subparts`, `Parts::Part::ownedPorts`,
+`Items::Item::subitems`) were reported `UNDEFINED_SYMBOL` even though the bundled
+standard library declares each one. `_walk_body()` now follows `definition.body`
+when the outer node carries none, and the regenerated `library_facts.json`
+indexes those members. Bare-name controls (`badSubparts`/`badOwnedPorts`/
+`badSubitems`) still report. Regression: `tests/issue_157_test.py`.
+
 ## 0.106.27 (2026-12-21)
 
 **Regression fix for #82/#144 semantics introduced in 0.106.26.** The #152
