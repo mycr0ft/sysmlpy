@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010627-2026-12-21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.27 (2026-12-21)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010626-2026-12-21" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -885,6 +896,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010627-2026-12-21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.27 (2026-12-21)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010626-2026-12-21" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1109,6 +1131,21 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010627-2026-12-21">0.106.27 (2026-12-21)<a class="headerlink" href="#010627-2026-12-21" title="Permanent link">&para;</a></h2>
+<p><strong>Regression fix for #82/#144 semantics introduced in 0.106.26.</strong> The #152
+segment-by-segment dotted resolution let a qualified STANDARD-LIBRARY
+reference (<code>KerML::Root::Namespace</code>) be answered by a same-leaf user
+definition (<code>item def Namespace</code>), so <code>n.typo</code> against a library-typed
+<code>n</code> resolved through the local shadow and the misspelling went unreported
+(also <code>t.typo</code> where a package-level <code>attribute typo;</code> shadowed the
+receiver's type members). <code>_lookup_type_definition</code> now refuses a
+qualified model key when the name is a known library element
+(<code>_library_name_in_facts</code>), and the dotted-resolution loop in <code>_is_resolved</code>
+looks each segment up in the previous segment's own scope only
+(<code>scope._symbols</code>, never the parent-walking <code>lookup()</code>), falling back to
+<code>_library_type_members</code>/<code>_library_member_types</code> only on scopes tagged with
+<code>_scope_source_type</code> by <code>_scope_for_typed_element</code>. Full suite:
+2495 passed, 80 skipped, rc=0.</p>
 <h2 id="010626-2026-12-21">0.106.26 (2026-12-21)<a class="headerlink" href="#010626-2026-12-21" title="Permanent link">&para;</a></h2>
 <p><strong>#148: a definition and a usage may share a name.</strong> <code>SymbolTable.register</code>
 treated every second registration of a name as a duplicate; KerML
