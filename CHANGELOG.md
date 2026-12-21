@@ -1,5 +1,58 @@
 # CHANGELOG
 
+## 0.106.26 (2026-12-21)
+
+**#148: a definition and a usage may share a name.** `SymbolTable.register`
+treated every second registration of a name as a duplicate; KerML
+`Membership::isDistinguishableFrom` allows `action def A` next to
+`perform action A` because definition and usage metaclasses never conform
+to each other. New `_names_distinguishable()` discriminates on the
+grammar keyword (`" def"` suffix), and `register` now compares against every
+prior occupant so two same-kind members (`action def A;` twice, or two
+`perform action A;`) still report `DUPLICATE_NAME`. Regression:
+`tests/issue_148_test.py`.
+
+**#149: qualified satisfy/verify references attached to the wrong requirement.**
+`extract_traceability` keyed traces by short name, so `A::r` and `B::r`
+collided and the reported coverage depended on declaration order. New
+`declared_qnames` collects declared requirement qualifications and
+`_lookup_trace` prefers an exact qualified match, then the last segment,
+then the full reference. `assert satisfy A::r` now lands on `A::r` and
+`verify B::r` on `B::r` regardless of order. Regression:
+`tests/issue_149_test.py`.
+
+**#150: plain attributes inside `action def` bodies were invisible.** The
+`NonOccurrenceUsageMember` dispatch sent `AttributeUsage` to the parameter
+extractor, which looked one level too shallow for `usage.declaration`, so
+`attribute sampleX : T;` never entered the action's children:
+`find("sampleX")` missed it and the model dump dropped it. New
+`_extract_plain_attribute_from_non_occurrence()` handles undirected
+attribute usages. Regression: `tests/issue_150_test.py`.
+
+**#151: `verify` of a non-requirement was silently accepted.** `verify x;`
+where `x` is a part produced no diagnostic and `extract_traceability`
+invented a `RequirementTrace` for it. The verify check now requires the
+target to resolve to `RequirementDefinition`/`RequirementUsage` and reports
+`INVALID_VERIFY_TARGET` otherwise, and pass 3 no longer fabricates traces
+for unresolved verify targets. Regression: `tests/issue_151_test.py`.
+
+**#152: dotted feature chains in `assert satisfy ... by` failed to resolve.**
+`_is_resolved` handled direct, inherited and `::`-qualified names but not a
+dotted chain, so `by d.sensor` reported `UNRESOLVED_SATISFY_PART` even when
+`d : Device` declares `part sensor`. The resolver now descends the chain
+segment by segment through `_scope_for_member` / `_scope_for_typed_element`.
+Regression: `tests/issue_152_test.py`.
+
+**#153: qualified subsetting targets were false-flagged and diagnostics
+duplicated.** The subsetting walk visited each definition twice (under both
+`P::R` and `R` keys), emitting the same finding twice, and a qualified target
+like `Q::sizeX` was reduced to its leaf before lookup, so a valid
+package-member reference reported `INCOMPATIBLE_SUBSETTING`. The walk now
+dedupes on `id(element)`, and qualified targets resolve through the model
+member scopes (new `_model_member`), the definition index at every split
+point, and the library member tables before the leaf-only fallback.
+Regression: `tests/issue_153_test.py`.
+
 ## 0.106.25 (2026-12-20)
 
 **#146: redefinition of an attribute declared by a `requirement def`.**

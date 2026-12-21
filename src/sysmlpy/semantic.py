@@ -1202,6 +1202,25 @@ class SymbolTable:
             return True
         return getattr(element, "redefines", None) == name
 
+    @staticmethod
+    def _names_distinguishable(a: Any, b: Any) -> bool:
+        """KerML ``Membership::isDistinguishableFrom``: two members may share a
+        name when neither metaclass conforms to the other.
+
+        Definitions (``X def``) and usages (``X``) never conform to each
+        other, so an ``action def A`` alongside ``perform action A`` is legal
+        and must not be recorded as a duplicate (#148).
+        """
+        ga = getattr(a, "grammar", a)
+        gb = getattr(b, "grammar", b)
+        ka = getattr(ga, "keyword", None) or type(ga).__name__
+        kb = getattr(gb, "keyword", None) or type(gb).__name__
+        if not isinstance(ka, str) or not isinstance(kb, str):
+            return False
+        if ka == kb:
+            return False
+        return ka.endswith(" def") != kb.endswith(" def")
+
     def register(self, name: str, element: Any) -> None:
         """Register *element* under *name* in this scope.
 
@@ -1214,8 +1233,21 @@ class SymbolTable:
             if not (
                 self._redefines_name(existing, name)
                 and self._redefines_name(element, name)
-            ):
-                self._duplicate_names.append((name, element))
+            ) and not self._names_distinguishable(existing, element):
+                # Issue #148: once a name is taken by a distinguishable
+                # member, further members distinguishable from the FIRST
+                # occupant may share the name, but two members of the same
+                # (indistinguishable) kind still clash (e.g. two
+                # `perform action A` usages).  Track every occupant.
+                prior = [existing] + [
+                    el for n, el in self._duplicate_names if n == name
+                ]
+                if any(
+                    not self._redefines_name(other, name)
+                    and not self._names_distinguishable(other, element)
+                    for other in prior
+                ):
+                    self._duplicate_names.append((name, element))
         else:
             self._symbols[name] = element
 
@@ -4935,9 +4967,33 @@ class SemanticAnalyzer:
             return True
 
         # Try as qualified name: resolve path P::A
+        lookup_table = current
+        # Issue #152: a dotted path `d.sensor` resolves the first segment
+        # normally; each following segment must resolve as a feature of
+        # the previous segment's type (the typed-element descent), not as
+        # a package member.
+        if "." in ref_str and "::" not in ref_str:
+            segs = [s.strip() for s in ref_str.split(".") if s.strip()]
+            if len(segs) > 1:
+                base = current.lookup(segs[0])
+                if base is not None:
+                    scope = current._scope_for_member(segs[0], base)
+                    if scope is None:
+                        scope = self._scope_for_typed_element(base, symtab)
+                    for seg in segs[1:]:
+                        if scope is None:
+                            break
+                        found_seg = scope.lookup(seg)
+                        if found_seg is None:
+                            break
+                        nxt = scope._scope_for_member(seg, found_seg)
+                        if nxt is None:
+                            nxt = self._scope_for_typed_element(found_seg, symtab)
+                        scope = nxt
+                    else:
+                        return True
         if "::" in ref_str:
             parts = ref_str.split("::")
-            lookup_table = current
             all_found = True
             for i, part in enumerate(parts):
                 # Find the element (may be in parent scope)
@@ -6220,6 +6276,31 @@ class SemanticAnalyzer:
         self._LIBRARY_TYPE_SUPERTYPES[type_name] = result
         return result
 
+    def _model_member(self, qualified_namespace: str, member_name: str, symtab: SymbolTable) -> Any:
+        """Resolve ``qualified_namespace::member_name`` as a model member (#153).
+
+        ``Q::sizeX`` where ``package Q { attribute sizeX; }`` names a package
+        member, not a definition feature; walk the namespace path through the
+        symbol table's child scopes and look the leaf up in the last one.
+        """
+        if not qualified_namespace:
+            return None
+        current = symtab
+        for part in qualified_namespace.split("::"):
+            part = part.strip()
+            if not part:
+                return None
+            found = current.lookup(part)
+            if found is None:
+                return None
+            nxt = current._scope_for_member(part, found)
+            if nxt is None:
+                nxt = current._children.get(part)
+            if nxt is None:
+                return None
+            current = nxt
+        return current.lookup(member_name)
+
     def _library_type_members(self, type_name: str) -> frozenset[str]:
         """Every member a standard library type answers, inherited included.
 
@@ -6877,6 +6958,24 @@ class SemanticAnalyzer:
             for vr in _find_named_dicts(grammar_def, "VerifyRequirementUsage"):
                 for ref in self._verify_ref_names(vr):
                     if self._is_resolved(ref, symtab, scope_path, lib_roots):
+                        target = self._resolve_element(ref, symtab, scope_path, lib_roots)
+                        g = getattr(target, "grammar", None) if target is not None else None
+                        gname = type(g).__name__ if g is not None else None
+                        # Issue #151: a verify target must be a requirement.
+                        # Resolving to anything else (a part, an action, ...)
+                        # is not a verification and must be flagged.
+                        if gname not in ("RequirementDefinition", "RequirementUsage"):
+                            issues.append(SemanticIssue(
+                                severity="error",
+                                code="INVALID_VERIFY_TARGET",
+                                message=(
+                                    f"verify target '{ref}' in {owner} "
+                                    f"'{getattr(element, 'name', '<anonymous>')}' "
+                                    "resolves to a non-requirement element "
+                                    f"({gname or 'unknown'})"),
+                                element=element,
+                                reference=ref,
+                            ))
                         continue
                     issues.append(SemanticIssue(
                         severity="error",
@@ -6889,6 +6988,53 @@ class SemanticAnalyzer:
                         reference=ref,
                     ))
         return issues
+
+    def _resolve_element(
+        self,
+        ref_str: str,
+        symtab: "SymbolTable",
+        scope_path: list[str],
+        lib_roots: list | None = None,
+    ):
+        """Return the element ``ref_str`` resolves to, or None (#151)."""
+        current = symtab
+        for part in scope_path:
+            child = current._children.get(part)
+            if child is not None:
+                current = child
+        if "::" in ref_str:
+            table = current
+            for i, part in enumerate(ref_str.split("::")):
+                found = table.lookup(part)
+                if found is None:
+                    return None
+                if i < len(ref_str.split("::")) - 1:
+                    nxt = table._scope_for_member(part, found)
+                    if nxt is None:
+                        nxt = self._scope_for_typed_element(found, symtab)
+                    if nxt is None:
+                        return None
+                    table = nxt
+                else:
+                    return found
+            return None
+        if "." in ref_str:
+            segs = [s.strip() for s in ref_str.split(".") if s.strip()]
+            base = current.lookup(segs[0]) if segs else None
+            if base is None:
+                return None
+            scope = current._scope_for_member(segs[0], base)
+            if scope is None:
+                scope = self._scope_for_typed_element(base, symtab)
+            for seg in segs[1:]:
+                if scope is None:
+                    return None
+                found_seg = scope.lookup(seg)
+                if found_seg is None:
+                    return None
+                return found_seg if seg == segs[-1] else found_seg
+            return base
+        return current.lookup(ref_str)
 
     @staticmethod
     def _verify_ref_names(vr: dict) -> list[str]:
@@ -7819,8 +7965,14 @@ class SemanticAnalyzer:
         self, symtab: SymbolTable, issues: list[SemanticIssue]
     ) -> None:
         """Walk model to find subsetting relationships and validate compatibility."""
+        seen_elements: set[int] = set()
         for def_name, def_info in symtab._definition_features.items():
             element = def_info["element"]
+            # Issue #153: a definition lands in ``_definition_features`` under
+            # both its qualified and its simple name; check each body once.
+            if id(element) in seen_elements:
+                continue
+            seen_elements.add(id(element))
             grammar = getattr(element, "grammar", None)
             if grammar is None:
                 continue
@@ -7829,7 +7981,14 @@ class SemanticAnalyzer:
     def _check_features_for_subsetting(
         self, grammar: Any, def_name: str, symtab: SymbolTable, issues: list[SemanticIssue]
     ) -> None:
-        """Check features in a definition for valid subsetting."""
+        """Check features in a definition for valid subsetting.
+
+        Issue #153: the same grammar subtree was walked once per spelling of
+        the enclosing definition's key (qualified ``P::R`` and simple ``R`` both
+        land in ``_definition_features``), so one qualified subsetting
+        reference produced the diagnostic twice.  The caller dedupes on the
+        definition element so each body is checked exactly once.
+        """
         definition = getattr(grammar, "definition", None)
         if definition is None:
             return
@@ -7890,8 +8049,47 @@ class SemanticAnalyzer:
                 for el in getattr(child, "elements", []):
                     names = getattr(el, "names", [])
                     if names:
-                        subsetted_name = names[-1]
-                        if symtab.find_defining_type_for_feature(subsetted_name, def_name) is None:
+                        subsetted_name = "::".join(str(n) for n in names)
+                        # Issue #153: a qualified subsetted reference
+                        # (`Q::sizeX`) must be resolved by its full
+                        # qualification first, then by its leaf name, so a
+                        # package-qualified attribute in another package in
+                        # the same input resolves instead of being reported
+                        # as undefined (and reported twice, once per spelling
+                        # of the enclosing definition's name).
+                        if "::" in subsetted_name:
+                            parts_q = [p.strip() for p in subsetted_name.split("::") if p.strip()]
+                            resolved_q = False
+                            # Issue #153: `Q::sizeX` / `D::sizeX` name a
+                            # member of a namespace or definition, not a
+                            # feature of the enclosing definition.  Try every
+                            # split point: the prefix may be a package
+                            # (resolved through model scopes) or a definition
+                            # (resolved through the definition index), and the
+                            # leaf is the member/feature name.  The definition
+                            # index only holds `def` elements, so packages
+                            # never appear there.
+                            for i in range(len(parts_q) - 1, 0, -1):
+                                prefix = "::".join(parts_q[:i])
+                                leaf = "::".join(parts_q[i:])
+                                if self._model_member(prefix, leaf, symtab) is not None:
+                                    resolved_q = True
+                                    break
+                                qtarget = symtab.resolve_definition_key(prefix)
+                                if (qtarget is not None
+                                        and symtab.find_defining_type_for_feature(leaf, qtarget) is not None):
+                                    resolved_q = True
+                                    break
+                                # Library-defined qualified features resolve
+                                # through the library member tables as well.
+                                if leaf in self._library_type_members(prefix):
+                                    resolved_q = True
+                                    break
+                            if resolved_q:
+                                continue
+                            if symtab.find_defining_type_for_feature(subsetted_name, def_name) is not None:
+                                continue
+                        if symtab.find_defining_type_for_feature(subsetted_name.split("::")[-1], def_name) is None:
                             issues.append(SemanticIssue(
                                 severity="error",
                                 code="INCOMPATIBLE_SUBSETTING",

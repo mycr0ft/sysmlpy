@@ -3856,6 +3856,12 @@ class Action(Usage):
                         # Extract in/out parameters from NonOccurrenceUsageMember -> DefaultReferenceUsage
                         elif child_name == "NonOccurrenceUsageMember":
                             self._extract_parameter_from_non_occurrence(child)
+                            # Issue #150: `attribute sampleX : MissingTypeX;`
+                            # in a definition body is not an in/out parameter
+                            # (no RefPrefix direction); the NonOccurrenceUsageMember
+                            # dispatch above only records directed members, so
+                            # surface plain attributes as children too.
+                            self._extract_plain_attribute_from_non_occurrence(child)
                         elif child_name == "OccurrenceUsageMember":
                             # Issue #113: `flow f;` / `succession flow;` arrive
                             # as ActionBodyItem -> OccurrenceUsageMember ->
@@ -3946,6 +3952,48 @@ class Action(Usage):
                 payload.append(usage)
         if payload:
             self._load_body_members(payload)
+
+    def _extract_plain_attribute_from_non_occurrence(self, non_occ_member):
+        """Surface undirected attributes (`attribute x : T;`) as children (#150).
+
+        `_extract_parameter_from_non_occurrence` only records members that
+        carry a direction prefix (in/out), so a plain data-typed attribute in
+        an action/part/definition body never reached ``Action.children`` even
+        though the grammar and dump kept it.  Walk the same
+        NonOccurrenceUsageMember -> NonOccurrenceUsageElement -> ... ->
+        FeatureDeclaration chain, skip directed members, and append an
+        AttributeUsage element for each plain one.
+        """
+        elements = getattr(non_occ_member, 'children', None)
+        if not isinstance(elements, list):
+            elements = [elements] if elements is not None else []
+        for element in elements:
+            usage = getattr(element, 'children', None)
+            if isinstance(usage, list):
+                usage = usage[0] if usage else None
+            if usage is None or type(usage).__name__ != "AttributeUsage":
+                continue
+            decl = getattr(getattr(usage, 'usage', None), 'declaration', None)
+            feat_decl = getattr(decl, 'declaration', None) if decl else None
+            if feat_decl is None:
+                continue
+            # Directed members (in/out/inout) are parameters, not attributes.
+            prefix = getattr(feat_decl, 'prefix', None)
+            if prefix is not None and getattr(prefix, 'direction', None) is not None:
+                continue
+            ident = getattr(feat_decl, 'identification', None)
+            name = getattr(ident, 'declaredName', None) if ident else None
+            if not name:
+                continue
+            if any(getattr(c, 'name', None) == name for c in self.children):
+                continue
+            attr = AttributeUsage.__new__(AttributeUsage)
+            attr.grammar = usage
+            attr._is_definition = False
+            attr.name = name
+            attr.keyword = "attribute"
+            attr.parent = self
+            self.children.append(attr)
 
     def _extract_parameter_from_non_occurrence(self, non_occ_member):
         """Extract in/out parameter from NonOccurrenceUsageMember -> NonOccurrenceUsageElement -> DefaultReferenceUsage."""

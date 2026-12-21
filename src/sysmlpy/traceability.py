@@ -312,7 +312,24 @@ def _unique_qualified_names(model) -> dict:
     return {name: next(iter(qns)) for name, qns in seen.items() if len(qns) == 1}
 
 
-def _extract_satisfy_edges(obj, traces_by_name, report_reqs, qnames=None):
+def _lookup_trace(ref: str, traces_by_name: dict, declared_qnames: set):
+    """Resolve a satisfy/verify reference to its owning requirement trace.
+
+    A qualified reference (``A::r``) whose full qualification matches a
+    declared requirement selects that one first; otherwise fall back to the
+    last segment, then to the full reference string (#149).
+    """
+    trace = None
+    if "::" in ref and ref in declared_qnames:
+        trace = traces_by_name.get(ref)
+    if trace is None:
+        trace = traces_by_name.get(_last_segment(ref))
+    if trace is None:
+        trace = traces_by_name.get(ref)
+    return trace
+
+
+def _extract_satisfy_edges(obj, traces_by_name, report_reqs, qnames=None, declared_qnames=None):
     """Attach satisfy edges (grammar SatisfyRequirementUsage) to traces."""
     grammar = getattr(obj, "grammar", None)
     if grammar is None or grammar.__class__.__name__ != "SatisfyRequirementUsage":
@@ -324,12 +341,10 @@ def _extract_satisfy_edges(obj, traces_by_name, report_reqs, qnames=None):
     if not req_ref:
         return
     target_name = _last_segment(req_ref)
-    trace = traces_by_name.get(target_name)
+    trace = _lookup_trace(req_ref, traces_by_name, declared_qnames or set())
     if trace is None:
         # The requirement lives outside this model (or is forward-declared);
         # still record the edge so the report is complete.
-        trace = traces_by_name.get(req_ref)
-    if trace is None:
         trace = RequirementTrace(name=target_name, qualified_name=req_ref)
         traces_by_name[target_name] = trace
         report_reqs.append(trace)
@@ -355,7 +370,18 @@ def extract_traceability(model) -> TraceabilityReport:
     TraceabilityReport
     """
     traces = []
-    traces_by_name = {}
+    traces_by_name: dict[str, object] = {}
+    # All declared (qualified) requirement names, for disambiguation: when a
+    # reference is itself qualified (`A::r`), it must select the requirement
+    # with exactly that qualification, never the first one sharing the
+    # short name (#149).
+    declared_qnames = {
+        _qualified_name(obj)
+        for obj in _walk(model)
+        if obj.__class__.__name__ == "Requirement"
+        and (getattr(obj, "grammar", None) is not None)
+        and type(obj.grammar).__name__ in ("RequirementDefinition", "RequirementUsage")
+    }
 
     # Pass 1: collect requirements (Requirement objects whose grammar is a
     # RequirementDefinition / RequirementUsage — satisfy/verify wrappers are
@@ -411,7 +437,7 @@ def extract_traceability(model) -> TraceabilityReport:
     # wrappers live inside parts/definitions).
     qnames = _unique_qualified_names(model)
     for obj in _walk(model):
-        _extract_satisfy_edges(obj, traces_by_name, traces, qnames)
+        _extract_satisfy_edges(obj, traces_by_name, traces, qnames, declared_qnames)
 
     # Pass 3: verification edges — `verification def V { objective {
     # verify R; } }` verifies the referenced requirement, so R reads
@@ -422,11 +448,13 @@ def extract_traceability(model) -> TraceabilityReport:
         case_qn = _qualified_name(obj)
         for ref in getattr(obj, "verified_requirements", None) or []:
             target_name = _last_segment(ref)
-            trace = traces_by_name.get(target_name) or traces_by_name.get(ref)
+            trace = _lookup_trace(ref, traces_by_name, declared_qnames)
             if trace is None:
-                trace = RequirementTrace(name=target_name, qualified_name=ref)
-                traces_by_name[target_name] = trace
-                traces.append(trace)
+                # Issue #151: never invent a requirement trace for a
+                # verify target that is not a declared requirement (a part,
+                # or an unresolved name) — the analyzer reports those as
+                # INVALID_VERIFY_TARGET / UNRESOLVED_VERIFY_TARGET.
+                continue
             if case_qn and case_qn not in trace.verified_by:
                 trace.verified_by.append(case_qn)
 
