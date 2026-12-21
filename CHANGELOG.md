@@ -1,5 +1,52 @@
 # CHANGELOG
 
+## 0.106.29 (2026-12-21)
+
+**Issue sweep: 42 reporter-confirmed defects fixed across the model loaders,
+identity layer, and multi-file project merge.** Full suite: 2627 passed,
+81 skipped, rc=0. Per-issue regression tests `tests/issue_154_test.py` …
+`tests/issue_198_test.py` (45 new test files, ~150 tests). All fixes below
+were commented on their issues; summaries here:
+
+* **#193: `inout` parameters now surface.** `_extract_parameter_from_non_occurrence`
+  tested only `isIn`/`isOut`; an `inout` parameter vanished from both lists.
+  Inout params now append to BOTH `action_inputs` and `action_outputs`, and a
+  new ordered `Action.action_parameters` view lists all params in declaration
+  order with their direction.
+* **#195: control-flow nodes have `parent`.** `fork`/`join`/`merge`/`decide`/
+  `terminate` are grammar views reused as Action children; the extractor now
+  grafts `parent = self` and `_ControlFlowNodeView` gained a class-level
+  default, so up-walking and `stable_ids()` cover them.
+* **#196: `stable_ids()` covers state transitions.** The ID walker visited
+  only `children`; it now also enumerates `el._search_extras()` with a
+  `transitions:<index>` path segment, so `t.stable_id == ids[t]` and is
+  stable across reparses.
+* **#197: distinct IDs for same-name unnamed references.** The fallback ID
+  hash omitted the same-name-sibling occurrence index that the QN-registry
+  branch used; it now appends `|#n`, matching the documented sibling
+  handling.
+* **#198: `load_files()` merge fixes parentage.** Both package-merge
+  branches appended without rewriting `parent`; merged packages and moved
+  members now point at the merged model/package.
+* **#163, #188–#190, #194: body-member loading gap fixed end-to-end.**
+  `view v;` in action/state/verification/calc definition bodies, `action
+  run : Test;` in verification definitions, `attribute x;` in state/calc
+  definitions, and calc usages in action/part bodies now all land in
+  `children` with parents set. Ordered-annotation machinery keeps
+  annotations after view-body rebuilds.
+* **#154–#171, #173–#184 (dealmeidavf batch):** value-part parsing,
+  annotation ordering, definition-body member dispatch, and related loader
+  defects; each has a reporter-reproducer regression test.
+* **#185–#187 (stefstap batch):** `loads(..., library=)` now threads the
+  path to the semantic analyzer (directory → LibrarySymbolIndex scan);
+  `require`/`assume` constraints populate `req_constraints`/`assume_constraints`
+  and round-trip; `FeatureReferenceExpression.get_value()` resolves
+  referenced names against the model, and `LiteralBoolean` yields Python
+  `bool`.
+* **#157:** now permanently covered by `tests/issue_157_test.py`.
+
+Regenerated LOC history plot (164,243 LOC, 864 commits).
+
 ## 0.106.28 (2026-12-21)
 
 **#157: qualified library members of `Items::Item` and `Parts::Part` resolve.**

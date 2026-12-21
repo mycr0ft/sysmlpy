@@ -100,7 +100,19 @@ class Model(Searchable):
             The loaded model.
         """
         from sysmlpy import load_grammar_antlr
-        
+
+        # Issue #185: remember the ``library`` argument so that a later
+        # ``analyze(model)`` (without an explicit ``library=``) resolves
+        # imports against the same directory the model was loaded with.
+        # Previously the parameter was threaded down to the parser and
+        # silently dropped, so ``loads(src, library='.')`` never resolved
+        # an import of a package defined in another file in that directory.
+        if library is not None:
+            from pathlib import Path
+            paths = ([library] if isinstance(library, (str, Path))
+                     else list(library))
+            self._load_library_paths = [Path(p) for p in paths]
+
         # Model requires the input to be a package declaration
         # Check if the string starts with a valid SysML keyword that's not 'package' or 'library'
         s_stripped = s.strip() if isinstance(s, str) else s
@@ -575,6 +587,35 @@ class Model(Searchable):
         return resolved
 
 
+def _package_annotation_member(annotating):
+    """Serialize a doc/comment grammar object into a PackageMember dict.
+
+    Issues #177-#179, #182, #183: the annotating element is re-emitted
+    exactly as parsed (kind, identification name, locale and the verbatim
+    comment body), so ``dump()`` never turns a ``comment`` into a
+    ``doc``, never drops an empty comment, and keeps the member's name
+    and position.
+    """
+    inner = annotating.get_definition()
+    # Issue #179: an anonymous comment rebuilt by the semantic loaders
+    # emits the ``comment`` keyword on dump so it cannot be re-read as
+    # documentation; raw grammar-tree dumps stay verbatim.
+    if annotating.__class__.__name__ == "CommentSysML" \
+            and inner.get("identification") is None:
+        inner["force_keyword"] = True
+    return {
+        "name": "PackageMember",
+        "prefix": None,
+        "ownedRelatedElement": {
+            "name": "DefinitionElement",
+            "ownedRelatedElement": {
+                "name": "AnnotatingElement",
+                "ownedRelatedElement": inner,
+            },
+        },
+    }
+
+
 class Package(Searchable):
     """SysML v2 Package.  Exposes typed accessors and ``find()`` / ``all()``
     across its direct and nested children."""
@@ -602,6 +643,11 @@ class Package(Searchable):
         self.parent = None
         # v0.96.1: doc text from a package-level ``doc /* ... */`` comment.
         self.doc = None
+        # Issues #177-#179, #182, #183: ordered package-level doc/comment
+        # annotations — (position, grammar object) where position counts
+        # the PackageMember slots (children plus earlier annotations)
+        # loaded before it, so dump() re-emits every entry in place.
+        self._body_annotations = []
 
         if name is not None:
             self._set_name(name)
@@ -745,10 +791,23 @@ class Package(Searchable):
             else:
                 child_defs.append(PackageMember(v).get_definition())
 
+        # RC1 (issues #177-#179, #182, #183): doc/comment annotations
+        # recorded at load time merge into child_defs at their source
+        # positions — every entry survives verbatim (kind, name, locale,
+        # empty body) at its original spot; the import/alias ordering
+        # template below then re-emits doc before an import that came
+        # after it (issue #182).  A doc set programmatically (no
+        # annotation record) keeps the legacy trailing append.
+        annotations = getattr(self, '_body_annotations', None) or []
+        for pos, annotating in annotations:
+            child_defs.insert(
+                min(pos, len(child_defs)),
+                _package_annotation_member(annotating))
+
         # v0.96.1: keep the package-level doc comment in the rebuilt
         # body — captured as ``self.doc`` at load time (the doc member
         # has no public-API child to re-serialize, so emit it directly).
-        if getattr(self, 'doc', None):
+        if getattr(self, 'doc', None) and not annotations:
             doc_dict = {
                 "name": "Documentation",
                 "body": "/* %s */" % self.doc,
@@ -1185,6 +1244,16 @@ class Package(Searchable):
                 child = Reference().load_from_grammar(inner_element)
                 child.parent = self
                 self.children.append(child)
+            elif inner_class == "DefaultReferenceUsage":
+                # Issue #166: package-level `r : T;` parses as
+                # DefaultReferenceUsage and used to fall to the else branch,
+                # deleting the declaration; load it as a Reference exactly
+                # like the nested definition-body path does (v0.99.4).
+                child = Reference().load_from_grammar(inner_element)
+                child.member_prefix = getattr(
+                    inner_element, '_member_visibility', None)
+                child.parent = self
+                self.children.append(child)
             elif inner_class == "ActionDefinition":
                 child = Action(definition=True).load_from_grammar(inner_element)
                 child.parent = self
@@ -1272,26 +1341,16 @@ class Package(Searchable):
                 s.parent = self
                 self.children.append(s)
             elif inner_class == "CalculationDefinition":
-                c = Calculation(definition=True)
-                c.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and hasattr(inner_element.declaration, 'identification') and inner_element.declaration.identification:
-                    c.name = inner_element.declaration.identification.declaredName
+                # Issues #188/#190: routed through the calc loader so
+                # `view v;` / `attribute x;` members of calc-body
+                # `ActionBodyItem`s become children (same precedent as the
+                # ConnectionDefinition branch below, #96/#98).
+                c = Calculation(definition=True).load_from_grammar(inner_element)
                 c.parent = self
                 self.children.append(c)
             elif inner_class == "CalculationUsage":
-                c = Calculation()
-                c.grammar = inner_element
-                try:
-                    if hasattr(inner_element, 'declaration') and inner_element.declaration:
-                        decl = inner_element.declaration
-                        if hasattr(decl, 'declaration') and decl.declaration:
-                            inner_decl = decl.declaration
-                            if hasattr(inner_decl, 'declaration') and inner_decl.declaration:
-                                feat_decl = inner_decl.declaration
-                                if hasattr(feat_decl, 'identification') and feat_decl.identification:
-                                    c.name = feat_decl.identification.declaredName
-                except AttributeError:
-                    pass
+                # Issues #188/#190: same as the definition branch above.
+                c = Calculation().load_from_grammar(inner_element)
                 c.parent = self
                 self.children.append(c)
             elif inner_class == "ConnectionDefinition":
@@ -1447,10 +1506,18 @@ class Package(Searchable):
                     # v0.96.1: package-level ``doc /* ... */`` — capture
                     # the text as ``self.doc`` (previously silently
                     # dropped).
-                    text = _comment_body_to_text_package(
-                        getattr(mf, 'body', ''))
-                    if text:
-                        self.doc = text
+                    # RC1 (issues #177-#179, #182, #183): also record the
+                    # annotation verbatim at its source position so
+                    # dump() re-emits every entry in place — names,
+                    # empty bodies and multiple entries included —
+                    # including before imports that follow it.
+                    pos = len(self.children) + len(self._body_annotations)
+                    self._body_annotations.append((pos, mf))
+                    if mf.__class__.__name__ == "Documentation":
+                        text = _comment_body_to_text_package(
+                            getattr(mf, 'body', ''))
+                        if text:
+                            self.doc = text
                 else:
                     print(f"[Package.load_from_grammar] Unknown class: {inner_class} - skipping")  # pragma: no cover
             elif inner_class == "NonOccurrenceUsageElement":
@@ -1585,6 +1652,9 @@ class Package(Searchable):
                     v = Verify(requirement=ref)
                     v.parent = c
                     c.children.append(v)
+                # Issues #189/#188: walk the case body so procedure actions
+                # (`action run : Test;`) and view usages become children too.
+                c._load_case_body_members(inner_element)
                 c.parent = self
                 self.children.append(c)
             elif inner_class == "VerificationCaseUsage":

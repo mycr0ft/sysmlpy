@@ -197,21 +197,29 @@ def _build_identification_dict(ident_ctx):
 
 def _visit_documentation_dict(ctx):
     """Visit a documentation context and return a Documentation dictionary.
-    
+
     Grammar: DOC identification? (LOCALE DOUBLE_STRING)? REGULAR_COMMENT
     """
     body = None
     if ctx.REGULAR_COMMENT():
         body = ctx.REGULAR_COMMENT().getText()
-    
+
     identification = None
     if ctx.identification():
         identification = _build_identification_dict(ctx.identification())
-    
+
+    # Issue #175: `doc locale "en" /* body */` carries a locale tag the
+    # loader dropped.  DOUBLE_STRING carries its own quoting; strip it so
+    # dump() can re-emit `"en"` verbatim.
+    locale = None
+    if ctx.LOCALE() is not None and ctx.DOUBLE_STRING() is not None:
+        locale = ctx.DOUBLE_STRING().getText().strip('"')
+
     return {
         "name": "Documentation",
         "body": body,
         "identification": identification,
+        "locale": locale,
         "ownedRelationship": []
     }
 
@@ -885,20 +893,18 @@ def _visit_alias_member_dict(alias_ctx):
                     if type(c2).__name__ == 'OwnedAnnotationContext':
                         for c3 in c2.children:
                             if type(c3).__name__ == 'AnnotatingElementContext':
-                                comment_text = c3.getText()
+                                # Issue #179: dispatch documentation vs
+                                # comment vs textualRepresentation instead
+                                # of stuffing the raw text (which includes
+                                # the ``doc`` keyword) into a CommentSysML
+                                # body — a doc inside an alias body must
+                                # re-parse as a doc.
+                                annot = _visit_annotating_element_dict(c3)
+                                if annot is None:
+                                    continue
                                 body_owned.append({
                                     "name": "OwnedAnnotation",
-                                    "ownedRelatedElement": [
-                                        {
-                                            "name": "AnnotatingElement",
-                                            "ownedRelatedElement": {
-                                                "name": "CommentSysML",
-                                                "body": comment_text,
-                                                "identification": None,
-                                                "ownedRelationship": []
-                                            }
-                                        }
-                                    ]
+                                    "ownedRelatedElement": [annot]
                                 })
 
     return {
@@ -961,11 +967,15 @@ def _visit_definition_element_dict(def_elem_ctx, prefix=None):
         ctx = def_elem_ctx.package()
         return _make_nested_package_dict(ctx, prefix)
     elif hasattr(def_elem_ctx, 'libraryPackage') and def_elem_ctx.libraryPackage():
-        # `standard library package Foo { ... }` shares the declaration/body
-        # structure of `package Foo { ... }`. Pass is_standard_library=True so
-        # the round-trip dict preserves the `standard library` keywords.
+        # `library package` / `standard library package` shares the
+        # declaration/body structure of `package Foo { ... }`. Pass flags so
+        # the round-trip dict preserves the exact keywords (issue #170:
+        # `library package` without `standard` previously dumped as plain
+        # `package`, and `standard library package` did too).
         ctx = def_elem_ctx.libraryPackage()
-        return _make_nested_package_dict(ctx, prefix, is_standard_library=True)
+        is_standard = bool(hasattr(ctx, 'STANDARD') and ctx.STANDARD())
+        return _make_nested_package_dict(
+            ctx, prefix, is_library=True, is_standard_library=is_standard)
     elif hasattr(def_elem_ctx, 'dependency') and def_elem_ctx.dependency():
         # Issue #4: dependency statements were silently dropped. The grammar
         # class Dependency is fully implemented but no visitor dispatch
@@ -1123,14 +1133,17 @@ def _make_item_definition_dict(ctx, member_prefix=None):
     }
 
 
-def _make_nested_package_dict(ctx, prefix=None, is_standard_library=False):
+def _make_nested_package_dict(ctx, prefix=None, is_standard_library=False,
+                              is_library=False):
     """Create a Package dictionary for a nested package.
-    
+
     Similar to _visit_package_dict but returns a PackageMember wrapped result.
-    
-    ``is_standard_library`` is True when the source was a
-    ``standard library package`` declaration; in that case the
-    ``standard library`` keyword is preserved through the round-trip.
+
+    ``is_library`` is True for any ``library package`` declaration;
+    ``is_standard_library`` is True only when the ``standard`` keyword
+    is present (issue #170).  The round-trip dict preserves both flags
+    so ``library package`` and ``standard library package`` dump
+    exactly as written.
     """
     pkg_name = None
     pkg_shortname = None
@@ -1161,6 +1174,7 @@ def _make_nested_package_dict(ctx, prefix=None, is_standard_library=False):
                 "name": "Package",
                 "ownedRelationship": [],
                 "isStandardLibrary": is_standard_library,
+                "isLibrary": is_library,
                 "declaration": {
                     "name": "PackageDeclaration",
                     "identification": {
@@ -1418,6 +1432,21 @@ def _get_occurrence_definition_prefix(ctx):
         odp_ctx = odp
     # not every definition kind carries an occurrence prefix
     prefix_metadata = _collect_prefix_metadata(odp_ctx)
+
+    # Issues #169/#171: non-occurrence definitions (`attribute def`,
+    # `metadata def`, ...) parse with a plain definitionPrefix
+    # (basicDefinitionPrefix? definitionExtensionKeyword*), so
+    # `abstract attribute def A;` and `#M attribute def A;` always landed
+    # in the branch above with odp_ctx=None and lost their prefix.
+    if odp_ctx is None and hasattr(ctx, 'definitionPrefix') \
+            and ctx.definitionPrefix():
+        dp = ctx.definitionPrefix()
+        if hasattr(dp, 'basicDefinitionPrefix') and dp.basicDefinitionPrefix():
+            bdp = dp.basicDefinitionPrefix()
+            is_abstract = hasattr(bdp, 'ABSTRACT') and bdp.ABSTRACT() is not None
+            is_variation = hasattr(bdp, 'VARIATION') and bdp.VARIATION() is not None
+        prefix_metadata = _collect_prefix_metadata(dp)
+
     if not is_abstract and not is_variation and not is_individual and not prefix_metadata:
         return None
     
@@ -1530,7 +1559,36 @@ def _make_attribute_definition_dict(ctx, member_prefix=None):
 def _make_port_definition_dict(ctx, member_prefix=None):
     """Create a PortDefinition dictionary."""
     name, shortname = _get_definition_identification(ctx)
-    occ_prefix = _get_occurrence_definition_prefix(ctx)
+
+    # Port def's grammar prefix is plain definitionPrefix (not
+    # occurrenceDefinitionPrefix), and the PortDefinition class consumes a
+    # ``DefinitionPrefix`` dict (MemberPrefix + DefinitionExtensionKeyword
+    # entries) — not the OccurrenceDefinitionPrefix shape emitted by
+    # _get_occurrence_definition_prefix. Build the right shape here; the
+    # basic prefix (abstract/variation) has no slot on DefinitionPrefix and
+    # is dropped, matching the behaviour before issue #169/#171 (those fixes
+    # only target definitions whose classes read OccurrenceDefinitionPrefix).
+    port_prefix = None
+    if hasattr(ctx, 'definitionPrefix') and ctx.definitionPrefix() is not None:
+        keywords = []
+        for keyword in ctx.definitionPrefix().definitionExtensionKeyword() or []:
+            members = []
+            if keyword.prefixMetadataMember() is not None:
+                members.append({
+                    "name": "PrefixMetadataMember",
+                    "visibility": "",
+                    "direction": "",
+                })
+            keywords.append({
+                "name": "DefinitionExtensionKeyword",
+                "ownedRelationship": members,
+            })
+        if keywords:
+            port_prefix = {
+                "name": "DefinitionPrefix",
+                "prefix": None,
+                "keyword": keywords,
+            }
     
     # Get body items
     body_items = []
@@ -1548,7 +1606,7 @@ def _make_port_definition_dict(ctx, member_prefix=None):
             "name": "DefinitionElement",
             "ownedRelatedElement": {
                 "name": "PortDefinition",
-                "prefix": occ_prefix,
+                "prefix": port_prefix,
                 "definition": {
                     "name": "Definition",
                     "declaration": {
@@ -2810,8 +2868,18 @@ def _make_satisfy_requirement_usage_dict(sru_ctx, prefix=None):
             typed_by = _get_action_usage_typed_by(sru_ctx)
             if typed_by is None:
                 typed_by = _get_action_usage_subsetted_by(sru_ctx)
-            
-            specialization = _build_specialization(typed_by) if typed_by else None
+
+            # Issue #173: `assert satisfy requirement s : R [0..*]` keeps
+            # the bound in the usageDeclaration's own
+            # featureSpecializationPart; reading only typed_by dropped the
+            # multiplicity (and any redefinitions/subsettings/references).
+            specialization = None
+            if hasattr(ud, 'featureSpecializationPart') \
+                    and ud.featureSpecializationPart():
+                specialization = _build_full_specialization_from_fsp(
+                    ud.featureSpecializationPart())
+            if specialization is None and typed_by:
+                specialization = _build_specialization(typed_by)
             
             declaration = {
                 "name": "UsageDeclaration",
@@ -3496,7 +3564,19 @@ def _make_action_usage_element(ctx, member_prefix=None):
         specialization = spec_full
     else:
         specialization = _build_specialization(typed_by) if typed_by else None
-    
+
+    # Issue #159: pass the parsed ValuePart (default x / = x) through instead
+    # of dropping it, so nested action usages keep their default/binding.
+    valuepart = None
+    if ctx is not None and ctx.actionUsageDeclaration():
+        aud = ctx.actionUsageDeclaration()
+        if hasattr(aud, 'valuePart'):
+            vp_ctx = aud.valuePart()
+            if isinstance(vp_ctx, list):
+                vp_ctx = vp_ctx[0] if vp_ctx else None
+            if vp_ctx is not None:
+                valuepart = _visit_value_part(vp_ctx)
+
     return {
         "name": "BehaviorUsageMember",
         "prefix": member_prefix,
@@ -3519,7 +3599,7 @@ def _make_action_usage_element(ctx, member_prefix=None):
                             "specialization": specialization
                         }
                     },
-                    "valuepart": None
+                    "valuepart": valuepart
                 },
                 "body": {
                     "name": "ActionBody",
@@ -3888,6 +3968,15 @@ def _visit_non_behavior_body_item(nbi_ctx):
             # AnnotatingElement -> Comment | Documentation | TextualRepresentation
             for c2 in child.children:
                 if type(c2).__name__ == 'DefinitionElementContext':
+                    # Issue #164: `dependency A to B;` inside a verification /
+                    # case body is a DefinitionElement child and fell through
+                    # the annotating-only walk below, deleting the whole
+                    # statement.
+                    if hasattr(c2, 'dependency') and c2.dependency():
+                        dep = _make_dependency_dict(c2.dependency())
+                        if dep:
+                            return dep["ownedRelatedElement"][
+                                "ownedRelatedElement"]
                     for c3 in c2.children:
                         if type(c3).__name__ == 'AnnotatingElementContext':
                             if hasattr(c3, 'comment') and c3.comment():
@@ -6457,21 +6546,56 @@ def _make_end_feature_usage_dict(ctx):
                 multiplicity_dict = _extract_multiplicity_from_mp(mp)
 
     # Merge both specialization sources — prefix cross-feature first, then
-    # the direct declaration, preserving textual order.
+    # the direct declaration, preserving textual order (issue #174: a named
+    # end writes its multiplicity in the cross-feature declaration,
+    # ``end a [1] : Type;``, where it was dropped).
     specialization = None
     if prefix_specialization or direct_specialization:
         specs = [s for part in (prefix_specialization, direct_specialization)
                  if part for s in part["specialization"]]
+        # Merge multiplicity from whichever part carried it (the direct
+        # declaration for unnamed ends, the cross-feature prefix for named
+        # ends).  multiplicity_first must survive the rebuild so the dump
+        # keeps the source's binding position (issue #90/#181).
+        merged_multiplicity = None
+        merged_multiplicity_first = False
+        merged_multiplicity_after = None
+        # The merged specialization list is prefix specs then direct specs,
+        # so a multiplicity_after count from the direct part must be offset
+        # by however many specs the prefix contributed (issue #174:
+        # ``end b : T [1];`` parses as prefix ``b : T`` + direct ``[1]``;
+        # the raw count of 0 would dump the bound before the typing).
+        prefix_spec_count = (
+            len(prefix_specialization["specialization"])
+            if prefix_specialization else 0
+        )
+        for part, offset in (
+            (prefix_specialization, 0),
+            (direct_specialization, prefix_spec_count),
+        ):
+            if part and part.get("multiplicity") is not None \
+                    and merged_multiplicity is None:
+                merged_multiplicity = part["multiplicity"]
+                merged_multiplicity_first = bool(
+                    part.get("multiplicity_first")
+                )
+                after = part.get("multiplicity_after")
+                merged_multiplicity_after = (
+                    after + offset if after is not None else None
+                )
         specialization = {
             "name": "FeatureSpecializationPart",
             "specialization": specs,
             "specialization2": None,
-            "multiplicity": None,
+            "multiplicity": merged_multiplicity,
             "multiplicity2": None,
+            "multiplicity_first": merged_multiplicity_first,
+            "multiplicity_after": merged_multiplicity_after,
         }
 
-    # Merge multiplicity into specialization if both exist
-    if specialization and multiplicity_dict:
+    # Merge multiplicity from the direct declaration if it was extracted
+    # there but no surviving source part carried one.
+    if specialization and multiplicity_dict and not specialization["multiplicity"]:
         specialization["multiplicity"] = multiplicity_dict
         specialization["multiplicity2"] = None
     
@@ -6592,6 +6716,9 @@ def _make_reference_usage_dict(ctx):
     shortname = None
     specialization = None
     valuepart = None
+    direction_in = ""
+    direction_out = ""
+    direction_inout = ""
     
     if hasattr(ctx, 'usage') and ctx.usage():
         usage = ctx.usage()
@@ -6624,7 +6751,21 @@ def _make_reference_usage_dict(ctx):
             valuepart = _visit_value_part(uc.valuePart())
         elif hasattr(usage, 'valuePart') and usage.valuePart():
             valuepart = _visit_value_part(usage.valuePart())
-    
+
+    # Issue #168: direction rides on refPrefix().featureDirection() (same
+    # source the default-reference path uses); without this `in ref y;`
+    # lost its direction and re-emitted as a bare `ref y;`.
+    if ctx is not None and hasattr(ctx, 'refPrefix') and ctx.refPrefix():
+        rp = ctx.refPrefix()
+        if hasattr(rp, 'featureDirection') and rp.featureDirection():
+            direction_text = rp.featureDirection().getText()
+            if direction_text == 'in':
+                direction_in = "in "
+            elif direction_text == 'out':
+                direction_out = "out"
+            elif direction_text == 'inout':
+                direction_inout = "inout"
+
     return {
         "name": "NonOccurrenceUsageElement",
         "ownedRelatedElement": {
@@ -6638,9 +6779,9 @@ def _make_reference_usage_dict(ctx):
                 "isEnd": None,
                 "direction": {
                     "name": "FeatureDirection",
-                    "in": "",
-                    "out": "",
-                    "inout": ""
+                    "in": direction_in,
+                    "out": direction_out,
+                    "inout": direction_inout
                 }
             },
             "usage": {
@@ -6696,9 +6837,10 @@ def _make_state_usage_dict(ctx, prefix=None):
         if sub:
             body_dict = _visit_state_usage_body(sub)
     
+    occ_prefix = _get_occurrence_usage_prefix(ctx)
     return {
         "name": "PackageMember",
-        "prefix": None,
+        "prefix": prefix,
         "ownedRelatedElement": {
             "name": "UsageElement",
             "ownedRelatedElement": {
@@ -6707,7 +6849,10 @@ def _make_state_usage_dict(ctx, prefix=None):
                     "name": "BehaviorUsageElement",
                     "ownedRelationship": {
                         "name": "StateUsage",
-                        "prefix": prefix,
+                        # Issue #169: `abstract state s;` lost `abstract`
+                        # because the incoming member prefix (not the state
+                        # usage's occurrence prefix) was passed here.
+                        "prefix": occ_prefix,
                         "declaration": decl_dict,
                         "body": body_dict
                     }
@@ -6943,6 +7088,7 @@ def _make_constraint_usage_dict(ctx, prefix=None):
     name = None
     shortname = None
     typed_by = None
+    valuepart = None
     if ctx is not None:
         cud = None
         # Try several possibilities
@@ -6973,6 +7119,15 @@ def _make_constraint_usage_dict(ctx, prefix=None):
         typed_by = _get_action_usage_typed_by(ctx)
         if typed_by is None:
             typed_by = _get_action_usage_subsetted_by(ctx)
+
+        # Issue #165: keep the parsed ValuePart (= x / default x) on the
+        # declaration instead of hardcoding it away.
+        if cud is not None and hasattr(cud, 'valuePart'):
+            vp_ctx = cud.valuePart()
+            if isinstance(vp_ctx, list):
+                vp_ctx = vp_ctx[0] if vp_ctx else None
+            if vp_ctx is not None:
+                valuepart = _visit_value_part(vp_ctx)
     
     spec_full = _full_specialization_for_ctx(ctx)
     if spec_full is not None:
@@ -7009,7 +7164,7 @@ def _make_constraint_usage_dict(ctx, prefix=None):
                                     "specialization": specialization
                                 }
                             },
-                            "valuepart": None
+                            "valuepart": valuepart
                         },
                         "body": {
                             "name": "CalculationBody",
@@ -7995,6 +8150,11 @@ def _make_nested_flow_connection_usage_dict(ctx, prefix=None):
     to_end = None
     of_payload = None
     body_items = _flow_usage_body_items(ctx)
+    # Issue #169: `abstract flow f;` — the flow's occurrenceUsagePrefix was
+    # never read; the incoming member prefix landed here instead.
+    _occ_prefix = _get_occurrence_usage_prefix(ctx)
+    if _occ_prefix is not None:
+        prefix = _occ_prefix
 
     if ctx is not None:
         fd = None
@@ -8340,6 +8500,8 @@ def _make_view_definition_dict(ctx, member_prefix=None):
     if hasattr(ctx, "viewDefinitionBody") and ctx.viewDefinitionBody():
         body_items = _visit_view_definition_body_dict(ctx.viewDefinitionBody())
     # ViewDefinition uses _DeclaredDefinitionBase pattern: prefix + keyword + declaration + body
+    # Issue #169: occ_prefix was extracted above but dropped — `abstract
+    # view def V;` dumped as `view def V;`.
     return {
         "name": "PackageMember",
         "prefix": member_prefix,
@@ -8347,7 +8509,7 @@ def _make_view_definition_dict(ctx, member_prefix=None):
             "name": "DefinitionElement",
             "ownedRelatedElement": {
                 "name": "ViewDefinition",
-                "prefix": None,
+                "prefix": occ_prefix,
                 "declaration": {
                     "name": "DefinitionDeclaration",
                     "identification": {
@@ -8386,7 +8548,9 @@ def _make_viewpoint_definition_dict(ctx, member_prefix=None):
             "name": "DefinitionElement",
             "ownedRelatedElement": {
                 "name": "ViewpointDefinition",
-                "prefix": None,
+                # Issue #169: occ_prefix was extracted above but dropped, so
+                # `abstract viewpoint def VP;` lost `abstract` on dump.
+                "prefix": occ_prefix,
                 "declaration": {
                     "name": "DefinitionDeclaration",
                     "identification": {
@@ -8782,6 +8946,9 @@ def _make_allocation_usage_dict(ctx, prefix=None):
     shortname = None
     connector_part = None
     specialization = None
+    # Issue #169: the AbstractUsage branch below hard-coded prefix=None, so
+    # `abstract allocation a;` lost `abstract` on dump.
+    occ_prefix = _get_occurrence_usage_prefix(ctx) if ctx is not None else None
     if ctx is not None:
         aud = None
         if hasattr(ctx, 'allocationUsageDeclaration') and ctx.allocationUsageDeclaration():
@@ -8825,7 +8992,7 @@ def _make_allocation_usage_dict(ctx, prefix=None):
                     "name": "StructureUsageElement",
                     "ownedRelatedElement": {
                         "name": "AllocationUsage",
-                        "prefix": None,
+                        "prefix": occ_prefix,
                         "declaration": {
                             "name": "UsageDeclaration",
                             "declaration": {
@@ -9114,19 +9281,15 @@ def _visit_dependency_relationship_body_dict(rb_ctx):
                 if type(c2).__name__ == 'OwnedAnnotationContext':
                     for c3 in c2.children:
                         if type(c3).__name__ == 'AnnotatingElementContext':
+                            # Issue #179: dispatch documentation vs
+                            # comment instead of storing the raw text
+                            # (keyword included) as a CommentSysML body.
+                            annot = _visit_annotating_element_dict(c3)
+                            if annot is None:
+                                continue
                             owned.append({
                                 "name": "OwnedAnnotation",
-                                "ownedRelatedElement": [
-                                    {
-                                        "name": "AnnotatingElement",
-                                        "ownedRelatedElement": {
-                                            "name": "CommentSysML",
-                                            "body": c3.getText(),
-                                            "identification": None,
-                                            "ownedRelationship": []
-                                        }
-                                    }
-                                ]
+                                "ownedRelatedElement": [annot]
                             })
     return {"name": "RelationshipBody", "ownedRelationship": owned}
 
@@ -9158,11 +9321,30 @@ def _make_enumeration_definition_dict(ctx, member_prefix=None):
                         else:
                             name = name_text
     
-    # Extract enum body members
+    # Extract enum body members in source order (issue #180: annotatingMember
+    # children — doc/comment entries — were skipped, dropping enum docs).
     enum_members = []
     if ctx is not None and hasattr(ctx, 'enumerationBody') and ctx.enumerationBody():
         body_ctx = ctx.enumerationBody()
-        if hasattr(body_ctx, 'enumerationUsageMember'):
+        _emit_enumeration_body_child = None
+        if hasattr(body_ctx, 'annotatingMember'):
+            for child in body_ctx.children:
+                child_name = type(child).__name__
+                if child_name == 'EnumerationUsageMemberContext':
+                    member_dict = _visit_enumeration_usage_member(child)
+                    if member_dict:
+                        enum_members.append(member_dict)
+                elif child_name == 'AnnotatingMemberContext':
+                    for sub in child.children:
+                        if type(sub).__name__ == 'AnnotatingElementContext':
+                            ann = _visit_annotating_element_dict(sub)
+                            if ann:
+                                enum_members.append({
+                                    "name": "AnnotatingMember",
+                                    "prefix": None,
+                                    "ownedRelatedElement": [ann]
+                                })
+        elif hasattr(body_ctx, 'enumerationUsageMember'):
             for member_ctx in body_ctx.enumerationUsageMember():
                 member_dict = _visit_enumeration_usage_member(member_ctx)
                 if member_dict:
@@ -9353,6 +9535,10 @@ def _make_metadata_definition_dict(ctx, member_prefix=None):
     """Create a MetadataDefinition dictionary."""
     name, shortname = _get_definition_identification(ctx)
     occ_prefix = _get_occurrence_definition_prefix(ctx)
+    # Issue #169: metadataDefinition : (ABSTRACT)? ... — the ABSTRACT token
+    # sits directly on this rule (not in a prefix ctx); it was hard-coded
+    # False below, so `abstract metadata def M;` lost `abstract`.
+    is_abstract = hasattr(ctx, "ABSTRACT") and ctx.ABSTRACT() is not None
     # Get body items from definition body
     body_items = []
     if hasattr(ctx, "definition") and ctx.definition():
@@ -9366,7 +9552,7 @@ def _make_metadata_definition_dict(ctx, member_prefix=None):
             "name": "DefinitionElement",
             "ownedRelatedElement": {
                 "name": "MetadataDefinition",
-                "isAbstract": False,
+                "isAbstract": is_abstract,
                 "keyword": [],
                 "definition": {
                     "name": "Definition",
@@ -11741,6 +11927,14 @@ def _visit_nested_occurrence_usage(occ_elem):
             if result and result.get("name") == "PackageMember":
                 return result.get("ownedRelatedElement")
             return result
+        elif hasattr(behav_elem, 'concernUsage') and behav_elem.concernUsage():
+            # Issue #167: `concern c;` nested in a part/item definition was
+            # dropped here (no arm); the package-scope path already works.
+            ctx = behav_elem.concernUsage()
+            result = _make_concern_usage_dict(ctx, None)
+            if result and result.get("name") == "PackageMember":
+                return result.get("ownedRelatedElement")
+            return result
         elif hasattr(behav_elem, 'stateUsage') and behav_elem.stateUsage():
             # Phase 0: state usages live in a BehaviorUsageElement too.
             ctx = behav_elem.stateUsage()
@@ -11973,7 +12167,12 @@ def _get_usage_prefix_dict(ctx):
                 direction_inout = "inout" if (hasattr(fd, 'INOUT') and fd.INOUT() is not None) else ""
 
     has_direction = any([direction_in, direction_out, direction_inout])
-    if not is_reference and not has_direction and not is_abstract and not is_variation:
+    # Issue #171: ``#M attribute x;`` / ``in abstract #M attribute w;`` put
+    # the metadata under usageExtensionKeyword on the usagePrefix; it was
+    # collected nowhere and the metadata-only prefix returned None.
+    prefix_metadata = _collect_prefix_metadata(up)
+    if (not is_reference and not has_direction and not is_abstract
+            and not is_variation and not prefix_metadata):
         return None
 
     ref_prefix = None
@@ -12000,7 +12199,8 @@ def _get_usage_prefix_dict(ctx):
             "prefix": ref_prefix,
             "isReference": is_reference
         },
-        "usageKeyword": []
+        "usageKeyword": [],
+        "prefixMetadata": prefix_metadata
     }
 
 
@@ -13429,9 +13629,21 @@ def _emit_primary_level(ctx):
     # or more `DOT qualifiedName` suffixes: feature chain (a.b.c).
     # The featureChainMember rule wraps a QualifiedName (or nested chain),
     # so unwrap it to get the same QualifiedNameContext sequence.
-    def _qn_parts_of(v):
+    def _qn_steps_of(v):
+        """Return the chain suffix as a list of steps.
+
+        Issue #162: each QualifiedNameContext is ONE step -- a feature
+        chain ``c.dist`` arrives as two qualified names and a genuine
+        namespace qualification ``c::dist`` as one.  Flattening the
+        name segments (``steps.extend(parts)``) made both serialize as
+        ``c::dist``, so dump() turned feature-chain dots into ``::``.
+        Keeping each qualified name as its own step preserves the dot
+        separators (FeatureChain.dump joins steps with dots) and keeps
+        ``::`` inside a step.
+        """
         if type(v).__name__ == "QualifiedNameContext":
-            return _extract_qualified_name_parts(v)
+            parts = _extract_qualified_name_parts(v)
+            return [parts] if parts else None
         if type(v).__name__ == "FeatureChainMemberContext":
             # featureChainMember : qualifiedName ( DOT qualifiedName )*
             # -- a multi-segment suffix (a.b.c) is ONE context with a
@@ -13441,39 +13653,39 @@ def _emit_primary_level(ctx):
                 return None
             if not isinstance(qn_list, list):
                 qn_list = [qn_list]
-            steps: list[str] = []
+            steps: list = []
             for qn in qn_list:
                 parts = _extract_qualified_name_parts(qn)
                 if not parts:
                     return None
-                steps.extend(parts)
+                steps.append(parts)
             return steps
         return None
 
     if suffix_terms and all(
         (k == "term" and v == ".") if k == "term"
-        else _qn_parts_of(v)
+        else _qn_steps_of(v)
         for k, v in suffix_terms
     ) and len(suffix_terms) % 2 == 0:
         names = _base_feature_names(be_ctx)
-        chain_parts = []
+        chain_steps: list = []
         ok = True
         for k, v in suffix_terms:
             if k == "ctx":
-                parts = _qn_parts_of(v)
-                if not parts:
+                steps = _qn_steps_of(v)
+                if not steps:
                     ok = False
                     break
-                chain_parts.append(parts)
+                chain_steps.extend(steps)
         if ok and names:
             # PrimaryExpression with a FeatureChainMember
             # (a.b -> base 'a' + ownedRelationship1 chain '.b')
-            if len(chain_parts) == 1:
+            if len(chain_steps) == 1:
                 member = {
                     "name": "FeatureChainMember",
                     "memberElement": {
                         "name": "QualifiedName",
-                        "names": chain_parts[0],
+                        "names": chain_steps[0],
                     },
                 }
             else:
@@ -13488,10 +13700,10 @@ def _emit_primary_level(ctx):
                                     "name": "OwnedFeatureChaining",
                                     "chainingFeature": {
                                         "name": "QualifiedName",
-                                        "names": parts,
+                                        "names": step,
                                     },
                                 }
-                                for parts in chain_parts
+                                for step in chain_steps
                             ],
                         },
                     },
@@ -14952,7 +15164,9 @@ def _visit_usage_element_dict(usage_elem_ctx, prefix=None):
                 name = None
                 shortname = None
                 typed_by = None
-                occ_prefix = None
+                # Issue #169: `abstract action a;` — the package-level arm
+                # left occ_prefix None, dropping the occurrence prefix.
+                occ_prefix = _get_occurrence_usage_prefix(ctx)
                 
                 # Get name from actionUsageDeclaration -> usageDeclaration -> identification
                 if ctx.actionUsageDeclaration():
@@ -15047,6 +15261,22 @@ def _visit_usage_element_dict(usage_elem_ctx, prefix=None):
                     },
                 }
 
+        if hasattr(non_occ, 'defaultReferenceUsage') and non_occ.defaultReferenceUsage():
+            # Issue #166: a package-level `r : T;` parses as
+            # defaultReferenceUsage and used to fall through to the
+            # "unsupported element" warning, deleting the declaration.
+            ctx = non_occ.defaultReferenceUsage()
+            inner = _make_default_reference_usage_dict(ctx)
+            if inner:
+                return {
+                    "name": "PackageMember",
+                    "prefix": prefix,
+                    "ownedRelatedElement": {
+                        "name": "UsageElement",
+                        "ownedRelatedElement": inner,
+                    },
+                }
+
         if hasattr(non_occ, 'attributeUsage') and non_occ.attributeUsage():
             ctx = non_occ.attributeUsage()
             name, shortname = _get_usage_identification(ctx)
@@ -15055,16 +15285,22 @@ def _visit_usage_element_dict(usage_elem_ctx, prefix=None):
             # (`:>`, `:>>`, `::>` / `references`) round-trip alongside typings.
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
+            # Issue #171: the attribute's own usagePrefix (ref, direction,
+            # abstract/variation, and `#M` usageExtensionKeyword) was ignored
+            # at package level — the package-member prefix was copied into
+            # AttributeUsage.prefix instead, so `private ref #M` lost `ref`
+            # and `#M` on dump.
+            attr_prefix = _get_usage_prefix_dict(ctx)
             return {
                 "name": "PackageMember",
-                "prefix": None,
+                "prefix": prefix,
                 "ownedRelatedElement": {
                     "name": "UsageElement",
                     "ownedRelatedElement": {
                         "name": "NonOccurrenceUsageElement",
                         "ownedRelatedElement": {
                             "name": "AttributeUsage",
-                            "prefix": prefix,
+                            "prefix": attr_prefix,
                             "usage": {
                                 "name": "Usage",
                                 "declaration": {
@@ -15538,6 +15774,29 @@ def _multiplicity_precedes_specializations(fsp_ctx):
     return specialization_index is None or multiplicity_index < specialization_index
 
 
+def _multiplicity_follows_count(fsp_ctx):
+    """Number of FeatureSpecialization children preceding the MultiplicityPart.
+
+    ``featureSpecializationPart`` accepts
+    ``featureSpecialization+ multiplicityPart? featureSpecialization*`` and
+    ``multiplicityPart featureSpecialization*``; the boolean
+    ``multiplicity_first`` above only distinguishes the two extremes, so
+    ``:>> x : T [0]`` (bound after *two* specializations) lost its position
+    (issue #181). Returns None when there is no multiplicity part.
+    """
+    if fsp_ctx is None:
+        return None
+
+    count = 0
+    for child in getattr(fsp_ctx, 'children', None) or []:
+        kind = type(child).__name__
+        if kind == 'MultiplicityPartContext':
+            return count
+        elif kind == 'FeatureSpecializationContext':
+            count += 1
+    return None
+
+
 def _get_multiplicity_part(fsp_ctx):
     """Extract MultiplicityPart dict from featureSpecializationPart context.
     
@@ -15692,6 +15951,7 @@ def _build_full_specialization_from_ud(ud):
         "specialization": specialization_list,
         "multiplicity": multiplicity,
         "multiplicity_first": _multiplicity_precedes_specializations(fsp),
+        "multiplicity_after": _multiplicity_follows_count(fsp),
         "specialization2": [],
         "multiplicity2": None,
     }
@@ -16075,6 +16335,7 @@ def _build_full_specialization_from_fsp(fsp):
         "specialization2": None,
         "multiplicity": multiplicity,
         "multiplicity_first": _multiplicity_precedes_specializations(fsp),
+        "multiplicity_after": _multiplicity_follows_count(fsp),
         "multiplicity2": None,
     }
 

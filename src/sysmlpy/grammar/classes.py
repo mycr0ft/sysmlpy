@@ -45,21 +45,58 @@ def valid_definition(definition, name):
         raise TypeError("This does not seem to be valid.")
 
 
+def _strip_comment_text(line, in_block_comment):
+    """Remove `//` and `/* ... */` comment text from a dump line.
+
+    Returns (code, still_in_block_comment) so brace counting in
+    :func:`beautify` sees only real syntax.  Block comments may span
+    multiple lines (e.g. ``doc /* Example {`` ... ``} */``); line comments
+    run to end of line.
+    """
+    out = []
+    i = 0
+    n = len(line)
+    while i < n:
+        if in_block_comment:
+            end = line.find("*/", i)
+            if end == -1:
+                i = n
+            else:
+                in_block_comment = False
+                i = end + 2
+        elif line.startswith("//", i):
+            break
+        elif line.startswith("/*", i):
+            in_block_comment = True
+            i += 2
+        else:
+            out.append(line[i])
+            i += 1
+    return "".join(out), in_block_comment
+
+
 def beautify(string):
     level = 0
     lines = string.split("\n")
     ns = []
     # print(lines)
+    in_block_comment = False
     for line in lines:
         line = line.rstrip()
-        if line == "}":
-            level += -1
+        # Issue #184: braces inside doc/comment text must not drive the
+        # indent level, and a line that closes a braced construct ("}",
+        # "};", ...) decrements even when it is not exactly "}".  Analyse
+        # a comment-stripped copy but indent the original text.
+        code, in_block_comment = _strip_comment_text(line, in_block_comment)
+        code = code.strip()
+        if code.startswith("}"):
+            level = max(0, level - 1)
 
         ns.append(level * "   " + line)
         # print("\n\n\n\n-----\n{}|\n".format(line))
-        if len(line) > 0:
-            if line[-1] == "{":
-                # Last character is new bracket
+        if len(code) > 0:
+            if code[-1] == "{":
+                # Last code character is a new bracket
                 level += 1
 
     return "\n".join(ns)
@@ -1912,10 +1949,20 @@ class _ControlFlowNodeView:
     Both aliases are read-only properties, and ``dump()`` /
     ``get_definition()`` still enumerate the explicit fields, so the
     serialized model is unchanged.
+
+    Issue #195: every element in ``Action.children`` must answer
+    ``.parent``.  ``Action._extract_nested_action`` grafts the containing
+    action onto each node it adopts; this class-level default keeps the
+    attribute present (``None``) for nodes never attached to a model, so
+    ``.parent`` no longer raises ``AttributeError`` either way.
     """
 
     #: SysML keyword used when the node stores no ``keyword`` of its own.
     KEYWORD = None
+
+    #: Containing Action, grafted by ``Action._extract_nested_action``
+    #: (issue #195); ``None`` while the node is unattached.
+    parent = None
 
     @property
     def name(self):
@@ -4382,7 +4429,7 @@ class CalculationUsageDeclaration:
             output.append(self.declaration.dump())
         if self.valuepart is not None:
             output.append(self.valuepart.dump())
-        return "".join(output)
+        return " ".join(output)
 
     def get_definition(self):
         output = {"name": self.__class__.__name__, "declaration": None, "valuepart": None}
@@ -5036,6 +5083,10 @@ class CommentSysML:
                 self.identification = Identification(definition["identification"])
             else:
                 self.identification = None
+            # Issue #179: the semantic loaders set this on
+            # ``get_definition()`` output for anonymous comments coming
+            # from a rebuilt body; raw parse trees never contain the key.
+            self.force_keyword = definition.get("force_keyword", False)
 
             self.children = []
             for relationship in definition["ownedRelationship"]:
@@ -5059,8 +5110,15 @@ class CommentSysML:
                 return "comment " + self.identification.dump() + " " + self.body
             else:
                 import re
-                # Anonymous block comment — no 'comment' keyword, just the raw block comment
-                return re.sub(r"\n[\s]*", "\n", self.body)
+                body = re.sub(r"\n[\s]*", "\n", self.body)
+                # Issue #179: bodies rebuilt by the semantic loaders mark
+                # anonymous comments with ``force_keyword`` so the dump
+                # keeps the ``comment`` keyword (a bare block could be
+                # mistaken for documentation by a reader); raw grammar
+                # tree dumps stay verbatim.
+                if getattr(self, "force_keyword", False):
+                    return "comment " + body
+                return body
 
     def get_definition(self):
         output = {"name": self.__class__.__name__}
@@ -5069,6 +5127,8 @@ class CommentSysML:
             output["identification"] = self.identification.get_definition()
         else:
             output["identification"] = None
+        # Issue #179: preserve the rebuilt-body marker.
+        output["force_keyword"] = getattr(self, "force_keyword", False)
         owned_rel = []
         for child in self.children:
             owned_rel.append(child.get_definition())
@@ -5155,6 +5215,8 @@ class Documentation:
                 self.identification = None
 
             self.body = definition["body"]
+            # Issue #175: `doc locale "en" /* body */` locale tag.
+            self.locale = definition.get("locale")
 
     def dump(self):
         # Continuation lines of a multi-line doc body must not carry the
@@ -5165,10 +5227,13 @@ class Documentation:
         # behaviour of CommentSysML.dump: continuation lines render flush at
         # the member indent.
         body = re.sub(r"\n[\s]*", "\n", self.body)
+        parts = [self.keyword]
         if self.identification is not None:
-            return " ".join([self.keyword, self.identification.dump(), body])
-        else:
-            return " ".join([self.keyword, body])
+            parts.append(self.identification.dump())
+        if self.locale is not None:
+            parts.append('locale "%s"' % self.locale)
+        parts.append(body)
+        return " ".join(parts)
 
     def get_definition(self):
         output = {"name": self.__class__.__name__}
@@ -5177,6 +5242,7 @@ class Documentation:
             output["identification"] = self.identification.get_definition()
         else:
             output["identification"] = None
+        output["locale"] = self.locale
         output["ownedRelationship"] = []
         return output
 
@@ -5371,7 +5437,8 @@ class AttributeDefinition:
 
     def dump(self):
         return " ".join(
-            filter(None, (self.prefix, self.keyword, self.definition.dump()))
+            filter(None, (self.prefix.dump() if self.prefix is not None else None,
+                          self.keyword, self.definition.dump()))
         )
 
     def get_definition(self):
@@ -6145,7 +6212,11 @@ class SatisfyRequirementUsage:
         output.append(self.keyword[4])
         if self.ssm is not None:
             output.append(self.ssm.dump())
-        output.append(self.body.dump())
+        body_text = self.body.dump()
+        # an empty body's ';' terminator glues to the statement
+        if body_text.strip() == ";":
+            return " ".join(filter(None, output)) + ";"
+        output.append(body_text)
         return " ".join(filter(None, output))
 
     def get_definition(self):
@@ -8911,17 +8982,28 @@ class UsagePrefix:
     def __init__(self, definition):
         self.prefix = None
         self.keyword = []
+        # Issue #171: `#M` prefix metadata riding usageExtensionKeyword on
+        # attribute-style usage prefixes (`#M attribute x;`,
+        # `ref #M attribute a : T;`).
+        self.prefixMetadata = []
         if valid_definition(definition, self.__class__.__name__):
             if definition["prefix"] is not None:
                 self.prefix = BasicUsagePrefix(definition["prefix"])
             for keyword in definition["usageKeyword"]:
                 self.keyword.append(UsageExtensionKeyword(keyword))
+            for mf in definition.get("prefixMetadata", None) or []:
+                self.prefixMetadata.append(MetadataFeature(mf))
 
     def dump(self):
+        parts = []
         if self.prefix is not None:
-            return " ".join([self.prefix.dump()] + [x.dump() for x in self.keyword])
-        else:
-            return " ".join([x.dump() for x in self.keyword])
+            parts.append(self.prefix.dump())
+        parts.extend(x.dump() for x in self.keyword)
+        for mf in self.prefixMetadata:
+            nm = _prefix_metadata_name(mf)
+            if nm:
+                parts.append("#" + nm)
+        return " ".join(p for p in parts if p and p.strip())
 
     def get_definition(self):
         output = {
@@ -8929,6 +9011,9 @@ class UsagePrefix:
             "prefix": self.prefix.get_definition() if self.prefix else None,
             "usageKeyword": [kw.get_definition() for kw in self.keyword],
         }
+        if self.prefixMetadata:
+            output["prefixMetadata"] = [mf.get_definition()
+                                        for mf in self.prefixMetadata]
         return output
 
 
@@ -9307,11 +9392,17 @@ class FeatureSpecializationPart:
         # first one (`part :>> cyl[6];`). The two spellings dump in different
         # positions, so the visitor records which one the source used.
         self.multiplicity_first = False
+        self.multiplicity_after = None
         if definition is not None:
             if valid_definition(definition, "FeatureSpecializationPart"):
                 self.multiplicity_first = bool(
                     definition.get("multiplicity_first")
                 )
+                # issue #181: ``:>> x : T [0]`` puts the bound after *two*
+                # specializations; ``multiplicity_first`` cannot express
+                # that, so the visitor also records how many
+                # specializations precede the bound.
+                self.multiplicity_after = definition.get("multiplicity_after")
                 if definition["multiplicity"] is not None:
                     # We found the set where one specialization came first
                     # ( specialization+=FeatureSpecialization )+
@@ -9342,7 +9433,21 @@ class FeatureSpecializationPart:
             self.specializations2 = []
 
     def dump(self):
-        if self.multiplicity_first and self.multiplicity is not None:
+        if (
+            self.multiplicity is not None
+            and self.multiplicity_after is not None
+        ):
+            # issue #181: exact bound position — dump it after that many
+            # specializations, wherever in the chain it sat.
+            n = self.multiplicity_after
+            output = [c.dump() for c in self.specializations[:n]]
+            output.append(self.multiplicity.dump())
+            for child in self.specializations[n:]:
+                output.append(child.dump())
+            for child in self.specializations2:
+                output.append(child.dump())
+
+        elif self.multiplicity_first and self.multiplicity is not None:
             # issue #90: source wrote the multiplicity before the
             # specializations, so reproduce that order.
             output = [self.multiplicity.dump()]
@@ -9392,6 +9497,7 @@ class FeatureSpecializationPart:
             "multiplicity": None,
             "multiplicity2": None,  # This is never used in this fashion.
             "multiplicity_first": self.multiplicity_first,
+            "multiplicity_after": self.multiplicity_after,
             "specialization": [],
             "specialization2": [],
         }
@@ -10094,13 +10200,22 @@ class Package:
                 self.declaration = PackageDeclaration(definition["declaration"])
                 self.body = PackageBody(definition["body"])
                 self.is_standard_library = bool(definition.get("isStandardLibrary", False))
+                # Issue #170: distinguish `library package` from plain
+                # `package` and from `standard library package`.
+                self.is_library = bool(
+                    definition.get("isLibrary", self.is_standard_library))
         else:
             self.relationships = []
             self.declaration = PackageDeclaration()
             self.body = PackageBody()
+            self.is_library = False
 
     def dump(self):
-        prefix = "standard library " if self.is_standard_library else ""
+        prefix = ""
+        if self.is_standard_library:
+            prefix = "standard library "
+        elif self.is_library:
+            prefix = "library "
         return prefix + "".join([self.declaration.dump(), self.body.dump()])
 
     def get_definition(self):
@@ -10110,6 +10225,7 @@ class Package:
         output["declaration"] = self.declaration.get_definition()
         output["body"] = self.body.get_definition()
         output["isStandardLibrary"] = self.is_standard_library
+        output["isLibrary"] = self.is_library
 
         return output
 

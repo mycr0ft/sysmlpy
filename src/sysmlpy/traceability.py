@@ -54,6 +54,10 @@ class RequirementTrace:
         Names referenced by ``verify ...`` members inside the requirement.
     is_definition : bool
         True when the requirement is a ``requirement def``.
+    element : object or None
+        The source ``Requirement`` model element, when the trace was
+        built from one (issue #158: diagnostics stay attributable to
+        their declaration even when the name is absent or ambiguous).
     """
 
     name: str
@@ -63,6 +67,7 @@ class RequirementTrace:
     satisfied_by: list = field(default_factory=list)
     verified_by: list = field(default_factory=list)
     is_definition: bool = False
+    element: object = None
 
     @property
     def status(self) -> str:
@@ -383,6 +388,13 @@ def extract_traceability(model) -> TraceabilityReport:
         and type(obj.grammar).__name__ in ("RequirementDefinition", "RequirementUsage")
     }
 
+    # Issue #158: anonymous requirements (e.g. ``connection def`` ends)
+    # have no name, so ``_qualified_name`` reduces them all to the same
+    # owner path.  Tag each one with its ordinal position among the
+    # unnamed requirements under that owner so traces, messages and
+    # references stay attributable to the right declaration.
+    anon_ordinals: dict[str, int] = {}
+
     # Pass 1: collect requirements (Requirement objects whose grammar is a
     # RequirementDefinition / RequirementUsage — satisfy/verify wrappers are
     # also Requirement-typed but carry different grammar classes).
@@ -395,6 +407,10 @@ def extract_traceability(model) -> TraceabilityReport:
             continue
         qualified = _qualified_name(obj)
         name = obj.name
+        if name is None:
+            ordinal = anon_ordinals.get(qualified, 0) + 1
+            anon_ordinals[qualified] = ordinal
+            qualified = f"{qualified}(anonymous-{ordinal})" if qualified else f"anonymous-{ordinal}"
         trace = RequirementTrace(
             name=name,
             qualified_name=qualified,
@@ -402,6 +418,7 @@ def extract_traceability(model) -> TraceabilityReport:
             subject=getattr(obj, "subject", None),
             verified_by=list(getattr(obj, "verified_by", None) or []),
             is_definition=(gclass == "RequirementDefinition"),
+            element=obj,
         )
         traces.append(trace)
         # Nested satisfy members (``requirement top { satisfy top by v;

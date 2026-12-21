@@ -490,7 +490,7 @@ class TestRequirementCoverageChecks:
                   if i.code == "REQUIREMENT_UNCOVERED"]
         assert len(issues) == 1
         assert issues[0].severity == "warning"
-        assert "'r1'" in issues[0].message
+        assert "'M::r1'" in issues[0].message
 
     def test_requirement_def_never_flagged(self):
         model = sysmlpy_loads("""

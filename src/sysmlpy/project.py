@@ -207,8 +207,9 @@ def _merge_package(model: Model, pkg: Package) -> None:
     """Merge *pkg* into *model*, combining packages with the same name."""
     pkg_name = getattr(pkg, "name", None)
     if pkg_name is None:
-        # Anonymous package – just append
+        # Anonymous package – just append (and reparent; issue #198)
         model.children.append(pkg)
+        pkg.parent = model
         return
 
     # Look for existing package with same name
@@ -220,10 +221,12 @@ def _merge_package(model: Model, pkg: Package) -> None:
 
     if existing is None:
         model.children.append(pkg)
+        pkg.parent = model  # reparent from the per-file parse (issue #198)
     else:
         # Merge children from pkg into existing
         for child in pkg.children:
             existing.children.append(child)
+            child.parent = existing  # point at the merged package (issue #198)
 
 
 def _extract_imports(content: str) -> list[str]:

@@ -1829,6 +1829,17 @@ class SymbolTable:
         ):
             supertypes.append("SysML::MetadataItem")
 
+        # Issue #156: a `part def` with no explicit base implicitly
+        # specializes ``Parts::Part`` (SysML 2.0, Table 31).  Without that
+        # link inherited members such as ``subparts`` and ``ownedPorts``
+        # are invisible to redefinition lookup, and ``:>> subparts``
+        # fires a spurious IMPLICIT_LIBRARY_IMPORT.  Same gap as issue
+        # #135 closed for metadata definitions.
+        if type(grammar).__name__ == "PartDefinition" and not any(
+            str(s).split("::")[-1] == "Part" for s in supertypes
+        ):
+            supertypes.append("Parts::Part")
+
         # Extract feature names defined directly in this definition
         features = self._extract_features(grammar)
 
@@ -2939,14 +2950,16 @@ def _find_named_dicts(node: Any, name: str) -> list:
 
 
 def _allocation_definition_ends(allocation: Any) -> list[tuple]:
-    """``(end_name, end_type)`` pairs from an allocation definition's body.
+    """``(end_name, end_type, is_redefinition)`` triples from an allocation
+    definition's body.
 
     The definition's ``end :>> name : Type;`` members parse as
     EndFeatureUsage grammar objects inside the definition body but do not
     load as child elements (only interface ends do, issue #29).  Their
-    typings therefore never reach symbol collection; the checker reads them
+    typings therefore never reach the symbol collection; the checker reads them
     straight from the parsed grammar so `end :>> source : Nope;` is still
-    diagnosed.  Typed text is the raw ``: Type`` specialization dump.
+    diagnosed.  Typed text is the raw ``: Type`` specialization dump;
+    ``is_redefinition`` is True when the end carries a ``:>>`` arm.
     """
     grammar = getattr(allocation, "grammar", None)
     definition = getattr(grammar, "definition", None)
@@ -2975,9 +2988,12 @@ def _allocation_definition_ends(allocation: Any) -> list[tuple]:
             # The declared name can sit on the prefix chain's identification
             # when the end redefines (`end :>> source : T;` keeps 'source'
             # in the Redefinitions arm, not the identification).
-            if not end_name:
-                end_name = _redefined_name_from_spec(spec)
-            out.append((end_name, end_type))
+            is_redefinition = False
+            if _redefined_name_from_spec(spec):
+                is_redefinition = True
+                if not end_name:
+                    end_name = _redefined_name_from_spec(spec)
+            out.append((end_name, end_type, is_redefinition))
             return
         for key, value in node.items():
             if key in ("name", "prefix"):
@@ -4672,6 +4688,20 @@ class SemanticAnalyzer:
     ) -> list[SemanticIssue]:
         """Run semantic analysis on *model* and return a list of issues."""
         issues: list[SemanticIssue] = []
+
+        # Issue #185: when the caller does not pass ``library`` explicitly,
+        # fall back to the path(s) the model was loaded with
+        # (``loads(src, library='.')`` records them on the Model).  The
+        # bundled standard library stays in the roots so imports such as
+        # ``ScalarValues::*`` keep resolving.
+        if library is None:
+            model_lib = getattr(model, "_load_library_paths", None)
+            if model_lib:
+                roots = [Path(p) for p in model_lib]
+                default = LibrarySymbolIndex._default_library_root()
+                if default is not None and default not in roots:
+                    roots.append(default)
+                library = roots
 
         # Normalize library paths
         lib_roots = self._normalize_library_paths(library)
@@ -6685,13 +6715,22 @@ class SemanticAnalyzer:
         for trace in report.uncovered():
             if getattr(trace, "is_definition", False):
                 continue
+            # Issue #158: distinguish like-named requirements by their
+            # qualified path, keep the source element on the issue, and
+            # never render ``None`` as a declared name.
+            display = (
+                trace.qualified_name
+                if getattr(trace, "name", None) is not None
+                else f"anonymous requirement in {trace.qualified_name}"
+            )
             issues.append(SemanticIssue(
                 severity="warning",
                 code="REQUIREMENT_UNCOVERED",
                 message=(
-                    f"Requirement '{trace.name}' has no satisfy and "
+                    f"Requirement '{display}' has no satisfy and "
                     "no verify relationships"),
-                reference=trace.name,
+                element=getattr(trace, "element", None),
+                reference=trace.qualified_name or (trace.name or ""),
             ))
         return issues
 
@@ -7175,7 +7214,7 @@ class SemanticAnalyzer:
         scope_el: Any = element
         while scope_el is not None:
             if getattr(scope_el, "is_definition", False):
-                for end_name, end_type in _allocation_definition_ends(scope_el):
+                for end_name, end_type, _is_redefinition in _allocation_definition_ends(scope_el):
                     if end_name and end_type:
                         end_types.setdefault(end_name, end_type)
             scope_el = getattr(scope_el, "parent", None)
@@ -7212,12 +7251,33 @@ class SemanticAnalyzer:
         # above; this covers the end declarations themselves.
         if getattr(element, "is_definition", False):
             seen: set[str] = set()
-            for end_name, end_type in _allocation_definition_ends(element):
+            # Issue #155: resolve the type written on an end from the
+            # declaring allocation definition's namespace (`P::A`), not the
+            # enclosing package scope — a nested `item def Local;` used on
+            # `end y : Local;` must resolve unqualified.
+            end_scope = scope_path
+            element_name = getattr(element, "name", "") or ""
+            if element_name:
+                end_scope = list(scope_path) + [element_name]
+            # Issue #154: plain ends (`end y : Type;`) load as child
+            # elements (issue #107), so the general reference check already
+            # reports UNDEFINED_SYMBOL for the same source reference; skip
+            # those ends here or one declaration produces two errors.
+            # Redefinition ends (`end firstX : T :>> source;`) keep this
+            # check even when they load as children: their allocation-role
+            # typing must be diagnosed at the definition (issue #62/#63).
+            child_names = {
+                getattr(child, "name", None)
+                for child in getattr(element, "children", [])
+            }
+            for end_name, end_type, is_redefinition in _allocation_definition_ends(element):
                 key = (end_name or "", end_type or "")
                 if key in seen or not end_type:
                     continue
                 seen.add(key)
-                if self._is_resolved(end_type, symtab, scope_path, lib_roots,
+                if end_name and end_name in child_names and not is_redefinition:
+                    continue
+                if self._is_resolved(end_type, symtab, end_scope, lib_roots,
                                      element):
                     continue
                 issues.append(SemanticIssue(

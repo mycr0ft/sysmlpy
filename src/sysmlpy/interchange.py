@@ -399,6 +399,11 @@ def stable_ids(model):
       declared-element agreement is the load-bearing contract.
     - the per-parse ``Model`` root uuid is skipped (it never serializes
       as member content).
+    - elements held outside ``children`` but reachable from
+      ``find``/``traverse`` — a state's ``transitions`` (issue #126) —
+      are walked too (issue #196), taking a ``transitions:<index>``
+      structural-path segment that cannot collide with ``children``
+      indices.
 
     Typical use::
 
@@ -441,8 +446,12 @@ def stable_ids(model):
             if key in registry:
                 mapping[el] = registry[key]
             else:
-                # defensive fallback: derive in the graph-node form
+                # defensive fallback: derive in the graph-node form;
+                # same-name siblings take their occurrence index here too,
+                # exactly like the registry branch above (issue #197)
                 raw = "|".join(qn_path + (str(name),)) + "|" + tname
+                if n:
+                    raw = f"{raw}|#{n}"
                 mapping[el] = ("sysml:"
                                + str(_uuid.uuid5(STABLE_NAMESPACE, raw)))
             child_qn = qn_path + (str(name),)
@@ -456,8 +465,17 @@ def stable_ids(model):
                     key = f"{key}|#{n}"
                 mapping[el] = "sysml:" + str(_uuid.uuid5(STABLE_NAMESPACE, key))
             child_qn = qn_path
+        # ``find``/``traverse`` reach elements held outside ``children``
+        # via ``_search_extras`` (a state's transitions, issue #126); the
+        # ID map must cover exactly the same set, so states' transitions
+        # get IDs too (issue #196).  They take a distinct structural-path
+        # segment so they can never collide with ``children`` indices.
         for i, ch in enumerate(getattr(el, "children", None) or []):
             _walk(ch, child_qn, struct_path + (("children", i),))
+        extras = getattr(el, "_search_extras", None)
+        if extras is not None:
+            for i, ch in enumerate(extras()):
+                _walk(ch, child_qn, struct_path + (("transitions", i),))
 
     _walk(model, (), ())
     return mapping

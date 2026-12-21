@@ -12,6 +12,7 @@ Created on Fri Jun 30 23:23:31 2023
 # os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 import uuid as uuidlib
+from collections import namedtuple
 
 import pint
 import os
@@ -52,6 +53,11 @@ def _declaration_name(elem):
         if ident is not None and getattr(ident, "declaredName", None):
             return ident.declaredName
     return None
+
+
+# Sentinel for Attribute.get_value reference resolution (issue #187):
+# distinct from None because ``= null`` legitimately resolves to None.
+_UNRESOLVED = object()
 
 
 def _resolve_names_to_elements(obj, names):
@@ -784,6 +790,13 @@ class Usage(Searchable):
         # (v0.96.1: populated by _extract_doc_from_body_item for every
         # usage/definition kind, previously only Requirement).
         self.doc = None
+        # Issues #176-#179, #182, #183: ordered doc/comment annotations.
+        # Each entry is (position, grammar Documentation/CommentSysML object)
+        # where position counts the children loaded before the annotation in
+        # source order, so dump() re-emits every annotation at its original
+        # spot — with names, empty bodies and multiple entries intact —
+        # instead of collapsing them into a single leading ``doc``.
+        self._body_annotations = []
         # v0.99.0: variation/variant/abstract markers (the
         # Vehicle-Example corpus: ``variation part def ...``,
         # ``variant part x``, ``abstract part family``).
@@ -869,7 +882,22 @@ class Usage(Searchable):
         # the doc is captured as ``self.doc`` at load time and must
         # survive re-serialization (previously dropped whenever the doc
         # shared its body with siblings).
-        if getattr(self, 'doc', None):
+        # RC1 (issues #177, #178, #179, #183): annotations recorded at
+        # load time are interleaved with the serialized children at their
+        # source positions — multiple doc/comment entries survive, names
+        # and empty bodies are preserved, ``comment`` members are not
+        # turned into ``doc``, and a ``doc`` keeps its position among the
+        # members.  A doc set programmatically (no annotation record)
+        # keeps the legacy leading position.
+        annotations = getattr(self, '_body_annotations', None) or []
+        if annotations:
+            body_item_name = ("InterfaceBodyItem"
+                              if type(getattr(self.grammar, 'body', None)).__name__ == "InterfaceBody"
+                              else "DefinitionBodyItem")
+            body = _merge_annotations(
+                body, annotations,
+                lambda sc: _annotation_body_item(sc, body_item_name))
+        elif getattr(self, 'doc', None):
             doc_dict = {
                 "name": "Documentation",
                 "body": "/* %s */" % self.doc,
@@ -970,7 +998,17 @@ class Usage(Searchable):
                         self.grammar.body.items.append(
                             DefinitionBodyItem(item))
             elif hasattr(self.grammar, 'body') and hasattr(self.grammar.body, 'children'):
-                self.grammar.body.children = [
+                # Issue #163: a view `filter` member never reaches
+                # self.children (load_from_grammar skips empty-children body
+                # items), so rebuilding from children used to delete it
+                # whenever the body also carried doc/attribute siblings.
+                # Keep the original ElementFilterMember items alongside the
+                # rebuilt members.
+                preserved = [
+                    item for item in self.grammar.body.children
+                    if type(item).__name__ == "ElementFilterMember"
+                ]
+                self.grammar.body.children = preserved + [
                     DefinitionBodyItem(item) for item in body
                 ]
         return self
@@ -1871,6 +1909,24 @@ class Usage(Searchable):
 
         return self
 
+    def _record_annotation(self, annotating):
+        """Remember a doc/comment body member at its source position.
+
+        Issues #176-#179, #183: the annotation keeps the grammar object
+        verbatim (kind, name, locale, raw body — empty bodies included),
+        and its position among the already-loaded children so dump() can
+        interleave it back where it was written.  ``self.doc`` keeps its
+        legacy meaning (text of a ``doc`` member) for API consumers.
+        """
+        annotations = getattr(self, '_body_annotations', None)
+        if annotations is None:
+            annotations = self._body_annotations = []
+        annotations.append((len(self.children), annotating))
+        if annotating.__class__.__name__ == 'Documentation':
+            text = _comment_body_to_text(getattr(annotating, 'body', ''))
+            if text:
+                self.doc = text
+
     def _load_body_members(self, children):
         """Load body members into ``self.children`` (shared dispatch).
 
@@ -1922,15 +1978,13 @@ class Usage(Searchable):
                 continue
             if class_name in ("Documentation", "CommentSysML"):
                 # v0.96.1: ``doc /* ... */`` on a usage/definition body
-                # item — capture the comment text as ``self.doc``
-                # (previously silently dropped whenever the doc comment
-                # shared its body with attributes/ports, or appeared at
-                # package level).  The body-item unwrap goes
-                # DefinitionElement -> AnnotatingElement -> Documentation,
-                # so the dispatch sees the Documentation object directly.
-                text = _comment_body_to_text(getattr(sc, 'body', ''))
-                if text:
-                    self.doc = text
+                # item — capture the comment as ``self.doc``.
+                # RC1 (issues #176-#179, #183): record the annotation
+                # verbatim, at its source position, so dump() re-emits
+                # every entry in place — names, empty bodies and
+                # anonymous/named comments included — instead of keeping
+                # only the last one as leading ``doc`` text.
+                self._record_annotation(sc)
             elif class_name == "MetadataFeature":
                 # Issue #24: `@M { w = 1; }` inside a definition/usage body
                 # is DefinitionBodyItemContent -> DefinitionElement ->
@@ -2079,6 +2133,16 @@ class Usage(Searchable):
             elif class_name == "SuccessionFlowConnectionUsage":
                 c = Flow().load_from_grammar(sc)
                 c.is_succession = True
+                c.parent = self
+                self.children.append(c)
+            elif class_name == "ViewUsage":
+                # Issue #188: `view v;` in an action/calc/verification body
+                # arrives already unwrapped to a bare ViewUsage
+                # (OccurrenceUsageMember -> OccurrenceUsageElement ->
+                # StructureUsageElement -> ViewUsage), so the dedicated
+                # ViewUsage arm nested under ``StructureUsageElement``
+                # (#52) never ran and the member vanished from the tree.
+                c = View().load_from_grammar(sc)
                 c.parent = self
                 self.children.append(c)
             elif class_name == "BindingConnector":
@@ -2484,11 +2548,10 @@ def _load_behavior_child(parent, inner, inner_name):
         c._extract_specialization_info(inner)
         return c
     if inner_name == "CalculationUsage":
-        c = Calculation()
-        c.grammar = inner
-        c.name = _name_from_declaration(inner)
-        c._extract_specialization_info(inner)
-        return c
+        # #188/#190: full load path (same as the StateUsage branch below,
+        # v0.88.1) so members of calc-usage bodies — `view v;`,
+        # `attribute x;` — inside part/item def bodies are surfaced.
+        return Calculation().load_from_grammar(inner)
     if inner_name in ("StateUsage", "StateDefinition"):
         is_def = inner_name == "StateDefinition"
         c = State(definition=is_def)
@@ -2591,8 +2654,41 @@ def _load_behavior_child(parent, inner, inner_name):
         # issue #30: the shared loader flattens the body members
         c = Allocation().load_from_grammar(inner)
         return c
+    if inner_name == "ConcernUsage":
+        # Issue #167: a ``concern`` member inside a ``part def`` (etc.)
+        # definition body parsed fine (BehaviorUsageElement ->
+        # ConcernUsage) but never became a public-API child, so it
+        # survived only while the body was retained verbatim and was
+        # erased as soon as a second body member forced an
+        # _ensure_body() rebuild from children.
+        c = Concern()
+        c.grammar = inner
+        c.name = _name_from_declaration(inner)
+        c._extract_specialization_info(inner)
+        return c
     return None
 
+
+
+def _member_payloads(member):
+    """Unwrap a (Non)OccurrenceUsageMember into the payload list the shared
+    ``_load_body_members`` dispatch expects.
+
+    Both wrappers carry ``children -> *UsageElement -> <usage>``.  Action
+    bodies already routed members through this shape, while state/calc/
+    verification bodies never unwrapped them, dropping `view`, `attribute`
+    and nested-action members from ``children``/``find()`` (issues
+    #188/#190).
+    """
+    elements = getattr(member, 'children', None)
+    if not isinstance(elements, list):
+        elements = [elements] if elements is not None else []
+    payload = []
+    for element in elements:
+        usage = getattr(element, 'children', None)
+        if usage is not None:
+            payload.append(usage)
+    return payload
 
 
 class Attribute(Usage):
@@ -2625,6 +2721,16 @@ class Attribute(Usage):
         body = []
         for abc in self.children:
             body.append(DefinitionBodyItem(abc._get_definition(child="DefinitionBody")).get_definition())
+        # Issue #176: interleave the attribute's recorded doc/comment
+        # annotations at their source positions so the doc survives the
+        # rebuilt body instead of being dropped when the attribute has a
+        # child (the base Usage._ensure_body path does not run for
+        # Attribute since this override assembles the body itself).
+        annotations = getattr(self, '_body_annotations', None) or []
+        if annotations:
+            body = _merge_annotations(
+                body, annotations,
+                lambda sc: _annotation_body_item(sc, "DefinitionBodyItem"))
         if len(body) > 0:
             self.grammar.usage.completion.body.body = DefinitionBody(
                 {"name": "DefinitionBody", "ownedRelatedElement": body}
@@ -2979,14 +3085,74 @@ class Attribute(Usage):
             return int(base_dump)
         elif base_name == "LiteralReal":
             return float(base_dump)
+        elif base_name == "LiteralBoolean":
+            # Issue #187: booleans used to come back as 'true'/'false'
+            # strings; type them as Python bools.
+            return base_dump == "true"
         elif base_name in ("LiteralTrue", "LiteralFalse"):
             return base_name == "LiteralTrue"
         elif base_name == "LiteralNull":
             return None
         elif base_name == "FeatureReferenceExpression":
-            return base_dump
+            # Issue #187: a reference (`attribute :>> x = otherAttribute`)
+            # used to return the referenced *name*; when the reference
+            # resolves to exactly one attribute in the model, return that
+            # attribute's value instead.  Unresolvable or ambiguous
+            # references keep the historical behavior (the name text).
+            resolved = self._resolve_reference_value(base_dump, _seen=None)
+            return resolved if resolved is not _UNRESOLVED else base_dump
         else:
             return base_dump
+
+    def _resolve_reference_value(self, ref_text, _seen):
+        """Resolve a feature-reference default to its value, or _UNRESOLVED.
+
+        Uses the same lazy, unambiguous-only name resolution as the
+        ``*_elements`` endpoint properties (issue #23): a reference that
+        matches zero or several elements — or a circular reference — stays
+        unresolved, and the caller falls back to the name-as-written.
+        Guards against reference cycles via *_seen*.
+        """
+        if not ref_text or not isinstance(ref_text, str):
+            return _UNRESOLVED
+        if _seen is None:
+            _seen = set()
+        if ref_text in _seen:
+            return _UNRESOLVED
+        _seen = _seen | {ref_text}
+        try:
+            matches = [
+                el for el in _resolve_names_to_elements(self, [ref_text])
+                if el is not self
+            ]
+        except Exception:
+            return _UNRESOLVED
+        if len(matches) != 1:
+            return _UNRESOLVED
+        target = matches[0]
+        if target.__class__.__name__ != "Attribute":
+            return _UNRESOLVED
+        try:
+            # Re-run the literal/reference extraction on the target,
+            # carrying the cycle guard for chained references.
+            valuepart = target.grammar.usage.completion.valuepart
+            if valuepart is None:
+                return _UNRESOLVED
+            feature_value = valuepart.relationships[0]
+            primary = (
+                feature_value.element.expression.operands[0]
+                .implies.orexpression.xor.andexpression.equality
+                .classification.relational.range.additive.left_hand
+                .exponential.unary.extent.primary
+            )
+            base = primary.base.relationship
+            base_name2 = base.__class__.__name__
+            base_dump2 = base.dump()
+            if base_name2 == "FeatureReferenceExpression":
+                return self._resolve_reference_value(base_dump2, _seen)
+            return target.get_value()
+        except (AttributeError, IndexError, TypeError, ValueError):
+            return _UNRESOLVED
 
 
 class Part(Usage):
@@ -3722,11 +3888,26 @@ class Interface(Usage):
         return self
 
 
+#: One action parameter in declaration order (issue #193): ``direction``
+#: is ``'in'``, ``'out'`` or ``'inout'``; ``type`` is the declared type
+#: name or ``None``.  Returned by :attr:`Action.action_parameters`.
+ActionParameter = namedtuple("ActionParameter", ["name", "type", "direction"])
+
+
 class Action(Usage):
     """SysML v2 Action usage/definition.
 
     Represents a behavior that transforms inputs to outputs, potentially
     with nested sub-actions and control flow.
+
+    Parameter views (v0.106.29, issue #193): ``action_inputs`` and
+    ``action_outputs`` keep their historical ``(name, type_name)`` shape;
+    an ``inout`` parameter now appears in BOTH (it used to vanish from
+    each because the extractor only matched ``in``/``out``).  The new
+    :attr:`action_parameters` property lists every parameter in
+    declaration order as :class:`ActionParameter` ``(name, type,
+    direction)`` entries, so bidirectional parameters are discoverable
+    and their direction is preserved.
 
     Usage:
         Action()                                  # action ;
@@ -3771,6 +3952,9 @@ class Action(Usage):
         self.parent = None
         self.action_inputs = []  # List of (name, type_name)
         self.action_outputs = []
+        # Issue #193: ordered (name, type, direction) for every parameter,
+        # including 'inout' (which joins both lists above).
+        self._action_parameters = []
         self._succession_source = None
         self._succession_targets = []
         self._succession_condition = None
@@ -3794,6 +3978,7 @@ class Action(Usage):
             type_name: Optional type (e.g., 'Scene')
         """
         self.action_inputs.append((name, type_name))
+        self._action_parameters.append(ActionParameter(name, type_name, 'in'))
         return self
     
     def add_output(self, name, type_name=None):
@@ -3804,7 +3989,19 @@ class Action(Usage):
             type_name: Optional type (e.g., 'Image')
         """
         self.action_outputs.append((name, type_name))
+        self._action_parameters.append(ActionParameter(name, type_name, 'out'))
         return self
+
+    @property
+    def action_parameters(self):
+        """All parameters in declaration order, direction included (issue #193).
+
+        Returns a list of :class:`ActionParameter` ``(name, type,
+        direction)`` entries.  ``direction`` is ``'in'``, ``'out'`` or
+        ``'inout'`` — the bidirectional parameters that used to be absent
+        from both ``action_inputs`` and ``action_outputs``.
+        """
+        return list(self._action_parameters)
 
     def load_from_grammar(self, grammar):
         # Set the grammar
@@ -3813,6 +4010,7 @@ class Action(Usage):
         self.is_definition = False
         self.action_inputs = []
         self.action_outputs = []
+        self._action_parameters = []
         self._nested_actions = []
         # Issue #122: Action.__init__ does not chain to Usage.__init__, so
         # the attribute was absent entirely instead of just empty.
@@ -3850,9 +4048,7 @@ class Action(Usage):
                         # dispatched here, so ``doc`` stayed None while the
                         # grammar (and dump) kept the comment.
                         if child_name in ("Documentation", "CommentSysML"):
-                            text = _comment_body_to_text(getattr(child, 'body', ''))
-                            if text:
-                                self.doc = text
+                            self._record_annotation(child)
                         # Extract in/out parameters from NonOccurrenceUsageMember -> DefaultReferenceUsage
                         elif child_name == "NonOccurrenceUsageMember":
                             self._extract_parameter_from_non_occurrence(child)
@@ -4022,7 +4218,9 @@ class Action(Usage):
                                     # RefPrefix has direction directly
                                     if hasattr(prefix, 'direction') and prefix.direction:
                                         dir_obj = prefix.direction
-                                        if hasattr(dir_obj, 'isIn') and dir_obj.isIn:
+                                        if hasattr(dir_obj, 'isInOut') and dir_obj.isInOut:
+                                            direction = 'inout'
+                                        elif hasattr(dir_obj, 'isIn') and dir_obj.isIn:
                                             direction = 'in'
                                         elif hasattr(dir_obj, 'isOut') and dir_obj.isOut:
                                             direction = 'out'
@@ -4031,7 +4229,9 @@ class Action(Usage):
                                         inner_prefix = prefix.prefix
                                         if hasattr(inner_prefix, 'direction') and inner_prefix.direction:
                                             dir_obj = inner_prefix.direction
-                                            if hasattr(dir_obj, 'isIn') and dir_obj.isIn:
+                                            if hasattr(dir_obj, 'isInOut') and dir_obj.isInOut:
+                                                direction = 'inout'
+                                            elif hasattr(dir_obj, 'isIn') and dir_obj.isIn:
                                                 direction = 'in'
                                             elif hasattr(dir_obj, 'isOut') and dir_obj.isOut:
                                                 direction = 'out'
@@ -4046,6 +4246,17 @@ class Action(Usage):
                                     self.action_inputs.append((name, type_name))
                                 elif direction == 'out' and name:
                                     self.action_outputs.append((name, type_name))
+                                elif direction == 'inout' and name:
+                                    # Issue #193: an inout parameter matched
+                                    # neither list above and silently vanished
+                                    # (only the grammar dump kept it).  It is
+                                    # both an input and an output, so it joins
+                                    # both — an intentional behavior change.
+                                    self.action_inputs.append((name, type_name))
+                                    self.action_outputs.append((name, type_name))
+                                if direction and name:
+                                    self._action_parameters.append(
+                                        ActionParameter(name, type_name, direction))
     
     def _extract_type_from_typings(self, rel):
         """Extract type name from a Typings relationship."""
@@ -4089,6 +4300,12 @@ class Action(Usage):
                     "ControlNode",
                     "TerminateNode",
                 ):
+                    # Issue #195: the grammar node doubles as the model
+                    # element in ``children``, but the grammar classes never
+                    # defined ``parent`` and this branch returned without
+                    # linking it, so ``fork f;`` raised AttributeError on
+                    # ``.parent``.  Graft the containing action here.
+                    action_node.parent = self
                     self._control_flow_nodes.append(action_node)
                     self.children.append(action_node)
                     return
@@ -4964,7 +5181,13 @@ class Requirement(Usage):
                         self._extract_nested_requirements(item.child)
                         self._extract_doc_from_body_item(item.child)
                     elif child_class == "RequirementConstraintMember":
-                        pass  # could extract constraints
+                        # Issue #186: `require constraint { ... }` /
+                        # `assume constraint { ... }` members parsed fine
+                        # (the grammar kept them, so the package dump still
+                        # carried the text) but reached no arm here, so the
+                        # Requirement element dropped them and its own
+                        # dump() lost them on round trip.
+                        self._extract_constraint_member(item.child)
                     elif child_class == "SubjectMember":
                         self._extract_subject_member(item.child)
                     elif child_class == "ActorMember":
@@ -5056,6 +5279,40 @@ class Requirement(Usage):
             if text and text != ':>':
                 return text
         return None
+
+    def _extract_constraint_member(self, member):
+        """Extract the expression of a ``require``/``assume`` constraint
+        member into ``req_constraints`` / ``assume_constraints`` (issue #186).
+
+        The grammar keeps the member text (``member.child`` is the
+        ``RequirementConstraintUsage``); here we surface the constraint
+        expression itself as a string so the element-level ``dump()`` can
+        re-emit it and consumers can read it off the Requirement object.
+        """
+        kind = getattr(member, "kind", None)
+        usage = getattr(member, "child", None)
+        if usage is None:
+            return
+        expr = None
+        if getattr(usage, "reference", None) is not None:
+            # Reference form: `require constraint <ref>;`
+            expr = usage.reference.dump().strip()
+        else:
+            body = getattr(usage, "body", None)
+            if body is not None:
+                # CalculationBody dumps as `{ ... }`; keep the inner text.
+                text = body.dump().strip()
+                if text.startswith("{") and text.endswith("}"):
+                    text = text[1:-1].strip()
+                # Normalize line breaks/indentation inside the braces to
+                # single spaces (`{ a <= b }` dumps multi-line).
+                expr = " ".join(text.split())
+        if not expr:
+            return
+        if kind is not None and kind.requirement is False:
+            self.assume_constraints.append(expr)
+        else:
+            self.req_constraints.append(expr)
 
     def _extract_subject_member(self, subject_member):
         """Extract (name, type) from a SubjectMember grammar object (v0.62.0).
@@ -5255,6 +5512,61 @@ def _comment_body_to_text(body):
         if line:
             lines.append(line)
     return '\n'.join(lines) if lines else None
+
+
+def _annotation_body_item(annotating, body_item_name="DefinitionBodyItem"):
+    """Serialize a doc/comment grammar object back into a body-item dict.
+
+    Issues #177-#179, #183: the annotating element is re-emitted exactly
+    as parsed (kind, identification name, locale and the verbatim comment
+    body), so ``dump()`` never turns a ``comment`` into a ``doc``, never
+    drops an empty comment, and keeps the member's name.
+    """
+    inner = annotating.get_definition()
+    # Issue #179: an anonymous comment rebuilt by the semantic loaders
+    # emits the ``comment`` keyword on dump so it cannot be re-read as
+    # documentation; raw grammar-tree dumps stay verbatim.
+    if annotating.__class__.__name__ == "CommentSysML" \
+            and inner.get("identification") is None:
+        inner["force_keyword"] = True
+    return {
+        "name": body_item_name,
+        "ownedRelationship": [{
+            "name": "DefinitionMember",
+            "prefix": None,
+            "ownedRelatedElement": [{
+                "name": "DefinitionElement",
+                "ownedRelatedElement": {
+                    "name": "AnnotatingElement",
+                    "ownedRelatedElement": inner,
+                },
+            }],
+        }],
+    }
+
+
+def _merge_annotations(items, annotations, make_item):
+    """Interleave doc/comment annotation items into ``items`` in source order.
+
+    ``annotations`` is a list of ``(position, grammar_object)`` entries
+    where position counts the elements serialized *before* the annotation
+    in the source body; entries at the same position keep record order and
+    positions past the end append at the tail.
+    """
+    if not annotations:
+        return items
+    by_pos = {}
+    for pos, annotating in annotations:
+        by_pos.setdefault(pos, []).append(annotating)
+    merged = []
+    for index, item in enumerate(items):
+        for annotating in by_pos.pop(index, []):
+            merged.append(make_item(annotating))
+        merged.append(item)
+    for pos in sorted(by_pos):
+        for annotating in by_pos[pos]:
+            merged.append(make_item(annotating))
+    return merged
 
 
 class Message(Usage):
@@ -5895,6 +6207,15 @@ class State(_BehaviorUsage):
                     self._extract_exit_action(member)
                 elif member_name == 'DoActionMember':
                     self._extract_do_action(member)
+                elif member_name in ('OccurrenceUsageMember',
+                                     'NonOccurrenceUsageMember'):
+                    # Issue #188/#190: `view v;` / `attribute x;` inside a
+                    # state body ride StateBodyItem ->
+                    # (Non)OccurrenceUsageMember wrappers that matched no
+                    # branch above, so they never reached children/find().
+                    payload = _member_payloads(member)
+                    if payload:
+                        self._load_body_members(payload)
         
         return self
     
@@ -6273,6 +6594,78 @@ class Calculation(_NonOccurrenceUsage):
             self._set_name(name)
         if shortname is not None:
             self._set_name(shortname, short=True)
+
+    def load_from_grammar(self, grammar):
+        """Load a calc def/usage from grammar, surfacing body members.
+
+        Calc bodies ride ``CalculationBody -> CalculationBodyPart ->
+        CalculationBodyItem -> ActionBodyItem`` wrappers that the shared
+        body flatten in ``Usage.load_from_grammar`` never cracked, so
+        members like ``view v;`` (issue #188) and ``attribute x;`` (issue
+        #190) were silently dropped from ``children``/``find()``.
+        """
+        self.grammar = grammar
+        self.children = []
+        decl = getattr(grammar, 'declaration', None)
+        depth = 0
+        while decl is not None and not hasattr(decl, 'identification') and depth < 8:
+            decl = getattr(decl, 'declaration', None)
+            depth += 1
+        ident = getattr(decl, 'identification', None) if decl is not None else None
+        if ident is not None and getattr(ident, 'declaredName', None):
+            self.name = ident.declaredName
+        self._extract_specialization_info(grammar)
+        body = getattr(grammar, 'body', None)
+        parts = getattr(body, 'children', None) if body is not None else None
+        if not isinstance(parts, list):
+            parts = [parts] if parts is not None else []
+        for part in parts:
+            items = getattr(part, 'children', None)
+            if not isinstance(items, list):
+                items = [items] if items is not None else []
+            for item in items:
+                members = getattr(item, 'children', None)
+                if not isinstance(members, list):
+                    members = [members] if members is not None else []
+                for member in members:
+                    member_name = member.__class__.__name__
+                    if member_name in ('Documentation', 'CommentSysML'):
+                        text = _comment_body_to_text(
+                            getattr(member, 'body', ''))
+                        if text:
+                            self.doc = text
+                    elif member_name == 'ActionBodyItem':
+                        # CalculationBodyItem children are ActionBodyItem
+                        # wrappers; the actual usage member is one hop
+                        # further down (same shape as Action bodies).
+                        for inner_member in getattr(member, 'children', None) or []:
+                            self._load_calc_member(inner_member)
+                    else:
+                        self._load_calc_member(member)
+        return self
+
+    def _load_calc_member(self, member):
+        """Add one unwrapped calc-body member as a child (#188/#190)."""
+        member_name = member.__class__.__name__
+        if member_name in ('Documentation', 'CommentSysML'):
+            text = _comment_body_to_text(getattr(member, 'body', ''))
+            if text:
+                self.doc = text
+        elif member_name in ('OccurrenceUsageMember',
+                             'NonOccurrenceUsageMember'):
+            payload = _member_payloads(member)
+            if payload:
+                self._load_body_members(payload)
+        elif member_name == 'BehaviorUsageMember':
+            for element in getattr(member, 'children', None) or []:
+                usage = getattr(element, 'children', None)
+                if usage is None or isinstance(usage, list):
+                    continue
+                nested = _load_behavior_child(
+                    self, usage, usage.__class__.__name__)
+                if nested is not None:
+                    nested.parent = self
+                    self.children.append(nested)
 
 
 class Enumeration(Usage):
@@ -7041,6 +7434,52 @@ class VerificationCase(_BehaviorUsage):
             self._set_name(name)
         if shortname is not None:
             self._set_name(shortname, short=True)
+
+    def _load_case_body_members(self, grammar):
+        """Surface CaseBody procedure actions/view usages as children.
+
+        Issues #189/#188: ``action run : Test;`` and ``view v;`` inside a
+        ``verification def`` body ride ``CaseBody -> CaseBodyItem ->
+        CalculationBodyItem -> ActionBodyItem`` wrappers the definition
+        loader never visited, so they were parsed but invisible to
+        ``children``/``find()``.
+        """
+        body = getattr(grammar, 'body', None)
+        action_body_items = []
+        for item in getattr(body, 'items', None) or []:
+            child = getattr(item, 'child', None)
+            kind = child.__class__.__name__ if child is not None else None
+            if kind == 'CalculationBodyItem':
+                for inner in getattr(child, 'children', None) or []:
+                    if inner.__class__.__name__ == 'ActionBodyItem':
+                        action_body_items.append(inner)
+            elif kind == 'ActionBodyItem':
+                action_body_items.append(child)
+        for abi in action_body_items:
+            members = getattr(abi, 'children', None)
+            if not isinstance(members, list):
+                members = [members] if members is not None else []
+            for member in members:
+                member_name = member.__class__.__name__
+                if member_name in ('Documentation', 'CommentSysML'):
+                    text = _comment_body_to_text(getattr(member, 'body', ''))
+                    if text:
+                        self.doc = text
+                elif member_name in ('OccurrenceUsageMember',
+                                     'NonOccurrenceUsageMember'):
+                    payload = _member_payloads(member)
+                    if payload:
+                        self._load_body_members(payload)
+                elif member_name == 'BehaviorUsageMember':
+                    for element in getattr(member, 'children', None) or []:
+                        usage = getattr(element, 'children', None)
+                        if usage is None or isinstance(usage, list):
+                            continue
+                        nested = _load_behavior_child(
+                            self, usage, usage.__class__.__name__)
+                        if nested is not None:
+                            nested.parent = self
+                            self.children.append(nested)
 
     # -- verified requirements (issue #23) ----------------------------------
     @staticmethod

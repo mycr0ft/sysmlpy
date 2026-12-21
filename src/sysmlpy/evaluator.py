@@ -56,6 +56,7 @@ CLI: ``sysmlpy eval FILE [--expr EXPR] [--set NAME=VALUE ...]
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 
 from sysmlpy.usage import ureg
@@ -161,6 +162,7 @@ class _Namespace:
         self.parent = None
         self.type_name = None
         self.values = {}    # attr/calc name -> ("expr", dict) / ("calc", dict)
+        self.value_types = {}  # attr/calc name -> bare declared type name
         self.children = {}  # sub-namespace name -> _Namespace
 
 
@@ -278,6 +280,24 @@ class _Collector:
         # constraint carrier (also a named container below)
         if name in _CONSTRAINT_TYPES:
             self._handle_constraint(node, qname, scope)
+
+        # Issue #160: required-constraint bodies inside requirements
+        # (`require constraint { ... }`) arrive wrapped in a
+        # RequirementConstraintMember and never reached
+        # _CONSTRAINT_TYPES, so check_constraints() silently skipped
+        # them.  SysML 2.0 §7.21.2: required constraints are
+        # conditions on satisfaction and are evaluated here; assumed
+        # constraints are preconditions of the requirement and are
+        # intentionally not checked as pass/fail conditions.
+        if name == "RequirementConstraintMember":
+            kind = node.get("kind")
+            is_require = isinstance(kind, dict) and \
+                kind.get("requirement") == "require"
+            if is_require:
+                child = node.get("ownedRelatedElement")
+                if isinstance(child, dict) and \
+                        child.get("name") == "RequirementConstraintUsage":
+                    self._handle_constraint(child, qname, scope)
 
         # named container: declaration + body → push a namespace child
         decl = node.get("declaration")
@@ -406,6 +426,11 @@ class _Collector:
             dn = self._anon_name()
         if expr is not None:
             ns.values.setdefault(dn, ("expr", expr))
+            # Keep the declared type name for ``istype``/``hastype``
+            # type tests (issue #161): the expression itself loses it.
+            vn = _specialization_type_name(node.get("declaration"))
+            if vn is not None:
+                ns.value_types.setdefault(dn, vn)
             return
         # No value — but a typed usage (``part w : W;``) still becomes a
         # chain-resolvable namespace child.
@@ -865,6 +890,14 @@ class _Evaluator:
             stripped = text.strip()
             if _has_bare_question(stripped):
                 return self._eval_ternary_text(stripped)
+            # Issue #161: the visitor glues postfix type tests
+            # (``n istype ScalarValues::Integer``) into one name;
+            # evaluate them here instead of reporting the whole text
+            # as an unknown identifier.
+            type_test = _split_type_test(stripped)
+            if type_test is not None:
+                operand_text, strict, type_ref = type_test
+                return self._eval_type_test(operand_text, strict, type_ref)
             if stripped.endswith("]") and "[" in stripped \
                     and not stripped.startswith('"'):
                 idx = stripped.index("[")
@@ -891,6 +924,63 @@ class _Evaluator:
         """Parse *text* and evaluate it against this evaluator's scope."""
         expr_dict = _parse_expression_text(text)
         return self.evaluate(expr_dict)
+
+    # -- postfix type tests (istype / hastype / @) -----------------------
+
+    def _eval_type_test(self, operand_text, strict, type_ref):
+        """Evaluate ``<operand> istype <TypeRef>`` (issue #161).
+
+        The evaluator tracks only the *direct* declared type of each
+        usage, so ``istype``/``@`` and ``hastype`` both compare against
+        that direct type; full supertype conformance is outside the
+        supported subset and would need the semantic index.  A definite
+        False is returned rather than an error when the types differ.
+        """
+        target = type_ref.split("::")[-1]
+        operand_type = self._type_name_of(operand_text)
+        if operand_type is None:
+            raise UnsupportedExpressionError(
+                f"Cannot determine the declared type of type-test operand "
+                f"{operand_text!r} — istype/hastype requires a declared "
+                "typing on the operand"
+            )
+        return operand_type == target
+
+    def _type_name_of(self, text):
+        """Best-effort declared type name for a type-test operand."""
+        s = text.strip()
+        if re.fullmatch(r"[0-9]+", s):
+            return "Integer"
+        if re.fullmatch(r"(?:[0-9]+\.[0-9]*|\.[0-9]+)", s):
+            return "Real"
+        if s in ("true", "false"):
+            return "Boolean"
+        if len(s) >= 2 and s.startswith('"') and s.endswith('"'):
+            return "String"
+        for ns in self.scope:
+            if s in ns.value_types:
+                return ns.value_types[s]
+            child = ns.children.get(s)
+            if child is not None and child.type_name:
+                return child.type_name
+            # value entries store (kind, payload); declared types live in
+            # the parallel value_types map only
+        # dotted chain: descend namespaces to the terminal segment
+        if "." in s:
+            segs = s.split(".")
+            for ns in self.scope:
+                node = ns.children.get(segs[0])
+                if node is None:
+                    continue
+                for seg in segs[1:]:
+                    nxt = node.children.get(seg)
+                    if nxt is None:
+                        node = None
+                        break
+                    node = nxt
+                if node is not None and node.type_name:
+                    return node.type_name
+        return None
 
     def _eval_invocation(self, rel):
         owned = rel.get("ownedRelationship") or {}
@@ -1019,9 +1109,31 @@ class _Evaluator:
 
 def _looks_like_expression(text):
     """Heuristic: a "name" containing operators is glued expression text."""
-    return isinstance(text, str) and \
-        any(c in text for c in "+-*/%([<>?=!") and \
-        not text.strip().startswith('"')
+    return isinstance(text, str) and (
+        (any(c in text for c in "+-*/%([<>?=!")
+         and not text.strip().startswith('"'))
+        or _split_type_test(text.strip()) is not None
+    )
+
+
+# Issue #161: postfix classification operators glued into glued names by
+# the visitor.  ``istype``/``@`` test subtype conformance; ``hastype``
+# tests direct typing (SysML 2.0 / KerML 1.0 §8.4.3.6).  The evaluator
+# tracks only direct declared types, so both reduce to a direct-type
+# comparison here (documented limit, see _eval_type_test).
+_TYPE_TEST_RE = re.compile(
+    r"^(?P<operand>.+?)\s+(?P<op>istype|hastype|@)\s+"
+    r"(?P<typeref>[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)$"
+)
+
+
+def _split_type_test(text):
+    """Split ``<operand> istype <TypeRef>`` into parts, or return None."""
+    m = _TYPE_TEST_RE.match(text)
+    if m is None:
+        return None
+    strict = m.group("op") in ("istype", "@")
+    return m.group("operand").strip(), strict, m.group("typeref")
 
 
 # ---------------------------------------------------------------------------
