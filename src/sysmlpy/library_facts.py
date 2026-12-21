@@ -355,6 +355,12 @@ def _walk_body(node: Dict[str, Any], qn: str, namespace: dict,
                facts: Dict[str, dict], depth: int) -> None:
     """Collect imports of this element and descend into its body members."""
     body = node.get("body") or node.get("completion")
+    if body is None and isinstance(node.get("definition"), dict):
+        # grammar visitor dicts hang the definition body one level down
+        # (issue #157): `ItemDefinition -> definition -> body`, so members
+        # like `Items::Item::subparts` live under `definition.body`.
+        definition = node["definition"]
+        body = definition.get("body") or definition.get("completion")
     if body is None:
         return
     _collect_imports(body, namespace)
