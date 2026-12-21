@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010626-2026-12-21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.26 (2026-12-21)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010625-2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -874,6 +885,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010626-2026-12-21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.26 (2026-12-21)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010625-2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1087,6 +1109,52 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010626-2026-12-21">0.106.26 (2026-12-21)<a class="headerlink" href="#010626-2026-12-21" title="Permanent link">&para;</a></h2>
+<p><strong>#148: a definition and a usage may share a name.</strong> <code>SymbolTable.register</code>
+treated every second registration of a name as a duplicate; KerML
+<code>Membership::isDistinguishableFrom</code> allows <code>action def A</code> next to
+<code>perform action A</code> because definition and usage metaclasses never conform
+to each other. New <code>_names_distinguishable()</code> discriminates on the
+grammar keyword (<code>" def"</code> suffix), and <code>register</code> now compares against every
+prior occupant so two same-kind members (<code>action def A;</code> twice, or two
+<code>perform action A;</code>) still report <code>DUPLICATE_NAME</code>. Regression:
+<code>tests/issue_148_test.py</code>.</p>
+<p><strong>#149: qualified satisfy/verify references attached to the wrong requirement.</strong>
+<code>extract_traceability</code> keyed traces by short name, so <code>A::r</code> and <code>B::r</code>
+collided and the reported coverage depended on declaration order. New
+<code>declared_qnames</code> collects declared requirement qualifications and
+<code>_lookup_trace</code> prefers an exact qualified match, then the last segment,
+then the full reference. <code>assert satisfy A::r</code> now lands on <code>A::r</code> and
+<code>verify B::r</code> on <code>B::r</code> regardless of order. Regression:
+<code>tests/issue_149_test.py</code>.</p>
+<p><strong>#150: plain attributes inside <code>action def</code> bodies were invisible.</strong> The
+<code>NonOccurrenceUsageMember</code> dispatch sent <code>AttributeUsage</code> to the parameter
+extractor, which looked one level too shallow for <code>usage.declaration</code>, so
+<code>attribute sampleX : T;</code> never entered the action's children:
+<code>find("sampleX")</code> missed it and the model dump dropped it. New
+<code>_extract_plain_attribute_from_non_occurrence()</code> handles undirected
+attribute usages. Regression: <code>tests/issue_150_test.py</code>.</p>
+<p><strong>#151: <code>verify</code> of a non-requirement was silently accepted.</strong> <code>verify x;</code>
+where <code>x</code> is a part produced no diagnostic and <code>extract_traceability</code>
+invented a <code>RequirementTrace</code> for it. The verify check now requires the
+target to resolve to <code>RequirementDefinition</code>/<code>RequirementUsage</code> and reports
+<code>INVALID_VERIFY_TARGET</code> otherwise, and pass 3 no longer fabricates traces
+for unresolved verify targets. Regression: <code>tests/issue_151_test.py</code>.</p>
+<p><strong>#152: dotted feature chains in <code>assert satisfy ... by</code> failed to resolve.</strong>
+<code>_is_resolved</code> handled direct, inherited and <code>::</code>-qualified names but not a
+dotted chain, so <code>by d.sensor</code> reported <code>UNRESOLVED_SATISFY_PART</code> even when
+<code>d : Device</code> declares <code>part sensor</code>. The resolver now descends the chain
+segment by segment through <code>_scope_for_member</code> / <code>_scope_for_typed_element</code>.
+Regression: <code>tests/issue_152_test.py</code>.</p>
+<p><strong>#153: qualified subsetting targets were false-flagged and diagnostics
+duplicated.</strong> The subsetting walk visited each definition twice (under both
+<code>P::R</code> and <code>R</code> keys), emitting the same finding twice, and a qualified target
+like <code>Q::sizeX</code> was reduced to its leaf before lookup, so a valid
+package-member reference reported <code>INCOMPATIBLE_SUBSETTING</code>. The walk now
+dedupes on <code>id(element)</code>, and qualified targets resolve through the model
+member scopes (new <code>_model_member</code>), the definition index at every split
+point, and the library member tables before the leaf-only fallback.
+Regression: <code>tests/issue_153_test.py</code>.</p>
 <h2 id="010625-2026-12-20">0.106.25 (2026-12-20)<a class="headerlink" href="#010625-2026-12-20" title="Permanent link">&para;</a></h2>
 <p><strong>#146: redefinition of an attribute declared by a <code>requirement def</code>.</strong>
 <code>RequirementBody</code> stores its members in <code>items</code> (wrapper objects carrying
