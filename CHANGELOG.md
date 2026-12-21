@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## 0.106.27 (2026-12-21)
+
+**Regression fix for #82/#144 semantics introduced in 0.106.26.** The #152
+segment-by-segment dotted resolution let a qualified STANDARD-LIBRARY
+reference (`KerML::Root::Namespace`) be answered by a same-leaf user
+definition (`item def Namespace`), so `n.typo` against a library-typed
+`n` resolved through the local shadow and the misspelling went unreported
+(also `t.typo` where a package-level `attribute typo;` shadowed the
+receiver's type members). `_lookup_type_definition` now refuses a
+qualified model key when the name is a known library element
+(`_library_name_in_facts`), and the dotted-resolution loop in `_is_resolved`
+looks each segment up in the previous segment's own scope only
+(`scope._symbols`, never the parent-walking `lookup()`), falling back to
+`_library_type_members`/`_library_member_types` only on scopes tagged with
+`_scope_source_type` by `_scope_for_typed_element`. Full suite:
+2495 passed, 80 skipped, rc=0.
+
 ## 0.106.26 (2026-12-21)
 
 **#148: a definition and a usage may share a name.** `SymbolTable.register`

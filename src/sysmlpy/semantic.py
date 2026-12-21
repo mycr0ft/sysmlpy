@@ -1143,6 +1143,11 @@ class SymbolTable:
         #: id(element) -> the table that holds that element's members
         #  (kept on the ROOT table; see ``_scope_for_member`` — issue #37)
         self._element_scopes: dict[int, "SymbolTable"] = {}
+        #: when this scope was produced by ``_scope_for_typed_element`` for a
+        #  library-typed element, the qualified library type name whose members
+        #  it stands in for (issue #82 local-shadow fix); None on ordinary
+        #  model scopes.
+        self._scope_source_type: Optional[str] = None
 
     def _root(self) -> "SymbolTable":
         """The topmost table of this scope chain."""
@@ -4925,8 +4930,19 @@ class SemanticAnalyzer:
             return None
         definition = self._lookup_type_definition(type_name, symtab, element)
         if definition is None:
+            # Library-typed element: no model definition exists, so build a
+            # stand-in scope keyed on the library facts.  Record the source
+            # type on the scope so dotted navigation can tell a real library
+            # member from a same-named model member (see _is_resolved, #82).
+            if "::" in type_name or self._library_type_members(type_name):
+                scope = SymbolTable()
+                scope._scope_source_type = type_name
+                return scope
             return None
-        return symtab._scope_for_member(type_name, definition)
+        scope = symtab._scope_for_member(type_name, definition)
+        if scope is not None and not ("::" in type_name):
+            scope._scope_source_type = type_name
+        return scope
 
     def _is_resolved(
         self,
@@ -4980,10 +4996,37 @@ class SemanticAnalyzer:
                     scope = current._scope_for_member(segs[0], base)
                     if scope is None:
                         scope = self._scope_for_typed_element(base, symtab)
+                    # Issue #152: each following segment must resolve as a
+                    # feature of the previous segment's type.  Restrict the
+                    # lookup to the scope that owns the previous segment
+                    # (do not let lookup() walk up to the enclosing package,
+                    # which would accept a same-named package member — a
+                    # typo like `t.typo` against a package-level `typo`).
                     for seg in segs[1:]:
                         if scope is None:
                             break
-                        found_seg = scope.lookup(seg)
+                        # Look the segment up in this scope only.  lookup()
+                        # would walk up to the enclosing package and accept a
+                        # same-named package member, but a dotted navigation
+                        # step (``t.typo``) must be a feature of the previous
+                        # segment's type — a package member of the same name
+                        # (issue #82 local-shadow case) does not qualify.
+                        found_seg = scope._symbols.get(seg)
+                        source_type = getattr(scope, "_scope_source_type", None)
+                        if found_seg is None and source_type is not None:
+                            # The scope came from the typed-element descent:
+                            # library-typed features answer from the library
+                            # facts; model scopes answer from their own type's
+                            # definition scope (whose _scope_source_type records
+                            # that definition), so a same-named package member
+                            # must not qualify here either.
+                            if seg not in self._library_type_members(source_type):
+                                break
+                            nxt_type = self._library_member_types(source_type).get(seg)
+                            nxt = SymbolTable()
+                            nxt._scope_source_type = nxt_type
+                            scope = nxt
+                            continue
                         if found_seg is None:
                             break
                         nxt = scope._scope_for_member(seg, found_seg)
@@ -6106,6 +6149,24 @@ class SemanticAnalyzer:
     _LIBRARY_TYPE_MEMBERS: dict[str, frozenset[str]] = {}
     _LIBRARY_MEMBER_TYPES: dict[str, dict[str, str]] = {}
     _LIBRARY_TYPE_SUPERTYPES: dict[str, tuple[str, ...]] = {}
+
+    def _library_name_in_facts(self, name: str) -> bool:
+        """True when *name* names a standard-library element (any spelling).
+
+        Issue #82 local-shadow: ``KerML::Root::Namespace`` is a library type,
+        so a user definition that merely shares the leaf name ``Namespace``
+        must not answer the qualified reference.  The facts index knows both
+        declarations and re-exports, so it answers reliably for any qualified
+        library name.
+        """
+        if "::" not in name:
+            return False
+        try:
+            from sysmlpy import library_facts
+
+            return library_facts.get(None).exists(name)
+        except Exception:  # noqa: BLE001
+            return False
 
     def _canonical_library_name(self, type_name: str) -> str:
         """Written library name -> the qualified name of its declaration.
@@ -8733,6 +8794,13 @@ class SemanticAnalyzer:
         # the same model produced different diagnostics depending on the order
         # the files were loaded in.
         if "::" in name:
+            # A qualified STANDARD-LIBRARY reference (issue #82 local-shadow):
+            # a library type named `KerML::Root::Namespace` must not be
+            # answered by a local definition that merely shares its leaf
+            # name.  Only accept the qualified model key when the model
+            # actually declares that exact path.
+            if self._library_name_in_facts(name):
+                return None
             info = symtab.definition_info(name)
             element = info.get("element") if info else None
             if element is not None:
