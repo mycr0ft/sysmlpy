@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010625-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.25 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010624-2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -863,6 +874,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010625-2026-12-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.25 (2026-12-20)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010624-2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1065,6 +1087,23 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010625-2026-12-20">0.106.25 (2026-12-20)<a class="headerlink" href="#010625-2026-12-20" title="Permanent link">&para;</a></h2>
+<p><strong>#146: redefinition of an attribute declared by a <code>requirement def</code>.</strong>
+<code>RequirementBody</code> stores its members in <code>items</code> (wrapper objects carrying
+the member in <code>child</code>), not <code>children</code>, so <code>SymbolTable._extract_features()</code>
+returned an empty set for <code>requirement def R { attribute a; }</code> and
+<code>requirement r : R { attribute :&gt;&gt; a; }</code> reported <code>UNDEFINED_SYMBOL a</code>.
+<code>_extract_features()</code> now falls back to <code>body.items</code> when <code>children</code> is
+absent (also covers <code>CaseBody</code>/<code>InterfaceBody</code>). Regression:
+<code>tests/issue_146_test.py</code>.</p>
+<p><strong>#147: qualified subsetting target into a standard-library package.</strong>
+<code>attribute x :&gt; ISQBase::length;</code> tripped
+<code>INCOMPATIBLE_FEATURE_CHAIN</code> because the chaining check only exempted
+prefixes findable via <code>symtab.lookup</code>, which misses library namespaces.
+New <code>_qualified_name_targets_library_namespace()</code> detects <code>::</code> prefixes
+that are library namespaces in <code>library_facts</code> (namespace entries carry
+<code>members</code>/<code>children</code>/<code>reexports</code>; leaf members have no entry) and exempts
+them the same way. Regression: <code>tests/issue_147_test.py</code>.</p>
 <h2 id="010624-2026-12-20">0.106.24 (2026-12-20)<a class="headerlink" href="#010624-2026-12-20" title="Permanent link">&para;</a></h2>
 <p><strong>#139/#140 (same defect, reported twice): redefinition of a member shadowed
 by a same-named package-level definition.</strong>  In <code>connection def B :&gt; A {
