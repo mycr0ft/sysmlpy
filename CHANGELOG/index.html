@@ -620,6 +620,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010629-2026-12-21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.29 (2026-12-21)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#010628-2026-12-21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.28 (2026-12-21)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010627-2026-12-21" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -896,6 +918,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010629-2026-12-21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.29 (2026-12-21)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#010628-2026-12-21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.28 (2026-12-21)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010627-2026-12-21" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1131,6 +1175,63 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010629-2026-12-21">0.106.29 (2026-12-21)<a class="headerlink" href="#010629-2026-12-21" title="Permanent link">&para;</a></h2>
+<p><strong>Issue sweep: 42 reporter-confirmed defects fixed across the model loaders,
+identity layer, and multi-file project merge.</strong> Full suite: 2627 passed,
+81 skipped, rc=0. Per-issue regression tests <code>tests/issue_154_test.py</code> …
+<code>tests/issue_198_test.py</code> (45 new test files, ~150 tests). All fixes below
+were commented on their issues; summaries here:</p>
+<ul>
+<li><strong>#193: <code>inout</code> parameters now surface.</strong> <code>_extract_parameter_from_non_occurrence</code>
+  tested only <code>isIn</code>/<code>isOut</code>; an <code>inout</code> parameter vanished from both lists.
+  Inout params now append to BOTH <code>action_inputs</code> and <code>action_outputs</code>, and a
+  new ordered <code>Action.action_parameters</code> view lists all params in declaration
+  order with their direction.</li>
+<li><strong>#195: control-flow nodes have <code>parent</code>.</strong> <code>fork</code>/<code>join</code>/<code>merge</code>/<code>decide</code>/
+  <code>terminate</code> are grammar views reused as Action children; the extractor now
+  grafts <code>parent = self</code> and <code>_ControlFlowNodeView</code> gained a class-level
+  default, so up-walking and <code>stable_ids()</code> cover them.</li>
+<li><strong>#196: <code>stable_ids()</code> covers state transitions.</strong> The ID walker visited
+  only <code>children</code>; it now also enumerates <code>el._search_extras()</code> with a
+  <code>transitions:&lt;index&gt;</code> path segment, so <code>t.stable_id == ids[t]</code> and is
+  stable across reparses.</li>
+<li><strong>#197: distinct IDs for same-name unnamed references.</strong> The fallback ID
+  hash omitted the same-name-sibling occurrence index that the QN-registry
+  branch used; it now appends <code>|#n</code>, matching the documented sibling
+  handling.</li>
+<li><strong>#198: <code>load_files()</code> merge fixes parentage.</strong> Both package-merge
+  branches appended without rewriting <code>parent</code>; merged packages and moved
+  members now point at the merged model/package.</li>
+<li><strong>#163, #188–#190, #194: body-member loading gap fixed end-to-end.</strong>
+  <code>view v;</code> in action/state/verification/calc definition bodies, <code>action
+  run : Test;</code> in verification definitions, <code>attribute x;</code> in state/calc
+  definitions, and calc usages in action/part bodies now all land in
+  <code>children</code> with parents set. Ordered-annotation machinery keeps
+  annotations after view-body rebuilds.</li>
+<li><strong>#154–#171, #173–#184 (dealmeidavf batch):</strong> value-part parsing,
+  annotation ordering, definition-body member dispatch, and related loader
+  defects; each has a reporter-reproducer regression test.</li>
+<li><strong>#185–#187 (stefstap batch):</strong> <code>loads(..., library=)</code> now threads the
+  path to the semantic analyzer (directory → LibrarySymbolIndex scan);
+  <code>require</code>/<code>assume</code> constraints populate <code>req_constraints</code>/<code>assume_constraints</code>
+  and round-trip; <code>FeatureReferenceExpression.get_value()</code> resolves
+  referenced names against the model, and <code>LiteralBoolean</code> yields Python
+  <code>bool</code>.</li>
+<li><strong>#157:</strong> now permanently covered by <code>tests/issue_157_test.py</code>.</li>
+</ul>
+<p>Regenerated LOC history plot (164,243 LOC, 864 commits).</p>
+<h2 id="010628-2026-12-21">0.106.28 (2026-12-21)<a class="headerlink" href="#010628-2026-12-21" title="Permanent link">&para;</a></h2>
+<p><strong>#157: qualified library members of <code>Items::Item</code> and <code>Parts::Part</code> resolve.</strong>
+Parsed <code>ItemDefinition</code>/<code>PartDefinition</code> visitor dicts store their members under
+<code>definition.body</code>, but <code>library_facts._walk_body()</code> looked only for <code>body</code> or
+<code>completion</code> directly on the container node. The bundled library index therefore
+had empty member maps for <code>Items::Item</code> and <code>Parts::Part</code>, so fully qualified
+redefinition targets (<code>Items::Item::subparts</code>, <code>Parts::Part::ownedPorts</code>,
+<code>Items::Item::subitems</code>) were reported <code>UNDEFINED_SYMBOL</code> even though the bundled
+standard library declares each one. <code>_walk_body()</code> now follows <code>definition.body</code>
+when the outer node carries none, and the regenerated <code>library_facts.json</code>
+indexes those members. Bare-name controls (<code>badSubparts</code>/<code>badOwnedPorts</code>/
+<code>badSubitems</code>) still report. Regression: <code>tests/issue_157_test.py</code>.</p>
 <h2 id="010627-2026-12-21">0.106.27 (2026-12-21)<a class="headerlink" href="#010627-2026-12-21" title="Permanent link">&para;</a></h2>
 <p><strong>Regression fix for #82/#144 semantics introduced in 0.106.26.</strong> The #152
 segment-by-segment dotted resolution let a qualified STANDARD-LIBRARY
