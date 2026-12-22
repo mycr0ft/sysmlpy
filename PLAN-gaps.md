@@ -63,7 +63,11 @@ not just what it exchanges), then interop features on top.
 - Effort: M.
 
 ### 3b. Repo magics %publish/%load/%repo/%projects (gap 6)
-- Thin wrappers over 3a client.
+- Thin wrappers over 3a client; magics registered as `%sysml_publish`,
+  `%sysml_load`, `%sysml_projects`, `%sysml_repo` so the pre-existing
+  `_publish` helper is never shadowed.
+- Gate: `tests/gap6_repo_magics_test.py` drives the IPython-free command
+  layer (`sysmlpy.repo_commands`) against an in-process 127.0.0.1 mock.
 - Effort: S–M after 3a.
 
 ## Phase 4 — XMI interop (gaps 2, 1)

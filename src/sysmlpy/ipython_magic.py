@@ -29,6 +29,15 @@ see docs/sysml-magics.md in sysml-copier or the module docstrings):
     %sysml_show NAME [--json]    print the AST rooted at a named element
     %sysml_viz NAME [--view V]   PlantUML view of a named element
 
+Repository-backed line magics (thin wrappers over sysmlpy.api):
+
+    %sysml_repo BASE-PATH        set or print the repository API base path
+    %sysml_projects              list repository projects as name plus UUID
+    %sysml_publish -d --project=P --branch=B NAME
+                                 publish the elements rooted at NAME
+    %sysml_load --id=ID --name=N --branch=B TARGET
+                                 load a published model into the session
+
 Requires the `jupyter` extra: pip install sysmlpy[jupyter]
 """
 from __future__ import annotations
@@ -41,6 +50,8 @@ from IPython.core.magic_arguments import (
     magic_arguments,
     parse_argstring,
 )
+
+from sysmlpy.repo_commands import CommandError, RepositoryCommands
 
 
 @magics_class
@@ -243,6 +254,59 @@ class SysMLMagics(Magics):
                 except Exception as e:
                     print(f"sysml: could not render {name!r}: {e}")
         return None
+
+
+    # -- repository commands (PLAN-gaps phase 3b, gap 6) -------------------
+    def _repo(self) -> "RepositoryCommands":
+        """The repository command layer, created on first use."""
+        commands = getattr(self, "_repo_commands", None)
+        if commands is None:
+            commands = RepositoryCommands(lambda: self.model)
+            self._repo_commands = commands
+        return commands
+
+    def _run_repo_command(self, command: str, line: str):
+        try:
+            return self._repo().run(command, line)
+        except CommandError as exc:
+            print(f"sysml: {exc}")
+            return None
+
+    @line_magic
+    def sysml_repo(self, line: str):
+        """%sysml_repo BASE-PATH — set or print the repository API base path.
+
+        With no argument the current base path (and whether a bearer token is
+        configured) is printed.  Otherwise the path is validated by the
+        client and remembered for the rest of the session; the default comes
+        from ISYSML_API_BASE_PATH, exactly as in the Pilot kernel.
+        """
+        return self._run_repo_command("repo", line)
+
+    @line_magic
+    def sysml_projects(self, line: str):
+        """%sysml_projects — list repository projects as name plus UUID."""
+        return self._run_repo_command("projects", line)
+
+    @line_magic
+    def sysml_publish(self, line: str):
+        """%sysml_publish -d --project=P --branch=B NAME — publish NAME.
+
+        Publishes the elements rooted at NAME to the model repository.
+        -d (or --derived) asks for derived properties to be included;
+        sysmlpy sends the derived qualified name and, when declared, the
+        short name, and omits the remaining spec-derived properties.
+        """
+        return self._run_repo_command("publish", line)
+
+    @line_magic
+    def sysml_load(self, line: str):
+        """%sysml_load --id=ID --name=N --branch=B TARGET — load a model."""
+        loaded = self._run_repo_command("load", line)
+        if loaded is not None:
+            self.model = loaded
+            self._publish()
+        return loaded
 
 
 def load_ipython_extension(ipython):

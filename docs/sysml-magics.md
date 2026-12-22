@@ -41,9 +41,10 @@ Graphviz `dot` binary used by `%viz`.
 
 The ordinary-Python-kernel magic implements the interaction patterns that
 make sense client-side, backed by sysmlpy instead of the Eclipse/EMF stack.
-Repository-backed commands (`%publish`, `%load`, `%projects`, `%repo`)
-require the OMG API server and are out of scope; use the Pilot kernel if you
-need them.
+The four repository-backed commands are implemented as thin wrappers over
+`sysmlpy.api.SysMLAPIClient`, the stdlib-only SysML v2 API client, so they
+work against any service that speaks the OMG model-repository API: nothing
+here needs a JVM.
 
 | Official command | This template | Notes |
 |------------------|---------------|-------|
@@ -55,8 +56,15 @@ need them.
 | `%eval <EXPR>` | Python cells directly | The model is a live Python object (`model`, alias `_sysml`); evaluate with plain Python. |
 | `%view <NAME>` | not yet | Requires sysmlpy View/Viewpoint rendering; planned. |
 | `%export <NAME>` | `%sysml_show NAME --json` | Prints JSON; redirect to a file if needed. |
-| `%publish` / `%load` / `%projects` / `%repo` | not supported | Requires the OMG API repository service. |
+| `%publish` | `%sysml_publish [-d] [--project=P] [--branch=B] NAME` | Resolves or creates the project, resolves or creates the branch, then commits every element owned by NAME through `POST /projects/{p}/commits`. Without `--project` the top-most named enclosing namespace is used. `-d` adds the derived qualified name (and the declared short name when present); the remaining spec-derived properties are computed server-side and are not sent. |
+| `%load` | `%sysml_load [--id=ID] [--name=N] [--branch=B] [TARGET]` | Reads the branch head commit's elements, rebuilds a model with `from_interchange`, and rebinds it as `model`, `_sysml` and TARGET (default `model`). Needs `--id` or `--name`; `--branch` defaults to the project's default branch, then the first branch. |
+| `%projects` | `%sysml_projects` | Lists `GET /projects` as name plus UUID. |
+| `%repo` | `%sysml_repo [BASE-PATH]` | Prints the base path and whether a token is configured, or validates and sets a new one. Default: `$ISYSML_API_BASE_PATH`, then `$SYSML_API_BASE`, then `http://localhost:9000`. The bearer token comes from `$SYSML_API_TOKEN`, never from the command line. |
 | `%exit` | n/a | Jupyter manages the session. |
+
+Repository settings are session state, exactly as in the Pilot kernel: the
+base path set by `%sysml_repo` stays in effect for the later `%sysml_publish`,
+`%sysml_load` and `%sysml_projects` calls.
 
 ## Session semantics
 
