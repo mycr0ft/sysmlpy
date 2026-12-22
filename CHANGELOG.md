@@ -1,5 +1,37 @@
 # CHANGELOG
 
+## 0.106.34 (2026-12-22)
+
+**Issues 212-217: the five reporter defects from the 0.106.33 wave are
+fixed.** (`dealmeidavf`, reports 212-217.) Each fix is pinned by new
+hermetic regression tests using the reported model as the case, and every
+negative control the reporter supplied still errors: no fix loosened
+resolution.
+
+- **#212 (semantic/locale, `ea03b6d`):** ordinary comments preserve their
+  locale clauses through load and dump instead of defaulting the language.
+  9 regression tests.
+- **#213 (semantic.py, `4bc9c0d`):** valid feature chains in `satisfy`
+  members (`P::spec`, `P::spec::r`, `device.sensor`) no longer false-flag
+  `UNRESOLVED_SATISFY_PART`; `_resolve_in_enclosing_scopes` walks ancestor
+  scope paths as longest-first suffix chains instead of consulting bogus
+  root-UUID paths, and misspelled or undefined members still flag. 10
+  regression tests.
+- **#214-#216 (semantic.py, `15c5091`):** members of recursive membership
+  imports resolve inside `analyze()` (`isRecursive` no longer ignored in
+  `_resolve_membership_import`); types inherited through nested part
+  redefinitions resolve, a redefined feature beats a same-named imported
+  member, and misspellings still diagnose. 24 regression tests across
+  three files.
+- **#217 (grammar/classes.py, `f777fb8`):** `dump()` of a model whose
+  source contained `private import Lib::**;` now re-emits `Lib::**`
+  instead of silently downgrading to `Lib::*` and making the nested member
+  disappear on reload; reload keeps the recursive flag (stable
+  dump→parse→dump), and the namespace-import form keeps its own
+  `Lib::*::**` spelling. 10 regression tests.
+
+Full suite: 2979 passed, 84 skipped, 0 failed on this release tree.
+
 ## 0.106.33 (2026-12-22)
 
 **Issues 202-211: eleven reporter reports replicated and fixed.** New
