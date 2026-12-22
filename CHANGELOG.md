@@ -1,5 +1,52 @@
 # CHANGELOG
 
+## 0.106.33 (2026-12-22)
+
+**Issues 202-211: eleven reporter reports replicated and fixed.** New
+hermetic regression tests pin every fix with the reporting model as the
+case (`tests/issue_202_test.py` ... `tests/issue_211_test.py`; #210 is a
+byte-identical duplicate of #208).
+
+- **#202-#205 (semantic.py, `f18d487`):** missing member types on
+  redefined allocation ends diagnose once instead of twice
+  (`ALLOCATION_END_TYPE_UNRESOLVED` deduplicated); part subitems and
+  nested view targets resolve through implied library bases
+  (`parts::Part`, `views::View::RenderedUsage`); connection participants
+  type as `Links::Link` through `Connections::Connection` lineage with
+  misspells still `UNDEFINED_SYMBOL`. 11 regression tests.
+- **#206 (antlr_visitor.py, `a783fc1`):** action-usage value parts
+  (bindings `action x = y;` and defaults `action x default y;`) declared
+  inside part definitions keep their assignments — the declaration
+  walker previously dropped them from `part def` bodies; dump is
+  idempotent and the standalone action-def path is unchanged. 6 tests.
+- **#207, #208 (evaluator.py, `a783fc1`):** dotted chains through typed
+  features (`feature.nestedAttr`) evaluate in type-test expressions via
+  the chain-terminal type walk; `this` resolves inside constraint
+  expressions on concrete parts (`this.n`, with `this.missing` still
+  unevaluable). 10 tests.
+- **#209, #211 (evaluator.py, traceability.py, `1dcffc2`):** equality
+  operands under the identity operators (`==`, `!=`, `===`, `!==`) keep
+  their occurrence instance node when the plain evaluation raises
+  "is a structure, not a value", so two references to the same instance
+  compare by identity (reference aliases chased through the model; `===`
+  on plain values still unsupported; non-identity operators keep the
+  original raise); requirement-typed connection ends (formal ends via
+  the `OccurrenceUsagePrefix -> BasicUsagePrefix -> RefPrefix` chain)
+  drop out of requirement coverage, while anonymous non-end usages keep
+  their synthetic-ordinal attribution from issue #158. 10 tests.
+
+**Session magics (PLAN-gaps phase 2b, gaps 8 and 9, `75d25b2`):**
+`%sysml_export` serializes the session model to JSON and `%sysml_eval`
+evaluates an expression against the session model, with hermetic tests
+covering dump round-trips and evaluation.
+
+**REST client conformance (audit findings 1-7, `840a1de`):** request
+shapes of the canonical OMG Systems Modeling API client conform to the
+official OpenAPI document (patch semantics, header casing, element/commit
+payload envelopes), no behavioral change outside the audited surface.
+
+Full suite at this release: **2926 passed / 84 skipped / 0 failed.**
+
 ## 0.106.32 (2026-12-22)
 
 **Issue 187 fix: `get_value()` resolves references defined in `library=`
