@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unreleased
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010629-2026-12-21" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -918,6 +929,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unreleased
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010629-2026-12-21" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1175,6 +1197,44 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<p><strong>Library namespace tables completed for names a model cannot surface, and
+inline function-body binders are scoped.</strong> Full suite: 2655 passed, 81
+skipped, 0 failed (HEAD baseline, same checkout: 2648 passed, 81 skipped,
+4 failed) — the four red tests plus three new ones, no new failures.
+Regression tests <code>tests/issue_199_test.py</code> (5), <code>tests/issue_200_test.py</code> (3),
+<code>tests/issue_201_test.py</code> (3).</p>
+<ul>
+<li><strong>#200: <code>alias X for Y;</code> members reach the model-backed table.</strong>
+  <code>SymbolTable.build_from_model</code> emits no symbol for an alias declaration, so
+  <code>ISQSpaceTime</code> held 112 names against the facts index's 137 and a
+  <code>private import ISQSpaceTime::*;</code> reported <code>TimeValue</code> as an implicit
+  library import. <code>library_namespace_table</code> now keeps the model-built table
+  (it carries real element structure) and completes it from the facts index
+  via the new <code>_supplement_from_facts</code>, which merges missing declarations,
+  short names, and public re-exports without replacing anything the model
+  already knows. <code>SI</code> goes 512 → 911 names, <code>ISQSpaceTime</code> 112 → 137.</li>
+<li><strong>#201: <code>KerML::*</code> exposes what <code>KerML</code> re-exports.</strong> <code>_kerml_table_walk</code>
+  registered a <code>.kerml</code> package's own declarations and child packages but
+  never followed its <code>public import</code> edges, so <code>KerML</code> held 3 entries
+  (<code>Core</code>, <code>Kernel</code>, <code>Root</code>) and no imported symbols; <code>Element</code> and <code>Feature</code>
+  were reported unresolved even though every library namespace imports them.
+  The same completion pass adds the facts index's re-exports to
+  <code>_imported_symbols</code> with <code>public</code> visibility, and it runs on cache hits too,
+  so the result no longer depends on which entry point built the table first.</li>
+<li><strong>#199: predicate input binders are a local scope.</strong>
+  <code>values-&gt;ControlFunctions::select { in candidateX; candidateX &gt; 0 }</code>
+  survives the round-trip dump as expression text, and the resolver tokenized
+  the binder declaration and its uses as references to the enclosing scope,
+  reporting <code>candidateX</code> as unresolved. <code>_expression_reference_names</code> now
+  detects the inline function bodies in that text
+  (<code>_expression_body_binders</code>), removes their <code>in</code>/<code>out</code>/<code>inout</code> declarations
+  before tokenizing (<code>_without_binder_declarations</code>, which keeps a declared
+  type so <code>in candidateY : TypoType;</code> still reports <code>TypoType</code>), and discards
+  references headed by a body binder, so navigation off a binder
+  (<code>candidateX.mass</code>) stays local while a name bound in one body is still
+  reported outside it. Three new tests pin each edge.</li>
+</ul>
 <h2 id="010629-2026-12-21">0.106.29 (2026-12-21)<a class="headerlink" href="#010629-2026-12-21" title="Permanent link">&para;</a></h2>
 <p><strong>Issue sweep: 42 reporter-confirmed defects fixed across the model loaders,
 identity layer, and multi-file project merge.</strong> Full suite: 2627 passed,
