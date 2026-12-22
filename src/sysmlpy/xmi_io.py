@@ -76,7 +76,7 @@ from __future__ import annotations
 import os
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple, TYPE_CHECKING, Union
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple, TYPE_CHECKING, Union
 from urllib.parse import unquote
 
 from .interchange import _skeleton_node
@@ -269,6 +269,9 @@ class XMIElement:
     attrs: Dict[str, str] = field(default_factory=dict)
     features: List[Tuple[str, Any]] = field(default_factory=list)
     references: Dict[str, List[Any]] = field(default_factory=dict)
+    #: Reference features that the resource spelled as attributes rather than
+    #: as child elements; kept so a round trip can reproduce the same shape.
+    attr_references: Set[str] = field(default_factory=set)
     document: str = ""
     container_feature: str = ""
     parent: Optional["XMIElement"] = None
@@ -422,6 +425,23 @@ def _is_reference_value(value: str) -> bool:
     return all(ch in "0123456789abcdefABCDEF" for ch in body)
 
 
+def _is_reference_name(value: str) -> bool:
+    """A bare value that could name another element rather than a literal.
+
+    Reference features such as ``lowerBound`` carry plain literals in some
+    resources, so numeric and boolean values stay attributes; anything else
+    (``Real``, ``ScalarValues``, ``Base.kermlx#m-real``) denotes a target.
+    """
+    text = value.strip()
+    if not text or text in ("true", "false"):
+        return False
+    try:
+        float(text)
+    except ValueError:
+        return True
+    return False
+
+
 def _read_document(path: str) -> XMIDocument:
     built: Dict[int, XMIElement] = {}
     elements: List[XMIElement] = []
@@ -518,16 +538,26 @@ def _resolve_references(model: XMIModel, document: XMIDocument) -> None:
             resolved[feature] = target_list
         element.references = resolved
 
-        # Attributes that hold ids rather than nesting are references too.
+        # Attributes that hold ids rather than nesting are references too.  The
+        # value may be an identity or a plain name: SysML models routinely type
+        # a feature as ``Real`` or import ``ScalarValues::*``, and a name the
+        # resource never defines is a reference to a foreign element, not a
+        # literal.  Resolving through ``by_id`` first keeps identity semantics.
         for key, value in list(element.attrs.items()):
-            if key in _REFERENCE_FEATURES and _is_reference_value(value):
-                target = model.by_id.get(value)
-                if target is None:
-                    model.unresolved.append((document.path, value))
-                    element.references.setdefault(key, []).append(ExternalRef(None, value))
-                else:
-                    element.references.setdefault(key, []).append(target)
-                element.attrs.pop(key, None)
+            if key not in _REFERENCE_FEATURES or not isinstance(value, str):
+                continue
+            value = value.strip()
+            if not _is_reference_name(value):
+                continue
+            target = model.by_id.get(value)
+            if target is None and "#" in value:
+                target = model.resolve_href(value)
+            if isinstance(target, ExternalRef) or target is None:
+                model.unresolved.append((document.path, value))
+                target = target if isinstance(target, ExternalRef) else ExternalRef(None, value)
+            element.references.setdefault(key, []).append(target)
+            element.attr_references.add(key)
+            element.attrs.pop(key, None)
 
 
 def read_xmi(path: Union[str, "os.PathLike[str]"]) -> XMIModel:
