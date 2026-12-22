@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.106.32 (2026-12-22)
+
+**Issue 187 fix: `get_value()` resolves references defined in `library=`
+sources.** Library packages parsed from `library=` roots now merge into
+the runtime model namespace at `loads()` time (reusing the issue 198
+multi-file merge machinery, flagged `is_library_namespace`), so
+evaluation-time name resolution sees library-defined elements instead of
+returning the bare reference name. Import validation from issue 185 is
+unchanged; `dump()` carries the merged namespace exactly once. 12
+hermetic regression tests (reporter case verbatim, constraint
+expressions, duplicate-package guard, idempotency). Suite 2848 passed /
+82 skipped / 0 failed.
+
 ## 0.106.31 (2026-12-22)
 
 **SysML v2 REST API client (PLAN-gaps phase 3a, gap 3).** Canonical OMG
