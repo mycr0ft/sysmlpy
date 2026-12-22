@@ -7615,8 +7615,15 @@ class SemanticAnalyzer:
                     walker = getattr(walker, "parent", None)
                     guard += 1
                 path.reverse()
-                if path and self._is_resolved(ref, symtab, path, lib_roots):
-                    return True
+                # The walk starts at the model root, whose name is a
+                # generated UUID rather than a table key, so scope paths are
+                # only meaningful as a suffix of the ancestor chain.  Try the
+                # longest suffix first and fall back to shorter ones.
+                for start in range(len(path)):
+                    candidate = path[start:]
+                    if candidate and self._is_resolved(
+                            ref, symtab, candidate, lib_roots):
+                        return True
             node = getattr(node, "parent", None)
             depth += 1
         return False
