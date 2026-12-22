@@ -909,8 +909,8 @@ here needs a JVM.</p>
 </tr>
 <tr>
 <td><code>%eval &lt;EXPR&gt;</code></td>
-<td>Python cells directly</td>
-<td>The model is a live Python object (<code>model</code>, alias <code>_sysml</code>); evaluate with plain Python.</td>
+<td><code>%sysml_eval EXPR</code></td>
+<td>Evaluates through <code>sysmlpy.evaluator.evaluate_expression</code> against the session model, so attribute references (<code>mass * speed</code>), derived attributes and numeric expressions all resolve as they do in the REPL's <code>%eval</code>. Prints <code>= value</code> and returns the value, so <code>v = %sysml_eval distance / time</code> works. Unresolvable names report <code>Unknown name ... — available: [...]</code> without a traceback.</td>
 </tr>
 <tr>
 <td><code>%view &lt;NAME&gt;</code></td>
@@ -919,8 +919,8 @@ here needs a JVM.</p>
 </tr>
 <tr>
 <td><code>%export &lt;NAME&gt;</code></td>
-<td><code>%sysml_show NAME --json</code></td>
-<td>Prints JSON; redirect to a file if needed.</td>
+<td><code>%sysml_export [PATH]</code></td>
+<td>Writes the whole session model (not one element) as standard interchange JSON: the KerML-namespaced profile, <code>kerml:</code>-qualified <code>@type</code>, <code>elementId</code> UUIDs, ownership as membership-by-reference. PATH defaults to <code>model.json</code> and may also be given as <code>--path=PATH</code>/<code>-o PATH</code>. The file loads back through <code>sysmlpy.interchange.from_interchange</code> without loss. For a single element's JSON use <code>%sysml_show NAME --json</code>.</td>
 </tr>
 <tr>
 <td><code>%publish</code></td>
@@ -973,7 +973,6 @@ base path set by <code>%sysml_repo</code> stays in effect for the later <code>%s
   kernel additionally supports filter expressions in <code>[]</code> after <code>::*</code>.</li>
 <li><code>%viz</code> styles are limited to sysmlpy's PlantUML generator options
   (<code>style="bw"</code> etc.), not the full OMG style matrix.</li>
-<li>No repository integration (publish/load/projects/repo).</li>
 <li>Only <code>%%sysml</code> cells are SysML; everything else is Python. The Pilot kernel
   inverts this (everything is SysML unless it's a <code>%...</code> command).</li>
 </ul>
