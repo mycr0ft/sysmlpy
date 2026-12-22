@@ -869,9 +869,10 @@ Graphviz <code>dot</code> binary used by <code>%viz</code>.</p>
 <h2 id="sysml_magic-support-in-this-template"><code>sysml_magic</code> support in this template<a class="headerlink" href="#sysml_magic-support-in-this-template" title="Permanent link">&para;</a></h2>
 <p>The ordinary-Python-kernel magic implements the interaction patterns that
 make sense client-side, backed by sysmlpy instead of the Eclipse/EMF stack.
-Repository-backed commands (<code>%publish</code>, <code>%load</code>, <code>%projects</code>, <code>%repo</code>)
-require the OMG API server and are out of scope; use the Pilot kernel if you
-need them.</p>
+The four repository-backed commands are implemented as thin wrappers over
+<code>sysmlpy.api.SysMLAPIClient</code>, the stdlib-only SysML v2 API client, so they
+work against any service that speaks the OMG model-repository API: nothing
+here needs a JVM.</p>
 <table>
 <thead>
 <tr>
@@ -922,9 +923,24 @@ need them.</p>
 <td>Prints JSON; redirect to a file if needed.</td>
 </tr>
 <tr>
-<td><code>%publish</code> / <code>%load</code> / <code>%projects</code> / <code>%repo</code></td>
-<td>not supported</td>
-<td>Requires the OMG API repository service.</td>
+<td><code>%publish</code></td>
+<td><code>%sysml_publish [-d] [--project=P] [--branch=B] NAME</code></td>
+<td>Resolves or creates the project, resolves or creates the branch, then commits every element owned by NAME through <code>POST /projects/{p}/commits</code>. Without <code>--project</code> the top-most named enclosing namespace is used. <code>-d</code> adds the derived qualified name (and the declared short name when present); the remaining spec-derived properties are computed server-side and are not sent.</td>
+</tr>
+<tr>
+<td><code>%load</code></td>
+<td><code>%sysml_load [--id=ID] [--name=N] [--branch=B] [TARGET]</code></td>
+<td>Reads the branch head commit's elements, rebuilds a model with <code>from_interchange</code>, and rebinds it as <code>model</code>, <code>_sysml</code> and TARGET (default <code>model</code>). Needs <code>--id</code> or <code>--name</code>; <code>--branch</code> defaults to the project's default branch, then the first branch.</td>
+</tr>
+<tr>
+<td><code>%projects</code></td>
+<td><code>%sysml_projects</code></td>
+<td>Lists <code>GET /projects</code> as name plus UUID.</td>
+</tr>
+<tr>
+<td><code>%repo</code></td>
+<td><code>%sysml_repo [BASE-PATH]</code></td>
+<td>Prints the base path and whether a token is configured, or validates and sets a new one. Default: <code>$ISYSML_API_BASE_PATH</code>, then <code>$SYSML_API_BASE</code>, then <code>http://localhost:9000</code>. The bearer token comes from <code>$SYSML_API_TOKEN</code>, never from the command line.</td>
 </tr>
 <tr>
 <td><code>%exit</code></td>
@@ -933,6 +949,9 @@ need them.</p>
 </tr>
 </tbody>
 </table>
+<p>Repository settings are session state, exactly as in the Pilot kernel: the
+base path set by <code>%sysml_repo</code> stays in effect for the later <code>%sysml_publish</code>,
+<code>%sysml_load</code> and <code>%sysml_projects</code> calls.</p>
 <h2 id="session-semantics">Session semantics<a class="headerlink" href="#session-semantics" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The first <code>%%sysml</code> cell creates <code>model</code> and binds it into the notebook
