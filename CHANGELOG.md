@@ -1,5 +1,52 @@
 # CHANGELOG
 
+## 0.106.31 (2026-12-22)
+
+**SysML v2 REST API client (PLAN-gaps phase 3a, gap 3).** Canonical OMG
+Systems Modeling API & Services v1.0 surface, stdlib-only
+(`src/sysmlpy/api.py`): nested `/projects/{p}/{branches,tags,commits,
+queries}` topology, commit-scoped elements/roots/relationships/
+projectUsage with `DataVersion` changes, POST query-results with criteria,
+bearer auth from `SYSML_API_TOKEN`, typed errors, env-var configuration.
+Canonical EJSON to interchange bridge (`elements_to_interchange`) so
+fetched elements render through `from_interchange`. 34 endpoint tests
+against an in-process `127.0.0.1` `http.server` mock, no live network.
+
+**Repository-backed magics (PLAN-gaps phase 3b, gap 6).** Four new line
+magics over the REST client via a separate command layer
+(`src/sysmlpy/repo_commands.py`, the existing `%%publish` helper is
+untouched): `%sysml_publish` resolves-or-creates project and branch then
+`commit_elements`; `%sysml_load` chains `get_elements` +
+`elements_to_interchange` + `from_interchange` and rebinds the session
+model (`-d` derives the qualified name + declared short name only, a
+documented limit); `%sysml_projects`; `%sysml_repo` sets/prints the API
+base path (`ISYSML_API_BASE_PATH` → `SYSML_API_BASE` → `localhost:9000`,
+session-persistent). 53 tests (`tests/gap6_repo_magics_test.py`), all
+mock-only. IPython absent in CI: the four magics re-use the existing
+import-guard skip pattern.
+
+**XMI interchange, import and export (PLAN-gaps phase 4, gaps 1/2,
+umlmeta-first per the pinned directive).** New stdlib-only reader
+(`src/sysmlpy/xmi_io.py`) in the style of `umlmeta.xmi21.py`: XMI 2.0
+envelope, SysML v2 / KerML 20250201 namespaces, `xmi:id == elementId`,
+owning membership, `ownedRelationship` wrappers, declared name/short
+name, namespace imports, feature typing, subclassification, cross-file
+`href` references (percent-encoded) and local-id references; unresolved
+external targets become `ExternalRef` entries. New writer
+(`src/sysmlpy/xmi_write.py`): pilot-shaped export from an `XMIModel` or
+the object tree, deterministic ids (the element's own `elementId` for
+XMI-sourced content, UUIDv5 from qualified name + metaclass for textual
+models), `write_xmi_files` keeps resource basenames so hrefs keep
+resolving, and `xmi_signature` gives the order-insensitive digest used as
+the round-trip gate. Gate (pilot `SysML-v2-Release`, EPL-2.0, files not
+committed): imported `Attributes.sysmlx`/`Parts.sysmlx` member and import
+signatures equal `loads()` of the textual twins; round-trip
+XMI → model → XMI signatures equal on the same pair. Documented
+degradations in both module docstrings (skeleton-less kinds, re-emission
+of flags/literals, Documentation placement). 36 tests
+(`tests/gap4_xmi_import_test.py`, `tests/gap4b_xmi_export_test.py`
+fixtures hand-authored, hermetic, no network), suite 2836 passed.
+
 ## 0.106.30 (2026-12-22)
 
 **Model evaluation with instance materialization (PLAN-gaps phase 1b, gap 4).**
