@@ -620,10 +620,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#unreleased" class="md-nav__link">
+  <a href="#010630-2026-12-22" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Unreleased
+        0.106.30 (2026-12-22)
       
     </span>
   </a>
@@ -929,10 +929,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#unreleased" class="md-nav__link">
+  <a href="#010630-2026-12-22" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Unreleased
+        0.106.30 (2026-12-22)
       
     </span>
   </a>
@@ -1197,7 +1197,43 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
-<h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<h2 id="010630-2026-12-22">0.106.30 (2026-12-22)<a class="headerlink" href="#010630-2026-12-22" title="Permanent link">&para;</a></h2>
+<p><strong>Model evaluation with instance materialization (PLAN-gaps phase 1b, gap 4).</strong>
+<code>evaluate_expression</code> resolved only constants; feature chains like
+<code>Vehicle::a.m0</code> raised <code>UnknownNameError</code>. A definition-graph to
+instance-graph materializer with default bindings now feeds the
+evaluator: nested chains, redefined defaults (<code>:&gt;&gt;</code> wins over inherited),
+multiplicity-1 selection (value when exactly 1, <code>EvaluationError</code> on
+<code>[4..4]</code> and on 0). 24 regression tests (<code>tests/gap4_evaluation_test.py</code>),
+suite 2672 passed.</p>
+<p><strong>KerML notation travels the Model pipeline (PLAN-gaps phase 1c, gap 7).</strong>
+KerML text parsed but <code>loads()</code> rejected it before namespace tables,
+<code>analyze()</code> or evaluation ran. <code>sysmlpy/kerml/bridge.py</code> normalizes
+declaration heads (class/struct -&gt; part def, datatype -&gt; attribute def,
+feature -&gt; attribute) with bodies byte-for-byte intact, applied by
+<code>loads()</code> only after <code>SysMLSyntaxError</code>, so SysML paths are untouched;
+KerML classifiers type part usages. 14 regression tests
+(<code>tests/gap7_kerml_pipeline_test.py</code>). Known limit: direction-keyword-named
+KerML features need identifier quoting.</p>
+<p><strong>Standard kerml-namespaced interchange JSON (PLAN-gaps phase 2a, gap 5).</strong>
+<code>to_interchange</code> now emits the standard shape (<code>kerml:</code>-namespaced <code>@type</code>,
+UUID elementIds, membership-by-reference); <code>from_interchange</code> detects the
+standard shape and falls back to the private vocabulary, so old documents
+still import unchanged and the legacy round-trip tests pass untouched.
+<code>reconcile_ids</code>, repeat-export byte identity and profile resolution
+covered. 21 regression tests (<code>tests/gap5_interchange_standard_test.py</code>),
+suite 2672 passed before this file, 2714 passed with it.</p>
+<ul>
+<li><strong>#199: function-body binders scope their own names.</strong> The selection
+  body's <code>in candidateX;</code> binders were never registered as a scope, the
+  keyword itself tokenized as a reference to the enclosing scope, and the
+  uses were deduped away with the binder declaration.
+  <code>ExpressionIdentifierCollector</code> now extracts expression-body binders,
+  registers them as scope members and drops declaration occurrences, so
+  <code>ControlFunctions::select</code> resolves locally, real typos and
+  out-of-body leaks are still reported, and the latent
+  <code>in</code>-as-reference defect is gone.</li>
+</ul>
 <p><strong>Library namespace tables completed for names a model cannot surface, and
 inline function-body binders are scoped.</strong> Full suite: 2655 passed, 81
 skipped, 0 failed (HEAD baseline, same checkout: 2648 passed, 81 skipped,
