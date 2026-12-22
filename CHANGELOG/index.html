@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010631-2026-12-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.31 (2026-12-22)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010630-2026-12-22" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -929,6 +940,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010631-2026-12-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.31 (2026-12-22)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010630-2026-12-22" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1197,6 +1219,49 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010631-2026-12-22">0.106.31 (2026-12-22)<a class="headerlink" href="#010631-2026-12-22" title="Permanent link">&para;</a></h2>
+<p><strong>SysML v2 REST API client (PLAN-gaps phase 3a, gap 3).</strong> Canonical OMG
+Systems Modeling API &amp; Services v1.0 surface, stdlib-only
+(<code>src/sysmlpy/api.py</code>): nested <code>/projects/{p}/{branches,tags,commits,
+queries}</code> topology, commit-scoped elements/roots/relationships/
+projectUsage with <code>DataVersion</code> changes, POST query-results with criteria,
+bearer auth from <code>SYSML_API_TOKEN</code>, typed errors, env-var configuration.
+Canonical EJSON to interchange bridge (<code>elements_to_interchange</code>) so
+fetched elements render through <code>from_interchange</code>. 34 endpoint tests
+against an in-process <code>127.0.0.1</code> <code>http.server</code> mock, no live network.</p>
+<p><strong>Repository-backed magics (PLAN-gaps phase 3b, gap 6).</strong> Four new line
+magics over the REST client via a separate command layer
+(<code>src/sysmlpy/repo_commands.py</code>, the existing <code>%%publish</code> helper is
+untouched): <code>%sysml_publish</code> resolves-or-creates project and branch then
+<code>commit_elements</code>; <code>%sysml_load</code> chains <code>get_elements</code> +
+<code>elements_to_interchange</code> + <code>from_interchange</code> and rebinds the session
+model (<code>-d</code> derives the qualified name + declared short name only, a
+documented limit); <code>%sysml_projects</code>; <code>%sysml_repo</code> sets/prints the API
+base path (<code>ISYSML_API_BASE_PATH</code> → <code>SYSML_API_BASE</code> → <code>localhost:9000</code>,
+session-persistent). 53 tests (<code>tests/gap6_repo_magics_test.py</code>), all
+mock-only. IPython absent in CI: the four magics re-use the existing
+import-guard skip pattern.</p>
+<p><strong>XMI interchange, import and export (PLAN-gaps phase 4, gaps 1/2,
+umlmeta-first per the pinned directive).</strong> New stdlib-only reader
+(<code>src/sysmlpy/xmi_io.py</code>) in the style of <code>umlmeta.xmi21.py</code>: XMI 2.0
+envelope, SysML v2 / KerML 20250201 namespaces, <code>xmi:id == elementId</code>,
+owning membership, <code>ownedRelationship</code> wrappers, declared name/short
+name, namespace imports, feature typing, subclassification, cross-file
+<code>href</code> references (percent-encoded) and local-id references; unresolved
+external targets become <code>ExternalRef</code> entries. New writer
+(<code>src/sysmlpy/xmi_write.py</code>): pilot-shaped export from an <code>XMIModel</code> or
+the object tree, deterministic ids (the element's own <code>elementId</code> for
+XMI-sourced content, UUIDv5 from qualified name + metaclass for textual
+models), <code>write_xmi_files</code> keeps resource basenames so hrefs keep
+resolving, and <code>xmi_signature</code> gives the order-insensitive digest used as
+the round-trip gate. Gate (pilot <code>SysML-v2-Release</code>, EPL-2.0, files not
+committed): imported <code>Attributes.sysmlx</code>/<code>Parts.sysmlx</code> member and import
+signatures equal <code>loads()</code> of the textual twins; round-trip
+XMI → model → XMI signatures equal on the same pair. Documented
+degradations in both module docstrings (skeleton-less kinds, re-emission
+of flags/literals, Documentation placement). 36 tests
+(<code>tests/gap4_xmi_import_test.py</code>, <code>tests/gap4b_xmi_export_test.py</code>
+fixtures hand-authored, hermetic, no network), suite 2836 passed.</p>
 <h2 id="010630-2026-12-22">0.106.30 (2026-12-22)<a class="headerlink" href="#010630-2026-12-22" title="Permanent link">&para;</a></h2>
 <p><strong>Model evaluation with instance materialization (PLAN-gaps phase 1b, gap 4).</strong>
 <code>evaluate_expression</code> resolved only constants; feature chains like
