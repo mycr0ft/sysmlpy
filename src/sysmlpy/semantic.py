@@ -1794,6 +1794,13 @@ class SymbolTable:
                         if qualified and qualified not in bucket:
                             bucket.append(qualified)
 
+        # Issue #213(a): `subject device : Device` is a feature of the
+        # enclosing requirement/use case, but the API keeps it as a
+        # (name, type) pair, not a child element, so the walk above never
+        # registers it.  Register a typed stand-in in the owner's scope so a
+        # nested `satisfy r by device.sensor` can descend into `Device`.
+        self._register_subject_members(element, child_table)
+
         # Collect imports from package grammar body
         if elem_type == "Package":
             self._collect_imports(element, child_table)
@@ -1801,6 +1808,37 @@ class SymbolTable:
         # Walk children
         for child in getattr(element, "children", []):
             self._walk_element(child, child_table)
+
+    def _register_subject_members(self, element: Any,
+                                  table: SymbolTable) -> None:
+        """Register ``subject`` declarations as symbols (issue #213(a)).
+
+        The API stores a subject as ``(name, type_name)``; without a symbol
+        the requirement's own scope cannot resolve ``device.sensor`` in a
+        nested ``satisfy ... by`` clause or in a subject expression.
+        """
+        subjects = getattr(element, "subject", None)
+        if not subjects:
+            return
+        if (isinstance(subjects, tuple) and len(subjects) == 2
+                and isinstance(subjects[0], str)):
+            entries: list[Any] = [subjects]
+        elif isinstance(subjects, (list, tuple)):
+            entries = list(subjects)
+        else:
+            return
+        for entry in entries:
+            if not isinstance(entry, (tuple, list)) or not entry:
+                continue
+            name = entry[0]
+            type_name = entry[1] if len(entry) > 1 else None
+            if not isinstance(name, str) or not name:
+                continue
+            if name in table._symbols:
+                continue
+            if not isinstance(type_name, str) or not type_name:
+                continue
+            table.register(name, _SubjectFeature(name, type_name, element))
 
     def _collect_imports(self, package: Any, table: SymbolTable) -> None:
         """Collect Import objects from a package's grammar body."""
@@ -1961,19 +1999,91 @@ class SymbolTable:
         if not names:
             return
 
+        # Issue #214: ``import Lib::**`` is a *recursive membership* import
+        # (KerML 7.3.4.3): it imports the named element plus every owned
+        # member of that element, recursively.  The visitor records the flag
+        # on ImportedMembership, and ignoring it left every member of the
+        # import root (``Lib::MainRule``) and of the packages nested in it
+        # (``Lib::Inner::NestedRule``) unimported, so both reported
+        # UNDEFINED_SYMBOL.  A plain ``import Lib::X`` still imports one
+        # membership only.
+        is_recursive = bool(getattr(imported_mem, "isRecursive", False))
+
         ref_str = "::".join(names)
+        simple_name = names[-1]
         element = self._resolve_qualified_name(ref_str, table)
         if element is not None:
             # Use the simple name (last part) as the imported name
-            simple_name = names[-1]
             table._imported_symbols[simple_name] = element
             table._import_visibility[simple_name] = visibility
-        else:
-            # Fall back to LibrarySymbolIndex for library symbols
-            if ref_str in LibrarySymbolIndex.get_symbols(lib_roots):
-                simple_name = names[-1]
+            if is_recursive:
+                self._import_membership_tree(ref_str, table, visibility)
+            return
+
+        if is_recursive:
+            # Library namespaces reach here with no model element: take the
+            # library table (same source ``_resolve_namespace_import`` uses)
+            # and import its members plus every nested namespace's members.
+            lib_table = LibrarySymbolIndex.library_namespace_table(
+                ref_str, lib_roots)
+            if lib_table is not None:
                 table._imported_symbols[simple_name] = ref_str
                 table._import_visibility[simple_name] = visibility
+                for sym_name, sym_element in lib_table._symbols.items():
+                    if sym_name not in table._imported_symbols:
+                        table._imported_symbols[sym_name] = sym_element
+                        table._import_visibility[sym_name] = visibility
+                self._recursive_import(lib_table, table, visibility)
+                return
+
+            # Scraped-index fallback: every symbol below the import root, at
+            # any depth, keyed by the next name segment (the element that owns
+            # it), which is how a bare reference to a nested member resolves.
+            prefix = ref_str + "::"
+            lib_symbols = LibrarySymbolIndex.get_symbols(lib_roots)
+            if ref_str in lib_symbols or any(
+                    sym.startswith(prefix) for sym in lib_symbols):
+                table._imported_symbols[simple_name] = ref_str
+                table._import_visibility[simple_name] = visibility
+                for sym in lib_symbols:
+                    if not sym.startswith(prefix):
+                        continue
+                    remainder = sym[len(prefix):]
+                    next_name = remainder.split("::")[0]
+                    if next_name not in table._imported_symbols:
+                        table._imported_symbols[next_name] = sym
+                        table._import_visibility[next_name] = visibility
+                return
+
+        # Fall back to LibrarySymbolIndex for library symbols
+        if ref_str in LibrarySymbolIndex.get_symbols(lib_roots):
+            table._imported_symbols[simple_name] = ref_str
+            table._import_visibility[simple_name] = visibility
+
+    def _import_membership_tree(self, ref_str: str, table: SymbolTable, visibility: str) -> None:
+        """Import every owned member below a recursive membership target.
+
+        Issue #214: ``private import Lib::**`` makes the members of ``Lib``
+        (``MainRule``) and of the packages nested inside it
+        (``Inner::NestedRule``) visible by simple name.  The import root's own
+        name is already registered by the caller, so it is skipped here.
+        """
+        target = self._find_namespace_table(ref_str, table)
+        if target is None:
+            return
+        for sym_name, element in target._symbols.items():
+            if sym_name not in table._imported_symbols:
+                table._imported_symbols[sym_name] = element
+                table._import_visibility[sym_name] = visibility
+        # Members the target re-exports publicly are members of the target as
+        # seen from outside (KerML 7.3.4.2), so a recursive import carries
+        # them too; private imports of the target stay private.
+        for sym_name, element in target._imported_symbols.items():
+            vis = target._import_visibility.get(sym_name, "private")
+            if vis == "public" and sym_name not in table._imported_symbols:
+                table._imported_symbols[sym_name] = element
+                table._import_visibility[sym_name] = visibility
+        self._recursive_import(target, table, visibility)
 
     def _resolve_namespace_import(self, ns_import: Any, table: SymbolTable, visibility: str, lib_roots: list[Path] | None = None) -> None:
         """Resolve a NamespaceImport (import all from namespace)."""
@@ -5083,6 +5193,32 @@ class _LibraryFeature:
         return f"<_LibraryFeature {self.name}: {self.typed_by_name}>"
 
 
+class _SubjectFeature:
+    """Stand-in symbol for a ``subject`` declaration (issue #213).
+
+    ``subject device : Device`` declares a feature of the enclosing
+    requirement, but the public API stores subjects as a ``(name, type)``
+    pair rather than as a child element, so the symbol-table walk never
+    registers them.  This lightweight stand-in carries the type through
+    ``_typed_by_name``, which is what ``_scope_for_typed_element`` reads, so
+    a nested ``satisfy r by device.sensor`` descends into ``Device``.
+    """
+
+    __slots__ = ("name", "_typed_by_name", "parent", "children",
+                 "is_definition")
+
+    def __init__(self, name: str, typed_by_name: Any = None,
+                 parent: Any = None) -> None:
+        self.name = name
+        self._typed_by_name = typed_by_name
+        self.parent = parent
+        self.children: list[Any] = []
+        self.is_definition = False
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"<_SubjectFeature {self.name}: {self._typed_by_name}>"
+
+
 class SemanticAnalyzer:
     """Analyzes a parsed SysML model for semantic issues."""
 
@@ -5441,6 +5577,17 @@ class SemanticAnalyzer:
                 base = current.lookup(segs[0])
                 if base is not None:
                     scope = current._scope_for_member(segs[0], base)
+                    # Issue #213(c): a usage with its own body
+                    # (`part unit : Device { part display; }`) exposes that
+                    # body as its scope, which holds `display` but not
+                    # `Device`'s `sensor`.  Members of the declared type stay
+                    # visible, so record the type on the body scope as a
+                    # secondary source for the descent below.
+                    if scope is not None and getattr(
+                            scope, "_scope_source_type", None) is None:
+                        body_type = getattr(base, "_typed_by_name", None)
+                        if isinstance(body_type, str) and body_type:
+                            scope._scope_source_type = body_type
                     if scope is None:
                         scope = self._scope_for_typed_element(base, symtab)
                     # Issue #152: each following segment must resolve as a
@@ -5460,6 +5607,25 @@ class SemanticAnalyzer:
                         # (issue #82 local-shadow case) does not qualify.
                         found_seg = scope._symbols.get(seg)
                         source_type = getattr(scope, "_scope_source_type", None)
+                        if found_seg is None and source_type is not None:
+                            # Issue #213: a navigation step may name a feature
+                            # inherited from a supertype of the previous
+                            # segment's type (`camera.sensor` where
+                            # `Camera :> Device` declares `sensor`).  The
+                            # per-segment descent is scope-local, so consult
+                            # the inheritance chain of the source type before
+                            # concluding the segment does not exist.
+                            inherited_def = symtab.resolve_inherited_feature(
+                                seg, source_type
+                            )
+                            if inherited_def is not None:
+                                member = self._find_member(inherited_def, seg)
+                                nxt = self._scope_for_typed_element(
+                                    member if member is not None else inherited_def,
+                                    symtab,
+                                )
+                                scope = nxt if nxt is not None else SymbolTable()
+                                continue
                         if found_seg is None and source_type is not None:
                             # The scope came from the typed-element descent:
                             # library-typed features answer from the library
@@ -5868,7 +6034,21 @@ class SemanticAnalyzer:
         for attr in ("_specializes_names", "_redefined_refs"):
             for name in getattr(usage, attr, None) or []:
                 resolved: list[str] = []
-                target = self._resolve_feature_by_name(usage, str(name), symtab)
+                target = None
+                if attr == "_redefined_refs":
+                    # Issue #216: a redefinition denotes the inherited feature
+                    # it redefines, so a same-named import must not decide the
+                    # body's feature scope.  In
+                    #     part :>> board { part :>> socket; }
+                    # the scope comes from ``Board`` (the type of the inherited
+                    # ``board``), never from an imported ``board : Other``.
+                    target = self._redefined_declaration(usage, str(name), symtab)
+                    if target is None:
+                        target = self._redefined_declaration_in_enclosing_types(
+                            usage, str(name), symtab, visited, depth
+                        )
+                if target is None:
+                    target = self._resolve_feature_by_name(usage, str(name), symtab)
                 if target is not None:
                     resolved = self._feature_scope_types(
                         target, symtab, visited, depth + 1
@@ -5927,7 +6107,86 @@ class SemanticAnalyzer:
                         return resolved
             node = getattr(node, "parent", None)
             hops += 1
+        # Issue #215: a redefinition nested in usages redefines a member of an
+        # enclosing usage's *type*, not of a lexical definition.  In
+        #     part rack : Rack { part :>> slot { part :>> board { part :>> pin; } } }
+        # ``:>> board`` redefines ``Rack::slot::board : Board``, so ``Board``
+        # is the feature scope its body needs (``pin``); no definition
+        # ancestor of the redefinition declares ``board``.
+        found = self._redefined_declaration_in_enclosing_types(
+            usage, simple, symtab, visited, depth
+        )
+        if found is not None and found is not usage:
+            resolved = self._feature_scope_types(found, symtab, visited, depth + 1)
+            if resolved:
+                return resolved
         return []
+
+    def _redefined_declaration_in_enclosing_types(
+        self,
+        usage: Any,
+        name: str,
+        symtab: Optional[SymbolTable],
+        visited: set[int],
+        depth: int = 0,
+    ) -> Optional[Any]:
+        """Declaration a nested redefinition stands for, found in a type scope.
+
+        A redefinition body sees the members of the usage it redefines, and
+        that usage may be declared in the type of an enclosing usage instead of
+        a lexical definition (issue #215)::
+
+            part rack : Rack { part :>> slot { part :>> board { part :>> pin; } } }
+
+        ``:>> board`` redefines ``Rack::slot::board : Board``; the enclosing
+        ``rack : Rack`` supplies ``Rack``, whose ``slot`` body declares
+        ``board``.  Walking the enclosing usage types innermost-first finds the
+        declaration without inventing a definition ancestor.
+
+        Returning the inherited declaration also keeps a same-named import from
+        shadowing it, so ``Lib::board : Other`` cannot lend ``Other``'s
+        ``socket`` to the redefinition body (issue #216).
+        """
+        if symtab is None or not name or depth > 20:
+            return None
+        simple = str(name).split("::")[-1]
+        original = self._redefined_declaration(usage, simple, symtab)
+        if original is not None:
+            return original
+
+        parent = getattr(usage, "parent", None)
+        if parent is None or getattr(parent, "is_definition", False):
+            return None
+        if type(parent).__name__ == "Model":
+            return None
+
+        # Feature scope of the enclosing usage: the declaration an enclosing
+        # redefinition stands for, or the types of a plainly typed usage.  A
+        # plainly typed enclosing usage contributes one scope per declared
+        # type (``part rack : Left, Right``), matching issue #70.
+        scopes: list[Any] = []
+        parent_redef = getattr(parent, "_redefined_refs", None) or []
+        if parent_redef:
+            enclosing = self._redefined_declaration_in_enclosing_types(
+                parent, str(parent_redef[0]), symtab, visited, depth + 1
+            )
+            if enclosing is not None:
+                scopes.append(enclosing)
+        else:
+            for type_name in self._get_element_types(parent):
+                info = symtab._definition_features.get(str(type_name))
+                if info is None or info.get("element") is None:
+                    aliased = symtab.resolve_definition_key(str(type_name))
+                    if aliased is not None:
+                        info = symtab._definition_features.get(aliased)
+                if info is not None and info.get("element") is not None:
+                    scopes.append(info["element"])
+
+        for scope in scopes:
+            found = self._find_member(scope, simple)
+            if found is not None and found is not usage:
+                return found
+        return None
 
     def _find_literal_member_in_lineage(
         self,
@@ -7324,6 +7583,44 @@ class SemanticAnalyzer:
             return table.lookup(parts[-1])
         return None
 
+    def _resolve_in_enclosing_scopes(
+        self,
+        ref: str,
+        symtab: "SymbolTable",
+        element: Any,
+        lib_roots: list | None = None,
+    ) -> bool:
+        """Retry a ``satisfy ... by`` reference from each enclosing scope.
+
+        Issue #213(a): a satisfy nested in a requirement body may name a
+        feature of the requirement's subject (``satisfy r by
+        device.sensor`` with ``subject device : Device``).  The element is
+        walked with its enclosing *package* scope path, from which a subject
+        is not visible, so the package scope reports the chain as
+        unresolved.  Walk the element's parent chain and retry from every
+        ancestor scope path before flagging.
+        """
+        node = element
+        depth = 0
+        while node is not None and depth < 20:
+            name = getattr(node, "name", None)
+            if isinstance(name, str) and name:
+                path: list[str] = []
+                walker = node
+                guard = 0
+                while walker is not None and guard < 20:
+                    step_name = getattr(walker, "name", None)
+                    if isinstance(step_name, str) and step_name:
+                        path.append(step_name)
+                    walker = getattr(walker, "parent", None)
+                    guard += 1
+                path.reverse()
+                if path and self._is_resolved(ref, symtab, path, lib_roots):
+                    return True
+            node = getattr(node, "parent", None)
+            depth += 1
+        return False
+
     def _check_satisfy_parts(
         self,
         model: Any,
@@ -7422,7 +7719,9 @@ class SemanticAnalyzer:
                 if not ref:
                     continue
                 if not self._is_resolved(ref, symtab, scope_path, lib_roots):
-                    issue(element, ref)
+                    if not self._resolve_in_enclosing_scopes(
+                            ref, symtab, element, lib_roots):
+                        issue(element, ref)
                 ors = getattr(g, "ors", None)
                 target = ors.dump().strip().rstrip(";").strip() \
                     if ors is not None else None
@@ -7451,7 +7750,9 @@ class SemanticAnalyzer:
                     continue
                 if not self._is_resolved(
                         by_ref, symtab, scope_path, lib_roots):
-                    issue(element, by_ref)
+                    if not self._resolve_in_enclosing_scopes(
+                            by_ref, symtab, element, lib_roots):
+                        issue(element, by_ref)
                 ors = sat.get("ors") or {}
                 rf = ors.get("referencedFeature") or {}
                 names = rf.get("names") if isinstance(rf, dict) else None
