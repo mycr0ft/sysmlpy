@@ -77,7 +77,13 @@ _KERML_DECL_RE = re.compile(
     r"^\s*(?:standard\s+)?(?:library\s+)?"
     # leading modifiers: abstract datatype VectorValue / in feature v / …
     r"(?:(?:abstract|variation|readonly|derived|constant|individual|ref|in|out|inout|end)\s+)*"
-    r"(?:package|class|structure|struct|association|assoc|behavior|function|"
+    # KerML also writes two-word declaration heads (``assoc struct
+    # LinkObject``, ``assoc behavior``, ``assoc interaction``); matching only
+    # the first word recorded ``struct`` as the declared name, so the type
+    # was never fingerprinted and its lineage never crossed (issue #205).
+    r"(?:package|class|structure|struct|association|"
+    r"assoc(?:\s+(?:struct|structure|behavior|interaction|class|step))?|"
+    r"behavior|function|"
     r"predicate|datatype|metaclass|type|feature|connector|binding|step|expr|"
     r"interaction|enum)\s+"
     r"(['\"][^'\"]+['\"]|[A-Za-z_]\w*)"
@@ -1177,6 +1183,247 @@ def owns_namespace(element: Any) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Standard-library lineage
+# ---------------------------------------------------------------------------
+#
+# A supertype walk leaves the loaded model as soon as a definition specializes
+# a standard-library type (``Items::Item``, ``Connections::Connection``,
+# ``Links::Link``).  Library types are not in ``SymbolTable``'s
+# ``_definition_features`` table, so a walk that only reads that table stops at
+# the library boundary and reports features such as ``subitems``,
+# ``participant`` or ``columnView`` as undefined (issues #203, #204, #205).
+#
+# The helpers below answer "does this library type have this feature?" from the
+# two halves of the library that the rest of the module already consults: the
+# SysML models ``LibrarySymbolIndex.model_for_name`` can load, and the KerML
+# namespace tables / type nodes built by the library visitor.  Results are
+# cached per process because the walk runs once per looked-up reference.
+
+_LIBRARY_FEATURE_CACHE: "dict[str, frozenset]" = {}
+_LIBRARY_SUPERTYPE_CACHE: "dict[str, tuple]" = {}
+
+# SysML 2.0 Table 31: the library type each definition kind implicitly
+# specializes when it declares no base of its own.  ``metadata def`` is handled
+# separately in ``SymbolTable._index_definition`` because its base is
+# ``SysML::MetadataItem``, not a definition-kind rule.
+_IMPLIED_LIBRARY_BASE = {
+    "PartDefinition": "Parts::Part",
+    "ItemDefinition": "Items::Item",
+    "OccurrenceDefinition": "Occurrences::Occurrence",
+    "ConnectionDefinition": "Connections::Connection",
+    "ActionDefinition": "Actions::Action",
+    "StateDefinition": "States::State",
+}
+
+
+def _library_element_names(type_name: str) -> list:
+    """Loaded library models whose qualified name ends with *type_name*."""
+    leaf = type_name.rpartition("::")[2].strip()
+    found = []
+    if not leaf:
+        return found
+    try:
+        models = list(LibrarySymbolIndex.model_for_name(None, {leaf}))
+    except Exception:  # noqa: BLE001 — no library: no lineage
+        return found
+    qualified_only = "::" in type_name
+    for lib_model in models:
+        try:
+            elements = list(lib_model.find())
+        except Exception:  # noqa: BLE001
+            continue
+        for element in elements:
+            if getattr(element, "name", None) != leaf:
+                continue
+            qualified = _qualified_library_name(element)
+            if qualified_only and not qualified.endswith(type_name):
+                continue
+            found.append(element)
+    return found
+
+
+def _qualified_library_name(element: Any) -> str:
+    """Enclosing package path of a library element, ``::``-joined."""
+    parts: list = []
+    node = element
+    for _ in range(32):
+        name = getattr(node, "name", None)
+        if not name:
+            break
+        parts.append(str(name))
+        node = getattr(node, "parent", None)
+        if node is None:
+            break
+    return "::".join(reversed(parts))
+
+
+def _library_canonical_name(type_name: str) -> str:
+    """Written library name -> the qualified name of its declaration."""
+    if not type_name:
+        return type_name
+    try:
+        from sysmlpy import library_facts
+
+        facts = library_facts.get(None)
+    except Exception:  # noqa: BLE001
+        return type_name
+    if "::" in type_name:
+        declaring = None
+        try:
+            declaring = facts.declaring_namespace(type_name)
+        except Exception:  # noqa: BLE001
+            declaring = None
+        leaf = type_name.rpartition("::")[2].strip()
+        if declaring:
+            return f"{declaring}::{leaf}"
+    leaf = type_name.rpartition("::")[2].strip()
+    try:
+        return facts.sole_declaration(leaf) or type_name
+    except Exception:  # noqa: BLE001
+        return type_name
+
+
+def _library_scope_name(type_name: str) -> str:
+    """Written type/usage name -> the library name that carries its members.
+
+    A feature scope written in dot form (``Views.asElementTable``) or with an
+    unqualified qualifier (``asElementTable``) names the same library element
+    as the qualified spelling, so normalize the separators before asking the
+    library lineage.  Returns an empty string when the name carries no library
+    declaration at all, which keeps misspellings from opening a feature scope
+    of their own (issue #204).
+    """
+    written = str(type_name or "").strip()
+    if not written:
+        return ""
+    if "::" not in written and "." in written:
+        written = written.replace(".", "::")
+    canonical = _library_canonical_name(written)
+    if not canonical or not _library_features(canonical):
+        return ""
+    return canonical
+
+
+def _library_own_features(type_name: str) -> set:
+    """Feature names a standard library type declares in its own body."""
+    members: set = set()
+    extractor = SymbolTable()
+    for element in _library_element_names(type_name):
+        grammar = getattr(element, "grammar", None)
+        if grammar is None:
+            continue
+        try:
+            members |= extractor._extract_features(grammar)
+        except Exception:  # noqa: BLE001
+            continue
+    try:
+        table = LibrarySymbolIndex.library_namespace_table(type_name)
+    except Exception:  # noqa: BLE001
+        table = None
+    if table is not None:
+        members |= set(getattr(table, "_symbols", {}) or {})
+    return members
+
+
+def _library_supertypes(type_name: str) -> tuple:
+    """Supertypes a standard library type specializes, qualified names."""
+    cached = _LIBRARY_SUPERTYPE_CACHE.get(type_name)
+    if cached is not None:
+        return cached
+    type_name = _library_canonical_name(type_name)
+    cached = _LIBRARY_SUPERTYPE_CACHE.get(type_name)
+    if cached is not None:
+        return cached
+
+    written: list = []
+    extractor = SymbolTable()
+    for element in _library_element_names(type_name):
+        grammar = getattr(element, "grammar", None)
+        if grammar is None:
+            continue
+        try:
+            written.extend(extractor._extract_supertypes(grammar))
+        except Exception:  # noqa: BLE001
+            continue
+    try:
+        node = LibrarySymbolIndex.library_type_node(type_name)
+    except Exception:  # noqa: BLE001
+        node = None
+    if node is not None:
+        written.extend(str(s) for s in (node.get("specializes") or []))
+
+    owner = type_name.rpartition("::")[0]
+    result = tuple(
+        dict.fromkeys(
+            qualified
+            for qualified in (
+                _library_qualify(owner, str(name)) for name in written if name
+            )
+            if qualified
+        )
+    )
+    _LIBRARY_SUPERTYPE_CACHE[type_name] = result
+    return result
+
+
+def _library_qualify(owner: str, ref: str) -> str:
+    """Resolve a library-relative supertype name against its owner package."""
+    ref = str(ref).strip()
+    if not ref:
+        return ""
+    if "::" in ref:
+        return _library_canonical_name(ref)
+    if owner:
+        candidate = f"{owner}::{ref}"
+        try:
+            from sysmlpy import library_facts
+
+            if library_facts.get(None).exists(candidate):
+                return candidate
+        except Exception:  # noqa: BLE001
+            pass
+    return _library_canonical_name(ref)
+
+
+def _library_features(type_name: str) -> frozenset:
+    """Own and inherited feature names of a standard-library type.
+
+    Walks the library supertype chain (``Connections::Connection`` ->
+    ``Objects::LinkObject`` -> ``Links::Link`` carries ``participant``), so a
+    model definition that specializes a library type answers the inherited
+    features through ``find_defining_type_for_feature``.
+    """
+    if not type_name:
+        return frozenset()
+    cached = _LIBRARY_FEATURE_CACHE.get(type_name)
+    if cached is not None:
+        return cached
+
+    name = _library_canonical_name(type_name)
+    cached = _LIBRARY_FEATURE_CACHE.get(name)
+    if cached is not None:
+        _LIBRARY_FEATURE_CACHE[type_name] = cached
+        return cached
+
+    members: set = set()
+    seen = {type_name, name}
+    stack = [name]
+    while stack:
+        current = stack.pop()
+        members |= _library_own_features(current)
+        for sup in _library_supertypes(current):
+            if sup in seen:
+                continue
+            seen.add(sup)
+            stack.append(sup)
+
+    result = frozenset(members)
+    _LIBRARY_FEATURE_CACHE[name] = result
+    _LIBRARY_FEATURE_CACHE[type_name] = result
+    return result
+
+
+# ---------------------------------------------------------------------------
 # Symbol Table
 # ---------------------------------------------------------------------------
 
@@ -1907,10 +2154,22 @@ class SymbolTable:
         # are invisible to redefinition lookup, and ``:>> subparts``
         # fires a spurious IMPLICIT_LIBRARY_IMPORT.  Same gap as issue
         # #135 closed for metadata definitions.
-        if type(grammar).__name__ == "PartDefinition" and not any(
-            str(s).split("::")[-1] == "Part" for s in supertypes
+        #
+        # Issues #203 and #205 extend the same Table 31 rule to the other
+        # definition kinds whose implied base carries library features the
+        # model relies on: ``Items::Item`` (``subitems``), ``Occurrences::
+        # Occurrence`` (``suboccurrences``, ``startShot``, ``endShot``) and
+        # ``Connections::Connection`` (``participant``).  Every one of those
+        # features lives on a library supertype, so the implied base alone is
+        # only half the fix: the supertype walk also has to cross library
+        # types (``_library_features``).
+        kind = type(grammar).__name__
+        implied_base = _IMPLIED_LIBRARY_BASE.get(kind)
+        if implied_base and not any(
+            str(s).split("::")[-1] == implied_base.split("::")[-1]
+            for s in supertypes
         ):
-            supertypes.append("Parts::Part")
+            supertypes.append(implied_base)
 
         # Extract feature names defined directly in this definition
         features = self._extract_features(grammar)
@@ -2166,6 +2425,16 @@ class SymbolTable:
         visited.add(context_type)
 
         if context_type not in self._definition_features:
+            # The supertype chain leaves the loaded model as soon as a
+            # definition specializes a standard-library type
+            # (``Connections::Connection``, ``Items::Item``, ``Links::Link``).
+            # Library types never enter ``_definition_features``, so the walk
+            # used to stop at the library boundary and report inherited
+            # features (``subitems``, ``participant``, ``startShot``) as
+            # undefined (issues #203, #205).  Ask the shared library lineage
+            # before giving up.
+            if feature_name in _library_features(context_type):
+                return context_type
             return None
 
         def_info = self._definition_features[context_type]
@@ -4919,7 +5188,12 @@ class SemanticAnalyzer:
         issues.extend(self._check_trace_targets(model, symtab, lib_roots))
         issues.extend(self._check_verify_targets(model, symtab, lib_roots))
         issues.extend(self._check_satisfy_parts(model, symtab, lib_roots))
-        issues.extend(self._check_allocation_ends(model, symtab, lib_roots))
+        allocation_issues = self._check_allocation_ends(model, symtab, lib_roots)
+        issues.extend(allocation_issues)
+        if allocation_issues:
+            self._suppress_duplicate_allocation_end_symbols(
+                issues, allocation_issues
+            )
         issues.extend(self._check_related_elements(model))
         issues.extend(self._check_connector_directions(model))
 
@@ -5593,10 +5867,12 @@ class SemanticAnalyzer:
         targets: list[str] = []
         for attr in ("_specializes_names", "_redefined_refs"):
             for name in getattr(usage, attr, None) or []:
+                resolved: list[str] = []
                 target = self._resolve_feature_by_name(usage, str(name), symtab)
-                resolved = self._feature_scope_types(
-                    target, symtab, visited, depth + 1
-                )
+                if target is not None:
+                    resolved = self._feature_scope_types(
+                        target, symtab, visited, depth + 1
+                    )
                 if not resolved:
                     # The target may be a redefinition written without a type
                     # of its own (`part :>> shelves;`), which then contributes
@@ -5605,6 +5881,16 @@ class SemanticAnalyzer:
                     resolved = self._declared_scope_types_for_target(
                         usage, str(name), symtab, visited, depth
                     )
+                if not resolved:
+                    # Issue #204: the target can be a standard-library usage
+                    # (`rendering r :> Views::asElementTable`).  Library
+                    # declarations never enter the model's symbol table, so
+                    # neither walk above can land on it; its members live in
+                    # the library index, and the lineage of the qualified name
+                    # supplies the feature scope instead.
+                    library_scope = _library_scope_name(str(name))
+                    if library_scope:
+                        resolved = [library_scope]
                 targets.extend(resolved)
         return targets
 
@@ -6275,6 +6561,16 @@ class SemanticAnalyzer:
                 )
                 if defining_type is None:
                     continue
+                if defining_type not in symtab._definition_features:
+                    # Issue #135: the walk answers from the library lineage,
+                    # but a library type carries no member element in the model
+                    # index, so returning here would hand back ``(None, None)``
+                    # and stop a chained navigation (``annotatedElement.owner``)
+                    # that the inherited-element route below resolves.  Defer
+                    # to that route instead: it returns the inherited element
+                    # plus its declared type, and the chain hop has a member to
+                    # walk.
+                    continue
 
             feature_type = self._get_feature_type(
                 segment, defining_type, symtab
@@ -6316,6 +6612,19 @@ class SemanticAnalyzer:
             # states one, so a chained access (``n.ownedMember.owner``) keeps
             # resolving instead of stopping after the first step.
             return None, self._library_member_types(current_type).get(segment)
+
+        # Issue #204: the context type can name a standard-library *usage*
+        # (`rendering r :> Views::asElementTable`), which the index above may
+        # not carry.  Ask the library lineage the same question the model
+        # index answers for a model definition: does the type declare this
+        # feature, directly or through its supertypes?  Existence-based, so a
+        # misspelled segment still returns None and stays UNDEFINED_SYMBOL.
+        # Bare names are excluded (issue #82): a local definition with the
+        # same leaf name must keep shadowing the library one.
+        if "." in current_type or "::" in current_type:
+            library_name = _library_scope_name(current_type)
+            if library_name and segment in _library_features(library_name):
+                return None, self._library_member_types(library_name).get(segment)
 
         return None
 
@@ -6822,7 +7131,50 @@ class SemanticAnalyzer:
         return issues
 
     @staticmethod
-    def _walk_usages(model: Any):
+    def _suppress_duplicate_allocation_end_symbols(
+        issues: list["SemanticIssue"],
+        allocation_issues: list["SemanticIssue"],
+    ) -> None:
+        """Drop the generic ``UNDEFINED_SYMBOL`` an allocation end repeats.
+
+        Issue #202: a redefinition end (``end firstX : T :>> source;``) loads
+        as a child element *and* carries its declared type in the allocation
+        definition, so one missing type was reported twice: the specific
+        ``ALLOCATION_END_TYPE_UNRESOLVED`` (which names the end it belongs to)
+        from ``_allocation_issues`` and the generic ``UNDEFINED_SYMBOL`` from
+        the reference walk.  Keep the specific one and drop the generic
+        duplicate for the same reference, but only when it sits inside the very
+        allocation element that reported it — an unrelated undefined symbol
+        that happens to share the name keeps its diagnostic, and a missing end
+        with no allocation guard (a plain ``end y : Missing;`` typed in a
+        usage) still reports ``UNDEFINED_SYMBOL`` as before.
+        """
+        guarded = {
+            (issue.reference, id(issue.element))
+            for issue in allocation_issues
+            if issue.code == "ALLOCATION_END_TYPE_UNRESOLVED"
+        }
+        if not guarded:
+            return
+        references = {reference for reference, _ in guarded}
+        element_ids = {element_id for _, element_id in guarded}
+
+        kept: list["SemanticIssue"] = []
+        for issue in issues:
+            if issue.code == "UNDEFINED_SYMBOL" and issue.reference in references:
+                node = issue.element
+                hops = 0
+                while node is not None and hops < 64:
+                    if id(node) in element_ids:
+                        break
+                    node = getattr(node, "parent", None)
+                    hops += 1
+                if node is not None:
+                    continue
+            kept.append(issue)
+        issues[:] = kept
+
+    def _walk_usages(self, model: Any):
         """Yield ``(element, scope_path)`` for every usage-like element."""
         def walk(element, scope_path):
             name = getattr(element, "name", None)
