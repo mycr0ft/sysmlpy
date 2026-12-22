@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010633-2026-12-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.33 (2026-12-22)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010632-2026-12-22" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -951,6 +962,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010633-2026-12-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.33 (2026-12-22)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010632-2026-12-22" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1241,6 +1263,49 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010633-2026-12-22">0.106.33 (2026-12-22)<a class="headerlink" href="#010633-2026-12-22" title="Permanent link">&para;</a></h2>
+<p><strong>Issues 202-211: eleven reporter reports replicated and fixed.</strong> New
+hermetic regression tests pin every fix with the reporting model as the
+case (<code>tests/issue_202_test.py</code> ... <code>tests/issue_211_test.py</code>; #210 is a
+byte-identical duplicate of #208).</p>
+<ul>
+<li><strong>#202-#205 (semantic.py, <code>f18d487</code>):</strong> missing member types on
+  redefined allocation ends diagnose once instead of twice
+  (<code>ALLOCATION_END_TYPE_UNRESOLVED</code> deduplicated); part subitems and
+  nested view targets resolve through implied library bases
+  (<code>parts::Part</code>, <code>views::View::RenderedUsage</code>); connection participants
+  type as <code>Links::Link</code> through <code>Connections::Connection</code> lineage with
+  misspells still <code>UNDEFINED_SYMBOL</code>. 11 regression tests.</li>
+<li><strong>#206 (antlr_visitor.py, <code>a783fc1</code>):</strong> action-usage value parts
+  (bindings <code>action x = y;</code> and defaults <code>action x default y;</code>) declared
+  inside part definitions keep their assignments — the declaration
+  walker previously dropped them from <code>part def</code> bodies; dump is
+  idempotent and the standalone action-def path is unchanged. 6 tests.</li>
+<li><strong>#207, #208 (evaluator.py, <code>a783fc1</code>):</strong> dotted chains through typed
+  features (<code>feature.nestedAttr</code>) evaluate in type-test expressions via
+  the chain-terminal type walk; <code>this</code> resolves inside constraint
+  expressions on concrete parts (<code>this.n</code>, with <code>this.missing</code> still
+  unevaluable). 10 tests.</li>
+<li><strong>#209, #211 (evaluator.py, traceability.py, <code>1dcffc2</code>):</strong> equality
+  operands under the identity operators (<code>==</code>, <code>!=</code>, <code>===</code>, <code>!==</code>) keep
+  their occurrence instance node when the plain evaluation raises
+  "is a structure, not a value", so two references to the same instance
+  compare by identity (reference aliases chased through the model; <code>===</code>
+  on plain values still unsupported; non-identity operators keep the
+  original raise); requirement-typed connection ends (formal ends via
+  the <code>OccurrenceUsagePrefix -&gt; BasicUsagePrefix -&gt; RefPrefix</code> chain)
+  drop out of requirement coverage, while anonymous non-end usages keep
+  their synthetic-ordinal attribution from issue #158. 10 tests.</li>
+</ul>
+<p><strong>Session magics (PLAN-gaps phase 2b, gaps 8 and 9, <code>75d25b2</code>):</strong>
+<code>%sysml_export</code> serializes the session model to JSON and <code>%sysml_eval</code>
+evaluates an expression against the session model, with hermetic tests
+covering dump round-trips and evaluation.</p>
+<p><strong>REST client conformance (audit findings 1-7, <code>840a1de</code>):</strong> request
+shapes of the canonical OMG Systems Modeling API client conform to the
+official OpenAPI document (patch semantics, header casing, element/commit
+payload envelopes), no behavioral change outside the audited surface.</p>
+<p>Full suite at this release: <strong>2926 passed / 84 skipped / 0 failed.</strong></p>
 <h2 id="010632-2026-12-22">0.106.32 (2026-12-22)<a class="headerlink" href="#010632-2026-12-22" title="Permanent link">&para;</a></h2>
 <p><strong>Issue 187 fix: <code>get_value()</code> resolves references defined in <code>library=</code>
 sources.</strong> Library packages parsed from <code>library=</code> roots now merge into
