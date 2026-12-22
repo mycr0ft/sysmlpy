@@ -1094,6 +1094,12 @@ _ID_PREFIX = "sysml:"
 _TYPE_QUALIFIER = "kerml:"
 _MEMBERSHIP_KEY = "ownedMembership"
 
+#: Identifiers minted by :func:`elements_to_interchange` for the synthesized
+#: root and for the ``kerml:OwningMembership`` nodes that carry ownership the
+#: canonical payload expresses only by reference.
+_ROOT_ELEMENT_ID = "00000000-0000-0000-0000-000000000000"
+_MEMBERSHIP_ID_PREFIX = "aaaaaaaa-0000-0000-0000-"
+
 _PROFILE_ALIASES = {
     "standard": STANDARD_PROFILE,
     "kerml": STANDARD_PROFILE,
@@ -1184,6 +1190,125 @@ def _strip_type_qualifier(name):
     if isinstance(name, str) and name.startswith(_TYPE_QUALIFIER):
         return name[len(_TYPE_QUALIFIER):]
     return name
+
+
+def _element_reference(value):
+    """Element id a canonical EJSON reference points at, or ``None``.
+
+    Canonical payloads spell references as ``{"identifier": uuid}``; document
+    graphs use ``elementId`` or ``@id``.  A bare string is accepted too, which
+    is how ``ownedMembership`` ids appear in the standard profile.
+    """
+    if isinstance(value, dict):
+        for key in ("identifier", "elementId", "@id"):
+            found = value.get(key)
+            if isinstance(found, str):
+                return found
+        return None
+    if isinstance(value, str):
+        return value
+    return None
+
+
+def _qualify_kind(kind):
+    """``kerml:``-qualify an abstract-syntax type name that lacks a prefix."""
+    if kind.startswith((_TYPE_QUALIFIER, "sysml:")):
+        return kind
+    return _TYPE_QUALIFIER + kind
+
+
+def elements_to_interchange(payload) -> dict:
+    """Express an OMG Systems Modeling API element payload as a document.
+
+    The REST service returns elements flat, in *canonical* EJSON: an
+    ``identifier`` UUID, an unprefixed ``@type``, and ownership either as an
+    ``owner`` reference (``{"identifier": ...}``) or through
+    ``ownedMembership``/``owningMembership`` references.  :func:`from_interchange`
+    reads the ``@graph``/``elementId`` document form, so the flat list is
+    rewritten here: an ``@graph`` array, ``kerml:``-qualified types, and one
+    synthesised ``kerml:OwningMembership`` per parent/child link.
+
+    Parameters
+    ----------
+    payload : dict or list
+        Either a service response carrying an ``elements`` array (a
+        ``DataVersion`` body also qualifies), a bare list of EJSON elements,
+        or an already-document-shaped dict, which is returned unchanged.
+
+    Returns
+    -------
+    dict
+        A standard-profile interchange document, ready for
+        :func:`from_interchange`.  Element order and identifiers are
+        preserved; only membership is materialized.
+    """
+    if isinstance(payload, dict) and isinstance(payload.get("@graph"), list):
+        return payload
+    if isinstance(payload, dict):
+        elements = payload.get("elements")
+        if not isinstance(elements, list):
+            body = payload.get("payload")
+            if isinstance(body, dict):
+                elements = body.get("elements")
+        if not isinstance(elements, list):
+            raise ValueError("Element payload has no elements array")
+    elif isinstance(payload, list):
+        elements = payload
+    else:
+        raise ValueError(
+            "Element payload must be a dict or list, "
+            f"got {type(payload).__name__}"
+        )
+
+    by_id = {}
+    for index, elem in enumerate(elements):
+        if not isinstance(elem, dict):
+            continue
+        ident = _element_reference(elem)
+        by_id[ident if ident is not None else f"element-{index}"] = elem
+
+    parents = {}
+    for ident, elem in by_id.items():
+        parent = None
+        for key in ("owner", "owningMembership", "owningRelationship"):
+            candidate = _element_reference(elem.get(key))
+            if candidate is not None:
+                parent = candidate
+                break
+        if parent in by_id and parent != ident:
+            parents.setdefault(parent, []).append(ident)
+
+    membership_ids = {
+        ident: index for index, ident in enumerate(by_id, start=1)
+    }
+    graph = []
+    for ident, elem in by_id.items():
+        kind = elem.get("@type")
+        node = {"elementId": ident,
+                "@type": _qualify_kind(kind) if isinstance(kind, str)
+                else "kerml:Element"}
+        for key in ("declaredName", "declaredShortName"):
+            if isinstance(elem.get(key), str):
+                node[key] = elem[key]
+        children = parents.get(ident)
+        if children:
+            node["ownedMembership"] = [
+                f"{_MEMBERSHIP_ID_PREFIX}{membership_ids[child]:012d}"
+                for child in children
+            ]
+        graph.append(node)
+        for child in children or ():
+            graph.append({
+                "elementId": f"{_MEMBERSHIP_ID_PREFIX}{membership_ids[child]:012d}",
+                "@type": "kerml:OwningMembership",
+                "ownedRelatedElement": [child],
+            })
+    return {
+        "@context": {"@vocab": INTERCHANGE_STANDARD_VOCABULARY},
+        "@type": "kerml:Root",
+        "elementId": _ROOT_ELEMENT_ID,
+        "@graph": graph,
+    }
 
 
 def to_standard_document(document: dict, *, vocabulary=None) -> dict:
@@ -1430,6 +1555,69 @@ def _with_names(node):
     return node
 
 
+def _body_members(node):
+    """Grammar list that renders this container's members, if it has one."""
+    definition = node.get("definition")
+    body = definition.get("body") if isinstance(definition, dict) \
+        else node.get("body")
+    if isinstance(body, dict) and isinstance(body.get("ownedRelationship"), list):
+        return body["ownedRelationship"]
+    return None
+
+
+_NAME_CARRIERS = ("definition", "usage", "declaration")
+
+
+def _fill_grammar(node, name=None):
+    """Merge a graph node over the grammar skeleton for its kind.
+
+    Unlike :func:`_grammar_node_from_as`, which keeps only the name, this keeps
+    every value the node already carries — adapted members included — while
+    supplying the slots ``grammar/classes.py`` indexes into unconditionally
+    (``Package.dump`` reads ``declaration``/``body``).  Without them the class
+    raises ``KeyError``, :func:`_accepts` reports failure, and the wrapper is
+    rebuilt from a name-only skeleton that silently drops the members.
+
+    Members a sparse container accumulated on ``ownedRelationship`` are moved
+    into the body slot, which is where the grammar classes both render from
+    and re-read on export.
+    """
+    if isinstance(node, list):
+        return [_fill_grammar(item, name) for item in node]
+    if not isinstance(node, dict):
+        return node
+    kind = _kind_of(node)
+    filled = {}
+    if isinstance(kind, str):
+        skeleton = _skeleton_node(kind)
+        if isinstance(skeleton, dict):
+            filled.update(skeleton)
+    declared = node.get("declaredName")
+    if not isinstance(declared, str):
+        declared = name
+    named_here = False
+    if isinstance(declared, str):
+        # Name the skeleton before the members go in: the identification
+        # search is depth-first, so a name set afterwards lands on whichever
+        # nested element happens to come first in key order.
+        if _set_declared_name(filled, declared):
+            named_here = True
+        else:
+            filled["declaredName"] = declared
+    for key, value in node.items():
+        # A definition or usage keeps its name on the inner ``definition`` /
+        # ``usage`` node, so an unnamed container hands the name down.
+        carry = declared if (declared and not named_here
+                             and key in _NAME_CARRIERS) else None
+        filled[key] = _fill_grammar(value, carry)
+    members = filled.get("ownedRelationship")
+    body = _body_members(filled)
+    if isinstance(members, list) and members and body is not None and not body:
+        body.extend(members)
+        filled["ownedRelationship"] = []
+    return filled
+
+
 def _wrap_usage(target):
     """OccurrenceUsageElement chain for a usage element, or ``None``.
 
@@ -1554,13 +1742,20 @@ def _wrap_member(container_kind, target):
     kind = _kind_of(target)
     if not isinstance(kind, str):
         return None
-    wrapped = _wrap_member_once(container_kind, _with_names(target))
+    wrapped = _wrap_member_once(container_kind, _fill_grammar(_with_names(target)))
     if wrapped is not None:
         return wrapped
     if isinstance(target, dict) and "@type" in target:
         rebuilt = _grammar_node_from_as(kind, target)
         if rebuilt is not None:
-            return _wrap_member_once(container_kind, rebuilt)
+            # The plain attempt classified *kind* against a sparse payload and
+            # cached the verdict; a sparse node never reaches the class's own
+            # dispatch slots, so that verdict would reject the expanded node
+            # too.  Drop it and re-classify against the real shape.
+            _WRAPPER_CACHE.pop(kind, None)
+            wrapped = _wrap_member_once(container_kind, rebuilt)
+            if wrapped is not None:
+                return wrapped
     return None
 
 
@@ -1626,6 +1821,7 @@ def _adapt_standard_memberships(document: dict) -> dict:
         if isinstance(elem, dict) and isinstance(elem.get("@id"), str)
     }
     consumed = set()
+    inlined = set()
 
     def resolve(value):
         if _is_ref(value):
@@ -1640,6 +1836,28 @@ def _adapt_standard_memberships(document: dict) -> dict:
                 return None
             value = value[0]
         return resolve(value)
+
+    def container_body(node):
+        """Grammar list that holds this container's body members, if any."""
+        definition = node.get("definition")
+        body = definition.get("body") if isinstance(definition, dict) \
+            else node.get("body")
+        if isinstance(body, dict):
+            for key in ("ownedRelatedElement", "ownedRelationship"):
+                if isinstance(body.get(key), list):
+                    return body[key]
+        return None
+
+    def expand_container(node, kind):
+        """Give a sparse container its grammar skeleton so a body exists."""
+        expanded = _grammar_node_from_as(kind, node)
+        if expanded is None:
+            return False
+        for key, value in node.items():
+            expanded.setdefault(key, value)
+        node.clear()
+        node.update(expanded)
+        return True
 
     def adapt(node, depth=0):
         if depth > 200:
@@ -1671,7 +1889,25 @@ def _adapt_standard_memberships(document: dict) -> dict:
                         elem_id = member.get("@id")
                         if isinstance(elem_id, str):
                             consumed.add(elem_id)
-                        adapted.append(wrapped)
+                        slot = None
+                        if wrapped.get("name") == "DefinitionBodyItem":
+                            # A definition's (or namespace's) body holds its
+                            # members; only packages also read the node-level
+                            # list, so route these wrappers to the body.
+                            slot = container_body(node)
+                            if slot is None and \
+                                    expand_container(node, _kind_of(node)):
+                                slot = container_body(node)
+                        if slot is not None:
+                            slot.append(wrapped)
+                        else:
+                            adapted.append(wrapped)
+                        target_id = target.get("@id")
+                        if isinstance(target_id, str):
+                            # The target now lives inside the wrapper; its
+                            # standalone element must not be grafted on again
+                            # as an unowned member of the synthesized root.
+                            inlined.add(target_id)
                         continue
             if isinstance(member, dict) and member is not item:
                 adapt(member, depth + 1)
@@ -1684,6 +1920,8 @@ def _adapt_standard_memberships(document: dict) -> dict:
             elem for elem in graph
             if not (isinstance(elem, dict) and elem.get("@id") in consumed)
         ]
+    if inlined:
+        document["@inlined"] = sorted(inlined)
     return document
 
 
@@ -1834,9 +2072,10 @@ def from_interchange(data, *, vocabulary=None) -> "Model":
             if isinstance(v, dict) and "@id" in v
         }
         members = []
+        inlined = set(data.get("@inlined") or ())
         for elem in graph:
             elem_id = elem.get("@id")
-            if elem_id in referenced:
+            if elem_id in referenced or elem_id in inlined:
                 continue
             wrapped = _wrap_member("Package", elem)
             members.append(wrapped if wrapped is not None

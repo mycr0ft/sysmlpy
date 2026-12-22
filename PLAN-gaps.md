@@ -68,6 +68,14 @@ not just what it exchanges), then interop features on top.
 
 ## Phase 4 — XMI interop (gaps 2, 1)
 
+Prior art directive (user, 2026-12-22): mine the `umlmeta` work FIRST
+before designing — `~/proj/umlmeta` has a proven XMI reader
+(`src/umlmeta/xmi21.py`, four-table extension recipe for new
+metaclasses), XMI/CMOF writers (`check_xmi_write.py`/`check_cmof_write.py`
+suites), the CAMEO XMI doc (`docs/CAMEO_XMI.md`), and machine-readable
+normative XMI tracing technique (`references/umlmeta-conformance.md`,
+sysmlpy-development skill). Repo: `mycr0ft/umlmeta` on GitHub.
+
 ### 4a. XMI import (gap 2)
 - Reader for EMF/XMI resources incl. the official XMI-serialized standard
   library; maps to existing model classes.
