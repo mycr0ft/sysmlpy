@@ -200,6 +200,13 @@ def _merge_into_model(model: Model, content: str, library=None) -> None:
 
     # Merge each top-level package from new_model into model
     for pkg in new_model.children:
+        # Issue #187: a per-file parse merges the namespaces it imports from
+        # ``library=``; those must not be merged once per file (the second
+        # file would append a second copy of the library's members), and
+        # ``library=`` on the multi-file loaders stays import-resolution
+        # only, as it has always been.
+        if getattr(pkg, "is_library_namespace", False):
+            continue
         _merge_package(model, pkg)
 
 
@@ -363,6 +370,125 @@ def _defines_package(content: str, package_name: str) -> bool:
             r'\bpackage\s+' + _re.escape(package_name) + r'\s*\{'
         )
     return bool(pattern.search(content))
+
+
+def _library_roots(library) -> list[Path]:
+    """Normalize the ``library`` argument to a list of existing directories.
+
+    Accepts a single path (directory *or* file) or a sequence of them, the
+    same shapes :func:`sysmlpy.loads` documents.  Missing paths are dropped
+    rather than raising: import resolution already ignores them.
+    """
+    if library is None:
+        return []
+    items = [library] if isinstance(library, (str, Path)) else list(library)
+    roots: list[Path] = []
+    for item in items:
+        path = Path(item)
+        if path.is_file():
+            path = path.parent
+        if path.is_dir() and path not in roots:
+            roots.append(path)
+    return roots
+
+
+def _find_library_file(
+    import_name: str,
+    roots: Sequence[Path],
+    merged: set[Path],
+) -> tuple[Path | None, str | None]:
+    """Find the library file that defines *import_name*.
+
+    Like :func:`_find_import_file`, but searches the library roots
+    recursively (library trees put packages in subdirectories) and returns
+    the file content it already read.  An import may name a member inside a
+    package (``private import ISQ::LengthValue;``), so the name is retried
+    with progressively shorter namespace prefixes until a file defining one
+    of those packages turns up.
+    """
+    clean_name = import_name.replace("'", "")
+    parts = [p for p in clean_name.split("::") if p]
+    if not parts:
+        return None, None
+
+    for depth in range(len(parts), 0, -1):
+        package_name = "::".join(parts[:depth])
+        short_name = parts[depth - 1]
+        candidates = [short_name, "".join(parts[:depth]), parts[0] + short_name]
+        for root in roots:
+            for candidate in candidates:
+                for ext in (".sysml", ".kerml"):
+                    for path in sorted(root.rglob(candidate + ext)):
+                        if path in merged:
+                            continue
+                        content = path.read_text(encoding="utf-8")
+                        if _defines_package(content, package_name):
+                            return path, content
+    return None, None
+
+
+def merge_library_namespaces(model: Model, content: str, library) -> int:
+    """Merge the library namespaces imported by *content* into *model*.
+
+    ``library=`` on :func:`sysmlpy.loads` resolved imports for validation
+    (issue #185) but the library files themselves were never parsed into the
+    object tree, so the model only ever held the loaded source.  Name
+    resolution at evaluation time walks the model tree, so a default that
+    referenced a library element (``attribute price : Real = priceA;`` with
+    ``priceA`` defined in another package on the library path) fell back to
+    the reference text instead of evaluating (issue #187).
+
+    Each library file named by an import of *content* is parsed on its own
+    (without ``library=``, so this cannot recurse) and its top-level
+    packages are appended to *model*, reparented to it (the issue #198
+    invariant) and flagged ``is_library_namespace``.  A package whose name
+    the model already carries is left alone, so a file present both in the
+    loaded source and under a library root yields no duplicate package, and
+    merging twice is idempotent.
+
+    Parameters
+    ----------
+    model : Model
+        Model whose namespace the library packages are merged into.
+    content : str
+        Source text whose import statements drive the lookup.
+    library : str, Path, sequence of str/Path, or None
+        Library root(s) to search.
+
+    Returns
+    -------
+    int
+        Number of packages merged.
+    """
+    roots = _library_roots(library)
+    if not roots:
+        return 0
+
+    existing = {getattr(child, "name", None) for child in model.children}
+    merged: set[Path] = set()
+    count = 0
+
+    for import_name in _extract_imports(content):
+        path, text = _find_library_file(import_name, roots, merged)
+        if path is None or text is None:
+            continue
+        merged.add(path)
+        try:
+            library_model = _loads(text)
+        except Exception:
+            # A library file that will not parse must not break the load.
+            continue
+        for pkg in library_model.children:
+            name = getattr(pkg, "name", None)
+            if name is None or name in existing:
+                continue
+            pkg.is_library_namespace = True
+            pkg.parent = model
+            model.children.append(pkg)
+            existing.add(name)
+            count += 1
+
+    return count
 
 
 def _ancestor_dirs(path: Path) -> list[Path]:

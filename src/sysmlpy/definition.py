@@ -146,6 +146,21 @@ class Model(Searchable):
         if kerml_source is not None:
             model._kerml_source = s
             model._kerml_units = list(kerml_source.units)
+
+        # Issue #187: ``library=`` made imports resolve for validation but
+        # the library files themselves were never parsed into the object
+        # tree, so evaluation-time name resolution (``get_value`` /
+        # ``evaluate_expression``) could not see a library-defined element
+        # and fell back to the reference text (a default of ``priceA``
+        # stayed ``'priceA'`` instead of evaluating to 640).  Merge the
+        # namespaces the source imports from the library into the model.
+        # Done last so packages defined by the loaded source win.
+        if library is not None and isinstance(s, str):
+            from sysmlpy.project import merge_library_namespaces
+            merge_library_namespaces(
+                model, kerml_source.text if kerml_source is not None else s, library
+            )
+
         return model
 
     def _load_definition(self: type[ModelType], definition) -> ModelType:
@@ -639,6 +654,14 @@ class Package(Searchable):
     across its direct and nested children."""
 
     sysml_type = "package"
+
+    #: True only for packages merged in from a ``library=`` directory
+    #: (issue #187).  Evaluation-time name resolution walks the model, so a
+    #: package the loaded source imports from the library has to be a member
+    #: of it; the flag keeps such a package from being merged twice (and
+    #: from being re-merged once per file by the multi-file loaders).
+    #: Every package parsed from the loaded source leaves this False.
+    is_library_namespace = False
 
     def __init__(self, name=None, shortname=None):
         """Initialize a SysML v2 Package.
