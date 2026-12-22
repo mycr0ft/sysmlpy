@@ -64,6 +64,12 @@ not just what it exchanges), then interop features on top.
   against sysml2.intercax.com-style services; auth via token.
 - Gate: integration test against a mock server (recorded cookbook
   payloads) — no live-network dependency in CI.
+- Status: done. Request/response shapes conform to the official OpenAPI
+  (closed CommitRequest, no `previous`; `identity` omitted per the official
+  ElementCommitRequest example; `{@id}` head/tagged references;
+  `taggedCommit`; spec QueryRequest select/where with a bare-type
+  shorthand; in/out/both direction enum; `?commitId=` with the
+  defaultingCommitId component). Gated by `tests/gap3_rest_client_test.py`.
 - Effort: M.
 
 ### 3b. Repo magics %publish/%load/%repo/%projects (gap 6)
