@@ -232,11 +232,18 @@ def _visit_comment_dict(ctx):
     body = None
     if ctx.REGULAR_COMMENT():
         body = ctx.REGULAR_COMMENT().getText()
-    
+
     identification = None
     if ctx.identification():
         identification = _build_identification_dict(ctx.identification())
-    
+
+    # Issue #212: `comment ... locale "fr" /* body */` carries a locale tag
+    # the loader dropped, exactly as `doc` does (issue #175).  DOUBLE_STRING
+    # carries its own quoting; strip it so dump() re-emits `"fr"` verbatim.
+    locale = None
+    if ctx.LOCALE() is not None and ctx.DOUBLE_STRING() is not None:
+        locale = ctx.DOUBLE_STRING().getText().strip('"')
+
     annotations = []
     if ctx.ABOUT():
         for i in range(ctx.getChildCount()):
@@ -258,6 +265,7 @@ def _visit_comment_dict(ctx):
         "name": "CommentSysML",
         "body": body,
         "identification": identification,
+        "locale": locale,
         "ownedRelationship": annotations
     }
 

@@ -5087,37 +5087,49 @@ class CommentSysML:
             # ``get_definition()`` output for anonymous comments coming
             # from a rebuilt body; raw parse trees never contain the key.
             self.force_keyword = definition.get("force_keyword", False)
+            # Issue #212: `comment ... locale "fr" /* body */` locale tag,
+            # carried exactly as Documentation carries it (issue #175).
+            self.locale = definition.get("locale")
 
             self.children = []
             for relationship in definition["ownedRelationship"]:
                 self.children.append(Annotation(relationship))
 
     def dump(self):
+        # Grammar order: COMMENT identification? (ABOUT annotations)?
+        # (LOCALE DOUBLE_STRING)? REGULAR_COMMENT — the locale clause sits
+        # after the annotation list / identification and before the body
+        # (issue #212).
+        id_part = ""
+        if self.identification is not None:
+            id_part = self.identification.dump() + " "
+        locale_part = ""
+        if self.locale is not None:
+            locale_part = 'locale "%s" ' % self.locale
+
         if len(self.children) > 0:
-            if self.identification is not None:
-                id_part = self.identification.dump() + " "
-            else:
-                id_part = ""
             return (
                 "comment "
                 + id_part
                 + "about "
                 + ", ".join([child.dump() for child in self.children])
-                + " " + self.body
+                + " " + locale_part + self.body
             )
         else:
             if self.identification is not None:
-                return "comment " + self.identification.dump() + " " + self.body
+                return "comment " + id_part + locale_part + self.body
             else:
-                import re
                 body = re.sub(r"\n[\s]*", "\n", self.body)
                 # Issue #179: bodies rebuilt by the semantic loaders mark
                 # anonymous comments with ``force_keyword`` so the dump
                 # keeps the ``comment`` keyword (a bare block could be
                 # mistaken for documentation by a reader); raw grammar
                 # tree dumps stay verbatim.
-                if getattr(self, "force_keyword", False):
-                    return "comment " + body
+                # Issue #212: an anonymous comment carrying a locale tag
+                # keeps the keyword too, so the clause cannot be mistaken
+                # for a documentation prefix.
+                if getattr(self, "force_keyword", False) or self.locale is not None:
+                    return "comment " + locale_part + body
                 return body
 
     def get_definition(self):
@@ -5129,6 +5141,8 @@ class CommentSysML:
             output["identification"] = None
         # Issue #179: preserve the rebuilt-body marker.
         output["force_keyword"] = getattr(self, "force_keyword", False)
+        # Issue #212: preserve the locale clause.
+        output["locale"] = self.locale
         owned_rel = []
         for child in self.children:
             owned_rel.append(child.get_definition())
