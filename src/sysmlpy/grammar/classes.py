@@ -10482,11 +10482,12 @@ class ImportedMembership:
     def dump(self):
         if not self.isRecursive:
             return self.name.dump()
-        else:
-            # recursive import: X::* (X::** is not parseable — the
-            # doubled star derailed the enclosing parse at the import
-            # tail, surfacing as 'extraneous }' far below)
-            return self.name.dump() + "::*"
+        # Recursive import: ``X::**`` — KerML
+        # ``MembershipImport : 'import' QualifiedName ( '::' '**' )?``.
+        # The doubled star follows the qualified name directly; the
+        # ``X::*::**`` spelling belongs to the *namespace* import form
+        # (see ImportedNamespace) and must not be emitted here.
+        return self.name.dump() + "::**"
 
     def get_definition(self):
         return {
@@ -10548,7 +10549,15 @@ class ImportPrefix:
 
 
 class ImportedNamespace:
-    # The grammar for this file is currently broken.
+    # namespaceImport : qualifiedName COLON_COLON STAR
+    #                   ( COLON_COLON STAR_STAR )?
+    #
+    # The recursive *namespace* import suffix is ``::*::**`` — the
+    # doubled star is separated from the qualified name by ``::*``
+    # (``expose vehicle::*::**;``).  ``::**`` without the leading
+    # ``::*`` is the *membership* import form, owned by
+    # ImportedMembership; emitting it here would turn a namespace
+    # import into a membership import on reload.
     def __init__(self, definition):
         if valid_definition(definition, self.__class__.__name__):
             self.namespaces = QualifiedName(definition["namespace"])
