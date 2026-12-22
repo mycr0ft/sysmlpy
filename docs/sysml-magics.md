@@ -53,9 +53,9 @@ here needs a JVM.
 | `%list [<QUERY>]` | `%sysml_list [NAME]` | No arg: top-level packages. With a name: exact-name matches at any depth. Richer queries: `model.find(sysml_type='part', recursive=False)` from Python. |
 | `%show [--style] <NAME>` | `%sysml_show NAME [--json]` | `dump()` tree text, or full JSON with `--json`. |
 | `%viz [--view] [--style] <NAME>` | `%sysml_viz NAME [--view V]` | Views: `general`, `interconnection`, `action`, `package`, `tree` (sysmlpy PlantUML generators). Output is PlantUML text; render with the PlantUML CLI/extension, or embed via a PlantUML server. |
-| `%eval <EXPR>` | Python cells directly | The model is a live Python object (`model`, alias `_sysml`); evaluate with plain Python. |
+| `%eval <EXPR>` | `%sysml_eval EXPR` | Evaluates through `sysmlpy.evaluator.evaluate_expression` against the session model, so attribute references (`mass * speed`), derived attributes and numeric expressions all resolve as they do in the REPL's `%eval`. Prints `= value` and returns the value, so `v = %sysml_eval distance / time` works. Unresolvable names report `Unknown name ... — available: [...]` without a traceback. |
 | `%view <NAME>` | not yet | Requires sysmlpy View/Viewpoint rendering; planned. |
-| `%export <NAME>` | `%sysml_show NAME --json` | Prints JSON; redirect to a file if needed. |
+| `%export <NAME>` | `%sysml_export [PATH]` | Writes the whole session model (not one element) as standard interchange JSON: the KerML-namespaced profile, `kerml:`-qualified `@type`, `elementId` UUIDs, ownership as membership-by-reference. PATH defaults to `model.json` and may also be given as `--path=PATH`/`-o PATH`. The file loads back through `sysmlpy.interchange.from_interchange` without loss. For a single element's JSON use `%sysml_show NAME --json`. |
 | `%publish` | `%sysml_publish [-d] [--project=P] [--branch=B] NAME` | Resolves or creates the project, resolves or creates the branch, then commits every element owned by NAME through `POST /projects/{p}/commits`. Without `--project` the top-most named enclosing namespace is used. `-d` adds the derived qualified name (and the declared short name when present); the remaining spec-derived properties are computed server-side and are not sent. |
 | `%load` | `%sysml_load [--id=ID] [--name=N] [--branch=B] [TARGET]` | Reads the branch head commit's elements, rebuilds a model with `from_interchange`, and rebinds it as `model`, `_sysml` and TARGET (default `model`). Needs `--id` or `--name`; `--branch` defaults to the project's default branch, then the first branch. |
 | `%projects` | `%sysml_projects` | Lists `GET /projects` as name plus UUID. |
@@ -87,6 +87,5 @@ base path set by `%sysml_repo` stays in effect for the later `%sysml_publish`,
   kernel additionally supports filter expressions in `[]` after `::*`.
 - `%viz` styles are limited to sysmlpy's PlantUML generator options
   (`style="bw"` etc.), not the full OMG style matrix.
-- No repository integration (publish/load/projects/repo).
 - Only `%%sysml` cells are SysML; everything else is Python. The Pilot kernel
   inverts this (everything is SysML unless it's a `%...` command).

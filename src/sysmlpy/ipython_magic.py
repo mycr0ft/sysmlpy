@@ -38,6 +38,14 @@ Repository-backed line magics (thin wrappers over sysmlpy.api):
     %sysml_load --id=ID --name=N --branch=B TARGET
                                  load a published model into the session
 
+Session line magics (PLAN-gaps phase 2b, gaps 8 and 9):
+
+    %sysml_export [PATH]         write the session model as standard
+                                 (KerML-namespaced) interchange JSON,
+                                 default PATH model.json
+    %sysml_eval EXPR             evaluate a SysML expression against the
+                                 session model and print ``= value``
+
 Requires the `jupyter` extra: pip install sysmlpy[jupyter]
 """
 from __future__ import annotations
@@ -52,6 +60,7 @@ from IPython.core.magic_arguments import (
 )
 
 from sysmlpy.repo_commands import CommandError, RepositoryCommands
+from sysmlpy.session_commands import SessionCommands
 
 
 @magics_class
@@ -307,6 +316,44 @@ class SysMLMagics(Magics):
             self.model = loaded
             self._publish()
         return loaded
+
+    # -- session commands (PLAN-gaps phase 2b, gaps 8 and 9) ---------------
+    def _session(self) -> "SessionCommands":
+        """The session command layer, created on first use."""
+        commands = getattr(self, "_session_commands", None)
+        if commands is None:
+            commands = SessionCommands(lambda: self.model)
+            self._session_commands = commands
+        return commands
+
+    def _run_session_command(self, command: str, line: str):
+        try:
+            return self._session().run(command, line)
+        except CommandError as exc:
+            print(f"sysml: {exc}")
+            return None
+
+    @line_magic
+    def sysml_export(self, line: str = ""):
+        """%sysml_export [PATH] — write the model as standard interchange JSON.
+
+        The document is the KerML-namespaced profile (``kerml:``-qualified
+        ``@type``, ``elementId`` UUIDs, membership-by-reference ownership), so
+        it is what external SysML v2 tooling expects; it loads back through
+        ``sysmlpy.interchange.from_interchange`` without loss.  PATH defaults
+        to model.json and may also be given as --path=PATH.
+        """
+        return self._run_session_command("export", line)
+
+    @line_magic
+    def sysml_eval(self, line: str = ""):
+        """%sysml_eval EXPR — evaluate EXPR against the session model.
+
+        Uses the same evaluator as the REPL's %eval, so ``mass * speed`` or
+        ``2*3`` resolve exactly as they do there.  The value is printed and
+        also returned, so ``v = %sysml_eval distance / time`` works.
+        """
+        return self._run_session_command("eval", line)
 
 
 def load_ipython_extension(ipython):

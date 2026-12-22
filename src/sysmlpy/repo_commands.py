@@ -45,6 +45,7 @@ __all__ = [
     "RepositoryCommands",
     "elements_for_publish",
     "find_element",
+    "parse_options",
     "qualified_name",
 ]
 

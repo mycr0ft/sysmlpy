@@ -51,6 +51,10 @@ not just what it exchanges), then interop features on top.
 - Small once 2a and 1b land: export session model to standard JSON; eval
   magic wraps evaluate_expression.
 - Gate: magic smoke tests mirroring existing %%sysml tests.
+- Status: done. `%sysml_export` / `%sysml_eval` live in
+  `sysmlpy.session_commands` (IPython-free) with thin wrappers in
+  `ipython_magic.py`; gated by `tests/gap8_export_test.py` and
+  `tests/gap9_eval_test.py`.
 - Effort: S each.
 
 ## Phase 3 — API & services (gaps 3, 6)
