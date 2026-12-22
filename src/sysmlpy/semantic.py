@@ -675,6 +675,11 @@ class LibrarySymbolIndex:
             return None
         cached = cls._namespace_tables.get(qn_str)
         if cached is not None:
+            # A table cached by :meth:`_model_namespace_table` (it caches the
+            # nested subtable it walks to) is model-built but not yet
+            # supplemented, so the completion below never depends on which
+            # entry point ran first.
+            cls._supplement_from_facts(cached, qn_str, lib_roots)
             return cached
         # A loaded model gives real elements and nested scopes, which is what
         # callers descending into a namespace need; the facts index is
@@ -683,6 +688,7 @@ class LibrarySymbolIndex:
         # cannot open).
         table = cls._model_namespace_table(qn_str, lib_roots)
         if table is not None:
+            cls._supplement_from_facts(table, qn_str, lib_roots)
             cls._namespace_tables[qn_str] = table
             return table
         table = cls._facts_table(qn_str, lib_roots)
@@ -746,6 +752,72 @@ class LibrarySymbolIndex:
                     child_table._parent = table
                     table._children[name] = child_table
         return table
+
+    @classmethod
+    def _supplement_from_facts(
+        cls,
+        table: "Any",
+        qn_str: str,
+        lib_roots: Optional[Path | Sequence[Path]] = None,
+    ) -> None:
+        """Fill in the names a loaded model cannot surface (issues #200, #201).
+
+        The model-built table stays authoritative for element structure, but it
+        is *incomplete* for name-only declarations:
+
+        * ``SymbolTable.build_from_model`` does not emit ``alias X for Y;``
+          members, so ``ISQSpaceTime`` lost its 25 alias names (``TimeValue``
+          among them) — a wildcard import of it reported them unresolved
+          (issue #200).
+        * ``_kerml_table_walk`` registers a ``.kerml`` package's own
+          declarations and child packages but never follows its
+          ``public import`` re-export edges, so ``KerML`` held 3 entries and
+          none of the 84 it re-exports (``Element``, ``Feature``, ...)
+          (issue #201).
+
+        The facts index carries both, so merge what is missing.  Existing
+        model symbols are never replaced — callers descend into them for real
+        element structure — and re-exports only ever land in
+        ``_imported_symbols`` with ``public`` visibility.
+
+        Runs once per table: the cache in :meth:`library_namespace_table` is
+        consulted from several entry points, and a table that already went
+        through this pass is left untouched.
+        """
+        if getattr(table, "_facts_supplemented", False):
+            return
+        table._facts_supplemented = True
+        try:
+            from sysmlpy import library_facts
+            facts = library_facts.get(lib_roots)
+        except Exception:
+            return
+        seen: set[str] = set()
+
+        def merge(tbl: Any, qn: str) -> None:
+            if qn in seen:
+                return
+            seen.add(qn)
+            record = facts.namespace(qn)
+            if record is not None:
+                for name, kind in record["members"].items():
+                    if name not in tbl._symbols:
+                        tbl._symbols[name] = _LibrarySymbol(name, kind)
+                for short, member in record.get("shortnames", {}).items():
+                    if short in tbl._symbols:
+                        continue
+                    tbl._symbols[short] = tbl._symbols.get(
+                        member
+                    ) or _LibrarySymbol(short, "ShortName")
+                for name, kind in record["reexports"].items():
+                    if name in tbl._symbols or name in tbl._imported_symbols:
+                        continue
+                    tbl._imported_symbols[name] = _LibrarySymbol(name, kind)
+                    tbl._import_visibility[name] = "public"
+            for child, child_table in list(tbl._children.items()):
+                merge(child_table, f"{qn}::{child}")
+
+        merge(table, qn_str)
 
     @classmethod
     def _model_namespace_table(
@@ -2665,6 +2737,57 @@ def _parenthesized_chain_references(text: str) -> Optional[list[str]]:
     return references
 
 
+#: An inline function body carried inside preserved expression text
+#  (``values->ControlFunctions::select { in candidateX; candidateX > 0 }``).
+_EXPRESSION_BODY_BLOCK = re.compile(r"\{([^{}]*)\}")
+#: A binder parameter declared in such a body: a direction keyword, the
+#  parameter name, then the rest of the declaration up to its ``;``.
+_EXPRESSION_BINDER_DECL = re.compile(
+    r"(?<![\w:])(?:inout|in|out)\b[^\S\n]+([A-Za-z_]\w*)[^;{}]*;"
+)
+
+
+def _expression_body_binders(text: str) -> set[str]:
+    """Parameter names an inline function body binds (issue #199).
+
+    ``ControlFunctions::select`` and friends take a function whose body is an
+    inline block of local parameter declarations.  The block survives the
+    round-trip dump as text, so the expression tokenizer saw ``in candidateX;``
+    as two references and reported the binder as unresolved.
+    """
+    binders: set[str] = set()
+    for body in _EXPRESSION_BODY_BLOCK.findall(text):
+        binders.update(_EXPRESSION_BINDER_DECL.findall(body))
+    return binders
+
+
+def _without_binder_declarations(text: str) -> str:
+    """Drop ``in name;`` declarations, keeping any declared type (issue #199).
+
+    Only the direction keyword and the parameter name stop being references;
+    the type and multiplicity after them are ordinary names and must still be
+    checked (``in candidateY : Typo;`` has to report ``Typo``).
+    """
+
+    def drop(match: "re.Match[str]") -> str:
+        declaration = match.group(0)
+        colon = declaration.find(":", len(match.group(1)))
+        if colon < 0:
+            return " "
+        return " " + declaration[colon + 1 :]
+
+    return _EXPRESSION_BINDER_DECL.sub(drop, text)
+
+
+def _reference_head(reference: str) -> str:
+    """The first name segment of a reference (``a.b::c.d`` → ``a``).
+
+    A binder-typed name navigates like any other (``candidateX.mass``), so the
+    head decides whether the reference is local to an inline body.
+    """
+    return reference.split(".", 1)[0].split("::", 1)[0]
+
+
 def _expression_reference_names(name: Any) -> list[str]:
     """References to resolve for one feature-reference name.
 
@@ -2678,6 +2801,12 @@ def _expression_reference_names(name: Any) -> list[str]:
 
     A name that is already resolvable is returned unchanged; anything else is
     split into the qualified/feature-chain references it contains.
+
+    Inline function bodies carried inside that text declare their own local
+    parameters (``values->ControlFunctions::select { in candidateX;
+    candidateX > 0 }``).  Those names are binders of the body, not references
+    to the enclosing scope, so both the declaration and its uses are dropped
+    (issue #199).
     """
     text = str(name)
     if not text:
@@ -2685,17 +2814,30 @@ def _expression_reference_names(name: Any) -> list[str]:
     if _RESOLVABLE_REFERENCE.fullmatch(text):
         return [text]
 
+    binders = _expression_body_binders(text)
+    if binders:
+        # Drop the declarations themselves before tokenizing: the direction
+        # keyword and the declared name are not references.  A declared type
+        # survives, so a bad one is still reported.
+        text = _without_binder_declarations(text)
+
     chain_references = _parenthesized_chain_references(text)
     if chain_references is not None:
         # Issue #83: a parenthesized or cast receiver must be resolved with
         # the navigation that follows it, not as loose segments.
-        deduped: list[str] = []
-        for reference in chain_references:
-            if reference and reference not in deduped:
-                deduped.append(reference)
-        return deduped
+        candidates: list[str] = chain_references
+    else:
+        candidates = _tokenized_references(text)
 
-    return _tokenized_references(text)
+    references: list[str] = []
+    for reference in candidates:
+        if not reference:
+            continue
+        if binders and _reference_head(reference) in binders:
+            continue
+        if reference not in references:
+            references.append(reference)
+    return references
 
 
 def _walk_expression_identifiers(expr_dict: Any) -> list[str]:
