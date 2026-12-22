@@ -445,11 +445,7 @@ class RepositoryCommands:
                 )
             branch = self._resolve_branch(project_id, branch_name)
             branch_id = _payload_identifier(branch, "identifier", "@id")
-            previous = _payload_identifier(branch.get("head") if isinstance(
-                branch, dict) else None, "identifier", "@id")
-            commit = self.client.commit_elements(
-                project_id, elements, previous=previous
-            )
+            commit = self.client.commit_elements(project_id, elements)
         except SysMLAPIError as exc:
             raise CommandError(str(exc)) from exc
         commit_id = (

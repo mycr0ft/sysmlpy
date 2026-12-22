@@ -82,8 +82,8 @@ The payloads (spec Annex B cookbook shapes, as the reference service emits
 them) are canonical EJSON: every reference is ``{"identifier": uuid}``, an
 element carries an unprefixed ``@type`` plus its ``qualifiedName``, and
 ownership is an ``owner`` reference rather than a nested body.  A commit
-carries ``change`` entries — ``DataVersion`` records with an ``identity``
-and a ``payload``.  Element payloads are flat, so
+carries ``change`` entries — ``DataVersion`` records with an optional
+``identity`` and a required ``payload``.  Element payloads are flat, so
 :func:`sysmlpy.interchange.elements_to_interchange` turns them into the
 ``@graph`` document that :func:`sysmlpy.interchange.from_interchange` reads;
 membership is derived from ``owner``.
@@ -442,19 +442,17 @@ class SysMLAPIClient:
         )
         return self._request("GET", path)
 
-    def create_branch(self, project_id, name=None, head=None):
+    def create_branch(self, project_id, name, head=None):
         """``POST /projects/{p}/branches`` — branch off ``head`` (a commit id).
 
-        Mirrors the service's cookbook body: ``@type``, optional ``name`` and a
-        ``head`` reference, which the service defaults to the project's
-        current head when omitted.
+        ``BranchRequest`` requires ``name`` and spells its ``head`` reference as
+        ``Identified``, so the parent commit goes out as ``{"@id": …}``.  With no
+        ``head`` the member is omitted and the service derives it.
         """
-        branch = {"@type": "Branch"}
-        if name is not None:
-            branch["name"] = name
+        branch = {"@type": "Branch", "name": _require(name, "name")}
         head_id = _ref_id(head)
         if head_id:
-            branch["head"] = {"identifier": head_id}
+            branch["head"] = {"@id": head_id}
         path = f"/projects/{_quote(_require(project_id, 'project_id'))}/branches"
         return self._request("POST", path, body=branch)
 
@@ -474,42 +472,43 @@ class SysMLAPIClient:
         )
         return self._request("GET", path)
 
-    def create_commit(self, project_id, changes, *, previous=None):
+    def create_commit(self, project_id, changes):
         """``POST /projects/{p}/commits`` — commit raw ``change`` entries.
 
         ``changes`` is the spec's change list, each entry a ``DataVersion``
-        such as ``{"@type": "DataVersion", "identity": {"@type": "DataIdentity"},
-        "payload": {...}}``.  The service records them as the commit's change
-        records, which are then readable at
+        such as ``{"@type": "DataVersion", "payload": {...}}``.  The service
+        records them as the commit's change records, then readable at
         ``…/commits/{commitId}/changes``.
+
+        The body is the spec's ``CommitRequest`` and nothing else — ``@type``,
+        ``alias``, ``change``, ``description``, ``name`` (schema sets
+        ``additionalProperties: false``).  Lineage is server-derived: the
+        service fills ``previousCommit`` from the branch the commit lands on, so
+        no ``previous`` member is sent.
         """
         if isinstance(changes, dict):
             changes = [changes]
         body = {"@type": "Commit", "change": [dict(change) for change in changes]}
-        previous_id = _ref_id(previous)
-        if previous_id:
-            body["previous"] = {"identifier": previous_id}
         path = f"/projects/{_quote(_require(project_id, 'project_id'))}/commits"
         return self._request("POST", path, body=body)
 
-    def commit_elements(self, project_id, elements, *, previous=None):
+    def commit_elements(self, project_id, elements):
         """Commit element payloads — the convenience over :meth:`create_commit`.
 
-        Each element dict is wrapped in the spec's ``DataVersion`` /
-        ``DataIdentity`` change entry, so a payload fetched with
-        :meth:`get_elements` can be committed to another project unchanged.
+        Each element dict is wrapped as a ``DataVersion`` change entry, so a
+        payload fetched with :meth:`get_elements` can be committed to another
+        project unchanged.  The optional ``identity`` member is omitted, per the
+        official ``ElementCommitRequest`` example: ``DataIdentityRequest``
+        requires a real UUID ``@id``, and the service mints identities for
+        payloads that arrive without one.
         """
         if isinstance(elements, dict):
             elements = [elements]
         changes = [
-            {
-                "@type": "DataVersion",
-                "identity": {"@type": "DataIdentity"},
-                "payload": element,
-            }
+            {"@type": "DataVersion", "payload": element}
             for element in elements
         ]
-        return self.create_commit(project_id, changes, previous=previous)
+        return self.create_commit(project_id, changes)
 
     def head_commit(self, project_id, branch_id=None):
         """Resolve the head commit id of a branch (default branch by default).
@@ -576,9 +575,13 @@ class SysMLAPIClient:
         return self._request("GET", path)
 
     def create_tag(self, project_id, name, commit_id):
-        """``POST /projects/{p}/tags`` — tag a commit with a name."""
+        """``POST /projects/{p}/tags`` — tag a commit with a name.
+
+        ``TagRequest`` requires both members and names the target
+        ``taggedCommit``, an ``Identified`` reference (``{"@id": …}``).
+        """
         tag = {"@type": "Tag", "name": _require(name, "name"),
-               "commit": {"identifier": _require(commit_id, "commit_id")}}
+               "taggedCommit": {"@id": _require(commit_id, "commit_id")}}
         path = f"/projects/{_quote(_require(project_id, 'project_id'))}/tags"
         return self._request("POST", path, body=tag)
 
@@ -619,12 +622,12 @@ class SysMLAPIClient:
                           direction="both"):
         """``GET …/elements/{eid}/relationships`` — relationships of an element.
 
-        ``direction`` is one of ``"outgoing"``, ``"incoming"`` or ``"both"``,
-        matching the spec's ``getRelationshipsByRelatedElement`` parameter.
+        ``direction`` is one of ``"in"``, ``"out"`` or ``"both"``, matching the
+        spec's ``getRelationshipsByRelatedElement`` parameter enum.
         """
-        if direction not in ("outgoing", "incoming", "both"):
+        if direction not in ("in", "out", "both"):
             raise ValueError(
-                "direction must be 'outgoing', 'incoming' or 'both', "
+                "direction must be 'in', 'out' or 'both', "
                 f"got {direction!r}"
             )
         path = (
@@ -644,27 +647,71 @@ class SysMLAPIClient:
         )
         return self._request("GET", path)
 
-    def query_elements(self, project_id, criteria=None, *, commit_id=None):
+    @staticmethod
+    def _query_body(name, where=None, select=None):
+        """Build the spec's ``QueryRequest`` body (``openapi.json`` schemas).
+
+        ``name`` is required by the schema.  ``select`` is the list of property
+        names to return (``array of string``).  ``where`` is a
+        ``ConstraintRequest``: a full ``PrimitiveConstraint`` /
+        ``CompositeConstraint`` mapping is passed through, while a bare type
+        name (or the ``{"@type": …}`` shorthand) becomes the equivalent
+        ``PrimitiveConstraint`` equality test on ``@type``.
+        """
+        body = {"@type": "Query", "name": _require(name, "name")}
+        if select is not None:
+            body["select"] = (
+                [select] if isinstance(select, str) else [str(one) for one in select]
+            )
+        if where is None:
+            return body
+        if isinstance(where, str):
+            constraint = {"@type": where}
+        elif isinstance(where, dict):
+            constraint = dict(where)
+        else:
+            raise ValueError(
+                f"where must be a constraint mapping or a type name, got {where!r}"
+            )
+        if constraint and "operator" not in constraint:
+            for key, prop in (
+                ("@type", "@type"),
+                ("type", "@type"),
+                ("name", "declaredName"),
+                ("qualifiedName", "qualifiedName"),
+            ):
+                value = constraint.get(key)
+                if value:
+                    constraint = {
+                        "@type": "PrimitiveConstraint",
+                        "operator": "=",
+                        "property": prop,
+                        "value": [str(value)],
+                    }
+                    break
+        if constraint:
+            body["where"] = constraint
+        return body
+
+    def query_elements(self, project_id, where=None, *, select=None,
+                       name="query", commit_id=None):
         """``POST /projects/{p}/query-results`` — run an ad-hoc element query.
 
-        ``criteria`` is the service's criteria mapping: ``{"@type": ...}`` /
-        ``"type"``, ``"name"``, ``"qualifiedName"``, or a ``"filter"`` sub-dict
-        of the same.  An empty criteria mapping means "every element".
-        ``commit_id`` adds the ``?commit=`` scope.  Returns the matching
-        element payloads.
+        The body is the spec's ``QueryRequest``: ``name`` (required by the
+        schema, defaulted here to ``"query"``), ``select`` — the properties to
+        return, as a list of strings — and ``where``, a ``ConstraintRequest``
+        such as ``{"@type": "PrimitiveConstraint", "operator": "=",
+        "property": "@type", "value": ["PartDefinition"]}``.  A bare type name
+        is shorthand for that primitive constraint; with no ``where`` at all
+        the query matches every element.  ``commit_id`` adds the ``commitId``
+        query parameter (the spec's ``defaultingCommitId``).  Returns the
+        matching element payloads.
         """
-        if criteria is None:
-            criteria = {}
-        elif isinstance(criteria, str):
-            criteria = {"@type": criteria}
-        elif not isinstance(criteria, dict):
-            raise ValueError(
-                f"criteria must be a mapping or a type name, got {criteria!r}"
-            )
+        body = self._query_body(name, where, select)
         path = (f"/projects/{_quote(_require(project_id, 'project_id'))}"
                 "/query-results")
         return self._request(
-            "POST", path, body=dict(criteria), params={"commit": commit_id}
+            "POST", path, body=body, params={"commitId": commit_id}
         ) or []
 
     # ------------------------------------------------------------------
@@ -683,14 +730,14 @@ class SysMLAPIClient:
         )
         return self._request("GET", path)
 
-    def create_query(self, project_id, criteria, name=None):
-        """``POST /projects/{p}/queries`` — persist a query for later reuse."""
-        if isinstance(criteria, str):
-            criteria = {"@type": criteria}
-        query = {"@type": "Query"}
-        if name is not None:
-            query["name"] = name
-        query["criteria"] = dict(criteria)
+    def create_query(self, project_id, where, name, *, select=None):
+        """``POST /projects/{p}/queries`` — persist a query for later reuse.
+
+        ``where`` and ``name`` build the spec's ``QueryRequest`` body (see
+        :meth:`query_elements`); ``name`` is required by the schema and
+        ``select`` is the returned-property list.
+        """
+        query = self._query_body(name, where, select)
         path = f"/projects/{_quote(_require(project_id, 'project_id'))}/queries"
         return self._request("POST", path, body=query)
 
@@ -705,11 +752,12 @@ class SysMLAPIClient:
     def query_results(self, project_id, query_id, *, commit_id=None):
         """``GET …/queries/{queryId}/results`` — execute a saved query.
 
-        ``commit_id`` adds the ``?commit=`` scope, so a query is evaluated at
-        one commit's element slice rather than at the project head.
+        ``commit_id`` adds the ``commitId`` query parameter (the spec's
+        ``defaultingCommitId``), so a query is evaluated at one commit's element
+        slice rather than at the project head.
         """
         path = (
             f"/projects/{_quote(_require(project_id, 'project_id'))}"
             f"/queries/{_quote(_require(query_id, 'query_id'))}/results"
         )
-        return self._request("GET", path, params={"commit": commit_id}) or []
+        return self._request("GET", path, params={"commitId": commit_id}) or []

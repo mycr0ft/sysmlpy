@@ -116,7 +116,7 @@ COMMIT = {
     "@type": "Commit",
     "identifier": COMMIT_ID,
     "owningProject": {"identifier": PROJECT_ID},
-    "previous": None,
+    "previousCommit": [],
     "created": "2026-12-20T09:15:00.000000-06:00",
     "change": [
         {
@@ -131,7 +131,7 @@ TAG = {
     "@type": "Tag",
     "identifier": TAG_ID,
     "name": "v1",
-    "commit": {"identifier": COMMIT_ID},
+    "taggedCommit": {"@id": COMMIT_ID},
     "owningProject": {"identifier": PROJECT_ID},
 }
 
@@ -139,7 +139,12 @@ QUERY = {
     "@type": "Query",
     "identifier": QUERY_ID,
     "name": "part definitions",
-    "criteria": {"@type": "PartDefinition"},
+    "where": {
+        "@type": "PrimitiveConstraint",
+        "operator": "=",
+        "property": "@type",
+        "value": ["PartDefinition"],
+    },
     "owningProject": {"identifier": PROJECT_ID},
 }
 
@@ -382,7 +387,10 @@ class _Handler(BaseHTTPRequestHandler):
                     "@type": "Commit",
                     "identifier": commit_id,
                     "owningProject": {"identifier": project_id},
-                    "previous": body.get("previous"),
+                    "previousCommit": (
+                        [target["head"]]
+                        if isinstance(target.get("head"), dict) else []
+                    ),
                     "created": datetime.now(timezone.utc).isoformat(),
                     "change": body.get("change", []),
                 }
@@ -462,7 +470,7 @@ class _Handler(BaseHTTPRequestHandler):
         if element_id not in known:
             return self._send(404, {"message": f"element {element_id} not found"})
         relationships = []
-        if direction in ("outgoing", "both"):
+        if direction in ("out", "both"):
             relationships.append(
                 {
                     "@type": "OwningMembership",
@@ -470,7 +478,7 @@ class _Handler(BaseHTTPRequestHandler):
                     "target": {"identifier": CAMERA_ID},
                 }
             )
-        if direction in ("incoming", "both"):
+        if direction in ("in", "both"):
             relationships.append(
                 {
                     "@type": "FeatureTyping",
@@ -493,7 +501,7 @@ class _Handler(BaseHTTPRequestHandler):
                     "@type": "Tag",
                     "identifier": tag_id,
                     "name": body.get("name"),
-                    "commit": body.get("commit"),
+                    "taggedCommit": body.get("taggedCommit"),
                     "owningProject": {"identifier": project_id},
                 }
                 tags[tag_id] = tag
@@ -520,7 +528,8 @@ class _Handler(BaseHTTPRequestHandler):
                     "@type": "Query",
                     "identifier": query_id,
                     "name": body.get("name"),
-                    "criteria": body.get("criteria", {}),
+                    "where": body.get("where"),
+                    "select": body.get("select"),
                     "owningProject": {"identifier": project_id},
                 }
                 queries[query_id] = record
@@ -540,8 +549,8 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(404, {"message": f"unsupported query resource {segments[4]}"})
         if method != "GET":
             return self._send(405, {"message": "method not allowed"})
-        commit_id = query.get("commit") or self._head_commit(project_id)
-        return self._send(200, self._matching(commit_id, record.get("criteria")))
+        commit_id = query.get("commitId") or self._head_commit(project_id)
+        return self._send(200, self._matching(commit_id, record.get("where")))
 
     def _head_commit(self, project_id):
         store = self._state
@@ -551,34 +560,45 @@ class _Handler(BaseHTTPRequestHandler):
         )
         return _ref_id((branch or {}).get("head"))
 
-    def _matching(self, commit_id, criteria):
-        """Elements of *commit_id* that satisfy a criteria mapping."""
+    def _matching(self, commit_id, where):
+        """Elements of *commit_id* that satisfy a ``ConstraintRequest``."""
         elements = self._state.elements.get(commit_id, [])
-        criteria = criteria or {}
-        if isinstance(criteria.get("filter"), dict):
-            criteria = criteria["filter"]
-        wanted_type = criteria.get("@type") or criteria.get("type")
-        wanted_name = criteria.get("name")
-        wanted_qname = criteria.get("qualifiedName")
-        out = []
-        for element in elements:
-            kind = str(element.get("@type", "")).split(":")[-1]
-            if wanted_type and kind != str(wanted_type).split(":")[-1]:
-                continue
-            if wanted_name and element.get("declaredName") != wanted_name:
-                continue
-            if wanted_qname and element.get("qualifiedName") != wanted_qname:
-                continue
-            out.append(element)
-        return out
+        constraint = where or {}
+        if isinstance(constraint.get("filter"), dict):
+            constraint = constraint["filter"]
+        return [element for element in elements
+                if self._satisfies(element, constraint)]
+
+    def _satisfies(self, element, constraint):
+        """Evaluate the constraint subset the client can emit."""
+        if not isinstance(constraint, dict) or not constraint:
+            return True
+        operator = constraint.get("operator")
+        if operator in ("and", "or"):
+            results = [self._satisfies(element, part)
+                       for part in (constraint.get("constraint") or [])]
+            if not results:
+                return True
+            return all(results) if operator == "and" else any(results)
+        property_name = constraint.get("property")
+        if property_name == "qualifiedName":
+            actual = element.get("qualifiedName")
+        elif property_name == "declaredName":
+            actual = element.get("declaredName")
+        else:
+            actual = str(element.get("@type", "")).split(":")[-1]
+        wanted = [str(one).split(":")[-1] for one in (constraint.get("value") or [])]
+        if operator in ("=", "instanceOf"):
+            return actual in wanted
+        return True
 
     def _query_results(self, method, project_id, project, query, body):
         if method != "POST":
             return self._send(405, {"message": "method not allowed"})
-        commit_id = query.get("commit") or self._head_commit(project_id)
+        commit_id = query.get("commitId") or self._head_commit(project_id)
         if not commit_id:
             return self._send(400, {"message": "no commit to query"})
-        return self._send(200, self._matching(commit_id, body))
+        return self._send(200, self._matching(commit_id, (body or {}).get("where")))
 
 
 @pytest.fixture()
@@ -685,15 +705,29 @@ def test_create_branch_attaches_to_head(client, server):
     branch = client.create_branch(PROJECT_ID, name="feature", head=COMMIT_ID)
 
     assert branch["name"] == "feature"
-    assert branch["head"] == {"identifier": COMMIT_ID}
+    assert branch["head"] == {"@id": COMMIT_ID}
     assert client.get_branch(PROJECT_ID, branch["identifier"])["name"] == "feature"
 
     record = _wanted(server.store.requests, "POST", f"/projects/{PROJECT_ID}/branches")
     assert record["body"] == {
         "@type": "Branch",
         "name": "feature",
-        "head": {"identifier": COMMIT_ID},
+        "head": {"@id": COMMIT_ID},
     }
+
+
+def test_create_branch_omits_head_when_not_given(client, server):
+    """``head`` is an ``Identified`` ref; with none the member is omitted."""
+    branch = client.create_branch(PROJECT_ID, "orphan")
+
+    assert branch["@type"] == "Branch"
+    record = _wanted(server.store.requests, "POST", f"/projects/{PROJECT_ID}/branches")
+    assert record["body"] == {"@type": "Branch", "name": "orphan"}
+
+
+def test_create_branch_requires_name(client):
+    with pytest.raises(ValueError):
+        client.create_branch(PROJECT_ID, None)
 
 
 # ----------------------------------------------------------------------
@@ -724,37 +758,33 @@ def test_get_commit_changes_reads_data_version_records(client):
         client.get_change(PROJECT_ID, COMMIT_ID, "no-such-change")
 
 
-def test_create_commit_posts_changes_with_previous_reference(client, server):
+def test_create_commit_posts_changes_without_lineage(client, server):
+    """``CommitRequest`` has no ``previous`` member — lineage is server-derived."""
     changes = [
         {
             "@type": "DataVersion",
-            "identity": {"@type": "DataIdentity"},
             "payload": {"@type": "PartDefinition", "name": "Vehicle_B"},
         }
     ]
 
-    commit = client.create_commit(PROJECT_ID, changes, previous=COMMIT_ID)
+    commit = client.create_commit(PROJECT_ID, changes)
 
     assert commit["@type"] == "Commit"
-    assert commit["previous"] == {"identifier": COMMIT_ID}
+    assert "previousCommit" in commit
     record = _wanted(server.store.requests, "POST", f"/projects/{PROJECT_ID}/commits")
     assert record["query"] == {}
-    assert record["body"] == {
-        "@type": "Commit",
-        "change": changes,
-        "previous": {"identifier": COMMIT_ID},
-    }
+    assert record["body"] == {"@type": "Commit", "change": changes}
 
 
-def test_commit_elements_wraps_payloads_as_data_versions(client, server):
+def test_commit_elements_omits_data_identity_member(client, server):
     commit = client.commit_elements(PROJECT_ID, ELEMENTS)
 
     record = _wanted(server.store.requests, "POST", f"/projects/{PROJECT_ID}/commits")
     posted = record["body"]["change"]
     assert [change["@type"] for change in posted] == ["DataVersion"] * len(ELEMENTS)
-    assert [change["identity"] for change in posted] == [
-        {"@type": "DataIdentity"} for _ in ELEMENTS
-    ]
+    # Official ElementCommitRequest example carries no ``identity`` member.
+    assert all("identity" not in change for change in posted)
+    assert [set(change) for change in posted] == [{"@type", "payload"}] * len(ELEMENTS)
     assert [change["payload"]["identifier"] for change in posted] == [
         element["identifier"] for element in ELEMENTS
     ]
@@ -820,29 +850,74 @@ def test_get_relationships_and_project_usage(client, server):
     assert record["query"] == {"direction": "both"}
 
     assert client.get_relationships(
-        PROJECT_ID, COMMIT_ID, CAMERA_ID, direction="outgoing"
+        PROJECT_ID, COMMIT_ID, CAMERA_ID, direction="out"
     )[0]["@type"] == "OwningMembership"
     with pytest.raises(ValueError):
         client.get_relationships(PROJECT_ID, COMMIT_ID, CAMERA_ID, direction="sideways")
+    with pytest.raises(ValueError):
+        # The old spellings are not part of the spec enum.
+        client.get_relationships(PROJECT_ID, COMMIT_ID, CAMERA_ID, direction="outgoing")
 
     usage = client.get_project_usage(PROJECT_ID, COMMIT_ID, CAMERA_ID)
     assert usage == {"projectUsage": {"identifier": PROJECT_ID}}
 
 
-def test_query_elements_posts_criteria(client, server):
+def test_query_elements_posts_query_request(client, server):
     part_definitions = client.query_elements(
         PROJECT_ID, {"@type": "PartDefinition"}, commit_id=COMMIT_ID
     )
 
     assert [element["identifier"] for element in part_definitions] == [CAMERA_ID]
     record = _wanted(server.store.requests, "POST", f"/projects/{PROJECT_ID}/query-results")
-    assert record["query"] == {"commit": COMMIT_ID}
-    assert record["body"] == {"@type": "PartDefinition"}
+    # ``defaultingCommitId`` component resolves to the ``commitId`` query key.
+    assert record["query"] == {"commitId": COMMIT_ID}
+    assert record["body"] == {
+        "@type": "Query",
+        "name": "query",
+        "where": {
+            "@type": "PrimitiveConstraint",
+            "operator": "=",
+            "property": "@type",
+            "value": ["PartDefinition"],
+        },
+    }
 
-    # A bare type name is shorthand for the criteria mapping; no criteria at
-    # all means "every element of the commit".
+    # A bare type name is shorthand for that primitive constraint; no ``where``
+    # at all means "every element of the commit".
     assert client.query_elements(PROJECT_ID, "PartDefinition") == [ELEMENTS[1]]
     assert client.query_elements(PROJECT_ID) == ELEMENTS
+
+
+def test_query_elements_sends_select_as_string_array(client, server):
+    client.query_elements(
+        PROJECT_ID, "PartDefinition", select=["identifier", "declaredName"],
+        name="selected",
+    )
+
+    record = _wanted(server.store.requests, "POST", f"/projects/{PROJECT_ID}/query-results")
+    body = record["body"]
+    assert body["name"] == "selected"
+    assert body["select"] == ["identifier", "declaredName"]
+    assert all(isinstance(one, str) for one in body["select"])
+    assert set(body) == {"@type", "name", "select", "where"}
+
+
+def test_query_elements_passes_composite_constraint_through(client, server):
+    where = {
+        "@type": "CompositeConstraint",
+        "operator": "and",
+        "constraint": [
+            {"@type": "PrimitiveConstraint", "operator": "=",
+             "property": "@type", "value": ["PartDefinition"]},
+            {"@type": "PrimitiveConstraint", "operator": "=",
+             "property": "declaredName", "value": ["Camera"]},
+        ],
+    }
+    assert [element["identifier"] for element in
+            client.query_elements(PROJECT_ID, where)] == [CAMERA_ID]
+
+    record = _wanted(server.store.requests, "POST", f"/projects/{PROJECT_ID}/query-results")
+    assert record["body"]["where"] == where
 
 
 def test_saved_query_lifecycle(client, server):
@@ -850,10 +925,17 @@ def test_saved_query_lifecycle(client, server):
     assert [query["identifier"] for query in queries] == [QUERY_ID]
 
     created = client.create_query(
-        PROJECT_ID, {"@type": "PartUsage"}, name="usages"
+        PROJECT_ID,
+        {
+            "@type": "PrimitiveConstraint",
+            "operator": "=",
+            "property": "@type",
+            "value": ["PartUsage"],
+        },
+        "usages",
     )
     query_id = created["identifier"]
-    assert created["criteria"] == {"@type": "PartUsage"}
+    assert created["where"]["value"] == ["PartUsage"]
 
     assert client.get_query(PROJECT_ID, query_id)["name"] == "usages"
     assert [element["identifier"] for element in
@@ -877,7 +959,7 @@ def test_saved_query_lifecycle(client, server):
 def test_tag_lifecycle(client, server):
     tags = client.list_tags(PROJECT_ID)
     assert [tag["identifier"] for tag in tags] == [TAG_ID]
-    assert client.get_tag(PROJECT_ID, TAG_ID)["commit"] == {"identifier": COMMIT_ID}
+    assert client.get_tag(PROJECT_ID, TAG_ID)["taggedCommit"] == {"@id": COMMIT_ID}
 
     created = client.create_tag(PROJECT_ID, "v2", COMMIT_ID)
     assert created["name"] == "v2"
@@ -885,7 +967,7 @@ def test_tag_lifecycle(client, server):
     assert record["body"] == {
         "@type": "Tag",
         "name": "v2",
-        "commit": {"identifier": COMMIT_ID},
+        "taggedCommit": {"@id": COMMIT_ID},
     }
     assert client.get_tag(PROJECT_ID, created["identifier"])["name"] == "v2"
 

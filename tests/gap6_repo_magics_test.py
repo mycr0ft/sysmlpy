@@ -140,11 +140,9 @@ class MockRepository:
                 ]
         return []
 
-    def previous_of_last_commit(self):
-        for body in reversed(self.bodies):
-            if body.get("@type") == "Commit":
-                return (body.get("previous") or {}).get("identifier")
-        return None
+    def commit_bodies(self):
+        """The ``Commit`` request bodies posted so far, oldest first."""
+        return [body for body in self.bodies if body.get("@type") == "Commit"]
 
 
 class RepositoryHandler(BaseHTTPRequestHandler):
@@ -531,7 +529,7 @@ def test_publish_creates_project_branch_and_commit(commands, repository):
         "aperture",
         "lens",
     ]
-    assert repository.previous_of_last_commit() is None
+    assert set(repository.commit_bodies()[0]) == {"@type", "change"}
 
 
 def test_publish_reuses_an_existing_project_and_branch(commands, repository):
@@ -543,7 +541,8 @@ def test_publish_reuses_an_existing_project_and_branch(commands, repository):
     assert [row[1] for row in repository.posts()] == [
         f"/projects/{project['identifier']}/commits"
     ]
-    assert repository.previous_of_last_commit() == "c0ffee"
+    # Lineage is server-derived (``CommitRequest`` has no ``previous`` member).
+    assert "previous" not in repository.commit_bodies()[-1]
 
 
 def test_publish_honours_project_and_branch_options(commands, repository):
@@ -554,7 +553,7 @@ def test_publish_honours_project_and_branch_options(commands, repository):
     assert result["project"] == "Demo"
     assert result["branch"] == "dev"
     assert result["project_identifier"] == project["identifier"]
-    assert repository.previous_of_last_commit() == "cafe"
+    assert "previous" not in repository.commit_bodies()[-1]
 
 
 def test_publish_creates_a_missing_branch(commands, repository):
@@ -567,7 +566,7 @@ def test_publish_creates_a_missing_branch(commands, repository):
         row[1] == f"/projects/{project['identifier']}/branches"
         for row in repository.posts()
     )
-    assert repository.previous_of_last_commit() is None
+    assert "previous" not in repository.commit_bodies()[-1]
 
 
 def test_publish_derived_flag_sends_qualified_names(commands, repository):
