@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010634-2026-12-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.34 (2026-12-22)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010633-2026-12-22" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -962,6 +973,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#010634-2026-12-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.106.34 (2026-12-22)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010633-2026-12-22" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1263,6 +1285,36 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="010634-2026-12-22">0.106.34 (2026-12-22)<a class="headerlink" href="#010634-2026-12-22" title="Permanent link">&para;</a></h2>
+<p><strong>Issues 212-217: the five reporter defects from the 0.106.33 wave are
+fixed.</strong> (<code>dealmeidavf</code>, reports 212-217.) Each fix is pinned by new
+hermetic regression tests using the reported model as the case, and every
+negative control the reporter supplied still errors: no fix loosened
+resolution.</p>
+<ul>
+<li><strong>#212 (semantic/locale, <code>ea03b6d</code>):</strong> ordinary comments preserve their
+  locale clauses through load and dump instead of defaulting the language.
+  9 regression tests.</li>
+<li><strong>#213 (semantic.py, <code>4bc9c0d</code>):</strong> valid feature chains in <code>satisfy</code>
+  members (<code>P::spec</code>, <code>P::spec::r</code>, <code>device.sensor</code>) no longer false-flag
+  <code>UNRESOLVED_SATISFY_PART</code>; <code>_resolve_in_enclosing_scopes</code> walks ancestor
+  scope paths as longest-first suffix chains instead of consulting bogus
+  root-UUID paths, and misspelled or undefined members still flag. 10
+  regression tests.</li>
+<li><strong>#214-#216 (semantic.py, <code>15c5091</code>):</strong> members of recursive membership
+  imports resolve inside <code>analyze()</code> (<code>isRecursive</code> no longer ignored in
+  <code>_resolve_membership_import</code>); types inherited through nested part
+  redefinitions resolve, a redefined feature beats a same-named imported
+  member, and misspellings still diagnose. 24 regression tests across
+  three files.</li>
+<li><strong>#217 (grammar/classes.py, <code>f777fb8</code>):</strong> <code>dump()</code> of a model whose
+  source contained <code>private import Lib::**;</code> now re-emits <code>Lib::**</code>
+  instead of silently downgrading to <code>Lib::*</code> and making the nested member
+  disappear on reload; reload keeps the recursive flag (stable
+  dump→parse→dump), and the namespace-import form keeps its own
+  <code>Lib::*::**</code> spelling. 10 regression tests.</li>
+</ul>
+<p>Full suite: 2979 passed, 84 skipped, 0 failed on this release tree.</p>
 <h2 id="010633-2026-12-22">0.106.33 (2026-12-22)<a class="headerlink" href="#010633-2026-12-22" title="Permanent link">&para;</a></h2>
 <p><strong>Issues 202-211: eleven reporter reports replicated and fixed.</strong> New
 hermetic regression tests pin every fix with the reporting model as the
