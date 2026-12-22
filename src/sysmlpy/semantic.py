@@ -4765,6 +4765,7 @@ class SemanticAnalyzer:
         issues.extend(self._check_duplicate_names(symtab))
         issues.extend(self._check_cyclic_specialization(symtab))
         issues.extend(self._check_subsetting_compatible(symtab))
+        issues.extend(self._check_redefinition_conformance(model, symtab))
         issues.extend(self._check_part_definition_compatible(model, symtab))
         issues.extend(self._check_port_definition_compatible(model))
         issues.extend(self._check_feature_chaining_compatible(model, symtab))
@@ -8237,6 +8238,215 @@ class SemanticAnalyzer:
         elif rel_type == "Typings":
             # Typings are handled separately (e.g., part definition compatibility)
             pass
+
+    # ------------------------------------------------------------------
+    # Redefinition conformance (Feature.redefinition_compatible, gap 10)
+    # ------------------------------------------------------------------
+
+    #: Hop bound for a supertype walk.  The standard library bottoms out six
+    #: steps from ``Integer`` (``Integer`` -> ... -> ``Anything``); the bound
+    #: exists only so a model with a cyclic specialization graph terminates.
+    _REDEFINITION_CONFORMANCE_DEPTH = 32
+
+    def _check_redefinition_conformance(
+        self, model: Any, symtab: Optional[SymbolTable] = None
+    ) -> list[SemanticIssue]:
+        """Flag redefinitions whose type does not conform to the original's.
+
+        KerML 7.3.4.5 requires the redefining feature's type to specialize
+        (be, or be a proper subtype of) the redefined feature's type; the
+        pilot's ``KerMLValidator``/``SysMLValidator`` enforce the same rule.
+        Only *decidable* cases are reported: a name that does not resolve to
+        a declaration is an ``UNDEFINED_SYMBOL`` problem, and an untyped
+        original gives nothing to conform to, so both stay silent.  The rule
+        ranges over typing only — multiplicity narrowing and direction
+        variance are checked elsewhere.
+        """
+        issues: list[SemanticIssue] = []
+        if symtab is None:
+            return issues
+
+        for element, _scope in self._walk_usages(model):
+            if getattr(element, "is_definition", False):
+                continue
+            refs = list(getattr(element, "_redefined_refs", None) or ())
+            if not refs:
+                continue
+            new_types = self._declared_type_names(element)
+            if not new_types:
+                continue
+            feat_name = getattr(element, "name", None) or "<anonymous>"
+            reported: set[tuple[str, str]] = set()
+            for ref in refs:
+                ref_str = str(ref)
+                original = self._redefined_declaration(element, ref_str, symtab)
+                if original is None or original is element:
+                    # Undefined target: the grammar pass emits
+                    # INCOMPATIBLE_REDEFINITION for it (semantic_test).
+                    continue
+                old_types = self._declared_type_names(original)
+                if not old_types:
+                    continue
+                verdict, offender = self._redefinition_typing_conforms(
+                    new_types, old_types, symtab)
+                if verdict is not False or offender is None:
+                    continue
+                new_type, old_type = offender
+                key = (new_type, old_type)
+                if key in reported:
+                    continue
+                reported.add(key)
+                issues.append(SemanticIssue(
+                    severity="error",
+                    code="INCOMPATIBLE_REDEFINITION",
+                    message=(
+                        f"Feature '{feat_name}' redefines '{ref_str}' as "
+                        f"'{new_type}', which does not conform to the "
+                        f"redefined type '{old_type}'"
+                    ),
+                    element=element,
+                    reference=ref_str,
+                ))
+        return issues
+
+    @staticmethod
+    def _declared_type_names(element: Any) -> tuple[str, ...]:
+        """The type names a usage declares, in declaration order."""
+        names: list[str] = []
+        for candidate in (
+            list(getattr(element, "_typed_by_names", None) or ()),
+            [getattr(element, "_typed_by_name", None)],
+        ):
+            for name in candidate:
+                if not isinstance(name, str):
+                    continue
+                name = name.strip().strip("'\"")
+                if name and name not in names:
+                    names.append(name)
+        return tuple(names)
+
+    def _redefinition_typing_conforms(
+        self,
+        new_types: Sequence[str],
+        old_types: Sequence[str],
+        symtab: SymbolTable,
+    ) -> tuple[Optional[bool], Optional[tuple[str, str]]]:
+        """Does a redefinition's typing conform to the redefined typing?
+
+        Returns ``(verdict, offender)``.  ``verdict`` is ``True`` when every
+        redefining type conforms, ``False`` when at least one provably does
+        not (``offender`` then names that pair), and ``None`` when nothing
+        could be decided.  A redefinition may declare several types, and
+        conformance only requires the redefined set be covered — one
+        conforming type keeps the redefinition legal.
+        """
+        decided = False
+        offender: Optional[tuple[str, str]] = None
+        for new_type in new_types:
+            if not self._type_is_known(new_type, symtab):
+                continue
+            for old_type in old_types:
+                if not self._type_is_known(old_type, symtab):
+                    continue
+                if self._type_specializes(new_type, old_type, symtab):
+                    return True, None
+                decided = True
+                offender = (new_type, old_type)
+        if not decided:
+            return None, None
+        return False, offender
+
+    def _type_is_known(self, name: str, symtab: SymbolTable) -> bool:
+        """True when *name* resolves to a model definition or library type."""
+        return self._canonical_type_name(name, symtab) is not None
+
+    def _type_specializes(
+        self, sub_name: str, super_name: str, symtab: SymbolTable
+    ) -> bool:
+        """True when *sub_name* is *super_name* or a transitive subtype of it."""
+        sub = self._canonical_type_name(sub_name, symtab)
+        sup = self._canonical_type_name(super_name, symtab)
+        if sub is None or sup is None:
+            return False
+        if self._type_name_matches(sub, sup):
+            return True
+        seen = {sub}
+        frontier = [sub]
+        for _ in range(self._REDEFINITION_CONFORMANCE_DEPTH):
+            nxt: list[str] = []
+            for name in frontier:
+                for parent in self._type_supertypes(name, symtab):
+                    canonical = self._canonical_type_name(parent, symtab) or parent
+                    if canonical in seen:
+                        continue
+                    if self._type_name_matches(canonical, sup):
+                        return True
+                    seen.add(canonical)
+                    nxt.append(canonical)
+            if not nxt:
+                break
+            frontier = nxt
+        return False
+
+    def _type_supertypes(
+        self, qualified_name: str, symtab: SymbolTable
+    ) -> tuple[str, ...]:
+        """The direct supertypes a type declares, model or library."""
+        key = symtab.resolve_definition_key(qualified_name)
+        if key is not None:
+            info = symtab._definition_features.get(key) or {}
+            return tuple(info.get("supertypes") or ())
+        return self._library_type_supertypes(qualified_name)
+
+    def _canonical_type_name(
+        self, name: str, symtab: SymbolTable
+    ) -> Optional[str]:
+        """The declaration key a written type name stands for, if any.
+
+        Model definitions win over library types: a package that declares
+        its own ``Real`` must not be answered from ``ScalarValues``.
+        """
+        if not isinstance(name, str):
+            return None
+        name = name.strip().strip("'\"")
+        if not name:
+            return None
+        key = symtab.resolve_definition_key(name)
+        if key is not None:
+            return key
+        resolved = self._resolve_library_reference(name)
+        for candidate in (resolved, name):
+            if candidate and self._library_type_is_declared(candidate):
+                return candidate
+        return None
+
+    def _library_type_is_declared(self, qualified_name: str) -> bool:
+        """True when the shipped library declares *qualified_name*."""
+        try:
+            from sysmlpy import library_facts
+            return bool(library_facts.get(None).exists(qualified_name))
+        except Exception:  # noqa: BLE001 — no facts index: undecidable
+            return False
+
+    @staticmethod
+    def _type_name_matches(first: str, second: str) -> bool:
+        """Two type names denote the same declaration.
+
+        A package-qualified name and a bare name agree on the leaf when the
+        bare name cannot be disambiguated; two qualified names must agree on
+        the path, allowing for re-exported spellings of one declaration.
+        """
+        if not first or not second:
+            return False
+        if first == second:
+            return True
+        leaf_first = first.rsplit("::", 1)[-1]
+        leaf_second = second.rsplit("::", 1)[-1]
+        if leaf_first != leaf_second:
+            return False
+        if "::" in first and "::" in second:
+            return first.endswith("::" + second) or second.endswith("::" + first)
+        return True
 
     def _check_part_definition_compatible(
         self, model: Any, symtab: Optional[SymbolTable] = None

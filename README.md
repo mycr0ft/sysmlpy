@@ -694,7 +694,7 @@ see [STATUS.md](STATUS.md) for the complete catalogue. Highlights:
 | `DUPLICATE_NAME` | Namespace.duplicate_names | No two members may share the same name in a scope |
 | `CYCLIC_SPECIALIZATION` | Type.no_cyclic_specialization | A type cannot directly or indirectly specialize itself |
 | `INCOMPATIBLE_SUBSETTING` | Feature.subsetting_compatible | A subsetting feature must reference a defined feature in the inheritance chain |
-| `INCOMPATIBLE_REDEFINITION` | Feature.redefinition_compatible | A redefining feature must reference a defined feature in the inheritance chain |
+| `INCOMPATIBLE_REDEFINITION` | Feature.redefinition_compatible | A redefining feature must exist in the inheritance chain, and its type must conform to (specialize) the redefined feature's type |
 | `INCOMPATIBLE_PART_DEFINITION` | Part.definition_compatible | A part usage must be typed by a PartDefinition |
 | `INCOMPATIBLE_PORT_DEFINITION` | Port.definition_compatible | A port usage must be typed by a PortDefinition |
 | `INCOMPATIBLE_FEATURE_CHAIN` | Feature.chaining_compatible | Chained features (`a.b.c`) must have compatible types at each step |
