@@ -11,6 +11,7 @@ import uuid as uuidlib
 from typing import TypeVar
 
 from sysmlpy.formatting import classtree
+from sysmlpy.antlr_parser import SysMLSyntaxError
 from sysmlpy.navigate import Searchable, check_traverse_callback
 from sysmlpy.grammar.classes import (
     Identification,
@@ -126,9 +127,26 @@ class Model(Searchable):
             if first_word in invalid_starts:
                 raise ValueError("Base Model must be encapsulated by a package.")
         
-        definition = load_grammar_antlr(s, library=library,
-                                        rescue_language=rescue_language)["ownedRelationship"]
-        return self._load_definition(definition)
+        kerml_source = None
+        try:
+            definition = load_grammar_antlr(s, library=library,
+                                            rescue_language=rescue_language)["ownedRelationship"]
+        except SysMLSyntaxError:
+            # KerML notation: the SysML grammar has no productions for the
+            # KerML classifier/feature head keywords, so retry once with the
+            # heads rewritten to their SysML equivalents (PLAN-gaps 1c).
+            from sysmlpy.kerml.bridge import to_sysml_text
+
+            kerml_source = to_sysml_text(s) if isinstance(s, str) else None
+            if kerml_source is None or not kerml_source.units:
+                raise
+            definition = load_grammar_antlr(kerml_source.text, library=library,
+                                            rescue_language=rescue_language)["ownedRelationship"]
+        model = self._load_definition(definition)
+        if kerml_source is not None:
+            model._kerml_source = s
+            model._kerml_units = list(kerml_source.units)
+        return model
 
     def _load_definition(self: type[ModelType], definition) -> ModelType:
         """Build the model from a parsed definition-dict member list.
