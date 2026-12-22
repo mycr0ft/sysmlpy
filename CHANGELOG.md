@@ -1,6 +1,44 @@
 # CHANGELOG
 
-## Unreleased
+## 0.106.30 (2026-12-22)
+
+**Model evaluation with instance materialization (PLAN-gaps phase 1b, gap 4).**
+`evaluate_expression` resolved only constants; feature chains like
+`Vehicle::a.m0` raised `UnknownNameError`. A definition-graph to
+instance-graph materializer with default bindings now feeds the
+evaluator: nested chains, redefined defaults (`:>>` wins over inherited),
+multiplicity-1 selection (value when exactly 1, `EvaluationError` on
+`[4..4]` and on 0). 24 regression tests (`tests/gap4_evaluation_test.py`),
+suite 2672 passed.
+
+**KerML notation travels the Model pipeline (PLAN-gaps phase 1c, gap 7).**
+KerML text parsed but `loads()` rejected it before namespace tables,
+`analyze()` or evaluation ran. `sysmlpy/kerml/bridge.py` normalizes
+declaration heads (class/struct -> part def, datatype -> attribute def,
+feature -> attribute) with bodies byte-for-byte intact, applied by
+`loads()` only after `SysMLSyntaxError`, so SysML paths are untouched;
+KerML classifiers type part usages. 14 regression tests
+(`tests/gap7_kerml_pipeline_test.py`). Known limit: direction-keyword-named
+KerML features need identifier quoting.
+
+**Standard kerml-namespaced interchange JSON (PLAN-gaps phase 2a, gap 5).**
+`to_interchange` now emits the standard shape (`kerml:`-namespaced `@type`,
+UUID elementIds, membership-by-reference); `from_interchange` detects the
+standard shape and falls back to the private vocabulary, so old documents
+still import unchanged and the legacy round-trip tests pass untouched.
+`reconcile_ids`, repeat-export byte identity and profile resolution
+covered. 21 regression tests (`tests/gap5_interchange_standard_test.py`),
+suite 2672 passed before this file, 2714 passed with it.
+
+* **#199: function-body binders scope their own names.** The selection
+  body's `in candidateX;` binders were never registered as a scope, the
+  keyword itself tokenized as a reference to the enclosing scope, and the
+  uses were deduped away with the binder declaration.
+  `ExpressionIdentifierCollector` now extracts expression-body binders,
+  registers them as scope members and drops declaration occurrences, so
+  `ControlFunctions::select` resolves locally, real typos and
+  out-of-body leaks are still reported, and the latent
+  `in`-as-reference defect is gone.
 
 **Library namespace tables completed for names a model cannot surface, and
 inline function-body binders are scoped.** Full suite: 2655 passed, 81

@@ -61,6 +61,7 @@ Public surface:
 
 from __future__ import annotations
 
+import copy as _copy
 import json as _json
 import re as _re
 import uuid as _uuid
@@ -71,10 +72,18 @@ __all__ = [
     "INTERCHANGE_CONTEXT",
     "INTERCHANGE_VOCABULARY",
     "INTERCHANGE_NAMESPACE",
+    "INTERCHANGE_STANDARD_VOCABULARY",
+    "INTERCHANGE_PROFILES",
+    "LEGACY_PROFILE",
+    "STANDARD_PROFILE",
+    "PROFILE_ENV_VAR",
     "STABLE_NAMESPACE",
     "to_interchange",
     "from_interchange",
     "interchange_to_json_text",
+    "document_profile",
+    "to_standard_document",
+    "standard_to_legacy_document",
     "reconcile_ids",
     "build_jsonld_context",
 ]
@@ -722,7 +731,8 @@ def _extract_properties(source):
 
 
 def to_interchange(source, *, vocabulary=None, explicit_terms=False,
-                   stable_ids=False, reconcile_with=None, doc_ids=False):
+                   stable_ids=False, reconcile_with=None, doc_ids=False,
+                   standard=None, profile=None):
     """Export a model to the SysML v2 JSON interchange representation.
 
     Parameters
@@ -773,12 +783,27 @@ def to_interchange(source, *, vocabulary=None, explicit_terms=False,
         Two elements claiming the same id raise ``ValueError``.  This
         is the source-carried identity mechanism (Phase 2b,
         ``docs/stable-identities.md`` option C).
+    standard : bool, optional
+        When true, return the **standard (KerML-namespaced) profile**:
+        ``@vocab`` is the published KerML namespace, every ``@type`` is
+        ``kerml:``-qualified, elements carry an ``elementId`` UUID, and
+        ownership is membership-by-reference (``ownedMembership`` lists
+        of bare id strings).  See :func:`to_standard_document`.  Default
+        is the sysmlpy-owned vocabulary, so historic exports and their
+        consumers are unaffected.
+    profile : str, optional
+        Explicit profile selector, ``"standard"`` (aliases ``"kerml"``,
+        ``"interop"``) or ``"sysmlpy"`` (aliases ``"legacy"``,
+        ``"private"``).  Overrides ``standard``.  When neither is given,
+        the ``SYSMLPY_INTERCHANGE_PROFILE`` environment variable selects
+        the profile for the whole process (default ``"sysmlpy"``).
 
     Returns
     -------
     dict
-        JSON-LD-style document: ``@context``, root ``@id`` and a flat
-        ``@graph`` of elements.
+        JSON-LD-style document: ``@context``, root ``@id`` (or
+        ``elementId`` in the standard profile) and a flat ``@graph`` of
+        elements.
     """
     from sysmlpy.definition import Model
 
@@ -846,6 +871,9 @@ def to_interchange(source, *, vocabulary=None, explicit_terms=False,
     if reconcile_with is not None:
         document = reconcile_ids(document, reconcile_with)
     document["#qn_registry"] = dict(assigner._qn_registry) if assigner else {}
+    if _requested_profile(standard, profile) == STANDARD_PROFILE:
+        document = to_standard_document(
+            document, vocabulary=vocabulary)
     return document
 
 
@@ -961,6 +989,14 @@ def reconcile_ids(document: dict, registry) -> dict:
         raise ValueError(
             "registry must be an interchange document dict or JSON "
             f"string, got {type(registry).__name__}")
+    # Profile-agnostic: adoption runs on the private shape (where ``@id`` /
+    # ``@type`` are the keys the matcher reads) and the result is re-expressed
+    # in the profile the caller handed in.
+    standard_out = document_profile(document) == STANDARD_PROFILE
+    if standard_out:
+        document = standard_to_legacy_document(document)
+    if document_profile(registry) == STANDARD_PROFILE:
+        registry = standard_to_legacy_document(registry)
     old_graph = registry.get("@graph")
     new_graph = document.get("@graph")
     if not isinstance(old_graph, list) or not isinstance(new_graph, list):
@@ -1011,12 +1047,644 @@ def reconcile_ids(document: dict, registry) -> dict:
             new_id = remap.get(side[k])
             if new_id is not None:
                 side[k] = new_id
-    return document
+    return to_standard_document(document) if standard_out else document
 
 
 def interchange_to_json_text(document: dict, *, indent: int = 2) -> str:
     """Serialize an interchange document to a JSON string."""
     return _json.dumps(document, indent=indent)
+
+
+# ---------------------------------------------------------------------------
+# standard (KerML-namespaced) profile — gap 5 / Phase 2a
+# ---------------------------------------------------------------------------
+#
+# The default document shape above is a *sysmlpy-owned* JSON-LD vocabulary:
+# ``@type`` carries bare abstract-syntax names, properties are bare keys
+# resolved against :data:`INTERCHANGE_VOCABULARY`, and cross-references are
+# ``{"@id": ...}`` objects.
+#
+# The standard interchange profile emits the same element graph in the shape
+# external SysML v2 / KerML tooling exchanges (the API-services payload
+# examples): the ``@vocab`` is the published KerML namespace, every ``@type``
+# is ``kerml:``-qualified, elements carry an ``elementId`` UUID instead of
+# ``@id``, and ownership is expressed **membership-by-reference** — an
+# element's ``ownedMembership`` is a list of bare element-id strings.
+#
+# The conversion is an exact, invertible relabeling of the sysmlpy graph, so
+# nothing is lost and both shapes round-trip.  Two deliberate deviations from
+# a pure abstract-syntax document:
+#
+# * structural wrapper nodes (``PackageMember``, ``DefinitionElement``,
+#   ``OccurrenceUsageElement``, ``DefinitionBodyItem``, …) keep their
+#   sysmlpy grammar names, only namespaced.  They are the lossless spine the
+#   round-trip needs; foreign documents that speak abstract-syntax
+#   memberships (``OwningMembership``, ``FeatureMembership``) are adapted on
+#   import by synthesizing the wrappers the grammar classes dispatch on.
+# * the ``#qn_registry`` side table rides along (values re-mapped into the
+#   ``elementId`` space) so stable-id workflows survive the profile switch.
+
+INTERCHANGE_STANDARD_VOCABULARY = "http://www.omg.org/spec/kerml.xmi#"
+LEGACY_PROFILE = "sysmlpy"
+STANDARD_PROFILE = "standard"
+INTERCHANGE_PROFILES = (LEGACY_PROFILE, STANDARD_PROFILE)
+PROFILE_ENV_VAR = "SYSMLPY_INTERCHANGE_PROFILE"
+
+_ID_PREFIX = "sysml:"
+_TYPE_QUALIFIER = "kerml:"
+_MEMBERSHIP_KEY = "ownedMembership"
+
+_PROFILE_ALIASES = {
+    "standard": STANDARD_PROFILE,
+    "kerml": STANDARD_PROFILE,
+    "interop": STANDARD_PROFILE,
+    "sysmlpy": LEGACY_PROFILE,
+    "legacy": LEGACY_PROFILE,
+    "private": LEGACY_PROFILE,
+}
+
+
+def document_profile(data) -> str:
+    """Return the interchange profile of *data* (dict or JSON text).
+
+    Detection is structural and conservative: the standard profile is
+    claimed when the document declares a ``kerml:``-qualified root ``@type``,
+    an ``@vocab`` equal to the published KerML namespace, or any element
+    carrying an ``elementId``.  Everything else — including the historic
+    sysmlpy vocabulary and documents with no context at all — is
+    :data:`LEGACY_PROFILE`, so old files keep loading unchanged.
+    """
+    if isinstance(data, str):
+        try:
+            data = _json.loads(data)
+        except ValueError:
+            return LEGACY_PROFILE
+    if not isinstance(data, dict):
+        return LEGACY_PROFILE
+    root_type = data.get("@type")
+    if isinstance(root_type, str) and root_type.startswith(_TYPE_QUALIFIER):
+        return STANDARD_PROFILE
+    context = data.get("@context")
+    if isinstance(context, dict):
+        vocab = context.get("@vocab")
+        if isinstance(vocab, str) and \
+                vocab.rstrip("/#") == INTERCHANGE_STANDARD_VOCABULARY.rstrip("/#"):
+            return STANDARD_PROFILE
+    graph = data.get("@graph")
+    if isinstance(graph, list):
+        for elem in graph:
+            if isinstance(elem, dict) and "elementId" in elem:
+                return STANDARD_PROFILE
+    return LEGACY_PROFILE
+
+
+def _requested_profile(standard=None, profile=None) -> str:
+    """Resolve the export profile from the ``standard``/``profile`` kwargs."""
+    if profile is not None:
+        key = str(profile).strip().lower()
+        if key not in _PROFILE_ALIASES:
+            raise ValueError(
+                f"unknown interchange profile {profile!r}; expected one of "
+                f"{sorted(_PROFILE_ALIASES)}"
+            )
+        return _PROFILE_ALIASES[key]
+    if standard is not None:
+        return STANDARD_PROFILE if standard else LEGACY_PROFILE
+    import os as _os
+    env = _os.environ.get(PROFILE_ENV_VAR, "").strip().lower()
+    return _PROFILE_ALIASES.get(env, LEGACY_PROFILE)
+
+
+def _to_standard_id(elem_id):
+    """``sysml:<uuid>`` → ``<uuid>`` (non-sysmlpy ids pass through)."""
+    if isinstance(elem_id, str) and elem_id.startswith(_ID_PREFIX):
+        return elem_id[len(_ID_PREFIX):]
+    return elem_id
+
+
+def _from_standard_id(elem_id):
+    """Inverse of :func:`_to_standard_id`.
+
+    A bare UUID becomes ``sysml:<uuid>`` (the scheme every derived id uses);
+    anything else — an explicit ``@id`` from a ``#docid`` comment, a foreign
+    tool's opaque handle — is preserved verbatim.
+    """
+    if not isinstance(elem_id, str):
+        return elem_id
+    if elem_id.startswith(_ID_PREFIX) or not elem_id:
+        return elem_id
+    try:
+        _uuid.UUID(elem_id)
+    except (ValueError, TypeError):
+        return elem_id
+    return _ID_PREFIX + elem_id
+
+
+def _strip_type_qualifier(name):
+    if isinstance(name, str) and name.startswith(_TYPE_QUALIFIER):
+        return name[len(_TYPE_QUALIFIER):]
+    return name
+
+
+def to_standard_document(document: dict, *, vocabulary=None) -> dict:
+    """Re-express a sysmlpy interchange document in the standard profile.
+
+    The element graph is preserved exactly: types gain the ``kerml:``
+    qualifier, top-level ``@id`` becomes an ``elementId`` UUID, and
+    ``ownedRelationship`` becomes ``ownedMembership`` carrying **bare id
+    strings** instead of ``{"@id": ...}`` objects.  All other property keys
+    stay bare (they resolve against the document's ``@vocab``).
+
+    Parameters
+    ----------
+    document : dict
+        A :func:`to_interchange` output (either profile; conversion is
+        idempotent for an already-standard document).
+    vocabulary : str, optional
+        Override the ``@vocab`` IRI (default
+        :data:`INTERCHANGE_STANDARD_VOCABULARY`).
+
+    Returns
+    -------
+    dict
+        ``{"@context": {"@version": 1.1, "@vocab": <kerml>},
+        "@type": "kerml:Root", "elementId": ..., "@graph": [...]}``
+    """
+    graph_in = document.get("@graph")
+    if not isinstance(graph_in, list):
+        raise ValueError("Interchange document has no @graph array")
+    ids = {
+        _to_standard_id(elem.get("@id"))
+        for elem in graph_in
+        if isinstance(elem, dict)
+    }
+    root_id = _to_standard_id(document.get("@id"))
+
+    def _convert(value):
+        if isinstance(value, dict):
+            if set(value.keys()) == {"@id"}:
+                return _to_standard_id(value["@id"])
+            if set(value.keys()) == {"elementId"}:
+                return _to_standard_id(value["elementId"])
+            return {_strip_type_qualifier(k): _convert(v)
+                    for k, v in value.items()}
+        if isinstance(value, list):
+            return [_convert(v) for v in value]
+        if isinstance(value, str) and value in ids:
+            return _to_standard_id(value)
+        return value
+
+    graph_out = []
+    for elem in graph_in:
+        if not isinstance(elem, dict) or (
+                "@id" not in elem and "elementId" not in elem):
+            raise ValueError("Every @graph element needs an @id")
+        elem_id = _to_standard_id(elem.get("@id", elem.get("elementId")))
+        out = {"elementId": elem_id}
+        name = elem.get("@type")
+        if isinstance(name, str):
+            name = _strip_type_qualifier(name)
+            if elem_id == root_id and name == "PackageBodyElement":
+                # the document root speaks the standard vocabulary
+                name = "Root"
+            out["@type"] = name if name.startswith(_TYPE_QUALIFIER) \
+                else _TYPE_QUALIFIER + name
+        for key, value in elem.items():
+            if key in ("@id", "@type", "elementId"):
+                continue
+            key = _MEMBERSHIP_KEY if key == "ownedRelationship" else key
+            out[key] = _convert(value)
+        graph_out.append(out)
+
+    vocab = vocabulary or INTERCHANGE_STANDARD_VOCABULARY
+    if not vocab.endswith(("#", "/")):
+        vocab += "#"
+    result = {
+        "@context": {"@version": 1.1, "@vocab": vocab},
+        "@type": _TYPE_QUALIFIER + "Root",
+        "@graph": graph_out,
+    }
+    if isinstance(root_id, str):
+        result["elementId"] = root_id
+    side = document.get("#qn_registry")
+    if isinstance(side, dict):
+        result["#qn_registry"] = {
+            key: _to_standard_id(value) for key, value in side.items()
+        }
+    for key, value in document.items():
+        if key in ("@context", "@id", "@graph", "#qn_registry"):
+            continue
+        result[key] = _convert(value)
+    return result
+
+
+def standard_to_legacy_document(document: dict) -> dict:
+    """Inverse of :func:`to_standard_document`.
+
+    Restores ``@id``/``@type``/``ownedRelationship`` and re-wraps bare
+    element-id strings as ``{"@id": ...}`` references, so the sysmlpy
+    importer and :func:`reconcile_ids` see the shape they expect.
+    """
+    graph_in = document.get("@graph")
+    if not isinstance(graph_in, list):
+        raise ValueError("Interchange document has no @graph array")
+    ids = set()
+    for elem in graph_in:
+        if isinstance(elem, dict):
+            elem_id = elem.get("elementId", elem.get("@id"))
+            if isinstance(elem_id, str):
+                ids.add(elem_id)
+    root_id = document.get("elementId", document.get("@id"))
+    if not isinstance(root_id, str):
+        # Some payloads name no root at all.  Derive a stable root id so the
+        # root cannot be mistaken for one of its own elements (which would
+        # drop that element's declared name).
+        seed = "|".join(sorted(ids))
+        root_id = str(_uuid.uuid5(STABLE_NAMESPACE, "root:" + seed))
+
+    def _convert(value):
+        if isinstance(value, dict):
+            if set(value.keys()) == {"@id"}:
+                return {"@id": _from_standard_id(value["@id"])}
+            if set(value.keys()) == {"elementId"}:
+                return {"@id": _from_standard_id(value["elementId"])}
+            return {_strip_type_qualifier(k): _convert(v)
+                    for k, v in value.items()}
+        if isinstance(value, list):
+            return [_convert(v) for v in value]
+        if isinstance(value, str) and value in ids:
+            return {"@id": _from_standard_id(value)}
+        return value
+
+    graph_out = []
+    for elem in graph_in:
+        if not isinstance(elem, dict):
+            raise ValueError("Every @graph element needs an @id")
+        elem_id = elem.get("elementId", elem.get("@id"))
+        if not isinstance(elem_id, str):
+            raise ValueError("Every @graph element needs an elementId")
+        out = {"@id": _from_standard_id(elem_id)}
+        name = _strip_type_qualifier(elem.get("@type"))
+        if isinstance(name, str):
+            if name == "Root" and elem_id == root_id:
+                name = "PackageBodyElement"
+            out["@type"] = name
+        for key, value in elem.items():
+            if key in ("@id", "@type", "elementId"):
+                continue
+            key = "ownedRelationship" if key == _MEMBERSHIP_KEY \
+                else _strip_type_qualifier(key)
+            out[key] = _convert(value)
+        graph_out.append(out)
+
+    result = {
+        "@context": {"@version": 1.1, "@vocab": INTERCHANGE_VOCABULARY},
+        "@graph": graph_out,
+    }
+    if isinstance(root_id, str):
+        result["@id"] = _from_standard_id(root_id)
+    side = document.get("#qn_registry")
+    if isinstance(side, dict):
+        result["#qn_registry"] = {
+            key: _from_standard_id(value) for key, value in side.items()
+        }
+    return result
+
+
+# --- abstract-syntax membership adaptation (foreign standard documents) -----
+
+_PACKAGE_CONTAINERS = frozenset({
+    "Package", "LibraryPackage", "PackageBodyElement", "PackageBody",
+    "LibraryPackageBody", "NamespaceBody", "RootNamespace",
+})
+_AS_MEMBERSHIP_KINDS = frozenset({
+    "OwningMembership", "Membership", "FeatureMembership",
+    "NonOwningMembership", "OwningMembership_Owned",
+})
+_WRAPPER_CACHE: dict = {}
+
+
+def _accepts(wrapper_name, node) -> bool:
+    """True when the grammar class *wrapper_name* renders *node* non-empty.
+
+    This is the classification mechanism: each wrapper's ``__init__``
+    silently drops element kinds it does not dispatch on (``children``
+    stays empty / ``None``), so an empty ``dump()`` means "wrong wrapper".
+    """
+    from sysmlpy.grammar import classes as _grammar_classes
+    cls = getattr(_grammar_classes, wrapper_name, None)
+    if cls is None:  # pragma: no cover - defensive
+        return False
+    try:
+        rendered = cls(node).dump()
+    except Exception:  # pragma: no cover - malformed foreign node
+        return False
+    return isinstance(rendered, str) and bool(rendered.strip())
+
+
+def _build_usage_chain(tag, target):
+    if tag == "beh":
+        return {"name": "OccurrenceUsageElement", "ownedRelatedElement": {
+            "name": "BehaviorUsageElement", "ownedRelationship": [target]}}
+    if tag == "direct":
+        return {"name": "OccurrenceUsageElement", "ownedRelatedElement": target}
+    return {"name": "OccurrenceUsageElement", "ownedRelatedElement": {
+        "name": "StructureUsageElement", "ownedRelatedElement": target}}
+
+
+_GRAMMAR_DEFAULTS = {"prefix": None, "ownedRelationship": list}
+
+
+def _kind_of(node):
+    """Abstract-syntax kind of a graph node (``@type`` or grammar ``name``)."""
+    if not isinstance(node, dict):
+        return None
+    for key in ("name", "@type"):
+        kind = node.get(key)
+        if isinstance(kind, str):
+            return kind
+    return None
+
+
+def _with_names(node):
+    """Deep copy of a graph node with ``@type`` renamed to grammar ``name``.
+
+    Wrapper classes dispatch on the child's ``"name"`` key, so a node taken
+    from a document graph (``"@type"``) has to be normalized before it can
+    be verified or inlined as a grammar child.
+    """
+    if isinstance(node, dict):
+        out = {}
+        for key, value in node.items():
+            if key == "@type":
+                out.setdefault("name", value)
+            elif key == "name":
+                out["name"] = value
+            else:
+                out[key] = _with_names(value)
+        for key, default in _GRAMMAR_DEFAULTS.items():
+            out.setdefault(key, default() if callable(default) else default)
+        return out
+    if isinstance(node, list):
+        return [_with_names(item) for item in node]
+    return node
+
+
+def _wrap_usage(target):
+    """OccurrenceUsageElement chain for a usage element, or ``None``.
+
+    The wrapper the grammar needs depends on the usage kind (structure vs
+    behavior vs direct), so each candidate is instantiated and rendered
+    once per kind; the winner is cached in :data:`_WRAPPER_CACHE`.
+    """
+    kind = _kind_of(target)
+    if not isinstance(kind, str):
+        return None
+    tag = _WRAPPER_CACHE.get(kind)
+    if tag is not None:
+        return None if tag == "none" else _build_usage_chain(tag, target)
+    for candidate in ("structure", "beh", "direct"):
+        node = _build_usage_chain(candidate, target)
+        if _accepts("OccurrenceUsageElement", node):
+            _WRAPPER_CACHE[kind] = candidate
+            return node
+    _WRAPPER_CACHE[kind] = "none"
+    return None
+
+
+def _wrap_non_occurrence(target):
+    node = {"name": "NonOccurrenceUsageElement",
+            "ownedRelatedElement": target}
+    return node if _accepts("NonOccurrenceUsageElement", node) else None
+
+
+#: Keys a grammar constructor iterates, so a probe dict must answer with a
+#: list rather than ``None``.
+_GRAMMAR_LIST_KEYS = frozenset({
+    "children", "ownedFeatureMembership", "ownedImport", "ownedMembership",
+    "ownedRelatedElement", "ownedRelationship", "ownedSpecialization",
+})
+
+
+class _AutoFill(dict):
+    """Probe dict: any key the grammar asks for but the payload lacks.
+
+    Abstract-syntax payloads are deliberately sparse — a ``kerml:PartDefinition``
+    may carry nothing but ``declaredName`` — while the grammar classes index
+    deep into their definition dicts.  Instantiating a class against this
+    mapping makes every absent key answer ``None`` (or ``[]`` for keys the
+    constructor iterates), which is exactly the ``else``-branch shape the
+    grammar-class pattern already tolerates.
+    """
+
+    def __missing__(self, key):
+        return [] if key in _GRAMMAR_LIST_KEYS else None
+
+
+_SKELETON_CACHE: dict = {}
+
+
+def _skeleton_node(kind):
+    """Grammar-shaped default node for abstract-syntax *kind*, or ``None``.
+
+    Built by instantiating the grammar class against :class:`_AutoFill` and
+    reading its ``get_definition()`` back out, so the skeleton is whatever the
+    class itself considers minimal — no per-kind schema table to keep in sync
+    with ``grammar/classes.py``.  Cached per kind; callers get a deep copy.
+    """
+    if kind in _SKELETON_CACHE:
+        cached = _SKELETON_CACHE[kind]
+        return _copy.deepcopy(cached) if cached is not None else None
+    from sysmlpy.grammar import classes as _grammar_classes
+    cls = getattr(_grammar_classes, kind, None)
+    skel = None
+    if cls is not None:
+        try:
+            skel = cls(_AutoFill({"name": kind})).get_definition()
+        except Exception:  # pragma: no cover - defensive
+            skel = None
+    _SKELETON_CACHE[kind] = skel
+    return _copy.deepcopy(skel) if skel is not None else None
+
+
+def _set_declared_name(node, name) -> bool:
+    """Install *name* at whichever identification slot *node* provides."""
+    if isinstance(node, list):
+        for item in node:
+            if _set_declared_name(item, name):
+                return True
+        return False
+    if not isinstance(node, dict):
+        return False
+    for key, value in node.items():
+        if key == "identification" and value is None:
+            node[key] = {"name": "Identification",
+                         "declaredShortName": None, "declaredName": name}
+            return True
+        if isinstance(value, dict) and value.get("name") == "Identification":
+            value["declaredName"] = name
+            return True
+        if isinstance(value, (dict, list)) and _set_declared_name(value, name):
+            return True
+    return False
+
+
+def _grammar_node_from_as(kind, elem):
+    """Expand a sparse abstract-syntax element into a grammar-shaped node."""
+    skel = _skeleton_node(kind)
+    if skel is None:
+        return None
+    declared = elem.get("declaredName")
+    if isinstance(declared, str) and not _set_declared_name(skel, declared):
+        # The kind keeps no identification slot; carry the name anyway so the
+        # element is still identifiable downstream.
+        skel.setdefault("declaredName", declared)
+    return skel
+
+
+def _wrap_member(container_kind, target):
+    """Synthesize the sysmlpy membership wrapper around *target*.
+
+    A standard payload names an element kind and a ``declaredName``; the
+    grammar wrapper only renders a node that carries the class's own
+    sub-structure.  The plain normalization is tried first (it is exact for a
+    sysmlpy-shaped target), then — for a document-graph node — the sparse
+    element is expanded against the grammar class's own skeleton.
+    """
+    kind = _kind_of(target)
+    if not isinstance(kind, str):
+        return None
+    wrapped = _wrap_member_once(container_kind, _with_names(target))
+    if wrapped is not None:
+        return wrapped
+    if isinstance(target, dict) and "@type" in target:
+        rebuilt = _grammar_node_from_as(kind, target)
+        if rebuilt is not None:
+            return _wrap_member_once(container_kind, rebuilt)
+    return None
+
+
+def _wrap_member_once(container_kind, target):
+    kind = _kind_of(target)
+    if not isinstance(kind, str):
+        return None
+    package_level = container_kind in _PACKAGE_CONTAINERS
+    if package_level and kind.endswith("Definition"):
+        node = {"name": "PackageMember", "prefix": None,
+                "ownedRelationship": [],
+                "ownedRelatedElement": {"name": "DefinitionElement",
+                                        "ownedRelatedElement": target}}
+        return node if _accepts("PackageMember", node) else None
+    if package_level and kind == "Package":
+        node = {"name": "PackageMember", "prefix": None,
+                "ownedRelationship": [],
+                "ownedRelatedElement": {"name": "DefinitionElement",
+                                        "ownedRelatedElement": target}}
+        return node if _accepts("PackageMember", node) else None
+    usage = _wrap_usage(target)
+    if usage is None:
+        return None
+    if package_level:
+        node = {"name": "PackageMember", "prefix": None,
+                "ownedRelationship": [],
+                "ownedRelatedElement": {"name": "UsageElement",
+                                        "ownedRelatedElement": usage}}
+        return node if _accepts("PackageMember", node) else None
+    non_occurrence = _wrap_non_occurrence(target)
+    if non_occurrence is not None:
+        node = {"name": "NonOccurrenceUsageMember", "prefix": None,
+                "ownedRelatedElement": [non_occurrence]}
+        if _accepts("NonOccurrenceUsageMember", node):
+            return {"name": "DefinitionBodyItem", "ownedRelationship": [node]}
+    node = {"name": "OccurrenceUsageMember", "prefix": None,
+            "ownedRelatedElement": [usage]}
+    if _accepts("OccurrenceUsageMember", node):
+        return {"name": "DefinitionBodyItem", "ownedRelationship": [node]}
+    return None
+
+
+def _adapt_standard_memberships(document: dict) -> dict:
+    """Rewrite abstract-syntax memberships into the grammar's wrappers.
+
+    Standard documents express ownership **by reference**: a package's
+    ``ownedMembership`` names separate ``kerml:OwningMembership`` elements
+    whose ``ownedRelatedElement`` names the owned element.  The sysmlpy
+    graph instead inlines grammar wrappers (``PackageMember`` +
+    ``DefinitionElement``, ``DefinitionBodyItem`` + ``*UsageMember``), so
+    every referenced membership is resolved, its target re-wrapped, and the
+    now-redundant standalone membership element dropped from the graph.
+    Memberships no wrapper accepts are left as references untouched
+    (graceful degradation — the importer then reports an unknown kind
+    rather than the document silently losing content).
+    """
+    graph = document.get("@graph")
+    if not isinstance(graph, list):
+        return document
+    nodes = {
+        elem.get("@id"): elem
+        for elem in graph
+        if isinstance(elem, dict) and isinstance(elem.get("@id"), str)
+    }
+    consumed = set()
+
+    def resolve(value):
+        if _is_ref(value):
+            resolved = nodes.get(value["@id"])
+            return resolved if resolved is not None else value
+        return value
+
+    def target_of(member):
+        value = member.get("ownedRelatedElement")
+        if isinstance(value, list):
+            if len(value) != 1:
+                return None
+            value = value[0]
+        return resolve(value)
+
+    def adapt(node, depth=0):
+        if depth > 200:
+            return
+        if isinstance(node, list):
+            for element in node:
+                adapt(element, depth + 1)
+            return
+        if not isinstance(node, dict):
+            return
+        for key, value in list(node.items()):
+            if key == "ownedRelationship":
+                continue
+            adapt(value, depth + 1)
+        relationships = node.get("ownedRelationship")
+        if not isinstance(relationships, list):
+            return
+        adapted = []
+        for item in relationships:
+            member = resolve(item)
+            if isinstance(member, dict) and \
+                    _kind_of(member) in _AS_MEMBERSHIP_KINDS:
+                target = target_of(member)
+                if isinstance(target, dict) and isinstance(
+                        _kind_of(target), str):
+                    adapt(target, depth + 1)
+                    wrapped = _wrap_member(_kind_of(node), target)
+                    if wrapped is not None:
+                        elem_id = member.get("@id")
+                        if isinstance(elem_id, str):
+                            consumed.add(elem_id)
+                        adapted.append(wrapped)
+                        continue
+            if isinstance(member, dict) and member is not item:
+                adapt(member, depth + 1)
+            adapted.append(item)
+        node["ownedRelationship"] = adapted
+
+    adapt(document)
+    if consumed:
+        document["@graph"] = [
+            elem for elem in graph
+            if not (isinstance(elem, dict) and elem.get("@id") in consumed)
+        ]
+    return document
 
 
 # ---------------------------------------------------------------------------
@@ -1091,7 +1759,13 @@ def from_interchange(data, *, vocabulary=None) -> "Model":
         keys are written as full IRIs (``<vocab>#<property>`` — see
         :func:`build_jsonld_context`) are normalized automatically when
         the IRI prefix matches the document's ``@vocab`` or the
-        ``vocabulary`` argument.
+        ``vocabulary`` argument.  Both interchange profiles are accepted:
+        the sysmlpy vocabulary and the standard KerML-namespaced shape
+        (``kerml:``-qualified ``@type``, ``elementId`` UUIDs,
+        ``ownedMembership`` id references), selected automatically by
+        :func:`document_profile`.  Standard abstract-syntax memberships
+        (``kerml:OwningMembership`` …) are adapted into the grammar
+        wrappers the importer dispatches on.
     vocabulary : str, optional
         Vocabulary IRI to recognize when normalizing IRI-keyed
         properties (in addition to the document's own ``@vocab``).
@@ -1109,6 +1783,12 @@ def from_interchange(data, *, vocabulary=None) -> "Model":
             "Interchange document must be a dict or JSON string, "
             f"got {type(data).__name__}"
         )
+    if document_profile(data) == STANDARD_PROFILE:
+        # detect-and-fallback: the standard shape is normalized back into
+        # the sysmlpy graph shape before the importer runs, so a document
+        # is loadable whichever profile produced it.
+        data = standard_to_legacy_document(data)
+        _adapt_standard_memberships(data)
     graph = data.get("@graph")
     if not isinstance(graph, list):
         raise ValueError("Interchange document has no @graph array")
@@ -1141,6 +1821,28 @@ def from_interchange(data, *, vocabulary=None) -> "Model":
         if not isinstance(elem, dict) or "@id" not in elem:
             raise ValueError("Every @graph element needs an @id")
         by_id[elem["@id"]] = elem
+
+    if root_ref not in by_id:
+        # A standard payload may point the document at a root that is not a
+        # graph element (the API-services examples do).  Synthesize a
+        # container over the elements nothing else owns.
+        referenced = {
+            v["@id"]
+            for elem in graph
+            if isinstance(elem, dict)
+            for v in _walk_refs(elem)
+            if isinstance(v, dict) and "@id" in v
+        }
+        members = []
+        for elem in graph:
+            elem_id = elem.get("@id")
+            if elem_id in referenced:
+                continue
+            wrapped = _wrap_member("Package", elem)
+            members.append(wrapped if wrapped is not None
+                           else {"@id": elem_id})
+        by_id[root_ref] = {"@id": root_ref, "@type": "PackageBodyElement",
+                           "ownedRelationship": members}
 
     root = _rebuild({"@id": root_ref}, by_id)
     relationships = root.get("ownedRelationship")
