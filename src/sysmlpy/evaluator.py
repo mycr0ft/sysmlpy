@@ -27,6 +27,18 @@ Supported expression subset (SysML v2 textual):
 - references: feature names resolved through the ownership chain;
   dotted feature chains (``wheels.mass``) with type fallback
   (``part w : W`` resolves through ``W``'s values)
+- instance materialization (gap 4): every typed usage becomes an
+  instance node in the collected namespace graph, so chains such as
+  ``vehicle::a.m0`` or ``vehicle.a.m0`` resolve through the definition
+  graph.  Instance nodes inherit their features from their declared
+  type (searching supertypes declared with ``:>``), own values win over
+  inherited defaults, ``feature :>> x = <expr>`` redefines the inherited
+  default, and ``part a : T = s1`` re-binds the instance to ``s1``.
+  Values of a nested instance are evaluated in that instance's scope.
+  A feature whose multiplicity admits exactly one value selects the
+  single instance; any other finite upper bound is an error, as is a
+  zero upper bound or an inherited feature that two supertypes both
+  define.
 - conditionals: ``if <cond> ? <then> else <else>`` (the vendored
   grammar's conditional spelling); condition must be boolean
 - calc invocation: user-defined ``calc def`` bodies collected by the
@@ -164,6 +176,12 @@ class _Namespace:
         self.values = {}    # attr/calc name -> ("expr", dict) / ("calc", dict)
         self.value_types = {}  # attr/calc name -> bare declared type name
         self.children = {}  # sub-namespace name -> _Namespace
+        # Instance materialization (gap 4): usage nodes carry the
+        # multiplicity declared on the usage, the supertypes named with
+        # ``:>``, and any ``= <feature reference>`` instance binding.
+        self.multiplicity = None   # (lower, upper) / upper None = unbounded
+        self.supertypes = ()       # tuples of name segments
+        self.instance_refs = {}    # feature name -> name-path tuple
 
 
 _IN_PROGRESS = object()
@@ -243,6 +261,143 @@ def _specialization_type_name(decl):
     return None
 
 
+def _iter_nodes(node):
+    """Yield every dict node under ``node`` in document order."""
+    if isinstance(node, dict):
+        yield node
+        for value in node.values():
+            yield from _iter_nodes(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _iter_nodes(item)
+
+
+def _specialization_part(decl):
+    """The ``FeatureSpecializationPart`` dict of a declaration, or None."""
+    node = decl
+    for _ in range(5):
+        if not isinstance(node, dict):
+            return None
+        part = node.get("specialization")
+        if isinstance(part, dict) and part.get("name") == \
+                "FeatureSpecializationPart":
+            return part
+        node = node.get("declaration")
+    return None
+
+
+_INFINITY = object()
+
+
+def _multiplicity_bounds(decl):
+    """``(lower, upper)`` of a usage's multiplicity; upper None unbounded.
+
+    ``[3]`` -> ``(3, 3)``, ``[1..3]`` -> ``(1, 3)``, ``[*]`` /
+    ``[0..*]`` -> ``(0, None)``.
+    """
+    part = _specialization_part(decl)
+    if not isinstance(part, dict):
+        return None
+    mult = part.get("multiplicity")
+    if not isinstance(mult, dict):
+        return None
+    bound = []
+    for item in _iter_nodes(mult):
+        name = item.get("name")
+        if name == "LiteralInteger":
+            try:
+                bound.append(int(str(item.get("value"))))
+            except (TypeError, ValueError):
+                continue
+        elif name == "LiteralInfinity":
+            bound.append(_INFINITY)
+    if not bound:
+        return None
+    if len(bound) == 1:
+        only = bound[0]
+        return (0, None) if only is _INFINITY else (only, only)
+    lower, upper = bound[0], bound[1]
+    return (
+        0 if lower is _INFINITY else lower,
+        None if upper is _INFINITY else upper,
+    )
+
+
+def _specialization_supertypes(decl):
+    """Name paths declared as supertypes with ``:>`` (empty if none)."""
+    node = decl
+    for _ in range(5):
+        if not isinstance(node, dict):
+            return ()
+        for key, value in node.items():
+            if key == "name" or not isinstance(value, dict):
+                continue
+            if value.get("name") != "SubclassificationPart":
+                continue
+            paths = []
+            for item in _iter_nodes(value):
+                if item.get("name") == "QualifiedName":
+                    names = item.get("names")
+                    if isinstance(names, list) and names:
+                        paths.append(tuple(str(n) for n in names))
+            return tuple(paths)
+        node = node.get("declaration")
+    return ()
+
+
+def _redefinition_target(decl):
+    """Name path a ``:>> x`` / ``redefines x`` declaration refines, or None."""
+    part = _specialization_part(decl)
+    if not isinstance(part, dict):
+        return None
+    for item in _iter_nodes(part):
+        if item.get("name") != "Redefinitions":
+            continue
+        qn = _find_first(item, "QualifiedName")
+        if qn is not None:
+            names = qn.get("names")
+            if isinstance(names, list) and names:
+                return tuple(str(n) for n in names)
+    return None
+
+
+def _usage_body(usage):
+    """The body element of a usage node (``usage.completion.body.body``)."""
+    completion = usage.get("completion")
+    if not isinstance(completion, dict):
+        return None
+    body = completion.get("body")
+    if isinstance(body, dict) and isinstance(body.get("body"), dict):
+        return body["body"]
+    return None
+
+
+def _feature_chain_names(member):
+    """Segments of a multi-member feature chain member."""
+    names = []
+    elem = member.get("ownedRelatedElement") if isinstance(member, dict) else None
+    feature = elem.get("feature") if isinstance(elem, dict) else None
+    for rel in (feature or {}).get("ownedRelationship") or []:
+        chaining = rel.get("chainingFeature") if isinstance(rel, dict) else None
+        if isinstance(chaining, dict) and isinstance(chaining.get("names"), list):
+            names.extend(chaining["names"])
+    return names
+
+
+_NAME_PATH_RE = re.compile(r"^[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*$")
+
+
+def _name_path(expr):
+    """Name path when ``expr`` is nothing but a feature reference."""
+    text = _expression_text(expr)
+    if not isinstance(text, str):
+        return None
+    text = text.strip()
+    if _NAME_PATH_RE.match(text):
+        return tuple(text.split("::"))
+    return None
+
+
 class _Collector:
     """Walk the raw parser dict, building the namespace tree."""
 
@@ -299,6 +454,33 @@ class _Collector:
                         child.get("name") == "RequirementConstraintUsage":
                     self._handle_constraint(child, qname, scope)
 
+        # typed usage carrying its own body: ``part vehicle { ... }``.
+        # The feature belongs to the enclosing namespace; its members
+        # form a new instance namespace so chains through the feature
+        # (``vehicle.a.m0``) resolve in the instance's scope.
+        usage_node = node.get("usage")
+        if name != "Usage" and isinstance(usage_node, dict) and \
+                usage_node.get("name") == "Usage":
+            usage_decl = usage_node.get("declaration")
+            self._handle_usage(usage_node, ns)
+            dn = _declared_name(usage_decl)
+            if dn is None:
+                # ``part :>> x : T { ... }`` keeps the inherited name
+                target = _redefinition_target(usage_decl)
+                if target:
+                    dn = target[-1]
+            if dn is not None:
+                child = self._instance_child(ns, dn, qname, usage_decl)
+                body = _usage_body(usage_node)
+                if isinstance(body, dict):
+                    self._walk_body(body, child, qname + (dn,),
+                                    [child] + scope)
+            for key, value in node.items():
+                if key in ("usage", "name", "prefix"):
+                    continue
+                self._walk(value, ns, qname, scope)
+            return
+
         # named container: declaration + body → push a namespace child
         decl = node.get("declaration")
         body = node.get("body")
@@ -308,10 +490,17 @@ class _Collector:
                 "Package", "Definition", "CalculationDefinition",
                 "FunctionDefinition",
             )
-            child = _Namespace(dn, qname + (dn,))
-            child.parent = ns
-            child.type_name = _specialization_type_name(decl)
-            ns.children.setdefault(dn, child)
+            child = ns.children.get(dn)
+            if child is None:
+                child = _Namespace(dn, qname + (dn,))
+                child.parent = ns
+                ns.children[dn] = child
+            if child.type_name is None:
+                child.type_name = _specialization_type_name(decl)
+            if child.multiplicity is None:
+                child.multiplicity = _multiplicity_bounds(decl)
+            if not child.supertypes:
+                child.supertypes = _specialization_supertypes(decl)
             if is_definition:
                 self.types.setdefault(dn, child)
             new_scope = [child] + scope
@@ -343,6 +532,25 @@ class _Collector:
     def _anon_name(self):
         self._anon += 1
         return f"__anon{self._anon}"
+
+    def _instance_child(self, ns, dn, qname, decl):
+        """Create or complete the instance namespace for a feature.
+
+        The namespace carries the declared type, multiplicity and any
+        ``:>`` supertypes so inherited defaults can be found later.
+        """
+        child = ns.children.get(dn)
+        if child is None:
+            child = _Namespace(dn, qname + (dn,))
+            child.parent = ns
+            ns.children[dn] = child
+        if child.type_name is None:
+            child.type_name = _specialization_type_name(decl)
+        if child.multiplicity is None:
+            child.multiplicity = _multiplicity_bounds(decl)
+        if not child.supertypes:
+            child.supertypes = _specialization_supertypes(decl)
+        return child
 
     def _walk_body(self, body, ns, qname, scope):
         for k, v in body.items():
@@ -420,6 +628,14 @@ class _Collector:
             if isinstance(valuepart, dict) else None
         )
         dn = _declared_name(node.get("declaration"))
+        decl = node.get("declaration")
+        if dn is None:
+            # ``attribute :>> m0 = 120.0;`` redefines an inherited
+            # feature: it keeps the inherited name, so the instance
+            # carries the redefined default under ``m0``.
+            target = _redefinition_target(decl)
+            if target:
+                dn = target[-1]
         if dn is None:
             if expr is None:
                 return
@@ -428,17 +644,25 @@ class _Collector:
             ns.values.setdefault(dn, ("expr", expr))
             # Keep the declared type name for ``istype``/``hastype``
             # type tests (issue #161): the expression itself loses it.
-            vn = _specialization_type_name(node.get("declaration"))
+            vn = _specialization_type_name(decl)
             if vn is not None:
                 ns.value_types.setdefault(dn, vn)
+            # ``part a : Stage = s1;`` binds the feature to another
+            # instance rather than to a scalar: remember the name path
+            # so chains through ``a`` re-bind to ``s1``.
+            path = _name_path(expr)
+            if path:
+                ns.instance_refs.setdefault(dn, path)
             return
         # No value — but a typed usage (``part w : W;``) still becomes a
-        # chain-resolvable namespace child.
-        type_name = _specialization_type_name(node.get("declaration"))
+        # chain-resolvable instance node.
+        type_name = _specialization_type_name(decl)
         if type_name is not None and dn not in ns.children:
             child = _Namespace(dn, ns.qname + (dn,))
             child.parent = ns
             child.type_name = type_name
+            child.multiplicity = _multiplicity_bounds(decl)
+            child.supertypes = _specialization_supertypes(decl)
             ns.children[dn] = child
 
     def _handle_constraint(self, node, qname, scope):
@@ -573,12 +797,7 @@ class _Evaluator:
             return self.bindings[first]
         for ns in self.scope:
             if first in ns.values:
-                if not rest:
-                    return self._materialize(ns.values[first], names)
-                raise UnknownNameError(
-                    f"Cannot chain into value '{first}' "
-                    f"({'.'.join(names)})"
-                )
+                return self._use_value(ns, first, rest, names)
             if first in ns.children:
                 return self._descend(ns.children[first], rest, names)
         # type fallback: the first segment may name a definition
@@ -590,15 +809,25 @@ class _Evaluator:
         # level).  Use it only when unambiguous.
         hits = [ns for ns in self._all_namespaces() if first in ns.values]
         if len(hits) == 1:
-            if not rest:
-                return self._materialize(hits[0].values[first], names)
-            raise UnknownNameError(
-                f"Cannot chain into value '{first}' ({'.'.join(names)})"
-            )
+            return self._use_value(hits[0], first, rest, names)
         if len(hits) > 1:
             raise UnknownNameError(
                 f"Ambiguous name '{first}' — defined in "
                 f"{sorted('::'.join(ns.qname + (first,)) for ns in hits)}"
+            )
+        # Instance fallback (gap 4): ``first`` may name a structure
+        # feature such as ``vehicle`` in ``vehicle.a.m0``, which is not
+        # in the element scope but is unique in the model.  Same
+        # uniqueness rule as for values.
+        node_hits = [
+            ns for ns in self._all_namespaces() if first in ns.children
+        ]
+        if len(node_hits) == 1:
+            return self._descend(node_hits[0].children[first], rest, names)
+        if len(node_hits) > 1:
+            raise UnknownNameError(
+                f"Ambiguous name '{first}' — defined in "
+                f"{sorted('::'.join(ns.qname + (first,)) for ns in node_hits)}"
             )
         # Glued-text fallback: the visitor collapses some complex operands
         # (e.g. ``mass / 4 [kg]`` with a unit bracket) into a single
@@ -625,39 +854,164 @@ class _Evaluator:
             yield ns
             stack.extend(ns.children.values())
 
+    def _use_value(self, ns, name, rest, full_names):
+        """Use a feature's value, following an instance binding if any.
+
+        ``part a : Stage = s1;`` makes ``a`` an alias for ``s1``, so a
+        chain through ``a`` continues in ``s1``'s instance features.
+        """
+        target = ns.instance_refs.get(name)
+        if target:
+            node = self._node_for_path(target)
+            if node is not None:
+                return self._descend(node, rest, full_names)
+        if not rest:
+            return self._materialize_in(ns, ns.values[name], full_names)
+        raise UnknownNameError(
+            f"Cannot chain into value '{name}' "
+            f"({'.'.join(str(n) for n in full_names)})"
+        )
+
+    def _node_for_path(self, path):
+        """Resolve a feature name path to an instance node, if any."""
+        if not path:
+            return None
+        node = None
+        for ns in self.scope:
+            if path[0] in ns.children:
+                node = ns.children[path[0]]
+                break
+            if path[0] in ns.values:
+                node = self._node_for_path(ns.instance_refs.get(path[0]) or ())
+                if node is not None:
+                    break
+        if node is None:
+            node = self.types.get(path[0])
+        if node is None:
+            # the reference may point at a sibling instance outside the
+            # current element scope (``vehicle::a.m0`` evaluated at
+            # package level); accept it only when unambiguous
+            hits = [
+                ns for ns in self._all_namespaces()
+                if path[0] in ns.children
+            ]
+            if len(hits) == 1:
+                node = hits[0].children[path[0]]
+        if node is None:
+            return None
+        for seg in path[1:]:
+            hit = self._find_feature(node, seg, path)
+            if hit is None or hit[0] != "child":
+                return None
+            node = hit[1]
+        return node
+
+    def _find_feature(self, ns, seg, full_names):
+        """Locate one chain segment in an instance node's feature set.
+
+        Returns ``(kind, payload, owner)`` — ``kind`` is ``"value"`` for
+        a scalar feature (payload is the stored entry) or ``"child"``
+        for a structure feature (payload is its namespace) — or None.
+        Inherited features are searched in the declared type and its
+        ``:>`` supertypes.
+        """
+        if seg in ns.values:
+            target = ns.instance_refs.get(seg)
+            if target:
+                node = self._node_for_path(target)
+                if node is not None:
+                    return ("child", node, ns)
+            return ("value", ns.values[seg], ns)
+        if seg in ns.children:
+            child = ns.children[seg]
+            self._check_multiplicity(child, seg, full_names)
+            return ("child", child, ns)
+        if ns.type_name:
+            tdef = self.types.get(ns.type_name)
+            if tdef is not None and tdef is not ns:
+                return self._find_inherited(tdef, seg, full_names, set())
+        return None
+
+    def _find_inherited(self, tdef, seg, full_names, seen):
+        """Feature lookup through a definition and its ``:>`` supertypes."""
+        if id(tdef) in seen:
+            return None
+        seen.add(id(tdef))
+        if seg in tdef.values:
+            target = tdef.instance_refs.get(seg)
+            if target:
+                node = self._node_for_path(target)
+                if node is not None:
+                    return ("child", node, tdef)
+            return ("value", tdef.values[seg], tdef)
+        if seg in tdef.children:
+            child = tdef.children[seg]
+            self._check_multiplicity(child, seg, full_names)
+            return ("child", child, tdef)
+        found = []
+        for supertype in tdef.supertypes:
+            node = self.types.get(supertype[-1])
+            if node is None:
+                continue
+            hit = self._find_inherited(node, seg, full_names, seen)
+            if hit is not None:
+                found.append((supertype[-1], hit))
+        if len(found) > 1:
+            raise EvaluationError(
+                f"Feature '{seg}' has conflicting definitions in the "
+                f"supertypes of '{tdef.name}' "
+                f"({', '.join(sorted(name for name, _ in found))}) — "
+                "multiplicity-1 selection is ambiguous"
+            )
+        return found[0][1] if found else None
+
+    def _check_multiplicity(self, child, seg, full_names):
+        """Guard single-value selection on a structure feature.
+
+        A feature may stand in for a value only when its multiplicity
+        admits exactly one instance: a single instance is selected in
+        declaration order, a finite upper bound of two or more (which
+        would need a collection) is an error, and a zero upper bound
+        selects nothing.
+        """
+        bounds = child.multiplicity
+        if bounds is None:
+            return
+        lower, upper = bounds
+        if upper == 0:
+            raise EvaluationError(
+                f"Feature '{seg}' has multiplicity 0 — "
+                f"no value to select in "
+                f"'{'.'.join(str(n) for n in (full_names or ()))}'"
+            )
+        if upper is not None and upper > 1:
+            raise EvaluationError(
+                f"Feature '{seg}' has multiplicity "
+                f"[{lower}..{upper}] — cannot select a single value in "
+                f"'{'.'.join(str(n) for n in (full_names or ()))}'"
+            )
+
+
     def _descend(self, node, rest, full_names):
         """Walk remaining chain segments through namespace nodes."""
         current = node
         for i, seg in enumerate(rest):
-            if seg in current.values:
+            hit = self._find_feature(current, seg, full_names)
+            if hit is None:
+                raise UnknownNameError(
+                    f"Unknown name "
+                    f"'{'.'.join(str(n) for n in full_names)}' "
+                    f"(no '{seg}' in scope)"
+                )
+            kind, payload, owner = hit
+            if kind == "value":
                 if i == len(rest) - 1:
-                    return self._materialize(current.values[seg], full_names)
-                self._materialize(current.values[seg], names=None)  # noqa
+                    return self._materialize_in(owner, payload, full_names)
                 raise UnknownNameError(
                     f"Cannot chain into value '{seg}' "
                     f"({'.'.join(str(n) for n in full_names)})"
                 )
-            if seg in current.children:
-                current = current.children[seg]
-                continue
-            # type fallback: usage namespace → its declared type
-            if current.type_name:
-                tnode = self.types.get(current.type_name)
-                if tnode is not None:
-                    if seg in tnode.values:
-                        if i == len(rest) - 1:
-                            return self._materialize(
-                                tnode.values[seg], full_names
-                            )
-                        current = tnode
-                        continue
-                    if seg in tnode.children:
-                        current = tnode.children[seg]
-                        continue
-            raise UnknownNameError(
-                f"Unknown name '{'.'.join(str(n) for n in full_names)}' "
-                f"(no '{seg}' in scope)"
-            )
+            current = payload
         raise UnknownNameError(
             f"'{'.'.join(str(n) for n in full_names)}' is a structure, "
             "not a value"
@@ -683,6 +1037,35 @@ class _Evaluator:
             return self.evaluate(payload)
         finally:
             self.memo.pop(key, None)
+
+    def _materialize_in(self, owner, entry, full_names):
+        """Materialize a feature value in the scope of its own instance.
+
+        A value declared inside an instance (``vehicle.combined``) must
+        see its sibling features (``a.m0``), so it is evaluated with that
+        instance on the scope chain instead of the caller's scope.
+        """
+        if owner is None or not isinstance(entry, tuple) or \
+                entry[0] != "lazy":
+            return self._materialize(entry, full_names)
+        payload = entry[1]
+        key = ("lazy", id(payload))
+        if key in self.memo:
+            value = self.memo[key]
+            if value is _IN_PROGRESS:
+                raise EvaluationError(
+                    "Circular value dependency evaluating "
+                    f"'{'.'.join(str(n) for n in full_names or [])}'"
+                )
+            return value
+        saved = self.scope
+        self.scope = _namespace_scope(owner)
+        self.memo[key] = _IN_PROGRESS
+        try:
+            return self.evaluate(payload)
+        finally:
+            self.memo.pop(key, None)
+            self.scope = saved
 
     def _available_names(self):
         names = set(self.bindings)
@@ -844,6 +1227,12 @@ class _Evaluator:
                         qn = me.get("names")
                         if isinstance(qn, list):
                             names.extend(qn)
+                        continue
+                    # two or more chained members are emitted as an owned
+                    # feature chain: FeatureChainMember.ownedRelatedElement
+                    # -> OwnedFeatureChain.feature -> FeatureChain with one
+                    # OwnedFeatureChaining per segment.
+                    names.extend(_feature_chain_names(member))
         return names
 
     def _eval_base(self, node):
@@ -1621,6 +2010,10 @@ def collect_values(model, bindings=None):
                                types=collector.types,
                                calcs=collector.calcs)
         for name in ns.values:
+            if name in ns.instance_refs:
+                # a re-binding (``part a : T = s1``) names a structure,
+                # not a value; the target is evaluated on its own
+                continue
             full = "::".join(qname + (name,))
             if name in bindings:
                 # an explicit binding overrides the attribute's own value
