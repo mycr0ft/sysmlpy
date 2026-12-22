@@ -189,6 +189,10 @@ class _Namespace:
         # namespaces only and never provide a ``this`` context.
         self.usage = False
         self.definition = False
+        # Name path of the occurrence this node re-binds (``ref action x
+        # = y``), or None.  Two names that reach the same occurrence
+        # instance are the same occurrence (issue #209).
+        self.alias = None
 
 
 _IN_PROGRESS = object()
@@ -405,6 +409,48 @@ def _name_path(expr):
     return None
 
 
+_OCCURRENCE_NAME_RE = re.compile(
+    r"^[A-Za-z_]\w*(?:(?:::|\.)[A-Za-z_]\w*)*$"
+)
+
+
+def _occurrence_name_path(expr):
+    """Name path of a reference that may spell out an owned feature.
+
+    Unlike :func:`_name_path` the ``.`` separator is accepted, so
+    ``host.original`` yields ``("host", "original")``.
+    """
+    text = _expression_text(expr)
+    if not isinstance(text, str):
+        return None
+    text = text.strip()
+    if _OCCURRENCE_NAME_RE.match(text):
+        return tuple(seg for seg in re.split(r"::|\.", text) if seg)
+    return None
+
+
+def _declaration_value_path(decl):
+    """Name path bound by ``= <reference>`` on a usage declaration.
+
+    Action- and state-style usages carry their value part on the
+    declaration wrapper (``ActionUsageDeclaration.valuepart``), so a
+    ``ref action sameAction [1] = original`` binding never reaches
+    :meth:`_Collector._handle_usage`.  Only a bare feature reference
+    names another occurrence; a computed value part does not.
+    """
+    node = decl
+    for _ in range(4):
+        if not isinstance(node, dict):
+            return None
+        valuepart = node.get("valuepart")
+        if isinstance(valuepart, dict):
+            expr = _find_first(valuepart, "OwnedExpression")
+            return _occurrence_name_path(expr) if expr is not None else None
+        node = node.get("declaration")
+    return None
+
+
+
 class _Collector:
     """Walk the raw parser dict, building the namespace tree."""
 
@@ -508,6 +554,11 @@ class _Collector:
                 child.multiplicity = _multiplicity_bounds(decl)
             if not child.supertypes:
                 child.supertypes = _specialization_supertypes(decl)
+            if child.alias is None:
+                # ``ref action x [1] = y`` re-binds ``x`` to the
+                # occurrence ``y`` names: comparing the two is an
+                # identity test (issue #209).
+                child.alias = _declaration_value_path(decl)
             if is_definition:
                 self.types.setdefault(dn, child)
                 if name != "Package":
@@ -559,6 +610,8 @@ class _Collector:
             child.multiplicity = _multiplicity_bounds(decl)
         if not child.supertypes:
             child.supertypes = _specialization_supertypes(decl)
+        if child.alias is None:
+            child.alias = _declaration_value_path(decl)
         child.usage = True
         return child
 
@@ -774,10 +827,32 @@ _LEVEL_CHILD = [
 ]
 
 _BOOL_OPS = {"and", "or", "xor"}
+# ``===``/``!==`` are declared over ``Anything`` in the bundled library
+# (BaseFunctions.kerml), so they accept occurrences as well as values.
 _CMP_OPS = {"==", "!=", "<", "<=", ">", ">="}
+_IDENTITY_OPS = {"==", "!=", "===", "!=="}
 # SysML spells exponentiation `^`; `**` appears in programmatic dicts and
 # in KerML-styled text (issue #33).
 _ARITH_OPS = {"+", "-", "*", "/", "%", "**", "^"}
+
+
+class _Occurrence:
+    """An operand that names an occurrence instead of holding a value.
+
+    A reference feature (``ref action sameAction [1] = original``) is not
+    a value, so evaluating it alone raises "is a structure, not a value".
+    Equality operands keep the instance node instead, so ``==``/``===``
+    can compare occurrences by identity (issue #209).
+    """
+
+    __slots__ = ("node", "message")
+
+    def __init__(self, node, message):
+        self.node = node
+        self.message = message
+
+    def __repr__(self):
+        return f"<occurrence {self.node.qname}>"
 
 
 class _Evaluator:
@@ -1187,10 +1262,12 @@ class _Evaluator:
             raise EvaluationError(
                 f"Malformed {node.get('name')} (no {child_key})"
             )
-        result = self.evaluate(child)
-        for op in node.get("operation") or []:
+        ops = node.get("operation") or []
+        first_op = ops[0].get("operator") if ops else None
+        result = self._eval_operand(child, first_op)
+        for op in ops:
             operator = op.get("operator")
-            operand = self.evaluate(op.get("operand"))
+            operand = self._eval_operand(op.get("operand"), operator)
             result = _apply_binary(operator, result, operand)
         # UnaryExpression carries its operator as a plain string ("not",
         # "-", "+") applying to the extent value.
@@ -1206,6 +1283,49 @@ class _Evaluator:
                 result = _apply_binary(operator, result,
                                        self.evaluate(operand))
         return result
+
+    def _eval_operand(self, expr, operator=None):
+        """Evaluate a chain operand, keeping occurrence references.
+
+        A reference feature is a name for an occurrence, not a value, so
+        evaluating it on its own raises "is a structure, not a value".
+        Equality operands keep the instance node instead of failing, so
+        ``==``/``===`` can compare occurrences by identity (issue #209).
+        Only the identity operators tolerate that diagnostic: for every
+        other operator it propagates unchanged, so plain chains into
+        structures still raise (the gap 4 contract).  Any other
+        diagnostic is left exactly as it was.
+        """
+        try:
+            return self.evaluate(expr)
+        except UnknownNameError as exc:
+            if operator not in _IDENTITY_OPS:
+                raise
+            if "is a structure, not a value" not in str(exc):
+                raise
+            node = self._occurrence_node(expr)
+            if node is None:
+                raise
+            return _Occurrence(node, str(exc))
+
+    def _occurrence_node(self, expr):
+        """Instance node a plain feature reference denotes, or ``None``."""
+        names = _occurrence_name_path(expr)
+        if not names:
+            return None
+        node = self._node_for_path(names)
+        if node is None:
+            return None
+        seen = set()
+        while node.alias:
+            if id(node) in seen:
+                return None
+            seen.add(id(node))
+            target = self._node_for_path(node.alias)
+            if target is None:
+                return None
+            node = target
+        return node
 
     def _eval_primary(self, node):
         base = node.get("base")
@@ -1876,7 +1996,35 @@ def _apply_unary(operator, value):
     raise UnsupportedExpressionError(f"Unsupported unary operator '{operator}'")
 
 
+def _apply_identity(operator, left, right):
+    """Compare occurrences by identity (issue #209).
+
+    Two operands that resolve to the same occurrence instance are the
+    same occurrence; a value and an occurrence are never the same thing.
+    """
+    left_node = left.node if isinstance(left, _Occurrence) else None
+    right_node = right.node if isinstance(right, _Occurrence) else None
+    if operator not in _IDENTITY_OPS:
+        # Arithmetic on an occurrence has no value to work with: keep the
+        # original "is a structure, not a value" diagnostic.
+        for side in (left, right):
+            if isinstance(side, _Occurrence):
+                raise UnknownNameError(side.message)
+        raise UnsupportedExpressionError(f"Unsupported operator '{operator}'")
+    if (left_node is None) != (right_node is None):
+        raise EvaluationError(
+            f"Cannot compare an occurrence with a value using '{operator}'"
+        )
+    if left_node is None:
+        same = bool(left == right)
+    else:
+        same = left_node is right_node
+    return same if operator in ("==", "===") else not same
+
+
 def _apply_binary(operator, left, right):
+    if isinstance(left, _Occurrence) or isinstance(right, _Occurrence):
+        return _apply_identity(operator, left, right)
     if operator in _ARITH_OPS:
         try:
             if operator == "+":
@@ -1897,9 +2045,9 @@ def _apply_binary(operator, left, right):
             ) from e
     if operator in _CMP_OPS:
         try:
-            if operator == "==":
+            if operator in ("==", "==="):
                 return left == right
-            if operator == "!=":
+            if operator in ("!=", "!=="):
                 return left != right
             if operator == "<":
                 return left < right

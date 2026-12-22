@@ -229,6 +229,28 @@ def _qualified_name(obj) -> str:
     return "::".join(reversed(segments))
 
 
+def _is_connection_end(obj) -> bool:
+    """True when a requirement usage is an ``end`` of a connection.
+
+    ``connection def Pair { end requirement origin : R; }`` declares its
+    ends as requirement-typed features.  The ``end`` keyword sits on the
+    ``RefPrefix`` three wrappers below the usage grammar
+    (``OccurrenceUsagePrefix`` → ``BasicUsagePrefix`` → ``RefPrefix``),
+    where ``isEnd`` holds the string ``end`` rather than ``True``.  Such
+    an end names a connection role; it is not a traceable requirement
+    instance (issue #211).
+    """
+    grammar = getattr(obj, "grammar", None)
+    if grammar is None or type(grammar).__name__ != "RequirementUsage":
+        return False
+    node = grammar
+    for _ in range(3):
+        node = getattr(node, "prefix", None)
+        if node is None:
+            return False
+    return bool(getattr(node, "isEnd", None))
+
+
 def _find_named_dicts_local(node, name: str) -> list:
     """Locate every dict with ``dict["name"] == name`` in a tree.
 
@@ -404,6 +426,10 @@ def extract_traceability(model) -> TraceabilityReport:
         grammar = getattr(obj, "grammar", None)
         gclass = grammar.__class__.__name__ if grammar is not None else ""
         if gclass not in ("RequirementDefinition", "RequirementUsage"):
+            continue
+        # A connection end is a role name, not a traceable requirement
+        # instance — it can never be satisfied or verified (issue #211).
+        if _is_connection_end(obj):
             continue
         qualified = _qualified_name(obj)
         name = obj.name

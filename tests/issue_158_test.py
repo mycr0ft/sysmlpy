@@ -12,6 +12,7 @@ _MODEL = """
 package P {
     requirement r;
     part def D { requirement r; }
+    part def X { requirement; }
     connection def C {
         end requirement;
         end requirement;
@@ -34,10 +35,17 @@ def test_issue_158_named_requirements_distinguished():
     assert named == ["P::D::r", "P::r"]
 
 
-def test_issue_158_anonymous_ends_distinguished():
-    issues = _uncovered()
-    anon = sorted(i.reference for i in issues[2:])
-    assert anon == ["P::C(anonymous-1)", "P::C(anonymous-2)"]
+def test_issue_158_anonymous_usages_distinguished():
+    """Anonymous non-end requirement usages keep a distinguishing ordinal.
+
+    #211 dropped anonymous formal ends (role names, never satisfiable)
+    out of coverage; the #158 guarantee itself moved onto the anonymous
+    usage in ``part def X`` shown above: still ``X(anonymous-1)``, never
+    the literal ``None``.
+    """
+    anon = sorted(i.reference for i in _uncovered()
+                  if "(anonymous" in i.reference)
+    assert anon == ["P::X(anonymous-1)"]
 
 
 def test_issue_158_never_renders_none():
