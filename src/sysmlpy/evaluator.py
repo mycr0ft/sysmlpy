@@ -182,6 +182,13 @@ class _Namespace:
         self.multiplicity = None   # (lower, upper) / upper None = unbounded
         self.supertypes = ()       # tuples of name segments
         self.instance_refs = {}    # feature name -> name-path tuple
+        # True when the node stands for an occurrence introduced by a
+        # usage (``part p { ... }``): such a node is what ``this`` refers
+        # to inside a constraint it owns (issue #208).  Definitions hold
+        # occurrences of themselves; packages and anonymous wrappers are
+        # namespaces only and never provide a ``this`` context.
+        self.usage = False
+        self.definition = False
 
 
 _IN_PROGRESS = object()
@@ -503,6 +510,8 @@ class _Collector:
                 child.supertypes = _specialization_supertypes(decl)
             if is_definition:
                 self.types.setdefault(dn, child)
+                if name != "Package":
+                    child.definition = True
             new_scope = [child] + scope
             self._walk_body(body, child, qname + (dn,), new_scope)
             # calc result expressions are evaluated in the *enclosing*
@@ -550,6 +559,7 @@ class _Collector:
             child.multiplicity = _multiplicity_bounds(decl)
         if not child.supertypes:
             child.supertypes = _specialization_supertypes(decl)
+        child.usage = True
         return child
 
     def _walk_body(self, body, ns, qname, scope):
@@ -663,6 +673,7 @@ class _Collector:
             child.type_name = type_name
             child.multiplicity = _multiplicity_bounds(decl)
             child.supertypes = _specialization_supertypes(decl)
+            child.usage = True
             ns.children[dn] = child
 
     def _handle_constraint(self, node, qname, scope):
@@ -788,6 +799,14 @@ class _Evaluator:
     def resolve(self, names):
         """Resolve a dotted name (list of segments) to a value."""
         first, rest = names[0], list(names[1:])
+        if first == "this":
+            # ``this`` is the contextual occurrence that owns the
+            # constraint (issue #208).  Without it ``this.n`` fell through
+            # to the unknown-name path even though the bare ``n``
+            # evaluated, because no contextual binding existed at all.
+            context = self._context_namespace()
+            if context is not None:
+                return self._descend(context, rest, names)
         if first in self.bindings:
             if rest:
                 raise UnknownNameError(
@@ -853,6 +872,24 @@ class _Evaluator:
             seen.add(id(ns))
             yield ns
             stack.extend(ns.children.values())
+
+    def _context_namespace(self):
+        """The occurrence a constraint's ``this`` refers to (issue #208).
+
+        The scope chain is innermost-first, so the first usage node
+        stands for the occurrence that owns the expression.  A constraint
+        declared directly in a definition body has no enclosing usage,
+        so an instance of that definition (``self.types``) is the
+        context.  Packages and anonymous wrappers are not occurrences,
+        so a package-level ``this`` stays unevaluable.
+        """
+        for ns in self.scope:
+            if ns.usage:
+                return ns
+        for ns in self.scope:
+            if ns.definition:
+                return ns
+        return None
 
     def _use_value(self, ns, name, rest, full_names):
         """Use a feature's value, following an instance binding if any.
@@ -1354,22 +1391,48 @@ class _Evaluator:
                 return child.type_name
             # value entries store (kind, payload); declared types live in
             # the parallel value_types map only
-        # dotted chain: descend namespaces to the terminal segment
+        # dotted chain: descend namespaces to the terminal segment,
+        # following each intermediate feature's declared type (issue
+        # #207: ``owner.child`` must resolve when ``child`` is declared
+        # on ``owner``'s type rather than in a literal body).
         if "." in s:
-            segs = s.split(".")
+            segs = [seg.strip() for seg in s.split(".")]
             for ns in self.scope:
                 node = ns.children.get(segs[0])
                 if node is None:
                     continue
-                for seg in segs[1:]:
-                    nxt = node.children.get(seg)
-                    if nxt is None:
-                        node = None
-                        break
-                    node = nxt
-                if node is not None and node.type_name:
-                    return node.type_name
+                typed = self._chain_terminal_type(node, segs)
+                if typed is not None:
+                    return typed
         return None
+
+    def _chain_terminal_type(self, node, segs):
+        """Declared type name of the terminal feature of a dotted chain.
+
+        Intermediate segments are located through ``_find_feature``, so a
+        segment inherited from the previous feature's declared type (or
+        one of its ``:>`` supertypes) is found as well as one declared
+        in a literal body.  A segment that is a plain value contributes
+        its declared type.  Returns None when the chain does not resolve,
+        which keeps a misspelled member unevaluable rather than raising.
+        """
+        current = node
+        for seg in segs[1:-1]:
+            hit = self._find_feature(current, seg, segs)
+            if hit is None or hit[0] != "child":
+                return None
+            current = hit[1]
+        last = segs[-1]
+        child = current.children.get(last)
+        if child is not None:
+            return child.type_name
+        hit = self._find_feature(current, last, segs)
+        if hit is None:
+            return None
+        kind, payload, owner = hit
+        if kind == "child":
+            return payload.type_name
+        return owner.value_types.get(last)
 
     def _eval_invocation(self, rel):
         owned = rel.get("ownedRelationship") or {}

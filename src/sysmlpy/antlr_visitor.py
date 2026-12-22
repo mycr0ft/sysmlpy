@@ -5101,6 +5101,28 @@ def _visit_state_behavior_usage_member(ctx):
     return _visit_behavior_usage_member(ctx)
 
 
+def _value_part_from_action_usage_declaration(aud_ctx):
+    """Return the ValuePart dict of an ``actionUsageDeclaration`` context.
+
+    Grammar: ``actionUsageDeclaration : usageDeclaration? valuePart?``.
+
+    Issue #206: both ``_visit_action_usage_declaration`` and the ActionUsage
+    branch of ``_visit_nested_occurrence_usage`` used to hardcode
+    ``valuepart: None``, so ``action bound = x;`` and
+    ``action fallback default x;`` lost their value clause before the first
+    dump (``load_grammar`` already showed ``valuepart: None``), and the
+    truncated tree then stayed stable on reload.
+    """
+    if aud_ctx is None or not hasattr(aud_ctx, 'valuePart'):
+        return None
+    vp_ctx = aud_ctx.valuePart()
+    if isinstance(vp_ctx, list):
+        vp_ctx = vp_ctx[0] if vp_ctx else None
+    if vp_ctx is None:
+        return None
+    return _visit_value_part(vp_ctx)
+
+
 def _visit_action_usage_declaration(ctx):
     """Visit an actionUsageDeclaration and return the dict.
     
@@ -5162,7 +5184,11 @@ def _visit_action_usage_declaration(ctx):
                 }
             }
     
-    return {"name": "ActionUsageDeclaration", "declaration": decl, "valuepart": None}
+    return {
+        "name": "ActionUsageDeclaration",
+        "declaration": decl,
+        "valuepart": _value_part_from_action_usage_declaration(ctx),
+    }
 
 
 def _visit_state_usage(ctx):
@@ -11819,7 +11845,17 @@ def _visit_nested_occurrence_usage(occ_elem):
                 specialization = _build_specialization(typed_by) if typed_by else None
             
             occ_prefix = _get_occurrence_usage_prefix(ctx)
-            
+
+            # Issue #206: `actionUsageDeclaration : usageDeclaration? valuePart?`
+            # -- the value clause (`action bound = x;`, `action fallback
+            # default x;`) was hardcoded to None here, so nested action usages
+            # inside a part/item/occurrence/port/requirement body lost it on
+            # the first pass and the truncated tree round-tripped silently.
+            aud_ctx = ctx.actionUsageDeclaration() if hasattr(ctx, 'actionUsageDeclaration') else None
+            if isinstance(aud_ctx, list):
+                aud_ctx = aud_ctx[0] if aud_ctx else None
+            valuepart = _value_part_from_action_usage_declaration(aud_ctx)
+
             return {
                 "name": "UsageElement",
                 "ownedRelatedElement": {
@@ -11843,7 +11879,7 @@ def _visit_nested_occurrence_usage(occ_elem):
                                         "specialization": specialization
                                     }
                                 },
-                                "valuepart": None
+                                "valuepart": valuepart
                             },
                             "body": {
                                 "name": "ActionBody",
