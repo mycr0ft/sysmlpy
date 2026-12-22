@@ -1,5 +1,44 @@
 # CHANGELOG
 
+## Unreleased
+
+**Library namespace tables completed for names a model cannot surface, and
+inline function-body binders are scoped.** Full suite: 2655 passed, 81
+skipped, 0 failed (HEAD baseline, same checkout: 2648 passed, 81 skipped,
+4 failed) — the four red tests plus three new ones, no new failures.
+Regression tests `tests/issue_199_test.py` (5), `tests/issue_200_test.py` (3),
+`tests/issue_201_test.py` (3).
+
+* **#200: `alias X for Y;` members reach the model-backed table.**
+  `SymbolTable.build_from_model` emits no symbol for an alias declaration, so
+  `ISQSpaceTime` held 112 names against the facts index's 137 and a
+  `private import ISQSpaceTime::*;` reported `TimeValue` as an implicit
+  library import. `library_namespace_table` now keeps the model-built table
+  (it carries real element structure) and completes it from the facts index
+  via the new `_supplement_from_facts`, which merges missing declarations,
+  short names, and public re-exports without replacing anything the model
+  already knows. `SI` goes 512 → 911 names, `ISQSpaceTime` 112 → 137.
+* **#201: `KerML::*` exposes what `KerML` re-exports.** `_kerml_table_walk`
+  registered a `.kerml` package's own declarations and child packages but
+  never followed its `public import` edges, so `KerML` held 3 entries
+  (`Core`, `Kernel`, `Root`) and no imported symbols; `Element` and `Feature`
+  were reported unresolved even though every library namespace imports them.
+  The same completion pass adds the facts index's re-exports to
+  `_imported_symbols` with `public` visibility, and it runs on cache hits too,
+  so the result no longer depends on which entry point built the table first.
+* **#199: predicate input binders are a local scope.**
+  `values->ControlFunctions::select { in candidateX; candidateX > 0 }`
+  survives the round-trip dump as expression text, and the resolver tokenized
+  the binder declaration and its uses as references to the enclosing scope,
+  reporting `candidateX` as unresolved. `_expression_reference_names` now
+  detects the inline function bodies in that text
+  (`_expression_body_binders`), removes their `in`/`out`/`inout` declarations
+  before tokenizing (`_without_binder_declarations`, which keeps a declared
+  type so `in candidateY : TypoType;` still reports `TypoType`), and discards
+  references headed by a body binder, so navigation off a binder
+  (`candidateX.mass`) stays local while a name bound in one body is still
+  reported outside it. Three new tests pin each edge.
+
 ## 0.106.29 (2026-12-21)
 
 **Issue sweep: 42 reporter-confirmed defects fixed across the model loaders,
