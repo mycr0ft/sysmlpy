@@ -414,13 +414,67 @@ _OCCURRENCE_NAME_RE = re.compile(
 )
 
 
-def _occurrence_name_path(expr):
+def _declared_short_name(node):
+    """declaredShortName of a usage node's Identification, or None."""
+    decl = node.get("declaration") if isinstance(node, dict) else None
+    fd = decl.get("declaration") if isinstance(decl, dict) else None
+    ident = fd.get("identification") if isinstance(fd, dict) else None
+    if isinstance(ident, dict):
+        short_name = ident.get("declaredShortName")
+        if short_name:
+            return str(short_name)
+    return None
+
+
+def _find_all_named(node, name):
+    """Every dict in *node*'s subtree named *name*, in document order."""
+    found = []
+    stack = [node]
+    while stack:
+        current = stack.pop(0)
+        if isinstance(current, list):
+            stack[:0] = current
+            continue
+        if not isinstance(current, dict):
+            continue
+        if current.get("name") == name:
+            found.append(current)
+        stack.extend(current.values())
+    return found
+
+
+# Issue #228: comparison operators, longest alternative first, used to
+# find the rightmost comparison inside a glued expression.
+_COMPARISON_OP_RE = re.compile(r"==|!=|>=|<=|<|>")
+
+
+def _literal_number(expr):
+    """Numeric value of the first literal in an expression subtree."""
+    stack = [expr]
+    while stack:
+        current = stack.pop(0)
+        if isinstance(current, list):
+            stack.extend(current)
+            continue
+        if not isinstance(current, dict):
+            continue
+        if str(current.get("name", "")).startswith("Literal") \
+                and current.get("value") is not None:
+            try:
+                return float(current["value"])
+            except (TypeError, ValueError):
+                continue
+        stack.extend(current.values())
+    return None
+
+
+def _occurrence_name_path(node):
     """Name path of a reference that may spell out an owned feature.
 
     Unlike :func:`_name_path` the ``.`` separator is accepted, so
     ``host.original`` yields ``("host", "original")``.
     """
-    text = _expression_text(expr)
+    text = _expression_text(node)
     if not isinstance(text, str):
         return None
     text = text.strip()
@@ -461,6 +515,9 @@ class _Collector:
         # (qname string, expr dict, scope namespaces,
         #  [(language, text), ...] textual representations)
         self.constraints = []
+        # Issue #231: unit symbol -> pint Quantity built from the
+        # model's ConversionByConvention declarations.
+        self.units = {}
         self._anon = 0
 
     # -- entry ---------------------------------------------------------
@@ -483,6 +540,13 @@ class _Collector:
 
         # attribute-like value carrier
         if name == "Usage":
+            self._handle_usage(node, ns)
+
+        # Issue #229: analysis-body assignments (`x = 2;`) and
+        # ref-prefixed defaults (`out y = 2;`) arrive as
+        # DefaultReferenceUsage members; their values must reach the
+        # collector exactly like a plain Usage's valuepart does.
+        if name == "DefaultReferenceUsage":
             self._handle_usage(node, ns)
 
         # constraint carrier (also a named container below)
@@ -690,10 +754,31 @@ class _Collector:
             _find_first(valuepart, "OwnedExpression")
             if isinstance(valuepart, dict) else None
         )
+        if expr is None:
+            # Issue #229: analysis-body assignments (``x = 2;``,
+            # ``out y = 2;``) parse as DefaultReferenceUsage nodes whose
+            # value lives on the node itself, not in ``completion``.
+            node_valuepart = node.get("valuepart")
+            expr = (
+                _find_first(node_valuepart, "OwnedExpression")
+                if isinstance(node_valuepart, dict) else None
+            )
         dn = _declared_name(node.get("declaration"))
         decl = node.get("declaration")
+        # Issue #231: a model-declared unit (`<pt> pitch : LengthUnit`)
+        # carries its conversion in a ConversionByConvention; register
+        # it with the evaluator's unit map before use.
+        short_name = _declared_short_name(node)
+        if short_name:
+            self._register_unit(short_name, node)
+            tn = _specialization_type_name(node.get("declaration"))
+            if short_name not in self.units and tn is not None \
+                    and tn.endswith("Unit"):
+                # Declared unit without an actionable conversion: its
+                # name still belongs to the model, so it must never
+                # resolve to pint's coincidental stock symbol (#231).
+                self.units.setdefault(short_name, False)
         if dn is None:
-            # ``attribute :>> m0 = 120.0;`` redefines an inherited
             # feature: it keeps the inherited name, so the instance
             # carries the redefined default under ``m0``.
             target = _redefinition_target(decl)
@@ -729,11 +814,57 @@ class _Collector:
             child.usage = True
             ns.children[dn] = child
 
+    def _register_unit(self, symbol, usage_node):
+        """Collect a ConversionByConvention for a declared unit (#231).
+
+        A unit declared as ``<pt> pitch : LengthUnit { :>> unitConversion
+        : ConversionByConvention { :>> referenceUnit = m;
+        :>> conversionFactor = 2.0 } }`` becomes a pint Quantity
+        ``2.0 m`` registered under ``pt``.  Units without a conversion
+        (or whose conversion does not yield a Quantity) are left
+        unregistered, so evaluation reports them as unknown instead of
+        silently falling back to pint's stock symbol.
+        """
+        reference = None
+        factor = None
+        for dru in _find_all_named(usage_node, "DefaultReferenceUsage"):
+            if reference is not None and factor is not None:
+                break
+            target = _redefinition_target(dru.get("declaration"))
+            if not target:
+                continue
+            feature = target[-1]
+            valuepart = dru.get("valuepart")
+            expr = (
+                _find_first(valuepart, "OwnedExpression")
+                if isinstance(valuepart, dict) else None
+            )
+            if expr is None:
+                continue
+            if feature == "referenceUnit" and reference is None:
+                reference = _unit_name_from(expr)
+            elif feature == "conversionFactor" and factor is None:
+                factor = _literal_number(expr)
+        if reference is None or factor is None:
+            return
+        try:
+            self.units[symbol] = ureg.Quantity(factor, reference)
+        except Exception:
+            # a malformed conversion stays unregistered; evaluation
+            # will report the unit as unknown rather than guess
+            pass
+
     def _handle_constraint(self, node, qname, scope):
         expr = self._body_expression(node.get("body"))
         textual = self._body_textual_representations(node.get("body"))
         if expr is None and not textual:
-            return
+            body = node.get("body")
+            # Issue #227: a body that still owns an expression (a local
+            # declaration's initializer) has no result expression of its
+            # own — register it so check_constraints reports unknown
+            # instead of silently dropping it.
+            if _find_first(body, "OwnedExpression") is None:
+                return
         dn = _declared_name(node.get("declaration")) or self._anon_name()
         self.constraints.append(
             ("::".join(qname + (dn,)), expr, list(scope), textual))
@@ -767,7 +898,33 @@ class _Collector:
                     return _parse_expression_text(ref)
                 except EvaluationError:
                     pass
-        return _find_first(body, "OwnedExpression")
+        # Issue #227: the last-resort lookup must not return a local
+        # declaration's initializer (`attribute flag = true;`), which
+        # turns a non-assertion body into pass/fail on the declared
+        # value.  Only a bare expression outside a value part counts.
+        return _Collector._bare_body_expression(body)
+
+    @staticmethod
+    def _bare_body_expression(node):
+        """First OwnedExpression of *node* outside a value part (#227)."""
+        if isinstance(node, list):
+            for item in node:
+                expr = _Collector._bare_body_expression(item)
+                if expr is not None:
+                    return expr
+            return None
+        if not isinstance(node, dict):
+            return None
+        if node.get("name") == "OwnedExpression":
+            return node
+        for key, value in node.items():
+            if key in ("valuepart",):
+                # a declaration's initializer is not the body's result
+                continue
+            expr = _Collector._bare_body_expression(value)
+            if expr is not None:
+                return expr
+        return None
 
     @staticmethod
     def _body_textual_representations(body):
@@ -827,6 +984,10 @@ _LEVEL_CHILD = [
 ]
 
 _BOOL_OPS = {"and", "or", "xor"}
+# `implies` (issue #233): the visitor stores the operator text in the
+# paired operator/operand lists of ImpliesExpression, and boolean truth
+# is material implication: false implies true, true implies false is not.
+_IMPLY_OPS = {"implies"}
 # ``===``/``!==`` are declared over ``Anything`` in the bundled library
 # (BaseFunctions.kerml), so they accept occurrences as well as values.
 _CMP_OPS = {"==", "!=", "<", "<=", ">", ">="}
@@ -845,11 +1006,14 @@ class _Occurrence:
     can compare occurrences by identity (issue #209).
     """
 
-    __slots__ = ("node", "message")
+    __slots__ = ("node", "message", "unbound")
 
-    def __init__(self, node, message):
+    def __init__(self, node, message, unbound=False):
         self.node = node
         self.message = message
+        # Issue #232: set when the node is an unbound typed attribute
+        # (declared but never assigned or bound to a value).
+        self.unbound = unbound
 
     def __repr__(self):
         return f"<occurrence {self.node.qname}>"
@@ -859,7 +1023,7 @@ class _Evaluator:
     """Evaluate OwnedExpression dicts against a namespace scope."""
 
     def __init__(self, scope, bindings=None, memo=None, types=None,
-                 calcs=None):
+                 calcs=None, units=None):
         # scope: innermost-first list of _Namespace
         self.scope = list(scope)
         self.bindings = dict(bindings or {})
@@ -867,7 +1031,38 @@ class _Evaluator:
         self.types = types if types is not None else {}
         # qname string -> (result expr dict, scope namespaces, params)
         self.calcs = calcs if calcs is not None else {}
+        # Issue #231: model-declared unit symbols -> pint Quantity
+        # derived from the model's ConversionByConvention.
+        self.units = units if units is not None else {}
         self._calc_depth = 0
+
+    def _apply_unit(self, value, name):
+        """Multiply a value by a unit, model-declared symbols first.
+
+        Issue #231: a model-declared unit deliberately shadows pint's
+        coincidental stock symbol (the declaration is explicit), while
+        names unknown to both still raise via the stock registry.
+        """
+        unit = self.units.get(name)
+        if unit is False:
+            # The model declares this name but its conversion is not
+            # actionable: refuse instead of guessing (#231).
+            raise EvaluationError(
+                f"Unit '{name}' is declared by the model without an "
+                "actionable conversion \u2014 not using pint's coincidental "
+                "stock symbol")
+        if unit is None:
+            try:
+                unit = ureg(name)
+            except Exception as e:
+                raise EvaluationError(f"Unknown unit '{name}': {e}") from e
+        try:
+            return value * unit
+        except TypeError as e:
+            # Issue #228: the bracket belongs to the right operand, not
+            # to a whole comparison that already evaluated (e.g. a
+            # boolean from the glued-text fallback is not unitifiable).
+            raise EvaluationError(f"Cannot apply unit '{name}': {e}") from e
 
     # -- name resolution -------------------------------------------------
 
@@ -1282,6 +1477,18 @@ class _Evaluator:
                                          node.get("operand") or []):
                 result = _apply_binary(operator, result,
                                        self.evaluate(operand))
+        # Issue #233: OrExpression/XorExpression/ImpliesExpression carry
+        # their operators in the same paired operator/operand lists, with
+        # an empty operation list — the loop above therefore evaluated
+        # only the first operand and returned it as the whole chain's
+        # result (`false or true` used to come out False, and
+        # `false implies true` still evaluates only its first operand).
+        if node.get("name") in ("OrExpression", "XorExpression",
+                                "ImpliesExpression"):
+            for operator, operand in zip(node.get("operator") or [],
+                                         node.get("operand") or []):
+                result = _apply_binary(operator, result,
+                                       self.evaluate(operand))
         return result
 
     def _eval_operand(self, expr, operator=None):
@@ -1306,7 +1513,17 @@ class _Evaluator:
             node = self._occurrence_node(expr)
             if node is None:
                 raise
-            return _Occurrence(node, str(exc))
+            # Issue #232: an unbound typed attribute (declared but never
+            # assigned or bound) reaches the comparison as an occurrence
+            # flagged unbound; _apply_identity decides the verdict there
+            # (same node stays identity-decidable, any other comparison
+            # is undecidable — never False, never a silent pass).
+            occ = _Occurrence(node, str(exc))
+            if (getattr(node, "usage", False) and node.type_name
+                    and not node.values and not node.instance_refs
+                    and node.alias is None):
+                occ.unbound = True
+            return occ
 
     def _occurrence_node(self, expr):
         """Instance node a plain feature reference denotes, or ``None``."""
@@ -1353,7 +1570,10 @@ class _Evaluator:
             unit_name = _unit_name_from(operand[0])
             if unit_name:
                 try:
-                    value = value * ureg(unit_name)
+                    # Issues #228/#231: model-declared units first; a
+                    # non-unitifiable value (a glued comparison) is not
+                    # multiplied — the bracket belongs to one operand.
+                    value = self._apply_unit(value, unit_name)
                 except Exception as e:
                     raise EvaluationError(
                         f"Unknown unit '{unit_name}': {e}"
@@ -1452,9 +1672,20 @@ class _Evaluator:
                 if value_text and unit_text:
                     try:
                         value = self._eval_text_in_scope(value_text)
-                        return value * ureg(unit_text)
+                        # Issue #228: the bracket belongs to the right
+                        # operand, not to the whole comparison — a
+                        # boolean (e.g. `mass > 0 [kg]` glued as one
+                        # FeatureReferenceMember) is not unitifiable.
+                        return self._apply_unit(value, unit_text)
                     except EvaluationError:
-                        pass
+                        # Issue #228: the bracket belongs to the right
+                        # operand, not to the whole comparison — a
+                        # boolean (e.g. `mass > 0 [kg]` glued as one
+                        # FeatureReferenceMember) is not unitifiable.
+                        repaired = self._reglue_comparison(
+                            value_text, unit_text)
+                        if repaired is not None:
+                            return repaired
             try:
                 expr_dict = _parse_expression_text(text)
             except EvaluationError:
@@ -1465,6 +1696,28 @@ class _Evaluator:
                 return None
         finally:
             self._glue_depth -= 1
+
+    def _reglue_comparison(self, value_text, unit_text):
+        """Evaluate ``left <op> right [unit]`` for a glued comparison.
+
+        Re-parsing the glued text re-glues the same text (the wrapped
+        expression parse produces the identical FeatureReferenceMember),
+        so split the comparison here instead: the unit applies to the
+        right operand only.  Returns None when *value_text* is not a
+        simple comparison.
+        """
+        matches = list(_COMPARISON_OP_RE.finditer(value_text))
+        if not matches:
+            return None
+        match = matches[-1]
+        left_text = value_text[:match.start()].strip()
+        right_text = value_text[match.end():].strip()
+        if not left_text or not right_text:
+            return None
+        left = self._eval_text_in_scope(left_text)
+        right = self._apply_unit(
+            self._eval_text_in_scope(right_text), unit_text)
+        return _apply_binary(match.group(0), left, right)
 
     def _eval_text_in_scope(self, text):
         """Parse *text* and evaluate it against this evaluator's scope."""
@@ -1617,9 +1870,10 @@ class _Evaluator:
             )
         expr, scope, params = entry
         bindings = _bind_calc_args(params, args, scope, self.types,
-                                   self.calcs, self._calc_depth, name)
+                                   self.calcs, self._calc_depth, name,
+                                   units=self.units)
         child = _Evaluator(scope, bindings=bindings, types=self.types,
-                           calcs=self.calcs)
+                           calcs=self.calcs, units=self.units)
         child._calc_depth = self._calc_depth + 1
         if child._calc_depth > _CALC_RECURSION_LIMIT:
             raise EvaluationError(
@@ -1670,7 +1924,8 @@ class _Evaluator:
         skeleton.append(stripped[last:])
         sub = _Evaluator(self.scope,
                          bindings={**self.bindings, **bindings},
-                         types=self.types, calcs=self.calcs)
+                         types=self.types, calcs=self.calcs,
+                         units=self.units)
         sub._calc_depth = self._calc_depth
         try:
             expr_dict = _parse_expression_text("".join(skeleton))
@@ -1910,7 +2165,8 @@ def _expression_parses(text):
         return False
 
 
-def _bind_calc_args(params, args, scope, types, calcs, depth, calc_name):
+def _bind_calc_args(params, args, scope, types, calcs, depth, calc_name,
+                    units=None):
     """Bind invocation arguments to ``in`` parameters positionally.
 
     Unbound parameters fall back to their declared default value
@@ -1934,7 +2190,7 @@ def _bind_calc_args(params, args, scope, types, calcs, depth, calc_name):
                 f"'{pname}' (and no declared default)"
             )
         tmp = _Evaluator(scope, bindings=dict(bindings), types=types,
-                         calcs=calcs)
+                         calcs=calcs, units=units)
         tmp._calc_depth = depth + 1
         bindings[pname] = tmp.evaluate(default_expr)
     return bindings
@@ -1974,11 +2230,14 @@ def _parse_number(text):
 def _unit_name_from(seq_expr):
     """Extract a unit name from a ``[unit]`` operand dict."""
     qn = _find_first(seq_expr, "QualifiedName")
-    if qn is None:
+    if not isinstance(qn, dict):
         return None
     names = qn.get("names")
     if isinstance(names, list) and names:
-        return ".".join(str(n) for n in names)
+        # Issue #230: a quoted spelling (`2 ['kg']`) keeps the quote
+        # characters in the visitor's names; pint must see the bare
+        # unit name.
+        return ".".join(str(n).strip("'\"") for n in names)
     return None
 
 
@@ -2018,7 +2277,23 @@ def _apply_identity(operator, left, right):
     if left_node is None:
         same = bool(left == right)
     else:
-        same = left_node is right_node
+        # Issue #232: an unbound attribute has no value, so unless both
+        # sides resolve to the very same occurrence (identity still
+        # holds) the comparison is undecidable — an error surfaced as an
+        # unknown verdict, never a silent False/True.  Bound occurrences
+        # keep the issue #209 identity comparison.
+        if getattr(left, "unbound", False) or getattr(right, "unbound",
+                                                      False):
+            if left_node is right_node:
+                same = True
+            else:
+                name = getattr(left_node, "name", None) or "operand"
+                raise EvaluationError(
+                    f"'{name}' is an unbound attribute — the comparison "
+                    "is undecidable in this context"
+                )
+        else:
+            same = left_node is right_node
     return same if operator in ("==", "===") else not same
 
 
@@ -2073,6 +2348,14 @@ def _apply_binary(operator, left, right):
             return left or right
         if operator == "xor":
             return left != right
+    if operator in _IMPLY_OPS:
+        if not isinstance(left, bool) or not isinstance(right, bool):
+            raise EvaluationError(
+                f"'{operator}' requires boolean operands, got "
+                f"{type(left).__name__} and {type(right).__name__}"
+            )
+        if operator == "implies":
+            return (not left) or right
     raise UnsupportedExpressionError(f"Unsupported operator '{operator}'")
 
 
@@ -2219,7 +2502,8 @@ def collect_values(model, bindings=None):
     for ns, qname in _iter_namespaces(collector.root):
         evaluator = _Evaluator(_namespace_scope(ns), bindings=bindings,
                                types=collector.types,
-                               calcs=collector.calcs)
+                               calcs=collector.calcs,
+                               units=collector.units)
         for name in ns.values:
             if name in ns.instance_refs:
                 # a re-binding (``part a : T = s1``) names a structure,
@@ -2297,7 +2581,8 @@ def evaluate_expression(expr, model=None, element=None, bindings=None):
         scope = _scope_chain_for(collector, element) if element else [collector.root]
         evaluator = _Evaluator(scope, bindings=bindings,
                                types=collector.types,
-                               calcs=collector.calcs)
+                               calcs=collector.calcs,
+                               units=collector.units)
     else:
         evaluator = _Evaluator([], bindings=bindings)
     expr_dict = _parse_expression_text(expr)
@@ -2325,11 +2610,13 @@ def evaluate_calculation(model, calc_name, bindings=None, args=None):
         )
     expr, scope, params = entry
     call_bindings = _bind_calc_args(params, args, scope, collector.types,
-                                    collector.calcs, 0, calc_name)
+                                    collector.calcs, 0, calc_name,
+                                    collector.units)
     if bindings:
         call_bindings.update(bindings)
     evaluator = _Evaluator(scope, bindings=call_bindings,
-                           types=collector.types, calcs=collector.calcs)
+                           types=collector.types, calcs=collector.calcs,
+                           units=collector.units)
     return evaluator.evaluate(expr)
 
 
@@ -2343,15 +2630,24 @@ def check_constraints(model, bindings=None):
     for qname, expr, scope, textual in collector.constraints:
         evaluator = _Evaluator(scope, bindings=bindings,
                                types=collector.types,
-                               calcs=collector.calcs)
+                               calcs=collector.calcs,
+                               units=collector.units)
         result = ConstraintResult(qualified_name=qname)
         if expr is None:
-            language, text = textual[0]
-            result.expression_text = text
-            result.error = (
-                "not machine-evaluable \u2014 textual body in language "
-                f"'{language or 'unspecified'}': {text!r}"
-            )
+            if textual:
+                language, text = textual[0]
+                result.expression_text = text
+                result.error = (
+                    "not machine-evaluable \u2014 textual body in language "
+                    f"'{language or 'unspecified'}': {text!r}"
+                )
+            else:
+                # Issue #227: no result expression — the honest verdict is
+                # unknown, not silent success.
+                result.error = (
+                    "constraint body has no result expression \u2014 "
+                    "verdict is unknown"
+                )
             results.append(result)
             continue
         result.expression_text = _expression_text(expr)
