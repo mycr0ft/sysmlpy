@@ -593,10 +593,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#in-flight-on-fixissue102-114-backlog-unpublished" class="md-nav__link">
+  <a href="#shipped-in-010617-published-2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
-        In Flight (on fix/issue102-114-backlog, unpublished)
+        Shipped in 0.106.17 (published 2026-12-20)
       
     </span>
   </a>
@@ -1121,10 +1121,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#in-flight-on-fixissue102-114-backlog-unpublished" class="md-nav__link">
+  <a href="#shipped-in-010617-published-2026-12-20" class="md-nav__link">
     <span class="md-ellipsis">
       
-        In Flight (on fix/issue102-114-backlog, unpublished)
+        Shipped in 0.106.17 (published 2026-12-20)
       
     </span>
   </a>
@@ -1581,10 +1581,11 @@
 
 
 <h1 id="sysmlpy-project-status">sysmlpy — Project Status<a class="headerlink" href="#sysmlpy-project-status" title="Permanent link">&para;</a></h1>
-<p>Current version: <strong>v0.106.17</strong> (2026-12-20, in flight on <code>fix/issue102-114-backlog</code>)</p>
-<p>Current released version: <strong>v0.106.16</strong> (2026-12-19, on PyPI)</p>
+<p>Current version: <strong>v0.107.1</strong> (2026-12-23, on PyPI)</p>
+<p>Current released version: <strong>v0.107.1</strong> (2026-12-23, on PyPI — see
+CHANGELOG 0.107.0/0.107.1 for the #218–#233 wave and the #221 fix)</p>
 <hr />
-<h2 id="in-flight-on-fixissue102-114-backlog-unpublished">In Flight (on <code>fix/issue102-114-backlog</code>, unpublished)<a class="headerlink" href="#in-flight-on-fixissue102-114-backlog-unpublished" title="Permanent link">&para;</a></h2>
+<h2 id="shipped-in-010617-published-2026-12-20">Shipped in 0.106.17 (published 2026-12-20)<a class="headerlink" href="#shipped-in-010617-published-2026-12-20" title="Permanent link">&para;</a></h2>
 <p>Thirteen defect reports from Valmor F. de Almeida against 0.106.16, all fixed
 with a regression test per report (<code>tests/issue_102_114_backlog_test.py</code>):</p>
 <ul>
@@ -3137,7 +3138,7 @@ graceful handling. The parser no longer crashes on any edge-case input.</p>
 </tr>
 <tr>
 <td><code>usage.py</code></td>
-<td>~~Type relationships (<code>: TypeName</code>) not preserved in <code>load_from_grammar()</code>~~ <strong>Fixed in v0.57.0</strong> — <code>_extract_specialization_info()</code> hoisted to base <code>Usage</code>; <code>typed_by_name</code> now populates on all usage kinds, including the prefixed kinds (<code>view</code>, <code>viewpoint</code>, <code>concern</code>, <code>allocation</code>, <code>rendering</code>, <code>constraint</code>, <code>connection</code>) whose dispatch branches skipped it — wired via a post-pass in v0.87.0. <code>typedby</code> object resolution is a follow-up.</td>
+<td>~~Type relationships (<code>: TypeName</code>) not preserved in <code>load_from_grammar()</code>~~ <strong>Fixed in v0.57.0</strong> — <code>_extract_specialization_info()</code> hoisted to base <code>Usage</code>; <code>typed_by_name</code> now populates on all usage kinds, including the prefixed kinds (<code>view</code>, <code>viewpoint</code>, <code>concern</code>, <code>allocation</code>, <code>rendering</code>, <code>constraint</code>, <code>connection</code>) whose dispatch branches skipped it — wired via a post-pass in v0.87.0. <code>typedby</code> object resolution ships as <code>Model.resolve_types()</code> (v0.79.0, opt-in pass: indexes definitions by simple name and <code>::</code>-qualified path, links <code>usage.typedby</code>, returns the number of usages resolved; library typings stay name-only until the library model is loaded).</td>
 </tr>
 <tr>
 <td><code>semantic.py</code></td>
@@ -3162,7 +3163,7 @@ graceful handling. The parser no longer crashes on any edge-case input.</p>
 <tbody>
 <tr>
 <td>~Typed-by preservation~</td>
-<td><strong>Done in v0.57.0, extended in v0.87.0</strong> — <code>_typed_by_name</code> / <code>typed_by_name</code> preserved for all usage kinds loaded from grammar. v0.57.0 covered <code>Part</code>, <code>Attribute</code>, <code>Item</code>, <code>Port</code>, <code>Action</code>, <code>Interface</code>, <code>UseCase</code>, <code>Requirement</code>, <code>State</code>, behavior children; v0.87.0 wired the prefixed kinds (<code>view</code>, <code>viewpoint</code>, <code>concern</code>, <code>allocation</code>, <code>rendering</code>, <code>constraint</code>, <code>connection</code>, <code>individual</code>, <code>metadata</code>, <code>satisfy</code>) whose dispatch branches assigned grammar manually, and made the <em>visitor</em> emit <code>specialization</code> for view/viewpoint/concern/allocation/rendering/connection/individual so <code>view v : Engine</code> round-trips its typing. Resolving <code>typedby</code> to the definition <em>object</em> via a model pass remains a follow-up.</td>
+<td><strong>Done in v0.57.0, extended in v0.87.0</strong> — <code>_typed_by_name</code> / <code>typed_by_name</code> preserved for all usage kinds loaded from grammar. v0.57.0 covered <code>Part</code>, <code>Attribute</code>, <code>Item</code>, <code>Port</code>, <code>Action</code>, <code>Interface</code>, <code>UseCase</code>, <code>Requirement</code>, <code>State</code>, behavior children; v0.87.0 wired the prefixed kinds (<code>view</code>, <code>viewpoint</code>, <code>concern</code>, <code>allocation</code>, <code>rendering</code>, <code>constraint</code>, <code>connection</code>, <code>individual</code>, <code>metadata</code>, <code>satisfy</code>) whose dispatch branches assigned grammar manually, and made the <em>visitor</em> emit <code>specialization</code> for view/viewpoint/concern/allocation/rendering/connection/individual so <code>view v : Engine</code> round-trips its typing. Resolving <code>typedby</code> to the definition <em>object</em> is available as the opt-in <code>Model.resolve_types()</code> pass (v0.79.0).</td>
 </tr>
 <tr>
 <td>~Fix top-level attribute multiplicity~</td>

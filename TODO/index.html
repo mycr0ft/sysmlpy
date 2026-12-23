@@ -1304,23 +1304,62 @@ before scheduling.</p>
   → grammar dump keeps <code>= 3</code>, API dump drops it); the anonymous
   ors+fsp member form also carries a UUID name (by design — see
   v0.88.1 notes).  Cosmetic only; batch with the next fidelity pass.</li>
-<li>[ ] <strong>F9 — STATUS.md stale typedby notes</strong> — the Known Issues row
-  (usage.py) and the High Priority row still say "resolving <code>typedby</code>
-  to the definition <em>object</em> via a model pass remains a follow-up" —
-  shipped as the opt-in <code>Model.resolve_types()</code> in v0.79.0; refresh the
-  wording (opt-in + library typings stay name-only, → F2).</li>
+<li>[x] <strong>F9 — STATUS.md stale typedby notes</strong> — done 2026-12-23: both
+  rows now say the <code>typedby</code> object resolution ships as the opt-in
+  <code>Model.resolve_types()</code> (v0.79.0, library typings stay name-only until
+  loaded, → F2); the stale v0.106.17 "In Flight" header was refreshed to
+  v0.107.1 at the same time, and CHANGELOG gained the missing 0.107.0 /
+  0.107.1 entries.</li>
 <li>[ ] <strong>F10 — grammar-class <code>dump()</code> coverage audit</strong> — v0.89.0
   expanded the machine builder against the <em>collector</em> path; do a
   systematic <code>dump()</code> round-trip audit over the ~354 grammar classes
   (reflection-driven, like the Phase-A <code>get_definition()</code> audit) to
   find any remaining silent <code>""</code> dumpers before they surface as
   v0.79.1-class bugs.</li>
-<li>[ ] <strong>F11 — <code>analyze()</code> scope filter (#235, enhancement)</strong> —
-  <code>analyze()</code> signature is <code>(model, *, library, filename,
-  style_checks, strict)</code>; no scope/leaf filter exists.  Reporter asks
-  for REQUIREMENT_UNCOVERED scope configurability; default behaviour
-  already matches their fixture's expectation.  Feature ask, not a
-  defect.</li>
+<li>[x] <strong>F11 — <code>analyze()</code> scope filter (#235, enhancement)</strong> — done
+  2026-12-23: <code>analyze()</code> / <code>SemanticAnalyzer.analyze()</code> take
+  <code>uncovered_scope=&lt;qualified prefixes&gt;</code> and <code>uncovered_leaf_only=True</code>
+  (+ CLI <code>--uncovered-scope</code> repeatable / <code>--uncovered-leaf-only</code>);
+  filters apply ONLY to REQUIREMENT_UNCOVERED warnings (scope matched at
+  <code>::</code> boundaries, leaf = no nested requirement usage beneath, covered
+  ones included); <code>extract_traceability</code> report and the satisfy/verify
+  rule unchanged; pinned in <code>tests/issue_235_test.py</code> (7 tests); ships
+  in 0.108.0.</li>
+<li>[ ] <strong>U2 — PlantUML color-mode label mojibake</strong> —
+  <code>as_interconnection_view(..., style="color")</code> emits <code>«P #822023»</code>
+  fragments into stereotype labels (guillemet + color-tag string gets
+  mangled into HTML-entity-like text); render is legible but the labels
+  are wrong characters. Reproduce: render the 20-interconnection model
+  with style="color" and inspect the .puml label lines.</li>
+<li>[ ] <strong>U3 — <code>as_graphical_rendering(style="color")</code> does not colorize</strong>
+  — the injected <code>&lt;style&gt;</code> header sets <code>BackgroundColor white</code> globally,
+  which overrides the per-stereotype palette (only two element types get
+  a visible background). Color mode should win over the global style.</li>
+<li>[ ] <strong>U4 — gv orphan stub for cross-package usages</strong> — a part typed
+  across packages (<code>part v : Other::part</code>) emits a floating <code>E45</code>-style
+  external stub node inside the referenced package instead of an edge.
+  Seen rendering a powertrain hero model (2026-12-23, since removed).</li>
+<li>[ ] <strong>U5 — gv «flow» boxes render edgeless</strong> — with flows present,
+  <code>as_graphical_rendering</code> draws the flow member boxes but edges to
+  their endpoints are missing, so flow boxes dangle (hero-model round
+  1, 2026-12-23). Either wire endpoint edges or omit flow members.</li>
+<li>[ ] <strong>U7 — <code>#</code> comments inside model text mis-lex</strong> — SysML v2
+  defines <code>/* */</code> and <code>//</code> comments, not <code>#</code>; full-line <code>#</code> comments
+  raise <code>SysMLSyntaxError</code> (correct reject) but an inline <code># ...</code> after
+  a member sometimes swallows text and breaks the NEXT element
+  (<code>action a3 ...; # kw</code> then <code>action a4</code> parses as <code>'actiona4'</code>).
+  Either always reject (matches spec) or hide <code>#...$</code> lines cleanly.</li>
+<li>[ ] <strong>U8 — <code>Model.count()</code> vs <code>count(type)</code> asymmetry</strong> — typed
+  <code>count('part')</code> is recursive (returns 5 on the vehicle sample) while
+  untyped <code>count()</code> reports top-level children only ({'part': 3});
+  pick one semantics (docs now describe the current behavior).</li>
+<li>[ ] <strong>U6 — gallery 03/07 are the same picture</strong> —
+  <code>03-vehicle-structure.png</code> (gv) and <code>07-general-view.png</code> (general
+  view) are near-duplicates of the tiny vehicle model; give the general
+  view a distinct model or drop one. Related: <code>boxes_view</code> renders crumble
+  on 10-element models (19/20/21 labels clip and spread); small models
+  (≤6 elements) stay legible — the 20-source model may be too big for
+  the boxes canvas.</li>
 </ul>
 <hr />
 <p>Legacy candidate follow-up work:</p>

@@ -1,0 +1,188 @@
+@startuml
+
+skinparam monochrome true
+skinparam wrapWidth 300
+skinparam defaultFontSize 12
+skinparam defaultFontName Helvetica
+
+' Definitions: sharp corners, plain background
+skinparam rectangle<<part def>> {
+    RoundCorner 0
+    BackgroundColor white
+    StereotypeFontSize 11
+}
+skinparam rectangle<<item def>> {
+    RoundCorner 0
+    BackgroundColor white
+}
+skinparam rectangle<<attribute def>> {
+    RoundCorner 0
+    BackgroundColor white
+}
+skinparam rectangle<<port def>> {
+    RoundCorner 0
+    BackgroundColor white
+}
+skinparam rectangle<<action def>> {
+    RoundCorner 0
+    BackgroundColor white
+}
+skinparam rectangle<<state def>> {
+    RoundCorner 0
+    BackgroundColor white
+}
+skinparam rectangle<<requirement def>> {
+    RoundCorner 0
+    BackgroundColor white
+}
+skinparam rectangle<<view def>> {
+    RoundCorner 0
+    BackgroundColor white
+}
+skinparam rectangle<<viewpoint def>> {
+    RoundCorner 0
+    BackgroundColor white
+}
+skinparam rectangle<<enumeration def>> {
+    RoundCorner 0
+    BackgroundColor white
+}
+
+' Usages: rounded corners, plain background
+skinparam rectangle<<part>> {
+    RoundCorner 15
+    BackgroundColor white
+}
+skinparam rectangle<<item>> {
+    RoundCorner 15
+    BackgroundColor white
+}
+skinparam rectangle<<attribute>> {
+    RoundCorner 15
+    BackgroundColor white
+}
+skinparam rectangle<<port>> {
+    RoundCorner 15
+    BackgroundColor white
+}
+skinparam rectangle<<action>> {
+    RoundCorner 15
+    BackgroundColor white
+}
+skinparam rectangle<<state>> {
+    RoundCorner 15
+    BackgroundColor white
+}
+skinparam rectangle<<requirement>> {
+    RoundCorner 15
+    BackgroundColor white
+}
+skinparam rectangle<<view>> {
+    RoundCorner 15
+    BackgroundColor white
+}
+skinparam rectangle<<viewpoint>> {
+    RoundCorner 15
+    BackgroundColor white
+}
+skinparam rectangle<<enumeration>> {
+    RoundCorner 15
+    BackgroundColor white
+}
+
+' Views as folders
+skinparam folder<<view def>> {
+    BackgroundColor white
+}
+skinparam folder<<view>> {
+    BackgroundColor white
+}
+
+top to bottom direction
+
+title gv [model] 19e9adc1-5071-45ee-b3fe-2e78668e66a3
+
+hide circle
+
+rectangle "Fuel" as E1 <<item def>>
+rectangle "Torque" as E2 <<item def>>
+rectangle "FuelSupply" as E3 <<port def>>
+rectangle "fuel" as E4 <<item>>
+rectangle "FuelDemand" as E5 <<port def>>
+rectangle "fuel" as E6 <<item>>
+rectangle "PowerOut" as E7 <<port def>>
+rectangle "torque" as E8 <<item>>
+rectangle "PowerIn" as E9 <<port def>>
+rectangle "torque" as E10 <<item>>
+rectangle "FuelTank" as E11 <<part def>>
+rectangle "supply" as E12 <<port>>
+rectangle "capacity" as E13 <<attribute>>
+rectangle "Pump" as E15 <<part def>>
+rectangle "suction" as E16 <<port>>
+rectangle "pressure" as E17 <<port>>
+rectangle "power" as E18 <<attribute>>
+rectangle "Engine" as E20 <<part def>>
+rectangle "fuelDemand" as E21 <<port>>
+rectangle "drive" as E22 <<port>>
+rectangle "power" as E23 <<attribute>>
+rectangle "maxRPM" as E25 <<attribute>>
+rectangle "Drivetrain" as E27 <<part def>>
+rectangle "axle" as E28 <<port>>
+rectangle "ratio" as E29 <<attribute>>
+rectangle "vehicle" as E31 <<part>>
+rectangle "tank" as E32 <<part>>
+rectangle "pump" as E33 <<part>>
+rectangle "engine" as E34 <<part>>
+rectangle "drivetrain" as E35 <<part>>
+rectangle "kerbMass" as E36 <<attribute>>
+
+E3 *-- E4
+E4 --:|> E1 : types
+E5 *-- E6
+E6 --:|> E1 : types
+E7 *-- E8
+E8 --:|> E2 : types
+E9 *-- E10
+E10 --:|> E2 : types
+E11 *-- E12
+E12 --:|> E3 : types
+E11 *-- E13
+E15 *-- E16
+E16 --:|> E3 : types
+E15 *-- E17
+E17 --:|> E3 : types
+E15 *-- E18
+E20 *-- E21
+E21 --:|> E5 : types
+E20 *-- E22
+E22 --:|> E7 : types
+E20 *-- E23
+E20 *-- E25
+E27 *-- E28
+E28 --:|> E9 : types
+E27 *-- E29
+E31 *-- E32
+E32 --:|> E11 : types
+E31 *-- E33
+E33 --:|> E15 : types
+E31 *-- E34
+E34 --:|> E20 : types
+E31 *-- E35
+E35 --:|> E27 : types
+E31 *-- E36
+
+legend right
+  <b>SysML v2 Relationship Legend</b>
+  Relationship: Notation
+  Feature Typing: --:|>
+  Specialization: --|>
+  Redefinition: --||>
+  Composite (owns): *--
+  Shared: o--
+  Binding: -[thickness=4]-
+  Connector: -[thickness=2]->
+  Flow: -->
+  Dependency: ..>>
+endlegend
+
+@enduml

@@ -1608,7 +1608,9 @@
 <a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="n">a</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="mi">100</span> <span class="o">*</span> <span class="n">ureg</span><span class="o">.</span><span class="n">kilogram</span><span class="p">)</span>
 <a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="n">p</span><span class="o">.</span><span class="n">add_child</span><span class="p">(</span><span class="n">a</span><span class="p">)</span>
 <a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="nb">print</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">dump</span><span class="p">())</span>
-<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="c1"># → part &lt;'3.1'&gt; Stage_1 { attribute mass= 100[kilogram]; }</span>
+<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="c1"># → part &lt;'3.1'&gt; Stage_1 {</span>
+<a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="c1"># →    attribute mass = 100[kilogram];</span>
+<a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="c1"># → }</span>
 </code></pre></div>
 <h2 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h2>
 <p><code>sysmlpy</code> has four layers:</p>
@@ -1931,6 +1933,13 @@
 <td><code>EnumerationDefinition</code></td>
 <td>Yes (via Package)</td>
 </tr>
+<tr>
+<td><code>Reference</code></td>
+<td><code>ref</code></td>
+<td>Usage only</td>
+<td><code>ReferenceUsage</code></td>
+<td>Yes</td>
+</tr>
 </tbody>
 </table>
 <h3 id="custom-no-grammar-backing">Custom (No Grammar Backing)<a class="headerlink" href="#custom-no-grammar-backing" title="Permanent link">&para;</a></h3>
@@ -1951,11 +1960,6 @@
 <tr>
 <td><code>Message</code></td>
 <td><code>message</code></td>
-<td>Custom Python implementation</td>
-</tr>
-<tr>
-<td><code>Reference</code></td>
-<td><code>ref</code></td>
 <td>Custom Python implementation</td>
 </tr>
 <tr>
@@ -1982,10 +1986,10 @@
 <a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>
 <a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="nb">print</span><span class="p">(</span><span class="n">sensor</span><span class="o">.</span><span class="n">dump</span><span class="p">())</span>
 <a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="c1"># part sensor {</span>
-<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="c1">#     part camera {</span>
-<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="c1">#         attribute mass = 100 [kilogram];</span>
-<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="c1">#     }</span>
-<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="c1">#     item lens;</span>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="c1">#    part camera {</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="c1">#       attribute mass = 100[kilogram];</span>
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="c1">#    }</span>
+<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="c1">#    item lens;</span>
 <a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="c1"># }</span>
 </code></pre></div>
 <h3 id="actions-with-inputs-and-outputs">Actions with Inputs and Outputs<a class="headerlink" href="#actions-with-inputs-and-outputs" title="Permanent link">&para;</a></h3>
@@ -2065,7 +2069,7 @@ usage — attributes, parts, actions, requirements, and more:</p>
 <a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">model</span> <span class="o">=</span> <span class="n">loads</span><span class="p">(</span><span class="s2">"""package P {</span>
 <a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="s2">    action a1 :&gt; BaseType;</span>
 <a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="s2">    action a2 ::&gt; RefType;</span>
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="s2">    action a3 references OtherType;   # keyword form</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="s2">    action a3 references OtherType;</span>
 <a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="s2">    action a4 :&gt;&gt; RedefType;</span>
 <a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="s2">    action a5 : Real;</span>
 <a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="s2">}"""</span><span class="p">)</span>
@@ -2206,25 +2210,27 @@ dump, and navigation behavior is preserved.</p>
 <a id="__codelineno-12-26" name="__codelineno-12-26" href="#__codelineno-12-26"></a><span class="n">engine</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">find_one</span><span class="p">(</span><span class="s2">"engine1"</span><span class="p">)</span>  <span class="c1"># returns element or None</span>
 <a id="__codelineno-12-27" name="__codelineno-12-27" href="#__codelineno-12-27"></a><span class="k">assert</span> <span class="n">engine</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
 <a id="__codelineno-12-28" name="__codelineno-12-28" href="#__codelineno-12-28"></a>
-<a id="__codelineno-12-29" name="__codelineno-12-29" href="#__codelineno-12-29"></a><span class="c1"># find_one() raises LookupError on multiple matches</span>
-<a id="__codelineno-12-30" name="__codelineno-12-30" href="#__codelineno-12-30"></a><span class="c1"># model.find_one("wheel")  → LookupError: 2 matches</span>
+<a id="__codelineno-12-29" name="__codelineno-12-29" href="#__codelineno-12-29"></a><span class="c1"># find_one() matches exact names, not substrings:</span>
+<a id="__codelineno-12-30" name="__codelineno-12-30" href="#__codelineno-12-30"></a><span class="n">model</span><span class="o">.</span><span class="n">find_one</span><span class="p">(</span><span class="s2">"wheel"</span><span class="p">)</span>  <span class="c1"># → None (wheel1/wheel2 are different names)</span>
 <a id="__codelineno-12-31" name="__codelineno-12-31" href="#__codelineno-12-31"></a>
-<a id="__codelineno-12-32" name="__codelineno-12-32" href="#__codelineno-12-32"></a><span class="c1"># Shorthand for all parts</span>
-<a id="__codelineno-12-33" name="__codelineno-12-33" href="#__codelineno-12-33"></a><span class="n">all_parts</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="s2">"part"</span><span class="p">)</span>
+<a id="__codelineno-12-32" name="__codelineno-12-32" href="#__codelineno-12-32"></a><span class="c1"># find_one() raises LookupError on exact-name ambiguity</span>
+<a id="__codelineno-12-33" name="__codelineno-12-33" href="#__codelineno-12-33"></a>
+<a id="__codelineno-12-34" name="__codelineno-12-34" href="#__codelineno-12-34"></a><span class="c1"># Shorthand for all parts</span>
+<a id="__codelineno-12-35" name="__codelineno-12-35" href="#__codelineno-12-35"></a><span class="n">all_parts</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="s2">"part"</span><span class="p">)</span>
 </code></pre></div>
 <h3 id="count">count<a class="headerlink" href="#count" title="Permanent link">&para;</a></h3>
-<p>Count elements by type across packages (non-recursive — direct
-package children):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="c1"># Count specific type</span>
+<p>Count elements by type — typed counts are recursive across the tree,
+the untyped count() reports top-level package children only:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="c1"># Count by type (recursive — includes part definitions)</span>
 <a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="n">part_count</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s1">'part'</span><span class="p">)</span>
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Parts: </span><span class="si">{</span><span class="n">part_count</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>  <span class="c1"># → Parts: 3 (Engine, engine1, chassis)</span>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Parts: </span><span class="si">{</span><span class="n">part_count</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>  <span class="c1"># → Parts: 5</span>
 <a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="c1"># Count all types</span>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="c1"># Untyped count() reports top-level package children only</span>
 <a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="n">counts</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">count</span><span class="p">()</span>
 <a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a><span class="nb">print</span><span class="p">(</span><span class="n">counts</span><span class="p">)</span>
-<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a><span class="c1"># → {'part': 3}</span>
+<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a><span class="c1"># → {'part': 3} (Engine, engine1, chassis)</span>
 <a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a>
-<a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a><span class="c1"># For a full recursive count, use find() with sysml_type=</span>
+<a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a><span class="c1"># A full recursive count is equivalent to find():</span>
 <a id="__codelineno-13-11" name="__codelineno-13-11" href="#__codelineno-13-11"></a><span class="nb">len</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="n">sysml_type</span><span class="o">=</span><span class="s2">"part"</span><span class="p">))</span>  <span class="c1"># → 5</span>
 </code></pre></div>
 <h3 id="traverse">traverse<a class="headerlink" href="#traverse" title="Permanent link">&para;</a></h3>
@@ -2238,11 +2244,12 @@ package children):</p>
 <a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>
 <a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="n">model</span><span class="o">.</span><span class="n">traverse</span><span class="p">(</span><span class="n">print_tree</span><span class="p">)</span>
 <a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="c1"># → package: Vehicle</span>
-<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="c1"># →   part: engine1</span>
-<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a><span class="c1"># →     attribute: mass</span>
-<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a><span class="c1"># →   part: chassis</span>
-<a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a><span class="c1"># →     part: wheel1</span>
-<a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a><span class="c1"># →     part: wheel2</span>
+<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="c1"># →   part: Engine</span>
+<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a><span class="c1"># →   part: engine1</span>
+<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a><span class="c1"># →     attribute: mass</span>
+<a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a><span class="c1"># →   part: chassis</span>
+<a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a><span class="c1"># →     part: wheel1</span>
+<a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a><span class="c1"># →     part: wheel2</span>
 </code></pre></div>
 <h3 id="to_dict">to_dict<a class="headerlink" href="#to_dict" title="Permanent link">&para;</a></h3>
 <p>Export the model as a nested dictionary:</p>
@@ -2309,7 +2316,7 @@ package children):</p>
 </code></pre></div>
 <h2 id="semantic-analysis">Semantic Analysis<a class="headerlink" href="#semantic-analysis" title="Permanent link">&para;</a></h2>
 <p>Parsing only checks syntax. <code>analyze()</code> runs the full semantic
-engine — 31 rule codes covering symbol resolution, imports, OCL
+engine — 36 rule codes covering symbol resolution, imports, OCL
 well-formedness, expression typing, and unit dimensions:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sysmlpy</span><span class="w"> </span><span class="kn">import</span> <span class="n">loads</span><span class="p">,</span> <span class="n">analyze</span>
 <a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>
@@ -2355,7 +2362,7 @@ well-formedness, expression typing, and unit dimensions:</p>
 <h2 id="model-diff">Model Diff<a class="headerlink" href="#model-diff" title="Permanent link">&para;</a></h2>
 <p>Compare two models semantically — additions, removals, and changed
 signatures (typing, requirement subject, documentation):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sysmlpy</span><span class="w"> </span><span class="kn">import</span> <span class="n">diff_models</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sysmlpy</span><span class="w"> </span><span class="kn">import</span> <span class="n">loads</span><span class="p">,</span> <span class="n">diff_models</span>
 <a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>
 <a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="n">old</span> <span class="o">=</span> <span class="n">loads</span><span class="p">(</span><span class="nb">open</span><span class="p">(</span><span class="s2">"v1.sysml"</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">())</span>
 <a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="n">new</span> <span class="o">=</span> <span class="n">loads</span><span class="p">(</span><span class="nb">open</span><span class="p">(</span><span class="s2">"v2.sysml"</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">())</span>
@@ -2384,34 +2391,36 @@ codes (<code>0</code> clean, <code>1</code> findings/error, <code>2</code> load 
 <a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a>sysmlpy<span class="w"> </span>xlsx<span class="w"> </span>model.sysml<span class="w">           </span><span class="c1"># Excel workbook of tabular views</span>
 </code></pre></div>
 <p>See the <a href="https://github.com/mycr0ft/sysmlpy#command-line-tools">README CLI table</a>
-for all flags, and <a href="docs/sim.md">sim.md</a> for simulation specifics.</p>
+for all flags, and <a href="../sim/">sim.md</a> for simulation specifics.</p>
 <h2 id="partial-parse-recovery-v0380">Partial Parse Recovery (v0.38.0+)<a class="headerlink" href="#partial-parse-recovery-v0380" title="Permanent link">&para;</a></h2>
 <p>By default <code>loads</code> / <code>load</code> raise <code>SysMLSyntaxError</code> on malformed input.
 When you want to keep whatever <em>did</em> parse — e.g. linting a file the spec
 rejects, or triaging a broken model — use the <code>_partial</code> variants:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sysmlpy</span><span class="w"> </span><span class="kn">import</span> <span class="n">loads_partial</span><span class="p">,</span> <span class="n">load_partial</span><span class="p">,</span> <span class="n">PartialParseError</span>
 <a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>
-<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="c1"># Canonical example: a visibility-less `import ScalarValues;`</span>
-<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="n">text</span> <span class="o">=</span> <span class="s2">"""package ImportVisibility {</span>
-<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="s2">    public import ScalarValues;</span>
-<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="s2">    private import ScalarValues;</span>
-<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="s2">    protected import ScalarValues;</span>
-<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="s2">    import ScalarValues;              # &lt;- rejected by the grammar</span>
-<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="s2">}"""</span>
-<a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a>
-<a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a><span class="k">try</span><span class="p">:</span>
-<a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a>    <span class="n">model</span> <span class="o">=</span> <span class="n">load_partial</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-<a id="__codelineno-21-13" name="__codelineno-21-13" href="#__codelineno-21-13"></a><span class="k">except</span> <span class="n">PartialParseError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-<a id="__codelineno-21-14" name="__codelineno-21-14" href="#__codelineno-21-14"></a>    <span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">errors</span><span class="p">))</span>       <span class="c1"># → 1  ("Syntax error at 5:4: extraneous input 'import' ...")</span>
-<a id="__codelineno-21-15" name="__codelineno-21-15" href="#__codelineno-21-15"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">partial</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>  <span class="c1"># → True</span>
-<a id="__codelineno-21-16" name="__codelineno-21-16" href="#__codelineno-21-16"></a>
-<a id="__codelineno-21-17" name="__codelineno-21-17" href="#__codelineno-21-17"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">sysmlpy.formatting</span><span class="w"> </span><span class="kn">import</span> <span class="n">classtree</span>
-<a id="__codelineno-21-18" name="__codelineno-21-18" href="#__codelineno-21-18"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">classtree</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">partial</span><span class="p">)</span><span class="o">.</span><span class="n">dump</span><span class="p">())</span>
-<a id="__codelineno-21-19" name="__codelineno-21-19" href="#__codelineno-21-19"></a>    <span class="c1"># package ImportVisibility {</span>
-<a id="__codelineno-21-20" name="__codelineno-21-20" href="#__codelineno-21-20"></a>    <span class="c1">#    public import ScalarValues;</span>
-<a id="__codelineno-21-21" name="__codelineno-21-21" href="#__codelineno-21-21"></a>    <span class="c1">#    private import ScalarValues;</span>
-<a id="__codelineno-21-22" name="__codelineno-21-22" href="#__codelineno-21-22"></a>    <span class="c1">#    protected import ScalarValues;</span>
-<a id="__codelineno-21-23" name="__codelineno-21-23" href="#__codelineno-21-23"></a>    <span class="c1"># }</span>
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="c1"># Canonical example: a visibility-less `import ScalarValues;` on line 5.</span>
+<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="c1"># Note: keep `#` comments in the Python source, not inside the model</span>
+<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="c1"># text — SysML v2 defines `/* */` and `//` comments, not `#`.</span>
+<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="n">text</span> <span class="o">=</span> <span class="s2">"""package ImportVisibility {</span>
+<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="s2">    public import ScalarValues;</span>
+<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="s2">    private import ScalarValues;</span>
+<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="s2">    protected import ScalarValues;</span>
+<a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a><span class="s2">    import ScalarValues;</span>
+<a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a><span class="s2">}"""</span>
+<a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a>
+<a id="__codelineno-21-13" name="__codelineno-21-13" href="#__codelineno-21-13"></a><span class="k">try</span><span class="p">:</span>
+<a id="__codelineno-21-14" name="__codelineno-21-14" href="#__codelineno-21-14"></a>    <span class="n">model</span> <span class="o">=</span> <span class="n">load_partial</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+<a id="__codelineno-21-15" name="__codelineno-21-15" href="#__codelineno-21-15"></a><span class="k">except</span> <span class="n">PartialParseError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+<a id="__codelineno-21-16" name="__codelineno-21-16" href="#__codelineno-21-16"></a>    <span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">errors</span><span class="p">))</span>       <span class="c1"># → 1  ("Syntax error at 5:4: extraneous input 'import' ...")</span>
+<a id="__codelineno-21-17" name="__codelineno-21-17" href="#__codelineno-21-17"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">partial</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>  <span class="c1"># → True</span>
+<a id="__codelineno-21-18" name="__codelineno-21-18" href="#__codelineno-21-18"></a>
+<a id="__codelineno-21-19" name="__codelineno-21-19" href="#__codelineno-21-19"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">sysmlpy.formatting</span><span class="w"> </span><span class="kn">import</span> <span class="n">classtree</span>
+<a id="__codelineno-21-20" name="__codelineno-21-20" href="#__codelineno-21-20"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">classtree</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">partial</span><span class="p">)</span><span class="o">.</span><span class="n">dump</span><span class="p">())</span>
+<a id="__codelineno-21-21" name="__codelineno-21-21" href="#__codelineno-21-21"></a>    <span class="c1"># package ImportVisibility {</span>
+<a id="__codelineno-21-22" name="__codelineno-21-22" href="#__codelineno-21-22"></a>    <span class="c1">#    public import ScalarValues;</span>
+<a id="__codelineno-21-23" name="__codelineno-21-23" href="#__codelineno-21-23"></a>    <span class="c1">#    private import ScalarValues;</span>
+<a id="__codelineno-21-24" name="__codelineno-21-24" href="#__codelineno-21-24"></a>    <span class="c1">#    protected import ScalarValues;</span>
+<a id="__codelineno-21-25" name="__codelineno-21-25" href="#__codelineno-21-25"></a>    <span class="c1"># }</span>
 </code></pre></div>
 <ul>
 <li><code>loads_partial(text)</code> returns the visitor <strong>dict</strong> (raising
@@ -2471,6 +2480,7 @@ memory, NetworkX, Kùzu (embedded, Cypher), or Cayley (HTTP server):</p>
 <a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a>
 <a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sysmlpy.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_store</span>
 <a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a><span class="n">kuzu</span> <span class="o">=</span> <span class="n">create_store</span><span class="p">(</span><span class="s2">"kuzu"</span><span class="p">,</span> <span class="n">database</span><span class="o">=</span><span class="s2">"model.db"</span><span class="p">)</span>     <span class="c1"># persists to disk</span>
+<a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a><span class="c1"># needs the extra: pip install sysmlpy[kuzu]</span>
 </code></pre></div>
 <p>See the README's <em>Storage Backends</em> section for backend-by-backend
 examples.</p>

@@ -620,6 +620,39 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01080-2026-12-23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.108.0 (2026-12-23)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#01071-2026-12-23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.107.1 (2026-12-23)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#01070-2026-12-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.107.0 (2026-12-22)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010634-2026-12-22" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -973,6 +1006,39 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01080-2026-12-23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.108.0 (2026-12-23)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#01071-2026-12-23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.107.1 (2026-12-23)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#01070-2026-12-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.107.0 (2026-12-22)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#010634-2026-12-22" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1285,6 +1351,102 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01080-2026-12-23">0.108.0 (2026-12-23)<a class="headerlink" href="#01080-2026-12-23" title="Permanent link">&para;</a></h2>
+<p><strong>Issue #235 is implemented: the scope of <code>REQUIREMENT_UNCOVERED</code>
+warnings is now configurable.</strong> <code>7ca2b71</code>. <code>analyze()</code> /
+<code>SemanticAnalyzer.analyze()</code> accept <code>uncovered_scope</code> (a sequence of
+qualified-name prefixes, matched at <code>::</code> boundaries — equals-or-nested-
+under) and <code>uncovered_leaf_only</code> (flag leaf requirements only: no
+nested requirement usage beneath them, covered ones included). The
+filters touch ONLY the <code>REQUIREMENT_UNCOVERED</code> emission — the full
+<code>extract_traceability()</code> report and the satisfy-or-verify clearing rule
+are unchanged, and the default behavior still warns on every
+requirement usage. The CLI mirrors the API on <code>sysmlpy analyze</code> with
+<code>--uncovered-scope QN</code> (repeatable, comma-separated values also
+accepted) and <code>--uncovered-leaf-only</code>. Pinned by hermetic tests in
+<code>tests/issue_235_test.py</code> (7 tests). Also in this commit: CHANGELOG
+gained the missing 0.107.0 / 0.107.1 release entries and STATUS.md was
+refreshed (typedby rows name the shipped <code>Model.resolve_types()</code>,
+header updated to v0.107.1). Full suite on this tree: 3037 passed, 84
+skipped, 0 failed. Tagged v0.108.0.</p>
+<h2 id="01071-2026-12-23">0.107.1 (2026-12-23)<a class="headerlink" href="#01071-2026-12-23" title="Permanent link">&para;</a></h2>
+<p><strong>Issue #221 is fixed: a bare leaf reference that matches a library bare
+type name no longer short-circuits the inherited-element route.</strong>
+<code>1c275bc</code>. When a subsetting/typing target's qualified prefix does not
+resolve in the model under analysis, <code>_is_resolved</code> and
+<code>_check_feature_specialization</code> now require <code>_model_prefix_resolves</code> for
+the bare-leaf fallback, so a local attribute hiding an unresolved
+qualified target is no longer accepted just because its last segment
+coincides with a library type (<code>find_defining_type_for_feature</code> must not
+treat the LIBRARY bare-name hit as final for the
+<code>annotatedElement.owner</code> route). Pinned by hermetic regression tests in
+<code>tests/issue_221_test.py</code>; negative-control reproducers still flag.</p>
+<p>Full suite: 3030 passed, 84 skipped, 0 failed on this release tree.
+Tagged v0.107.1; published to PyPI.</p>
+<h2 id="01070-2026-12-22">0.107.0 (2026-12-22)<a class="headerlink" href="#01070-2026-12-22" title="Permanent link">&para;</a></h2>
+<p><strong>Sixteen defect reports (#218–#233, <code>dealmeidavf</code>) closed with a
+regression test per report (hermetic, negative controls preserved), plus
+the Goal F6 simulator semantics change from TODO.md.</strong> Four commit
+families:</p>
+<ul>
+<li>
+<p><strong>#218, #219, #220, #225, #226 (semantic.py, <code>13fe9e7</code>):</strong>
+  #218 — separate unnamed connections no longer raise false
+  DUPLICATE_NAME for their connection ends;
+  #219 — quantities re-exported by the ISQ library subset without
+  triggering INCOMPATIBLE_SUBSETTING;
+  #220 — an imported attribute subsetting target is no longer
+  INCOMPATIBLE_SUBSETTING;
+  #225 — a reference inside a redefined library feature is no longer a
+  false IMPLICIT_LIBRARY_IMPORT;
+  #226 — IMPLICIT_LIBRARY_IMPORT suggestions are limited to imports
+  that actually parse (the "library type without import" fix).</p>
+</li>
+<li>
+<p><strong>#222, #223, #224 (traceability.py + semantic.py, <code>2e293a3</code>):</strong>
+  #222 — <code>satisfy</code> members nested in requirement bodies are visited, so
+  <code>spec::r</code> does not come back uncovered just because it was satisfied
+  inside its container; #223 — satisfy targets inside requirement bodies
+  resolve in scope and are validated; #224 — a part <em>name</em> used as a
+  satisfy target is resolved to a defined usage before it is counted, so
+  it no longer appears in requirement coverage as a fake requirement.</p>
+</li>
+<li>
+<p><strong>#227–#233 (evaluator.py, <code>fbcdbb7</code>):</strong>
+  #227 — <code>check_constraints()</code> evaluates the constraint body again
+  instead of taking an attribute initializer as the result;
+  #228 — comparisons against inline quantities
+  (<code>x &gt; 3 [StandardConstraintUnitsClasses::s]</code>) evaluate;
+  #229 — values declared on analysis features are honored by
+  <code>check_constraints()</code>;
+  #230 — quoted SI unit names parse and bind;
+  #231 — a model-defined unit no longer silently resolves to an
+  unrelated Pint unit;
+  #232 — equality of two unbound integer attributes is undecidable
+  rather than a false False;
+  #233 — conditional OR returns True when the left operand is false and
+  the right is true (the visitor used a chain shape where And/Equality/
+  Relational carry <code>operation</code> but Or/Xor/Implies + ConditionalExpression
+  carry PAIRED lists; the <code>??</code> NullCoalescing text fallback is a known
+  open gap, not fixed here).</p>
+</li>
+<li>
+<p><strong>Goal F6 (sim.py, <code>7ce6d1d</code>):</strong> event and time-trigger dispatch fans
+  out to <em>every co-active region</em> of a state machine (per-region event
+  copies, first guard-true transition per leaf, guard evaluation before
+  the event is consumed, per-region refusals recorded in the StepRecord,
+  <code>_all_active_leaves()</code> skips leaves that re-read their state) and
+  completion transitions are selected per region before event
+  transitions.</p>
+</li>
+</ul>
+<p>Each fix is pinned by a hermetic regression test
+(<code>tests/issue_2{18..33}_test.py</code>, <code>tests/sim_test.py</code>); every negative
+control the reporter supplied still errors. #221 was closed with this
+wave and reopened as still-red during the release run of v0.107.0; it is
+fixed in 0.107.1 above. #233 was reported again as #234 (byte-identical
+model) and closed as a duplicate of #233.</p>
+<p>Tagged v0.107.0; published to PyPI.</p>
 <h2 id="010634-2026-12-22">0.106.34 (2026-12-22)<a class="headerlink" href="#010634-2026-12-22" title="Permanent link">&para;</a></h2>
 <p><strong>Issues 212-217: the five reporter defects from the 0.106.33 wave are
 fixed.</strong> (<code>dealmeidavf</code>, reports 212-217.) Each fix is pinned by new
