@@ -5687,6 +5687,18 @@ class SemanticAnalyzer:
                         if found_seg is None:
                             break
                         nxt = scope._scope_for_member(seg, found_seg)
+                        # Issue #236: when the segment is a usage with its
+                        # own body, ``_scope_for_member`` returns that body
+                        # scope, which holds the body's members but not the
+                        # declared type's.  Stamp the declared type on it
+                        # (mirroring the #213(c) arm for the first segment)
+                        # so the NEXT navigation step keeps the declared-type
+                        # fallback instead of dying with ``source_type=None``.
+                        if nxt is not None and getattr(
+                                nxt, "_scope_source_type", None) is None:
+                            seg_type = getattr(found_seg, "_typed_by_name", None)
+                            if isinstance(seg_type, str) and seg_type:
+                                nxt._scope_source_type = seg_type
                         if nxt is None:
                             nxt = self._scope_for_typed_element(found_seg, symtab)
                         scope = nxt

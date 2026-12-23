@@ -503,6 +503,22 @@ before scheduling.
   ones included); `extract_traceability` report and the satisfy/verify
   rule unchanged; pinned in `tests/issue_235_test.py` (7 tests); ships
   in 0.108.0.
+- [x] **F12 — mid-chain body scope loses declared type (#236)** —
+  *(fixed 2026-12-23)*: `_is_resolved`'s dotted-chain descent stamped only
+  the FIRST segment's scope with the usage's declared type (#213(c));
+  an intermediate usage with its own body (`part assembly : Assembly {
+  part display; }`) returned that body scope from
+  `_scope_for_member`, which holds `display` but not `Assembly`'s
+  `sensor` and carried no `_scope_source_type` — so
+  `satisfy r by device.assembly.sensor` died at the `sensor` hop with
+  UNRESOLVED_SATISFY_PART (bodyless control resolved clean).  Fix
+  (semantic.py, after the intermediate `_scope_for_member` call): stamp a
+  body scope with the segment's declared type from
+  `found_seg._typed_by_name` when unset, mirroring #213(c) — declared-type
+  members stay visible alongside the body's own members at every hop.
+  Pinned in `tests/issue_236_test.py` (2-hop + 3-hop body chains, bad-
+  member control stays flagged, bodyless control unchanged); #213 suite
+  10/10 still green.
 - [ ] **U2 — PlantUML color-mode label mojibake** —
   `as_interconnection_view(..., style="color")` emits `«P #822023»`
   fragments into stereotype labels (guillemet + color-tag string gets
