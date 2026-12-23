@@ -18,7 +18,7 @@ accepted) and `--uncovered-leaf-only`. Pinned by hermetic tests in
 gained the missing 0.107.0 / 0.107.1 release entries and STATUS.md was
 refreshed (typedby rows name the shipped `Model.resolve_types()`,
 header updated to v0.107.1). Full suite on this tree: 3037 passed, 84
-skipped, 0 failed. Tagged v0.108.0; published to PyPI.
+skipped, 0 failed. Tagged v0.108.0.
 
 ## 0.107.1 (2026-12-23)
 

@@ -321,5 +321,49 @@ afv_boxes = as_action_flow_view_boxes(AFV_MODEL)
 generate_boxes("21-action-flow-boxes",
                afv_boxes.render(), afv_boxes.render_svg())
 
+# 22. README hero: rich powertrain structure graph with relationship legend
+print("\n22. README hero (powertrain structure view)")
+HERO_MODEL = sysmlpy.loads("""
+package VehiclePowertrain {
+    item def Fuel;
+    item def Torque;
+
+    port def FuelSupply { out item fuel : Fuel; }
+    port def FuelDemand { in item fuel : Fuel; }
+    port def PowerOut { out item torque : Torque; }
+    port def PowerIn { in item torque : Torque; }
+
+    part def FuelTank {
+        port supply : FuelSupply;
+        attribute capacity : ScalarValues::Real;
+    }
+    part def Pump {
+        in port suction : FuelSupply;
+        out port pressure : FuelSupply;
+        attribute power : ScalarValues::Real;
+    }
+    part def Engine {
+        in port fuelDemand : FuelDemand;
+        out port drive : PowerOut;
+        attribute power : ScalarValues::Real;
+        attribute maxRPM : ScalarValues::Integer;
+    }
+    part def Drivetrain {
+        in port axle : PowerIn;
+        attribute ratio : ScalarValues::Real;
+    }
+
+    part vehicle {
+        part tank : FuelTank;
+        part pump : Pump;
+        part engine : Engine;
+        part drivetrain : Drivetrain;
+        attribute kerbMass : ScalarValues::Real;
+    }
+}
+""")
+generate_puml("00-hero-vehicle-powertrain",
+              as_graphical_rendering(HERO_MODEL, include_legend=True))
+
 print("\n" + "=" * 60)
 print("Generation complete!")

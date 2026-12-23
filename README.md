@@ -1,7 +1,9 @@
 # sysmlpy
 [![PyPI version](https://badge.fury.io/py/sysmlpy.svg)](https://badge.fury.io/py/sysmlpy)[![PyPI status](https://img.shields.io/pypi/status/sysmlpy.svg)](https://pypi.python.org/pypi/sysmlpy/)[![MIT license](https://img.shields.io/badge/License-MIT-blue.svg)](https://lbesson.mit-license.org/)
 
-![Lines of Code Over Time](loc_history.svg)
+![A vehicle powertrain model written in SysML v2 and rendered by sysmlpy as a
+structure graph: part, port, and item definitions with typed usages and
+attributes, plus the SysML v2 relationship notation legend](docs/plantuml-examples/00-hero-vehicle-powertrain.png)
 
 ## Description
 sysmlpy is an open source pure Python library for constructing python-based
@@ -22,9 +24,9 @@ The project had diverged so much from sysml2py that a new name, sysmlpy, was sel
 In November 2026 it left the sysml2py fork network and became the root of its own.
 
 **What you get**: full SysML v2 parsing (ANTLR4, 123/123 OMG XPect parse
-tests), round-trip `dump()`, a semantic analyzer with 31 rule
+tests), round-trip `dump()`, a semantic analyzer with 36 rule
 codes (name resolution, type/unit-checked expressions, OCL
-well-formedness), 17 PlantUML views + Java-free boxes rendering,
+well-formedness), 16 PlantUML views + Java-free boxes rendering,
 state-machine simulation, Excel export, a `sysmlpy diff` semantic
 model differ, and graph storage backends (memory / NetworkX / Kùzu /
 Cayley).
@@ -37,8 +39,15 @@ Cayley).
 
 For release history, see [CHANGELOG.md](CHANGELOG.md).
 
-## Requirements
-sysmlpy requires the following Python packages:
+## Dependencies
+
+sysmlpy supports Python >= 3.10 and installs with:
+
+```
+python -m pip install sysmlpy
+```
+
+Core requirements:
 - [pyyaml](https://github.com/yaml/pyyaml)
 - [pint](https://github.com/hgrecco/pint)
 - [antlr4-python3-runtime](https://github.com/antlr/antlr4)
@@ -48,6 +57,8 @@ sysmlpy requires the following Python packages:
 - [kuzu](https://kuzudb.com/) — embedded graph database with disk persistence and Cypher queries (install with `pip install sysmlpy[kuzu]`)
 - [cayley](https://cayley.io/) — graph database via HTTP API, supports BoltDB/LevelDB backends (install with `pip install sysmlpy[cayley]`)
 - [reqif](https://github.com/strictdoc-project/reqif) — ReqIF 1.0 requirements interchange, import/export with any ReqIF-capable tool (install with `pip install sysmlpy[reqif]`; see [ReqIF Interchange](#reqif-interchange-requirements-interchange-format))
+- [openpyxl](https://openpyxl.readthedocs.io/) — Excel requirement snapshot export (install with `pip install sysmlpy[xlsx]`)
+- [transitions](https://github.com/pytransitions/transitions) plus [diagramboxes](https://github.com/mycr0ft/diagramboxes) — state-machine simulation and Java-free braille/SVG `boxes` output (install with `pip install sysmlpy[sim]` or `sysmlpy[boxes]`)
 - [PlantUML](https://plantuml.com/) **v1.2020.0+** — diagram rendering (requires Java + PlantUML JAR or [PlantUML server](https://www.plantuml.com/plantuml)). The generator uses `<style>` blocks and `skinparam` stereotype selectors introduced in v1.2020.
 - [IPython](https://ipython.org/) **v8.0+** — the `%%sysml` Jupyter cell magic (install with `pip install sysmlpy[jupyter]`; see [Jupyter integration](#jupyter-integration))
 
@@ -215,7 +226,7 @@ blocking once your codebase is analyzer-clean.
 ```yaml
 jobs:
   sysml-check:
-    uses: mycr0ft/sysmlpy/.github/workflows/sysml-check.yml@v0.96.4
+    uses: mycr0ft/sysmlpy/.github/workflows/sysml-check.yml@v0.108.0
     with:
       paths: models
       semantic: advisory   # off | advisory | strict
@@ -232,7 +243,7 @@ found the two real visitor crashes on named multiplicity bounds
 ```yaml
 include:
   - project: mycr0ft/sysmlpy
-    ref: v0.96.4
+    ref: v0.108.0
     file: .gitlab/sysml-check.gitlab-ci.yml
 
 sysml-check:
@@ -246,7 +257,7 @@ sysml-check:
 ```yaml
 repos:
   - repo: https://github.com/mycr0ft/sysmlpy
-    rev: v0.96.4
+    rev: v0.108.0
     hooks:
       - id: sysmlpy-ci            # parse gate + advisory semantics
 ```
@@ -270,8 +281,8 @@ parser (`dfa-kerml-<key>.pkl`) have separate files keyed by their own
 serialized ATNs, so a grammar change in one never invalidates the other. A
 target is only written when its parser actually ran in that process, and the
 file is re-saved at exit when the run warmed more states than it held — a
-library-index walk over the bundled `.kerml` sources, for example. Measured on
-this repo: `LibrarySymbolIndex` cold 51 s → 26 s, and the analysis that
+library-index walk over the bundled `.kerml` sources, for example. Measured around
+v0.96: `LibrarySymbolIndex` cold 51 s → 26 s, and the analysis that
 follows a warm index 59 s → 1.7 s.
 
 ## Documentation
@@ -319,8 +330,7 @@ for child in sensor:
 `print(sensor.dump())` renders the SysML text shown above:
 `part sensor { part camera { attribute mass= 100[kilogram]; } item lens; }`.
 
-Actions
--------
+## Actions
 
 Actions (activities) can be defined with input and output parameters::
 
@@ -342,8 +352,7 @@ print(b.dump())
 # → action TakePicture { in scene; out picture; }
 ```
 
-References
-----------
+## References
 
 References can reference other elements::
 
@@ -441,6 +450,15 @@ print(traceability.extract_traceability(model).requirements[0].verified_by)
 
 A runnable version of this walk is `examples/metadata_and_endpoints.py`.
 
+**Scoping `REQUIREMENT_UNCOVERED` (v0.108.0).** By default the analyzer
+flags every requirement without `satisfy` coverage that no other
+requirement contains, which flags vendor-library trees. Two `analyze`
+switches narrow the report: `--uncovered-scope Pkg::Sub` (repeatable,
+comma-separated names) restricts findings to namespaces under the given
+qualified names, and `--uncovered-leaf-only` restricts them to leaf
+requirements. Library-only models with either switch return no findings
+(issue #235).
+
 ## Model Navigation
 
 Every parsed model element supports search, iteration, and containment checks:
@@ -467,8 +485,10 @@ assert engine is not None
 missing = model.find_one("DoesNotExist")
 assert missing is None   # no IndexError!
 
-# find_one() raises LookupError if multiple matches
-# model.find_one("wheel")  → LookupError: 2 matches
+# find_one() matches exact names, not substrings:
+# model.find_one("wheel")  → None (wheel1/wheel2 are different names)
+
+# find_one() raises LookupError on exact-name ambiguity
 
 # Container protocol — iterate, length, containment
 for child in model:
@@ -668,7 +688,8 @@ result = analyze(model, strict=True)
 - **Qualified name resolution** — `P::A` and `Outer::Inner::DeepPart` resolve through scope chains
 - **Inheritance resolution** — subsetting/redefinition references resolve through supertype chains
 - **KerML parser** — OMG-KEBNF-generated ANTLR4 grammar for the Kernel Modeling Language (`sysmlpy.kerml`): `parse` / `parse_file` / `parse_to_dict`; all 130 `.kerml` corpus files (OMG examples + standard libraries) parse, and the library symbol index is backed by real parses (2,986 symbols)
-- **Library symbol index** — scans 94 files (36 parsed `.kerml` + 58 `.sysml`) from the bundled standard library (~2,986 symbols)
+- **Library symbol index** — scans 94 files from the bundled standard library; the library snapshot tracks 4,678 namespaces, 5,998 members, and 6,452 re-exports (`library_facts.json`, regenerated by `scripts/gen_library_facts.py`)
+- **Typed model construction** — parse-time type attachment for parsed models (`Model.resolve_types()`, v0.79.0), so `part.typed` resolves to its `part def` across packages
 
 ### Import Resolution
 
@@ -684,7 +705,7 @@ The analyzer resolves three import patterns with visibility enforcement:
 
 ### OCL Well-Formedness Checks
 
-The analyzer implements **31 rule codes** in total (severity-tagged
+The analyzer implements **36 rule codes** in total (severity-tagged
 `error`/`warning`), spanning OCL well-formedness, state machines,
 requirements, traceability, connectors, and unit-dimension checks —
 see [STATUS.md](STATUS.md) for the complete catalogue. Highlights:
@@ -834,7 +855,7 @@ several stores can share one server without query bleed.
 
 ## PlantUML Visualizations
 
-sysmlpy provides **17 view rendering functions** for generating diagrams from parsed SysML v2 models. Definitions render with sharp corners and usage elements with rounded corners. Relationships are differentiated by arrow style, thickness, and color — following the [official SysML v2 Pilot Implementation](https://github.com/Systems-Modeling/SysML-v2-Release) approach.
+sysmlpy provides **16 view rendering functions** for generating diagrams from parsed SysML v2 models. Definitions render with sharp corners and usage elements with rounded corners. Relationships are differentiated by arrow style, thickness, and color — following the [official SysML v2 Pilot Implementation](https://github.com/Systems-Modeling/SysML-v2-Release) approach.
 
 All functions support:
 - `style="bw"` (default, journal-ready monochrome) or `style="color"`
@@ -1077,26 +1098,36 @@ See [`18-tabular-view-color.html`](docs/plantuml-examples/18-tabular-view-color.
 
 ### Complete Example Gallery
 
-See [`docs/plantuml-examples/`](docs/plantuml-examples/) for all rendered example images, covering every view function.
+See [`docs/plantuml-examples/`](docs/plantuml-examples/) for all rendered example outputs.
 
-| # | Example | View Type |
-|---|---------|-----------|
-| 1 | Usage vs Definition | Graphical |
-| 2 | Relationship Arrows | Graphical |
-| 3 | Vehicle Structure | Graphical (BW) |
-| 4 | Black-and-White Style | Graphical (BW) |
-| 5 | Interconnection | Interconnection View |
-| 6 | General View (GV) | General View |
-| 7 | Package View | Package View |
-| 8 | Action Flow View (AFV) | Action Flow View |
-| 9 | State Transition View (STV) | State Transition View |
-| 10 | Tree Diagram | Tree Diagram |
-| 11 | Element Table | Element Table |
-| 12 | Textual Notation | Textual Notation |
-| 13 | Tabular View (GridView) | Tabular View |
-| 14 | Data Value Tabular View (GridView) | Data Value View |
-| 15 | Relationship Matrix (GridView) | Relationship Matrix |
-| 16 | Tabular View — Color | Tabular View (color) |
+| File | Example | View Type |
+|------|---------|-----------|
+| `00-hero-vehicle-powertrain` | Powertrain structure | General View (GV) |
+| `01-usage-vs-definition` | Usage vs Definition | Graphical |
+| `02-relationships` | Relationship Arrows | Graphical |
+| `03-vehicle-structure` | Vehicle Structure | Graphical (BW) |
+| `04-bw-style` | Black-and-White Style | Graphical (BW) |
+| `06-interconnection` | Interconnection | Interconnection View |
+| `07-general-view` | General View (GV) | General View |
+| `08-package-view` | Package View | Package View |
+| `10-action-flow-view` | Action Flow View (AFV) | Action Flow View |
+| `11-state-transition-view` | State Transition View (STV) | State Transition View |
+| `12-tree-diagram` | Tree Diagram | Tree Diagram |
+| `13-element-table` | Element Table | Element Table |
+| `14-textual-notation` | Textual Notation | Textual Notation |
+| `15-tabular-view.md` | Tabular View (GridView) | Tabular View |
+| `16-data-value-view.md` | Data Value Tabular View (GridView) | Data Value View |
+| `17-relationship-matrix.md` | Relationship Matrix (GridView) | Relationship Matrix |
+| `18-tabular-view-color.html` | Tabular View — Color | Tabular View (color) |
+| `19-state-transition-boxes` | State Transition (braille/SVG) | Boxes View |
+| `20-interconnection-boxes` | Interconnection (braille/SVG) | Boxes View |
+| `21-action-flow-boxes` | Action Flow (braille/SVG) | Boxes View |
+
+The boxes rows (`19`-`21`) need the sibling
+[diagramboxes](https://github.com/mycr0ft/diagramboxes) package
+(`pip install sysmlpy[boxes]`); the graphical rows need a local
+PlantUML jar (`~/tools/plantuml.jar`) and are regenerated by
+`generate_plantuml_examples.py`.
 
 ## Element Identity: Stable Interchange IDs
 
@@ -1265,10 +1296,21 @@ What can be measured is published instead:
 |---|---|
 | Grammar target | vendored ANTLR4 grammar from OMG release 2026-08 (see [CHANGELOG](CHANGELOG.md)) |
 | Parse coverage | 123/123 OMG XPect tests pass, run unmodified from the pilot suite; a further 3 are skipped when an optional dependency is absent |
-| Semantic validation | 31 in-house rule codes, documented in the analyzer reference — a sysmlpy rule set, not a specification clause-by-clause mapping |
+| Semantic validation | 36 in-house rule codes, documented in the analyzer reference — a sysmlpy rule set, not a specification clause-by-clause mapping |
 | Spec edition | SysML v2.1 Beta 2 / KerML 1.1 Beta 2; the normative OMG release is still SysML 2.0, and 2.1 remains in revision task force |
 
 Known gaps are tracked as issues rather than reported as coverage.
+
+## By the numbers
+
+The chart below tracks the repository's own lines of code (source plus
+tests) across its git history, generated by `gen_loc_plot.py`.
+
+![Lines of code over time, source and tests, through v0.108.0](loc_history.svg)
+
+The shipped unit-library snapshot tracks 4,678 namespaces, 5,998
+members, and 6,452 re-exports; the full test suite runs 3037 tests with
+84 skipped. See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## Companion Projects
 

@@ -29,7 +29,9 @@ a = Attribute(name="mass")
 a.set_value(100 * ureg.kilogram)
 p.add_child(a)
 print(p.dump())
-# → part <'3.1'> Stage_1 { attribute mass= 100[kilogram]; }
+# → part <'3.1'> Stage_1 {
+# →    attribute mass = 100[kilogram];
+# → }
 ```
 
 ## Architecture
@@ -118,6 +120,7 @@ SysML text → ANTLR Lexer/Parser → Visitor → dict → Grammar Classes → P
 | `Metadata` | `metadata`, `metadata def` | Both | `MetadataUsage`, `MetadataDefinition` | Yes (via Package) |
 | `Rendering` | `rendering`, `rendering def` | Both | `RenderingUsage`, `RenderingDefinition` | Yes (via Package) |
 | `Enumeration` | `enum def` | Def only | `EnumerationDefinition` | Yes (via Package) |
+| `Reference` | `ref` | Usage only | `ReferenceUsage` | Yes |
 
 ### Custom (No Grammar Backing)
 
@@ -125,7 +128,6 @@ SysML text → ANTLR Lexer/Parser → Visitor → dict → Grammar Classes → P
 |---|---|---|
 | `Interface` | `interface`, `interface def` | Custom Python implementation, grammar wrapper only |
 | `Message` | `message` | Custom Python implementation |
-| `Reference` | `ref` | Custom Python implementation |
 | `DefaultReference` | `in`/`out`/`inout ref` | Grammar-backed via `DefaultReferenceUsage` |
 
 ## Usage Examples
@@ -148,10 +150,10 @@ sensor.add_child(lens)
 
 print(sensor.dump())
 # part sensor {
-#     part camera {
-#         attribute mass = 100 [kilogram];
-#     }
-#     item lens;
+#    part camera {
+#       attribute mass = 100[kilogram];
+#    }
+#    item lens;
 # }
 ```
 
@@ -217,7 +219,7 @@ from sysmlpy import loads
 model = loads("""package P {
     action a1 :> BaseType;
     action a2 ::> RefType;
-    action a3 references OtherType;   # keyword form
+    action a3 references OtherType;
     action a4 :>> RedefType;
     action a5 : Real;
 }""")
@@ -380,8 +382,10 @@ all_parts = model.find(sysml_type=Part)
 engine = model.find_one("engine1")  # returns element or None
 assert engine is not None
 
-# find_one() raises LookupError on multiple matches
-# model.find_one("wheel")  → LookupError: 2 matches
+# find_one() matches exact names, not substrings:
+model.find_one("wheel")  # → None (wheel1/wheel2 are different names)
+
+# find_one() raises LookupError on exact-name ambiguity
 
 # Shorthand for all parts
 all_parts = model.all("part")
@@ -389,20 +393,20 @@ all_parts = model.all("part")
 
 ### count
 
-Count elements by type across packages (non-recursive — direct
-package children):
+Count elements by type — typed counts are recursive across the tree,
+the untyped count() reports top-level package children only:
 
 ```python
-# Count specific type
+# Count by type (recursive — includes part definitions)
 part_count = model.count('part')
-print(f"Parts: {part_count}")  # → Parts: 3 (Engine, engine1, chassis)
+print(f"Parts: {part_count}")  # → Parts: 5
 
-# Count all types
+# Untyped count() reports top-level package children only
 counts = model.count()
 print(counts)
-# → {'part': 3}
+# → {'part': 3} (Engine, engine1, chassis)
 
-# For a full recursive count, use find() with sysml_type=
+# A full recursive count is equivalent to find():
 len(model.find(sysml_type="part"))  # → 5
 ```
 
@@ -420,6 +424,7 @@ def print_tree(elem, depth):
 
 model.traverse(print_tree)
 # → package: Vehicle
+# →   part: Engine
 # →   part: engine1
 # →     attribute: mass
 # →   part: chassis
@@ -505,7 +510,7 @@ print(path)  # → None
 ## Semantic Analysis
 
 Parsing only checks syntax. `analyze()` runs the full semantic
-engine — 31 rule codes covering symbol resolution, imports, OCL
+engine — 36 rule codes covering symbol resolution, imports, OCL
 well-formedness, expression typing, and unit dimensions:
 
 ```python
@@ -558,7 +563,7 @@ Compare two models semantically — additions, removals, and changed
 signatures (typing, requirement subject, documentation):
 
 ```python
-from sysmlpy import diff_models
+from sysmlpy import loads, diff_models
 
 old = loads(open("v1.sysml").read())
 new = loads(open("v2.sysml").read())
@@ -593,7 +598,7 @@ sysmlpy xlsx model.sysml           # Excel workbook of tabular views
 ```
 
 See the [README CLI table](https://github.com/mycr0ft/sysmlpy#command-line-tools)
-for all flags, and [sim.md](docs/sim.md) for simulation specifics.
+for all flags, and [sim.md](sim.md) for simulation specifics.
 
 ## Partial Parse Recovery (v0.38.0+)
 
@@ -604,12 +609,14 @@ rejects, or triaging a broken model — use the `_partial` variants:
 ```python
 from sysmlpy import loads_partial, load_partial, PartialParseError
 
-# Canonical example: a visibility-less `import ScalarValues;`
+# Canonical example: a visibility-less `import ScalarValues;` on line 5.
+# Note: keep `#` comments in the Python source, not inside the model
+# text — SysML v2 defines `/* */` and `//` comments, not `#`.
 text = """package ImportVisibility {
     public import ScalarValues;
     private import ScalarValues;
     protected import ScalarValues;
-    import ScalarValues;              # <- rejected by the grammar
+    import ScalarValues;
 }"""
 
 try:
@@ -657,6 +664,7 @@ store.export_graphml("model.graphml")
 
 from sysmlpy.store import create_store
 kuzu = create_store("kuzu", database="model.db")     # persists to disk
+# needs the extra: pip install sysmlpy[kuzu]
 ```
 
 See the README's *Storage Backends* section for backend-by-backend

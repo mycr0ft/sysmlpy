@@ -481,6 +481,41 @@ before scheduling.
   ones included); `extract_traceability` report and the satisfy/verify
   rule unchanged; pinned in `tests/issue_235_test.py` (7 tests); ships
   in 0.108.0.
+- [ ] **U2 — PlantUML color-mode label mojibake** —
+  `as_interconnection_view(..., style="color")` emits `«P #822023»`
+  fragments into stereotype labels (guillemet + color-tag string gets
+  mangled into HTML-entity-like text); render is legible but the labels
+  are wrong characters. Reproduce: render the 20-interconnection model
+  with style="color" and inspect the .puml label lines.
+- [ ] **U3 — `as_graphical_rendering(style="color")` does not colorize**
+  — the injected `<style>` header sets `BackgroundColor white` globally,
+  which overrides the per-stereotype palette (only two element types get
+  a visible background). Color mode should win over the global style.
+- [ ] **U4 — gv orphan stub for cross-package usages** — a part typed
+  across packages (`part v : Other::part`) emits a floating `E45`-style
+  external stub node inside the referenced package instead of an edge.
+  Seen rendering a powertrain hero model (2026-12-23, since removed).
+- [ ] **U5 — gv «flow» boxes render edgeless** — with flows present,
+  `as_graphical_rendering` draws the flow member boxes but edges to
+  their endpoints are missing, so flow boxes dangle (hero-model round
+  1, 2026-12-23). Either wire endpoint edges or omit flow members.
+- [ ] **U7 — `#` comments inside model text mis-lex** — SysML v2
+  defines `/* */` and `//` comments, not `#`; full-line `#` comments
+  raise `SysMLSyntaxError` (correct reject) but an inline `# ...` after
+  a member sometimes swallows text and breaks the NEXT element
+  (`action a3 ...; # kw` then `action a4` parses as `'actiona4'`).
+  Either always reject (matches spec) or hide `#...$` lines cleanly.
+- [ ] **U8 — `Model.count()` vs `count(type)` asymmetry** — typed
+  `count('part')` is recursive (returns 5 on the vehicle sample) while
+  untyped `count()` reports top-level children only ({'part': 3});
+  pick one semantics (docs now describe the current behavior).
+- [ ] **U6 — gallery 03/07 are the same picture** —
+  `03-vehicle-structure.png` (gv) and `07-general-view.png` (general
+  view) are near-duplicates of the tiny vehicle model; give the general
+  view a distinct model or drop one. Related: `boxes_view` renders crumble
+  on 10-element models (19/20/21 labels clip and spread); small models
+  (≤6 elements) stay legible — the 20-source model may be too big for
+  the boxes canvas.
 
 ---
 
