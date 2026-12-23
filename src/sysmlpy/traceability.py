@@ -312,6 +312,89 @@ def _last_segment(ref: str) -> str:
     return ref
 
 
+def _split_ref(ref: str) -> list:
+    """Reference segments, tolerant of ``A::r`` / ``A.r`` spellings."""
+    parts = []
+    for segment in ref.replace(".", "::").split("::"):
+        segment = segment.strip()
+        if segment:
+            parts.append(segment)
+    return parts
+
+
+def _resolve_in_scope(ref: str, element):
+    """The model element *ref* resolves to from *element*'s lexical scope.
+
+    The first segment is looked up in the innermost enclosing namespace
+    first, then the walk climbs the tree; the remaining segments descend
+    inside the match.  This mirrors how the analyzer resolves member
+    references, so ``satisfy A::r`` written inside ``requirement B::r``
+    resolves to ``A::r`` and not to the enclosing ``B::r`` (issue #222).
+    """
+    parts = _split_ref(ref)
+    if not parts:
+        return None
+    node = element
+    while node is not None:
+        resolved = node
+        for part in parts:
+            resolved = next(
+                (child for child in getattr(resolved, "children", None) or []
+                 if getattr(child, "name", None) == part),
+                None,
+            )
+            if resolved is None:
+                break
+        if resolved is not None:
+            return resolved
+        node = getattr(node, "parent", None)
+    return None
+
+
+def _is_requirement_kind(obj) -> bool:
+    """True when *obj* is a requirement definition or usage element."""
+    if obj is None or type(obj).__name__ != "Requirement":
+        return False
+    grammar = getattr(obj, "grammar", None)
+    if grammar is None:
+        return False
+    return type(grammar).__name__ in ("RequirementDefinition", "RequirementUsage")
+
+
+def _satisfies_in_body(grammar_def: dict) -> list:
+    """SatisfyRequirementUsage dicts owned by a requirement body.
+
+    Walks the requirement-body items only: nested requirement members
+    are skipped because each declares its own body that the model walk
+    reaches separately — without the skip, a satisfy inside
+    ``requirement B::r::child`` would be scanned again at the wrong
+    enclosing scope while processing ``B::r`` (issues #222/#223).
+    """
+    out: list = []
+    body = grammar_def.get("body") if isinstance(grammar_def, dict) else None
+    items = body.get("item") if isinstance(body, dict) else None
+    if not isinstance(items, list):
+        return out
+
+    def walk(node, in_requirement: bool = False):
+        if isinstance(node, dict):
+            cls = node.get("name")
+            if cls in ("RequirementDefinition", "RequirementUsage"):
+                if in_requirement:
+                    return
+                in_requirement = True
+            elif cls == "SatisfyRequirementUsage":
+                out.append(node)
+            for value in node.values():
+                walk(value, in_requirement)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item, in_requirement)
+
+    walk(grammar_def)
+    return out
+
+
 def _walk(obj):
     """Yield every object in the model tree (depth-first)."""
     yield obj
@@ -367,11 +450,28 @@ def _extract_satisfy_edges(obj, traces_by_name, report_reqs, qnames=None, declar
     subject = ssm.dump().strip().rstrip(";").strip() if ssm is not None else None
     if not req_ref:
         return
-    target_name = _last_segment(req_ref)
-    trace = _lookup_trace(req_ref, traces_by_name, declared_qnames or set())
+    # Issue #222/#224: resolve the target in scope first — the same
+    # lookup rules the analyzer's checks use — instead of by last
+    # segment, so ``satisfy A::r`` written inside ``requirement B::r``
+    # selects A::r.  A reference that resolves to a non-requirement
+    # records no edge at all: the legacy path materialised a phantom
+    # RequirementTrace that made a part read ``partial`` (analyze()
+    # reports TRACE_TARGET_NOT_REQUIREMENT).  A reference that resolves
+    # nowhere keeps the legacy lookup/phantom path below — the target
+    # may live outside this model; analyze() reports unresolved refs.
+    resolved = _resolve_in_scope(req_ref, obj)
+    if resolved is not None and not _is_requirement_kind(resolved):
+        return
+    trace = (
+        traces_by_name.get(_qualified_name(resolved))
+        if resolved is not None else None
+    )
     if trace is None:
         # The requirement lives outside this model (or is forward-declared);
         # still record the edge so the report is complete.
+        trace = _lookup_trace(req_ref, traces_by_name, declared_qnames or set())
+    if trace is None:
+        target_name = _last_segment(req_ref)
         trace = RequirementTrace(name=target_name, qualified_name=req_ref)
         traces_by_name[target_name] = trace
         report_reqs.append(trace)
@@ -416,6 +516,9 @@ def extract_traceability(model) -> TraceabilityReport:
     # unnamed requirements under that owner so traces, messages and
     # references stay attributable to the right declaration.
     anon_ordinals: dict[str, int] = {}
+    # Nested satisfy edges collected in pass 1 (issue #222) and resolved
+    # in-scope once every trace exists.
+    nested_edges: list = []
 
     # Pass 1: collect requirements (Requirement objects whose grammar is a
     # RequirementDefinition / RequirementUsage — satisfy/verify wrappers are
@@ -447,26 +550,26 @@ def extract_traceability(model) -> TraceabilityReport:
             element=obj,
         )
         traces.append(trace)
-        # Nested satisfy members (``requirement top { satisfy top by v;
-        # }``) parse as SatisfyRequirementUsage dicts inside the
-        # requirement's grammar — the visitor handles nested *verify*
+        # Issue #222: nested satisfy members (``requirement top { satisfy
+        # top by v; }``) parse as SatisfyRequirementUsage dicts inside
+        # the requirement's grammar — the visitor handles nested *verify*
         # members but not satisfy, so they are invisible to pass 2 and
-        # the requirement would read as uncovered.  Record the edge.
+        # the requirement would read as uncovered.  The legacy
+        # last-segment match attributed ``satisfy A::r`` written inside
+        # ``requirement B::r`` to the enclosing ``B::r`` and dropped the
+        # in-body child's link, so the edges are collected here and
+        # resolved in-scope below.  Only the requirement's own body is
+        # scanned — nested requirement bodies are visited separately.
         if grammar is not None:
             try:
                 grammar_def = grammar.get_definition()
             except Exception:
                 grammar_def = None
             if isinstance(grammar_def, dict):
-                for sat in _find_named_dicts_local(
-                        grammar_def, "SatisfyRequirementUsage"):
+                for sat in _satisfies_in_body(grammar_def):
                     ref = _nested_satisfy_ref(sat)
-                    if ref is None:
-                        continue
-                    target, by_part = ref
-                    if by_part and _last_segment(target) == name and (
-                            by_part not in trace.satisfied_by):
-                        trace.satisfied_by.append(by_part)
+                    if ref is not None:
+                        nested_edges.append((obj, *ref))
         # Index by both the bare name and every suffix of the qualified
         # name so `Pkg::req` / `req` / `Sub::req` references all resolve.
         traces_by_name.setdefault(name, trace)
@@ -475,6 +578,21 @@ def extract_traceability(model) -> TraceabilityReport:
             parts = qualified.split("::")
             for i in range(1, len(parts)):
                 traces_by_name.setdefault("::".join(parts[i:]), trace)
+
+    # Issue #222: attribute each nested satisfy edge to the requirement
+    # the target resolves to in the writing scope.  A reference that
+    # resolves to a non-requirement (or nowhere) records no edge —
+    # analyze() reports the diagnostic (issues #223/#224).
+    for owner, target, by_part in nested_edges:
+        if not by_part:
+            continue
+        resolved = _resolve_in_scope(target, owner)
+        if not _is_requirement_kind(resolved):
+            continue
+        target_trace = traces_by_name.get(_qualified_name(resolved))
+        if target_trace is None or by_part in target_trace.satisfied_by:
+            continue
+        target_trace.satisfied_by.append(by_part)
 
     # Pass 2: satisfy relationships (SatisfyRequirementUsage grammar
     # wrappers live inside parts/definitions).

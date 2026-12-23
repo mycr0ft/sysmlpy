@@ -7505,50 +7505,118 @@ class SemanticAnalyzer:
         produce UNRESOLVED_TRACE_TARGET errors.
         """
         issues: list[SemanticIssue] = []
+        from sysmlpy.traceability import _satisfies_in_body
         for element, scope_path in self._walk_usages(model):
             grammar = getattr(element, "grammar", None)
-            if grammar is None or \
-                    grammar.__class__.__name__ != "SatisfyRequirementUsage":
+            if grammar is None:
                 continue
-            ors = getattr(grammar, "ors", None)
-            if ors is None:
+            if grammar.__class__.__name__ == "SatisfyRequirementUsage":
+                self._check_trace_target(
+                    element,
+                    grammar,
+                    scope_path,
+                    symtab,
+                    lib_roots,
+                    issues,
+                )
                 continue
+            if grammar.__class__.__name__ not in (
+                    "RequirementDefinition", "RequirementUsage"):
+                continue
+            # Issue #223: a satisfy statement nested in a requirement
+            # body is not yielded as a SatisfyRequirementUsage wrapper,
+            # so its target was never checked here while the same
+            # statement at package scope produced both diagnostics.
+            # Scan the requirement's own body (nested requirement
+            # bodies are skipped — they are visited at their own
+            # scope); refs inside the body resolve in the
+            # requirement's own namespace.
+            name = getattr(element, "name", None)
+            body_scope = (
+                scope_path + [name]
+                if owns_namespace(element) and name is not None
+                else scope_path
+            )
             try:
-                ref = ors.dump().strip().rstrip(";").strip()
+                grammar_def = grammar.get_definition()
             except Exception:
                 continue
-            if not ref:
+            if not isinstance(grammar_def, dict):
                 continue
-            if self._is_resolved(ref, symtab, scope_path, lib_roots):
-                # Kind check: the target must be a requirement.
-                # (Library-resolved targets yield no element here and
-                # are left alone — conservative by design.)
-                found = self._resolve_element(ref, symtab, scope_path)
-                if found is not None and \
-                        type(found).__name__ != "Requirement":
-                    issues.append(SemanticIssue(
-                        severity="warning",
-                        code="TRACE_TARGET_NOT_REQUIREMENT",
-                        message=(
-                            f"satisfy target '{ref}' resolves to a "
-                            f"{type(found).__name__}, not a "
-                            "requirement"),
-                        element=element,
-                        reference=ref,
-                    ))
-                continue
-            issues.append(SemanticIssue(
-                severity="error",
-                code="UNRESOLVED_TRACE_TARGET",
-                message=(
-                    f"satisfy target '{ref}' in "
-                    f"{type(element).__name__} "
-                    f"'{getattr(element, 'name', '<anonymous>')}' does "
-                    "not resolve to a defined requirement"),
-                element=element,
-                reference=ref,
-            ))
+            for satisfy_dict in _satisfies_in_body(grammar_def):
+                ors = satisfy_dict.get("ors")
+                if not isinstance(ors, dict):
+                    continue
+                rf = ors.get("referencedFeature") or {}
+                names = rf.get("names") if isinstance(rf, dict) else None
+                if not names:
+                    continue
+                ref = "::".join(str(n) for n in names)
+                self._check_trace_target_ref(
+                    ref, element, body_scope, symtab, lib_roots, issues)
         return issues
+
+    def _check_trace_target(
+        self,
+        element: Any,
+        grammar: Any,
+        scope_path: list[str],
+        symtab: "SymbolTable",
+        lib_roots: list,
+        issues: list[SemanticIssue],
+    ) -> None:
+        """Check one package-scope ``satisfy`` wrapper element (Goal 9)."""
+        ors = getattr(grammar, "ors", None)
+        if ors is None:
+            return
+        try:
+            ref = ors.dump().strip().rstrip(";").strip()
+        except Exception:
+            return
+        if not ref:
+            return
+        self._check_trace_target_ref(
+            ref, element, scope_path, symtab, lib_roots, issues)
+
+    def _check_trace_target_ref(
+        self,
+        ref: str,
+        element: Any,
+        scope_path: list[str],
+        symtab: "SymbolTable",
+        lib_roots: list,
+        issues: list[SemanticIssue],
+    ) -> None:
+        """Resolve one satisfy target *ref* and record the diagnostics."""
+        if self._is_resolved(ref, symtab, scope_path, lib_roots):
+            # Kind check: the target must be a requirement.
+            # (Library-resolved targets yield no element here and
+            # are left alone — conservative by design.)
+            found = self._resolve_element(ref, symtab, scope_path)
+            if found is not None and \
+                    type(found).__name__ != "Requirement":
+                issues.append(SemanticIssue(
+                    severity="warning",
+                    code="TRACE_TARGET_NOT_REQUIREMENT",
+                    message=(
+                        f"satisfy target '{ref}' resolves to a "
+                        f"{type(found).__name__}, not a "
+                        "requirement"),
+                    element=element,
+                    reference=ref,
+                ))
+            return
+        issues.append(SemanticIssue(
+            severity="error",
+            code="UNRESOLVED_TRACE_TARGET",
+            message=(
+                f"satisfy target '{ref}' in "
+                f"{type(element).__name__} "
+                f"'{getattr(element, 'name', '<anonymous>')}' does "
+                "not resolve to a defined requirement"),
+            element=element,
+            reference=ref,
+        ))
 
     @staticmethod
     def _resolve_element(
