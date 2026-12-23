@@ -2495,12 +2495,34 @@ def _apply_binary(operator, left, right):
 
 @dataclass
 class ConstraintResult:
-    """Result of evaluating one constraint body."""
+    """Result of evaluating one constraint body.
+
+    On an errored (undecidable) constraint, ``reason`` carries a stable
+    machine-readable code for aggregating/reporting consumers (issue
+    #245); it stays ``None`` whenever a verdict exists (passed/failed):
+
+    =========================  =========================================
+    ``MISSING_INPUT``          declared feature with no bound value
+    ``UNSUPPORTED_EVALUATION`` capability outside the supported subset
+                               (textual bodies, ``UnsupportedExpressionError``)
+    ``EVALUATION_ERROR``       the expression evaluated to a non-boolean
+                               or failed evaluation
+    ``NO_RESULT_EXPRESSION``   constraint body without a result expression
+    ``UNCLASSIFIED``           failure the classifier cannot attribute
+    =========================  =========================================
+    """
 
     qualified_name: str
     expression_text: str = ""
     value: object = None
     error: str = None
+    reason: object = None
+
+    MISSING_INPUT = "MISSING_INPUT"
+    UNSUPPORTED_EVALUATION = "UNSUPPORTED_EVALUATION"
+    EVALUATION_ERROR = "EVALUATION_ERROR"
+    NO_RESULT_EXPRESSION = "NO_RESULT_EXPRESSION"
+    UNCLASSIFIED = "UNCLASSIFIED"
 
     @property
     def passed(self):
@@ -2567,6 +2589,7 @@ class ConstraintReport:
                     "expression": r.expression_text,
                     "value": str(r.value) if not _json_safe(r.value) else r.value,
                     "error": r.error,
+                    "reason": r.reason,
                 }
                 for r in self.results
             ],
@@ -2770,6 +2793,9 @@ def check_constraints(model, bindings=None):
                     "not machine-evaluable \u2014 textual body in language "
                     f"'{language or 'unspecified'}': {text!r}"
                 )
+                # Issue #245: a textual body is outside the supported
+                # evaluation subset, not an evaluation failure.
+                result.reason = ConstraintResult.UNSUPPORTED_EVALUATION
             else:
                 # Issue #227: no result expression — the honest verdict is
                 # unknown, not silent success.
@@ -2777,6 +2803,7 @@ def check_constraints(model, bindings=None):
                     "constraint body has no result expression \u2014 "
                     "verdict is unknown"
                 )
+                result.reason = ConstraintResult.NO_RESULT_EXPRESSION
             results.append(result)
             continue
         result.expression_text = _expression_text(expr)
@@ -2788,14 +2815,35 @@ def check_constraints(model, bindings=None):
                     f"(got {type(value).__name__}: {value!r})"
                 )
                 result.value = value
+                result.reason = ConstraintResult.EVALUATION_ERROR
             else:
                 result.value = value
+        except UnsupportedExpressionError as e:
+            result.error = str(e)
+            result.reason = ConstraintResult.UNSUPPORTED_EVALUATION
         except EvaluationError as e:
             result.error = str(e)
+            if _is_missing_input_message(result.error):
+                # Issue #245: a declared input with no bound value (#243
+                # wording) is distinguishable from a hard evaluation error.
+                result.reason = ConstraintResult.MISSING_INPUT
+            else:
+                result.reason = ConstraintResult.EVALUATION_ERROR
         except Exception as e:  # pint dimensionality errors etc.
             result.error = f"{type(e).__name__}: {e}"
+            result.reason = ConstraintResult.UNCLASSIFIED
         results.append(result)
     return ConstraintReport(results=results)
+
+
+def _is_missing_input_message(message):
+    """True for the unbound-feature wording (#232/#243) — a declared
+    input with no bound value, e.g.
+    ``'n' is an unbound Integer — it has no value in this context``.
+    The one-sided ``==`` undecidable suffix keeps the same wording, so
+    those constraints classify as MISSING_INPUT too.
+    """
+    return "no value in this context" in message
 
 
 def _parse_expression_text(expr):
