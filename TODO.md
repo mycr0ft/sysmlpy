@@ -519,6 +519,24 @@ before scheduling.
   Pinned in `tests/issue_236_test.py` (2-hop + 3-hop body chains, bad-
   member control stays flagged, bodyless control unchanged); #213 suite
   10/10 still green.
+- [x] **F13 — nested redefinition through subsetting loses the enclosing
+  scope (#237)** — *(fixed 2026-12-23)*: for an enclosing usage with NO
+  declared type, the nested-body walk in
+  `_redefined_declaration_in_enclosing_types` consulted only
+  `_get_element_types(parent)` (declared names). An untyped
+  `snapshot now :> rack` (subsetted, no typing) contributed no scope, so
+  `part :>> pin` inside its body never saw `Board::pin`
+  (`UNDEFINED_SYMBOL`), and the same gap let `_resolve_feature_by_name`
+  fall back to a same-named import (`Lib::board : Other` lent `Other`'s
+  members to a body redefining `Rack::slot::board` — the #216 leak
+  class). Fix: that branch now consults
+  `_feature_scope_types(parent, symtab, set(visited), depth + 1)` — the
+  helper the body walk uses — with a FRESH visited copy (the outer set
+  usually marks the parent as visited, which would yield []) and a depth
+  bump; typed parents are unchanged (declared names are still consulted
+  first). Pinned in `tests/issue_237_test.py` (reported case, import-leak
+  case, `snapshot now : Rack :> rack` control, `pxin` misspelling
+  control); #215/#216 suites 15/15 still green. Ships in 0.108.1.
 - [ ] **U2 — PlantUML color-mode label mojibake** —
   `as_interconnection_view(..., style="color")` emits `«P #822023»`
   fragments into stereotype labels (guillemet + color-tag string gets

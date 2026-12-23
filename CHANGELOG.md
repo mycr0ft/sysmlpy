@@ -1,5 +1,49 @@
 # CHANGELOG
 
+## 0.108.1 (2026-12-23)
+
+**Issues #236 and #237 are fixed: two scope-chain defects in semantic
+resolution.**
+
+- **#236 — mid-chain body scope loses the declared type.** `8620798`.
+  `_is_resolved`'s dotted-chain descent stamped only the FIRST segment's
+  scope with the usage's declared type (the #213(c) arm), so an
+  intermediate usage with its own body (`part assembly : Assembly { part
+  display; }`) returned that body scope from `_scope_for_member` — it
+  holds `display` but not `Assembly`'s `sensor` and carried no
+  `_scope_source_type` — and `satisfy r by device.assembly.sensor` died
+  at the `sensor` hop with UNRESOLVED_SATISFY_PART (bodyless control
+  resolved clean).  Fix: a body scope reached from a typed segment is
+  stamped with the segment's declared type from `found_seg._typed_by_name`
+  when unset, mirroring #213(c) — declared-type members stay visible
+  alongside the body's own members at every hop.  Pinned in
+  `tests/issue_236_test.py` (2-hop + 3-hop body chains, bad-member
+  control stays flagged, bodyless control unchanged).
+- **#237 — nested redefinition through subsetting loses the enclosing
+  scope.** The nested-body walk in `_redefined_declaration_in_enclosing_types`
+  consulted only the enclosing usage's DECLARED types
+  (`_get_element_types(parent)`). An untyped `snapshot now :> rack`
+  declares nothing, so `part :>> pin` inside its body never saw
+  `Board::pin` (`UNDEFINED_SYMBOL`), and the same gap let
+  `_resolve_feature_by_name` fall back to a same-named import
+  (`Lib::board : Other` lent `Other`'s members to a body redefining
+  `Rack::slot::board`).  Fix: that branch consults
+  `_feature_scope_types(parent, symtab, set(visited), depth + 1)` — the
+  helper the body walk uses — with a fresh visited copy (the outer set
+  usually marks the parent visited, which would short-circuit the
+  helper) and a depth bump; typed parents unchanged.  Pinned in
+  `tests/issue_237_test.py` (reported case, import-leak case,
+  `snapshot now : Rack :> rack` control, `pxin` misspelling control).
+  #215/#216 suites 15/15 still green.
+
+Also in this release: `library_facts.json` regenerated after the version
+bump (`build 0.108.1+f1`, digest a0cf05d3046ab3f1…; 4684 namespaces,
+6004 members, 6452 re-exports — picks up
+`SampledFunctions::interpolateLinear::Linear` and its members);
+README/STATUS version pins refreshed.  Full suite on this release tree:
+**3051 passed / 84 skipped / 0 failed.**  Tagged v0.108.1; published to
+PyPI.
+
 ## 0.108.0 (2026-12-23)
 
 **Issue #235 is implemented: the scope of `REQUIREMENT_UNCOVERED`

@@ -1,9 +1,10 @@
 # sysmlpy — Project Status
 
-Current version: **v0.107.1** (2026-12-23, on PyPI)
+Current version: **v0.108.1** (2026-12-23, on PyPI)
 
-Current released version: **v0.107.1** (2026-12-23, on PyPI — see
-CHANGELOG 0.107.0/0.107.1 for the #218–#233 wave and the #221 fix)
+Current released version: **v0.108.1** (2026-12-23, on PyPI — see
+CHANGELOG 0.108.0/0.108.1 for the #235 scoping feature and the #236/#237
+scope-chain fixes)
 
 ---
 
