@@ -1,0 +1,2888 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="SysML v2.0 Parser for Python">
+      
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>F10 — grammar-class dump() coverage audit (reflection + round-trip) - sysmlpy</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#f10-grammar-class-dump-coverage-audit-reflection-round-trip" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="sysmlpy" class="md-header__button md-logo" aria-label="sysmlpy" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            sysmlpy
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              F10 — grammar-class dump() coverage audit (reflection + round-trip)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/mycr0ft/sysmlpy" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mycr0ft/sysmlpy
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="sysmlpy" class="md-nav__button md-logo" aria-label="sysmlpy" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    sysmlpy
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/mycr0ft/sysmlpy" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mycr0ft/sysmlpy
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../TUTORIAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ci-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vee-link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vee Link (SysML-STEP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../jupyter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Jupyter %%sysml How-to
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sysml-magics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Jupyter %%sysml magic
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crosscheck/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cross-check vs Other Implementations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../LSP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LSP Server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../LSP_EDITORS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LSP in Neovim & VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../STATUS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Status
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../TODO/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TODO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-enumeration-method" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Enumeration method
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-headline-numbers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Headline numbers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-ranked-list-of-suspected-silent-dumpers-round-trip-breakers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Ranked list of suspected silent dumpers / round-trip breakers
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Ranked list of suspected silent dumpers / round-trip breakers">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#r1-targettransitionusageget_definition-re-keys-children-by-position-confirmed-bug" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        R1 — TargetTransitionUsage.get_definition() re-keys children by position (confirmed bug)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#r2-sourcesuccessionmember-dumps-for-a-populated-instance-confirmed-bug" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        R2 — SourceSuccessionMember dumps '' for a populated instance (confirmed bug)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#r3-empty-body-usage-members-collapse-brace-form-on-rebuild-form-drift-4-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        R3 — empty-body usage members collapse brace form ({…} → ;) on rebuild (form drift, 4 files)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#r4-benign-populated-empty-wrappers-7-classes-pass-with-note" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        R4 — benign populated-empty wrappers (7 classes, PASS with note)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#r5-cosmetic-whitespace-instabilities-not-silent-loss-but-non-byte-stable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        R5 — cosmetic whitespace instabilities (not silent-loss, but non-byte-stable)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#r6-cluster-c-references-qualified-connect-ends-not-reproduced" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        R6 — cluster C (references-qualified connect ends) NOT reproduced
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-corpus-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Corpus evidence
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Corpus evidence">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-second-dump-reparse-failures-17-occurrences-14-distinct-files-cluster-tagged" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Second-dump reparse failures (17 occurrences, 14 distinct files, cluster-tagged)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-byte-unstable-round-trips-13-files-bucketed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Byte-unstable round-trips (13 files, bucketed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-per-class-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Per-class results
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Per-class results">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-reached-populated-classes-313" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.1 Reached &amp; populated classes (313)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52-unreached-grammar-classes-64" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.2 Unreached grammar classes (64)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-caveats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Caveats
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-todomd-ready-f10-findings-block" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. TODO.md-ready F10 findings block
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="f10-grammar-class-dump-coverage-audit-reflection-round-trip">F10 — grammar-class <code>dump()</code> coverage audit (reflection + round-trip)<a class="headerlink" href="#f10-grammar-class-dump-coverage-audit-reflection-round-trip" title="Permanent link">&para;</a></h1>
+<p>Repo snapshot: <code>/tmp/sysmlpy-f5</code> @ <code>7ca2b71</code> (working copy of <code>/home/jfox/proj/sysmlpy</code> @ v0.107.1-era
+dev). Audit-only: no production code changed, nothing committed.</p>
+<h2 id="1-enumeration-method">1. Enumeration method<a class="headerlink" href="#1-enumeration-method" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Class inventory.</strong> Reflection over <code>src/sysmlpy/grammar/classes.py</code>: 379 <code>^class</code> matches,
+   377 module-level grammar classes after filtering imports/helpers (<code>f10_enum.py</code>,
+   <code>class_inventory.json</code>).</li>
+<li><strong>Corpus.</strong> 523 <code>.sysml</code> sources parsed once each: 155 under <code>tests/</code>, 58 bundled library,
+   310 from the ANTLR-example cache (<code>f10_corpus.py</code>, lists in <code>corpus_tests.txt</code>,
+   <code>corpus_lib.txt</code>, <code>corpus_cache.txt</code>). 4 files fail to load at HEAD even <em>before</em> any dump
+   (pre-existing parser issues, excluded from round-trip but noted below); 519/523 produce a
+   <code>Model</code>.</li>
+<li><strong>Population.</strong> For every model, walk the grammar object tree (<code>Model.grammar</code> →
+   <code>el.children</code> DFS, <code>f10_populate.py</code>), and for every node record
+   <code>(file, grammar_cls, source text, dump() text)</code>. 63 straggler files were re-run in fresh
+   processes (<code>f10_stragglers.py</code>); result: <strong>523/523 corpus files fully walked</strong>
+   (<code>instances.jsonl</code>, ~everything reachable).</li>
+<li><strong>Per-class checks.</strong></li>
+<li>(a) <em>silently-empty dump</em>: an instance is <em>populated</em> if it is reachable with children /
+     slot data in the grammar tree; it FAILS if <code>dump()</code> returns <code>''</code> for it.</li>
+<li>(b) <em>round-trip</em>: file-level <code>loads(src).dump()</code> → <code>loads(d1)</code> → <code>dump()</code> compared
+     byte-wise, with first-divergence signature recorded (<code>rt_file_results.jsonl</code>,
+     <code>f10_aggregate.py</code> → <code>aggregate.json</code>).</li>
+<li><strong>Minimal reproduction.</strong> Every corpus-level failure cluster was reduced to a minimal
+   snippet (<code>f10_repro.py</code>, <code>f10_probe_*.py</code>, <code>f10_dict_probe.py</code>) before being reported here.</li>
+</ol>
+<h2 id="2-headline-numbers">2. Headline numbers<a class="headerlink" href="#2-headline-numbers" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>check</th>
+<th>result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>corpus files walked</td>
+<td>523/523</td>
+</tr>
+<tr>
+<td>round-trip OK (<code>d1</code>==<code>d2</code>, reparse OK)</td>
+<td>489</td>
+</tr>
+<tr>
+<td>byte-unstable (<code>d1</code>!=<code>d2</code>)</td>
+<td>13</td>
+</tr>
+<tr>
+<td>second dump fails to reparse</td>
+<td>17 occurrences / 14 distinct files</td>
+</tr>
+<tr>
+<td>grammar classes reached &amp; populated</td>
+<td>313 (incl. 53 root classes)</td>
+</tr>
+<tr>
+<td>grammar classes <strong>not reached</strong> by the corpus</td>
+<td>64</td>
+</tr>
+<tr>
+<td>classes that dump <strong>empty while populated</strong></td>
+<td>8 (1 confirmed bug, 7 benign wrappers)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-ranked-list-of-suspected-silent-dumpers-round-trip-breakers">3. Ranked list of suspected silent dumpers / round-trip breakers<a class="headerlink" href="#3-ranked-list-of-suspected-silent-dumpers-round-trip-breakers" title="Permanent link">&para;</a></h2>
+<h3 id="r1-targettransitionusageget_definition-re-keys-children-by-position-confirmed-bug">R1 — <code>TargetTransitionUsage.get_definition()</code> re-keys children <strong>by position</strong> (confirmed bug)<a class="headerlink" href="#r1-targettransitionusageget_definition-re-keys-children-by-position-confirmed-bug" title="Permanent link">&para;</a></h3>
+<p><em>File:</em> <code>src/sysmlpy/grammar/classes.py</code> ~L2481 (class <code>TargetTransitionUsage</code>).</p>
+<p><code>__init__</code> reads children <strong>by slot and class name</strong> — <code>ownedRelationship2</code> must be a
+<code>GuardExpressionMember</code>, and the transition succession is only accepted at slot
+<code>ownedRelationship4</code>. <code>get_definition()</code>, however, re-emits <code>self.children[0..3]</code>
+<strong>positionally</strong> into <code>ownedRelationship1..4</code>. When the ctor skipped an empty guard slot
+(a <code>[trigger, then-succession]</code> parse has 2 children), the succession is re-keyed into the
+guard slot and the next-generation ctor drops it silently.</p>
+<p>Minimal repro (parsed <code>package</code> <code>part def C</code> <code>state def S</code> with):
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>state off;
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>accept VehicleStartSignal
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    then starting;
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>state starting;
+</code></pre></div>
+First dump: <code>accept VehicleStartSignal;</code> — <strong><code>then starting</code> silently lost</strong>, and the second
+dump no longer re-parses (a bare <code>accept</code> in a state body is ungrammatical). Attribution chain
+(probes in <code>/tmp/f10_scratch/</code>): visitor dict fully populated → <code>_ensure_body("definition")</code>
+rebuild → lossy dict re-keys <code>TransitionSuccessionMember</code> into <code>ownedRelationship2</code>
+(<code>f10_dict_probe.py</code> output) → <code>TargetTransitionUsage.__init__</code> drops it
+(<code>f10_ctor_probe.py</code>: first ctor sees <code>r4</code>; later ctors see <code>r4=None</code>).</p>
+<p><em>Impact:</em> every state-transition round-trip in the corpus that used <code>accept … then …;</code>
+(12 of 17 reparse failures + <code>AssignmentTest</code>) breaks; <code>12 × silent content loss</code> per corpus.</p>
+<h3 id="r2-sourcesuccessionmember-dumps-for-a-populated-instance-confirmed-bug">R2 — <code>SourceSuccessionMember</code> dumps <code>''</code> for a populated instance (confirmed bug)<a class="headerlink" href="#r2-sourcesuccessionmember-dumps-for-a-populated-instance-confirmed-bug" title="Permanent link">&para;</a></h3>
+<p><code>get_definition()</code> for <code>SourceSuccessionMember</code> guards on <code>self.child</code> but the loader leaves
+leading successions in a shape the ctor accepts while the dump path never re-reads, so
+populated instances return <code>''</code> (6 populated instances in <code>AssignmentTest.sysml</code>, the only
+corpus file with leading <code>then</code> successions).</p>
+<p>Minimal repro (from <code>AssignmentTest.sysml</code>):
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>state def Counting {
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>  entry assign counter.count := 0;
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>  then state wait;        // → dumps as: state wait;   ("then" lost)
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>  accept Incr then increment; ...
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>}
+</code></pre></div></p>
+<h3 id="r3-empty-body-usage-members-collapse-brace-form-on-rebuild-form-drift-4-files">R3 — empty-body usage members collapse brace form (<code>{…}</code> → <code>;</code>) on rebuild (form drift, 4 files)<a class="headerlink" href="#r3-empty-body-usage-members-collapse-brace-form-on-rebuild-form-drift-4-files" title="Permanent link">&para;</a></h3>
+<p><code>part flashlight.onOffCmdPort {
+}</code> → <code>part flashlight.onOffCmdPort;</code> on first
+re-dump (<code>Flashlight Example.sysml</code>; also <code>2a-Parts Interconnection</code>,
+<code>SysML v2 Spec Annex A SimpleVehicleModel</code>, <code>AHFSequences</code> — empty body braces dropped,
+<code>}</code>-balance shifted). Parse-equivalent but <strong>not byte-stable</strong>, and it moves the divergence
+to different grammar classes depending on usage kind (the emitter collapses any usage whose
+body members are all absent).</p>
+<h3 id="r4-benign-populated-empty-wrappers-7-classes-pass-with-note">R4 — benign populated-empty wrappers (7 classes, PASS with note)<a class="headerlink" href="#r4-benign-populated-empty-wrappers-7-classes-pass-with-note" title="Permanent link">&para;</a></h3>
+<p><code>FeatureDirection</code>, <code>RefPrefix</code>, <code>DefinitionPrefix</code>, <code>DefinitionExtensionKeyword</code>,
+<code>PrefixMetadataMember</code>, <code>InterfacePart</code>, <code>BinaryInterfacePart</code> dump <code>''</code> only when their one
+optional child is absent (correct: there is genuinely nothing to emit). PASS.</p>
+<h3 id="r5-cosmetic-whitespace-instabilities-not-silent-loss-but-non-byte-stable">R5 — cosmetic whitespace instabilities (not silent-loss, but non-byte-stable)<a class="headerlink" href="#r5-cosmetic-whitespace-instabilities-not-silent-loss-but-non-byte-stable" title="Permanent link">&para;</a></h3>
+<ul>
+<li>comment reflow inside <code>/* … */</code>: continuation-indent shift
+  (<code>TextualRepresentationTest</code>×2, <code>Turbojet Stage Analysis</code>, <code>Comment Example</code>,
+  <code>Opaque Action Example</code>);</li>
+<li><code></code> → spaces after <code>;</code> for <code>port def</code> (<code>AHFCoreLib</code>, <code>AHFNorwayTopics</code>);</li>
+<li>double-space collapse <code>message  from b to c</code> → <code>message from b to c</code>
+  (<code>FlowConnectionUsage_Invalid</code>).</li>
+</ul>
+<p>9 of 13 divergences; parse-equivalent, byte-unstable only.</p>
+<h3 id="r6-cluster-c-references-qualified-connect-ends-not-reproduced">R6 — cluster C (<code>references</code>-qualified connect ends) NOT reproduced<a class="headerlink" href="#r6-cluster-c-references-qualified-connect-ends-not-reproduced" title="Permanent link">&para;</a></h3>
+<p>The minimal fixture round-trips clean; the corpus failures originally tagged C
+(<code>CauseAndEffectExample</code>) map to R1's cluster once re-run individually. Downgraded: no silent
+dumper confirmed for this shape at HEAD.</p>
+<h2 id="4-corpus-evidence">4. Corpus evidence<a class="headerlink" href="#4-corpus-evidence" title="Permanent link">&para;</a></h2>
+<h3 id="41-second-dump-reparse-failures-17-occurrences-14-distinct-files-cluster-tagged">4.1 Second-dump reparse failures (17 occurrences, 14 distinct files, cluster-tagged)<a class="headerlink" href="#41-second-dump-reparse-failures-17-occurrences-14-distinct-files-cluster-tagged" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>file</th>
+<th>cluster</th>
+<th>first parse error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>5-State-based Behavior-2.sysml</code></td>
+<td>A1 (state transition)</td>
+<td><code>Syntax error at 45:38: mismatched input ';' expecting {'do', 'if', 'then'}", "Syntax err</code></td>
+</tr>
+<tr>
+<td><code>AssignmentTest.sysml</code></td>
+<td>A1 (state transition)</td>
+<td><code>Syntax error at 18:17: mismatched input ';' expecting {'do', 'if', 'then'}", "Syntax err</code></td>
+</tr>
+<tr>
+<td><code>CauseAndEffectExample.sysml</code></td>
+<td>B (connect)</td>
+<td><code>Syntax error at 17:112: mismatched input 'to' expecting {';', '{'}</code></td>
+</tr>
+<tr>
+<td><code>Change and Time Triggers.sysml</code></td>
+<td>A1 (state transition)</td>
+<td><code>Syntax error at 22:39: mismatched input ';' expecting {'do', 'if', 'then'}", "Syntax err</code></td>
+</tr>
+<tr>
+<td><code>ConnectionTest.sysml</code></td>
+<td>B (connect)</td>
+<td><code>Syntax error at 32:39: mismatched input 'to' expecting {';', '{'}</code></td>
+</tr>
+<tr>
+<td><code>Local Clock Example.sysml</code></td>
+<td>A1 (state transition)</td>
+<td><code>Syntax error at 12:37: mismatched input ';' expecting {'do', 'if', 'then'}", "Syntax err</code></td>
+</tr>
+<tr>
+<td><code>State Actions.sysml</code></td>
+<td>A1 (state transition)</td>
+<td><code>Syntax error at 16:31: mismatched input ';' expecting {'do', 'if', 'then'}</code></td>
+</tr>
+<tr>
+<td><code>State Decomposition-1.sysml</code></td>
+<td>A1 (state transition)</td>
+<td><code>Syntax error at 9:31: mismatched input ';' expecting {'do', 'if', 'then'}</code></td>
+</tr>
+<tr>
+<td><code>State Decomposition-2.sysml</code></td>
+<td>A1 (state transition)</td>
+<td><code>Syntax error at 10:34: mismatched input ';' expecting {'do', 'if', 'then'}</code></td>
+</tr>
+<tr>
+<td><code>State Definition Example-2.sysml</code></td>
+<td>A1 (state transition)</td>
+<td><code>Syntax error at 8:31: mismatched input ';' expecting {'do', 'if', 'then'}</code></td>
+</tr>
+<tr>
+<td><code>StateTest.sysml</code></td>
+<td>A1 (state transition)</td>
+<td><code>Syntax error at 13:19: no viable alternative at input 's:Sig;'</code></td>
+</tr>
+<tr>
+<td><code>StateUsage.sysml</code></td>
+<td>A1 (state transition)</td>
+<td><code>Syntax error at 10:31: mismatched input ';' expecting {'do', 'if', 'then'}</code></td>
+</tr>
+<tr>
+<td><code>Time Constraints.sysml</code></td>
+<td>A1 (state transition)</td>
+<td><code>Syntax error at 20:39: mismatched input ';' expecting {'do', 'if', 'then'}</code></td>
+</tr>
+<tr>
+<td><code>Transition Actions.sysml</code></td>
+<td>A1 (state transition)</td>
+<td><code>Syntax error at 19:31: mismatched input ';' expecting {'do', 'if', 'then'}</code></td>
+</tr>
+</tbody>
+</table>
+<p>Cluster A1 = R1 (state-transition re-key), B = n-ary connect → <code>to</code>-chain degradation
+(<code>connection bus : C connect (p1, p2, q1, q2);</code> re-emits as <code>connect p1 to p2 to q1 to q2</code>
+which changes the semantics: it asserts extra pairwise connections). B affects
+<code>ConnectionTest.sysml</code> (×2 corpus copies) and <code>CauseAndEffectExample.sysml</code>.</p>
+<h3 id="42-byte-unstable-round-trips-13-files-bucketed">4.2 Byte-unstable round-trips (13 files, bucketed)<a class="headerlink" href="#42-byte-unstable-round-trips-13-files-bucketed" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>file</th>
+<th>bucket</th>
+<th>first-divergence pos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TextualRepresentationTest.sysml</code></td>
+<td>comment reflow</td>
+<td>pos=321</td>
+</tr>
+<tr>
+<td><code>FlowConnectionUsage_Invalid.sysml</code></td>
+<td>space collapse</td>
+<td>pos=265</td>
+</tr>
+<tr>
+<td><code>Turbojet Stage Analysis.sysml</code></td>
+<td>comment reflow</td>
+<td>pos=1783</td>
+</tr>
+<tr>
+<td><code>AHFCoreLib.sysml</code></td>
+<td>space collapse</td>
+<td>pos=144</td>
+</tr>
+<tr>
+<td><code>AHFNorwayTopics.sysml</code></td>
+<td>space collapse</td>
+<td>pos=237</td>
+</tr>
+<tr>
+<td><code>AHFSequences.sysml</code></td>
+<td>empty-body collapse</td>
+<td>pos=1181</td>
+</tr>
+<tr>
+<td><code>Flashlight Example.sysml</code></td>
+<td>empty-body collapse</td>
+<td>pos=482</td>
+</tr>
+<tr>
+<td><code>Comment Example.sysml</code></td>
+<td>comment reflow</td>
+<td>pos=273</td>
+</tr>
+<tr>
+<td><code>Opaque Action Example.sysml</code></td>
+<td>comment reflow</td>
+<td>pos=198</td>
+</tr>
+<tr>
+<td><code>2a-Parts Interconnection.sysml</code></td>
+<td>empty-body collapse</td>
+<td>pos=2755</td>
+</tr>
+<tr>
+<td><code>3a-Function-based Behavior-3.sysml</code></td>
+<td>space collapse</td>
+<td>pos=2257</td>
+</tr>
+<tr>
+<td><code>TextualRepresentationTest.sysml</code></td>
+<td>comment reflow (2nd div)</td>
+<td>pos=322</td>
+</tr>
+<tr>
+<td><code>SysML v2 Spec Annex A SimpleVehicleModel.sysml</code></td>
+<td>empty-body collapse</td>
+<td>pos=38096</td>
+</tr>
+</tbody>
+</table>
+<p>Buckets: <em>comment-reflow</em> (R5), <em>space-collapse</em> (R5), <em>empty-body collapse</em> (R3).</p>
+<h2 id="5-per-class-results">5. Per-class results<a class="headerlink" href="#5-per-class-results" title="Permanent link">&para;</a></h2>
+<h3 id="51-reached-populated-classes-313">5.1 Reached &amp; populated classes (313)<a class="headerlink" href="#51-reached-populated-classes-313" title="Permanent link">&para;</a></h3>
+<p><code>PASS</code> = every populated instance dumped non-empty and the class is not implicated in a failing
+cluster; <code>FAIL</code> = populated instances dumped <code>''</code>; <code>PASS*</code> = passes the per-class empty-dump
+check but is implicated by name in a failing cluster (see R1).</p>
+<table>
+<thead>
+<tr>
+<th>grammar class</th>
+<th>verdict</th>
+<th>evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AcceptNode</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>AcceptNodeDeclaration</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>AcceptParameterPart</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ActionBody</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ActionBodyItem</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ActionDefinition</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>ActionNode</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ActionNodeMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ActionNodeUsageDeclaration</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ActionTargetSuccessionMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ActionUsage</td>
+<td>PASS</td>
+<td>5 populated</td>
+</tr>
+<tr>
+<td>ActionUsageDeclaration</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ActorMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ActorUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>AdditiveExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>AdditiveOperand</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>AliasMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>AllocationDefinition</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>AllocationUsage</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>AnalysisCaseDefinition</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>AnalysisCaseUsage</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>AndExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>AndOperand</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>AnnotatingElement</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>AnnotatingMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>Annotation</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>Argument</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ArgumentList</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ArgumentMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ArgumentValue</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>AssertConstraintUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>AssignmentNode</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>AssignmentNodeDeclaration</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>AttributeDefinition</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>AttributeUsage</td>
+<td>PASS</td>
+<td>5 populated</td>
+</tr>
+<tr>
+<td>BaseExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>BasicDefinitionPrefix</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>BasicUsagePrefix</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>BehaviorUsageElement</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>BehaviorUsageMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>BinaryConnectorPart</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>BinaryInterfacePart</td>
+<td>FAIL</td>
+<td>1 populated instances dumped empty</td>
+</tr>
+<tr>
+<td>BindingConnector</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>CalculationBody</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>CalculationBodyItem</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>CalculationBodyPart</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>CalculationDefinition</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>CalculationUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>CalculationUsageDeclaration</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>CaseBody</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>CaseBodyItem</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>CaseDefinition</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>CaseUsage</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>ClassificationExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>CommentSysML</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ConcernDefinition</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>ConcernUsage</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>ConditionalExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ConjugatedPortTyping</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ConnectionDefinition</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>ConnectionUsage</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>ConnectorEnd</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ConnectorEndMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ConnectorPart</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ConstraintDefinition</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>ConstraintUsage</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>ControlNode</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>DefaultInterfaceEnd</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>DefaultReferenceUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>Definition</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>DefinitionBody</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>DefinitionBodyItem</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>DefinitionDeclaration</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>DefinitionElement</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>DefinitionExtensionKeyword</td>
+<td>FAIL</td>
+<td>6 populated instances dumped empty</td>
+</tr>
+<tr>
+<td>DefinitionMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>DefinitionPrefix</td>
+<td>FAIL</td>
+<td>6 populated instances dumped empty</td>
+</tr>
+<tr>
+<td>Dependency</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>DoActionMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>Documentation</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>EffectBehaviorMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>EffectBehaviorUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ElementFilterMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>EmptySuccession</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>EmptySuccessionMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>EndFeatureUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>EndUsagePrefix</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>EntryActionMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>EntryTransitionMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>EnumeratedValue</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>EnumerationBody</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>EnumerationDefinition</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>EnumerationUsageMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>EqualityExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>EqualityExpressionMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>EqualityExpressionReference</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>EqualityOperand</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ExitActionMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ExponentiationExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>Expose</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ExtentExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FeatureBinding</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FeatureChain</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FeatureChainMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FeatureDeclaration</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FeatureDirection</td>
+<td>FAIL</td>
+<td>4 populated instances dumped empty</td>
+</tr>
+<tr>
+<td>FeatureReferenceExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FeatureReferenceMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FeatureSpecialization</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FeatureSpecializationPart</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FeatureType</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FeatureTyping</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FeatureValue</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FlowConnectionDeclaration</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FlowConnectionDefinition</td>
+<td>PASS</td>
+<td>5 populated</td>
+</tr>
+<tr>
+<td>FlowConnectionUsage</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>FlowEnd</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FlowEndMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FlowEndSubsetting</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FlowFeature</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FlowFeatureMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FlowRedefinition</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ForLoopNode</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ForLoopNodeDeclaration</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>FramedConcernMember</td>
+<td>PASS</td>
+<td>2 populated</td>
+</tr>
+<tr>
+<td>FramedConcernUsage</td>
+<td>PASS</td>
+<td>2 populated</td>
+</tr>
+<tr>
+<td>GuardExpressionMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>GuardedSuccessionMember</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>Identification</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>IfNode</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ImpliesExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>Import</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ImportPrefix</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ImportedMembership</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ImportedNamespace</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>IndividualDefinition</td>
+<td>PASS</td>
+<td>5 populated</td>
+</tr>
+<tr>
+<td>IndividualUsageSimple</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>InitialNodeMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>InterfaceBody</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>InterfaceBodyItem</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>InterfaceDefinition</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>InterfaceEnd</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>InterfaceEndMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>InterfaceOccurrenceUsageElement</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>InterfaceOccurrenceUsageMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>InterfacePart</td>
+<td>FAIL</td>
+<td>1 populated instances dumped empty</td>
+</tr>
+<tr>
+<td>InterfaceUsage</td>
+<td>PASS</td>
+<td>5 populated</td>
+</tr>
+<tr>
+<td>InterfaceUsageDeclaration</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>InvocationExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ItemDefinition</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>ItemFeature</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ItemFeatureMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ItemUsage</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>LiteralBoolean</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>LiteralInfinity</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>LiteralInteger</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>LiteralReal</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>LiteralString</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>MemberPrefix</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>MembershipExpose</td>
+<td>PASS</td>
+<td>5 populated</td>
+</tr>
+<tr>
+<td>MembershipImport</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>Message</td>
+<td>PASS</td>
+<td>5 populated</td>
+</tr>
+<tr>
+<td>MessageDeclaration</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>MessageEvent</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>MessageEventMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>MetadataDefinition</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>MetadataFeature</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>MultiplicativeExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>MultiplicativeOperand</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>MultiplicityExpressionMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>MultiplicityPart</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>MultiplicityRange</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>MultiplicityRelatedElement</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>NamespaceExpose</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>NamespaceImport</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>NaryConnectorPart</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>NaryInterfacePart</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>NodeParameter</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>NodeParameterMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>NonOccurrenceUsageElement</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>NonOccurrenceUsageMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>NullCoalescingExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ObjectiveMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ObjectiveRequirementUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>OccurrenceDefinition</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>OccurrenceDefinitionPrefix</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>OccurrenceUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>OccurrenceUsageElement</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>OccurrenceUsageMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>OccurrenceUsagePrefix</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>OrExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>OwnedAnnotation</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>OwnedExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>OwnedExpressionMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>OwnedFeatureChain</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>OwnedFeatureChaining</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>OwnedFeatureTyping</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>OwnedMultiplicity</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>OwnedRedefinition</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>OwnedReferenceSubsetting</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>OwnedSubclassification</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>OwnedSubsetting</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>Package</td>
+<td>PASS</td>
+<td>0 populated</td>
+</tr>
+<tr>
+<td>PackageBody</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>PackageDeclaration</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>PackageMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>PartDefinition</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>PartUsage</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>PayloadFeature</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>PayloadFeatureSpecializationPart</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>PayloadParameter</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>PayloadParameterMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>PerformActionUsage</td>
+<td>PASS</td>
+<td>5 populated</td>
+</tr>
+<tr>
+<td>PerformActionUsageDeclaration</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>PerformedActionUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>PortDefinition</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>PortUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>PortionKind</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>PortionUsage</td>
+<td>PASS</td>
+<td>5 populated</td>
+</tr>
+<tr>
+<td>PositionalArgumentList</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>PrefixMetadataMember</td>
+<td>FAIL</td>
+<td>6 populated instances dumped empty</td>
+</tr>
+<tr>
+<td>PrimaryExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>QualifiedName</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>RangeExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>Redefinitions</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>RefPrefix</td>
+<td>FAIL</td>
+<td>4 populated instances dumped empty</td>
+</tr>
+<tr>
+<td>ReferenceUsage</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>References</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>RelationalExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>RelationalOperand</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>RelationshipBody</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>RenderingDefinition</td>
+<td>PASS</td>
+<td>5 populated</td>
+</tr>
+<tr>
+<td>RenderingUsage</td>
+<td>PASS</td>
+<td>5 populated</td>
+</tr>
+<tr>
+<td>RequirementBody</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>RequirementBodyItem</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>RequirementConstraintKind</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>RequirementConstraintMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>RequirementConstraintUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>RequirementDefinition</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>RequirementUsage</td>
+<td>PASS</td>
+<td>5 populated</td>
+</tr>
+<tr>
+<td>RequirementVerificationMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ResultExpressionMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ReturnParameterMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>SatisfactionFeatureValue</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>SatisfactionParameter</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>SatisfactionReferenceExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>SatisfactionSubjectMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>SatisfyRequirementUsage</td>
+<td>PASS</td>
+<td>5 populated</td>
+</tr>
+<tr>
+<td>SendNode</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>SendNodeDeclaration</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>SenderReceiverPart</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>SequenceExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>SourceSuccessionMember</td>
+<td>FAIL</td>
+<td>6 populated instances dumped empty</td>
+</tr>
+<tr>
+<td>StateActionUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>StateAssignmentActionUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>StateBodyItem</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>StateBodyPart</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>StateDefBody</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>StateDefinition</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>StateSendActionUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>StateUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>StateUsageBody</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>StructureUsageElement</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>SubclassificationPart</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>SubjectMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>SubjectUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>Subsettings</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>Succession</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>SuccessionFlowConnectionUsage</td>
+<td>PASS</td>
+<td>5 populated</td>
+</tr>
+<tr>
+<td>TargetTransitionUsage</td>
+<td>PASS*</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>TargetTransitionUsageMember</td>
+<td>PASS*</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>TerminateNode</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>TextualRepresentation</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>TimeTriggerKind</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>TransitionSourceMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>TransitionSuccession</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>TransitionSuccessionMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>TransitionUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>TransitionUsageMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>TriggerAction</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>TriggerActionMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>TriggerExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>TriggerFeatureValue</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>TriggerValuePart</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>TypedBy</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>Typings</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>UnaryExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>Usage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>UsageBody</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>UsageCompletion</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>UsageDeclaration</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>UsageElement</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>UsageExtensionKeyword</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>UsagePrefix</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>UseCaseDefinition</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>UseCaseUsage</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>ValuePart</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>VariantReference</td>
+<td>PASS</td>
+<td>5 populated</td>
+</tr>
+<tr>
+<td>VariantUsageMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>VerificationCaseDefinition</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>VerificationCaseUsage</td>
+<td>PASS</td>
+<td>5 populated</td>
+</tr>
+<tr>
+<td>VerifyRequirementUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ViewBody</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ViewDefinition</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>ViewDefinitionBody</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ViewRenderingMember</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ViewRenderingUsage</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>ViewUsage</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>ViewpointDefinition</td>
+<td>PASS</td>
+<td>3 populated</td>
+</tr>
+<tr>
+<td>ViewpointUsage</td>
+<td>PASS</td>
+<td>4 populated</td>
+</tr>
+<tr>
+<td>VisibilityIndicator</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>WhileLoopNode</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+<tr>
+<td>XorExpression</td>
+<td>PASS</td>
+<td>6 populated</td>
+</tr>
+</tbody>
+</table>
+<h3 id="52-unreached-grammar-classes-64">5.2 Unreached grammar classes (64)<a class="headerlink" href="#52-unreached-grammar-classes-64" title="Permanent link">&para;</a></h3>
+<p>Corpus never constructs these at HEAD (abstract bases, deep-optional contexts, rarely-used
+keyword members). They are untestable via corpus-driven reflection alone and are natural
+follow-up targets for hand-built fixtures.</p>
+<ul>
+<li>ActionBodyItemTarget</li>
+<li>Association</li>
+<li>AssociationStructure</li>
+<li>Behavior</li>
+<li>BodyExpression</li>
+<li>ChangeExpression</li>
+<li>ChangeExpressionMember</li>
+<li>ChangeResultExpressionMember</li>
+<li>Class</li>
+<li>Classifier</li>
+<li>Conjugation</li>
+<li>ControlNodeDeclaration</li>
+<li>DataType</li>
+<li>EmptyParameterMember</li>
+<li>ExpressionBody</li>
+<li>ExpressionBodyMember</li>
+<li>FeatureChainPrefix</li>
+<li>FeatureInverting</li>
+<li>FlowDefinition</li>
+<li>FlowUsageSimple</li>
+<li>Function</li>
+<li>GuardedTargetSuccession</li>
+<li>IfNodeDeclaration</li>
+<li>IndividualUsage</li>
+<li>Interaction</li>
+<li>InteractionDefinition</li>
+<li>InteractionUsage</li>
+<li>Invariant</li>
+<li>LibraryPackage</li>
+<li>LifeClassMembership</li>
+<li>Metaclass</li>
+<li>MetadataAccessExpression</li>
+<li>MetadataUsage</li>
+<li>MultiplicitySourceEnd</li>
+<li>MultiplicitySourceEndMember</li>
+<li>NamedArgument</li>
+<li>NamedArgumentList</li>
+<li>NamedArgumentMember</li>
+<li>OccurrenceUsageBody</li>
+<li>ParameterRedefinition</li>
+<li>Predicate</li>
+<li>Redefinition</li>
+<li>ReferenceTyping</li>
+<li>RenderStateMember</li>
+<li>RootNamespace</li>
+<li>SequenceOperand</li>
+<li>SourceEndMember</li>
+<li>SourceSuccession</li>
+<li>Specialization</li>
+<li>StakeholderMember</li>
+<li>StakeholderUsage</li>
+<li>StateAcceptActionUsage</li>
+<li>Structure</li>
+<li>StructureUsageMember</li>
+<li>Subsetting</li>
+<li>Type</li>
+<li>TypeFeaturing</li>
+<li>WhileLoopNodeDeclaration</li>
+<li>_ControlFlowNodeView</li>
+<li>_DeclaredDefinitionBase</li>
+<li>_PrefixedDefinitionBase</li>
+<li>_PrefixedUsageBase</li>
+<li>_RelationshipDefinitionBase</li>
+<li>_TypeDefinitionBase</li>
+</ul>
+<h2 id="6-caveats">6. Caveats<a class="headerlink" href="#6-caveats" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The audited tree is <code>7ca2b71</code> <strong>plus two pre-existing uncommitted F5 patches</strong>
+  (<code>src/sysmlpy/antlr_visitor.py</code>, <code>src/sysmlpy/usage.py</code> — nested state-definition support,
+  mtime 2026-12-23 07:43, predating all audit runs). <code>src/sysmlpy/grammar/classes.py</code> — where
+  R1 lives — is byte-identical to <code>7ca2b71</code>; no code was changed for this audit.</li>
+<li>Reach is corpus-limited: 377 inventory classes, 313 reached. Unreached classes were not
+  exercised by any fixture, so "PASS" cannot be claimed for them.</li>
+<li>Round-trip stability is file-level; class-level blame for R1/R3 was established by targeted
+  probes (<code>f10_ctor_probe.py</code>, <code>f10_tb_probe.py</code>, <code>f10_dict_probe.py</code>, <code>f10_repro.py</code>), not by
+  the file-level metric.</li>
+<li>4 pre-existing load failures are out of F10 scope (they fail before any dump).</li>
+<li><code>FeatureDirection</code>-family "empty dump" verdicts are fixture-unproven; judged from the
+  emitter source and instance evidence only.</li>
+</ul>
+<h2 id="7-todomd-ready-f10-findings-block">7. TODO.md-ready F10 findings block<a class="headerlink" href="#7-todomd-ready-f10-findings-block" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>- [ ] **F10 — grammar-class `dump()` coverage audit** — v0.89.0
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>  - DONE: 523-file corpus (155 tests, 58 library, 310 cache), 377 grammar classes enumerated by
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    reflection; 313 reached &amp; populated; per-class tables in dump_audit_report.md.
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>  - CONFIRMED silent dumper #1 (12 corpus reparse failures + AssignmentTest): `TargetTransitionUsage.get_definition()`
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    (classes.py ~2481) re-keys children into ownedRelationship1..4 by POSITION while `__init__`
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    name-gates r2 to GuardExpressionMember and reads successions only at r4 — a
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>    [trigger, then-succession] parse re-emits the succession at r2 and the next ctor drops it:
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    `accept X then Y;` dumps as `accept X;`. Fix: key get_definition() children by NAME, mirroring `__init__`.
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>  - CONFIRMED silent dumper #2: `SourceSuccessionMember` populated instances dump '' → leading
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>    `then state W;` loses `then` (AssignmentTest.sysml only corpus evidence).
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>  - CONFIRMED degrader: n-ary `connect (a, b, c, d)` re-emits as a binary `to`-chain (extra pairwise connections).
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>  - Byte-unstable but not silent loss: empty-body usage `{ }` collapses to `;` (4 files); comment/whitespace
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>    reflow (9 files, cosmetic). Other 7 populated-empty classes are correct optional wrappers.
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>  - 64 grammar classes unreached by the corpus — no PASS claim for them; candidate pool for hand-built fixtures.
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>  - Evidence: /tmp/sysmlpy-f5/dump_audit_report.md and /tmp/f10_scratch/.
+</code></pre></div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.expand", "search.highlight", "search.share", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
