@@ -1,5 +1,28 @@
 # CHANGELOG
 
+## 0.109.0 (2026-12-23)
+
+**Enhancement #245 from Valmor F. de Almeida: machine-readable
+constraint evaluation reasons (`769f45a`).**
+
+- **#245 structured constraint evaluation reasons.** `ConstraintResult`
+  gained an additive `reason` field carrying a stable code on every
+  errored (undecidable) constraint and `None` whenever a verdict
+  exists (passed/failed): `MISSING_INPUT` (declared feature with no
+  bound value — the #232/#243 unbound-feature wording),
+  `UNSUPPORTED_EVALUATION` (textual bodies,
+  `UnsupportedExpressionError`), `EVALUATION_ERROR` (non-boolean
+  results, unknown names, other evaluation failures),
+  `NO_RESULT_EXPRESSION` (bodies without a result expression, #227),
+  `UNCLASSIFIED` (failure the classifier cannot attribute).
+  `check_constraints` now separates `UnsupportedExpressionError` from
+  its parent `EvaluationError`, and `ConstraintReport.to_json()`
+  carries `reason`. Verdicts and diagnostic messages are unchanged
+  (additive-only per the issue contract). Verdict preservation and
+  every classification path are pinned in `tests/issue_245_test.py`
+  (13 tests, including monkeypatched `UnsupportedExpressionError` and
+  foreign-exception failures).
+
 ## 0.108.2 (2026-12-23)
 
 **Seven defect reports from Valmor F. de Almeida against 0.108.1 are
