@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01082-2026-12-23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.108.2 (2026-12-23)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01081-2026-12-23" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1017,6 +1028,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01082-2026-12-23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.108.2 (2026-12-23)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01081-2026-12-23" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1373,6 +1395,73 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01082-2026-12-23">0.108.2 (2026-12-23)<a class="headerlink" href="#01082-2026-12-23" title="Permanent link">&para;</a></h2>
+<p><strong>Seven defect reports from Valmor F. de Almeida against 0.108.1 are
+fixed (#238–#244), each with a regression test and its negative control
+(<code>3503f03</code>, <code>209e6c4</code>).</strong></p>
+<ul>
+<li><strong>#238 false <code>IMPLICIT_LIBRARY_IMPORT</code> through a local subtype.</strong>
+  <code>3503f03</code>. <code>attribute u : LocalUnit { attribute :&gt;&gt; unitConversion {
+  … } }</code> with <code>LocalUnit :&gt; MeasurementReferences::DimensionOneUnit</code>
+  warned <code>('IMPLICIT_LIBRARY_IMPORT', 'conversionFactor')</code>: the #225
+  redefinition chase stopped at the first parent without a same-name
+  definition, so the supertype's <code>conversionFactor</code> was invisible
+  through the local subtype. Fix: the chase in semantic.py now BFSes
+  library canonical supertypes (<code>_library_canonical_supertypes</code>) with a
+  bounded hop budget. Pinned in <code>tests/issue_238_test.py</code> (reported
+  case + #241 conversion body control).</li>
+<li><strong>#242 offset-unit comparisons raise TypeError.</strong> <code>209e6c4</code>. <code>value *
+  degree_Celsius</code> (and other offset units: <code>K</code>, <code>dB</code>) died in
+  <code>_apply_unit</code> because multiplicative ureg combination of an offset
+  unit is invalid; <code>_apply_unit</code> now falls back to
+  <code>ureg.Quantity(value, unit)</code> for real scalars (bool excluded). All
+  #228 multiplicative semantics unchanged. Pinned in
+  <code>tests/issue_242_test.py</code>.</li>
+<li><strong>#239 quoted unit symbols unfindable.</strong> <code>209e6c4</code>. <code>&lt;'pt'&gt;</code>
+  registered the registry (and its False #231 sentinel) under the
+  quoted literal key only, so use-site lookup normalized to <code>pt</code> and
+  missed it. <code>_register_unit</code> now registers every
+  <code>_unit_registry_keys(short_name)</code> variant (quoted + bare), one
+  sentinel per key. #230 normalization untouched. Pinned in
+  <code>tests/issue_239_test.py</code>.</li>
+<li><strong>#241 conversion members dropped in one parse form.</strong> <code>209e6c4</code>.
+  The ANTLR visitor wraps a member from
+  <code>attribute :&gt;&gt; unitConversion { attribute factor = 2.0; }</code> in an
+  AttributeUsage in one form and delivers it bare in the other, so
+  <code>_register_unit</code> scanned only one shape and the conversion vanished.
+  New <code>_conversion_member_records(usage_node)</code> walks both shapes;
+  <code>attribute pt[2.0 m] { }</code> and the plain form now agree (<code>2.0 meter</code>).
+  Pinned in <code>tests/issue_241_test.py</code>.</li>
+<li><strong>#240 bound occurrence chains.</strong> <code>209e6c4</code>. <code>ref part x : Cell =
+  b.c</code> bound <code>x</code> to the occurrence, but <code>x.n</code> died "Cannot chain into
+  value 'x'". The resolve first-segment branch now follows bindings and
+  ns.values bound references, descending the occurrence structure
+  through its declared type exactly like the direct chain <code>b.c.n</code>.
+  Pinned in <code>tests/issue_240_test.py</code> (misspelled-member control stays
+  flagged).</li>
+<li><strong>#243 unbound typed attributes called "structures".</strong> <code>209e6c4</code>. In
+  a <code>requirement def Check { attribute n : Integer; … }</code> an unbound <code>n</code>
+  reported "'n' is a structure, not a value"; it now names the missing
+  value: "'n' is an unbound Integer — it has no value in this context"
+  (any operator except identity). For one-sided <code>==</code> comparisons
+  <code>_apply_identity</code> reports the same text plus ", so the comparison is
+  undecidable" — verdicts unchanged (both-unbound <code>a == b</code> stays
+  "undecidable"). Binding controls (<code>bindings={'n': 1}</code>) pass. Pinned
+  in <code>tests/issue_243_test.py</code>; <code>tests/issue_232_test.py</code> one-sided
+  wording follows #243.</li>
+<li><strong>#244 calc occurrence arguments.</strong> <code>209e6c4</code>. <code>calc def readN { in
+  d : Device; return y = d.n; }</code> with <code>readN(x)</code> materialized the part
+  argument as a value and failed "'x' is a structure, not a value";
+  occurrence-typed <code>in</code> parameters now receive the instance (<code>_Occurrence</code>)
+  and the body navigates <code>d.n</code> through it. Pinned in
+  <code>tests/issue_244_test.py</code> (<code>readN(x) == 7</code> and <code>x.n == 7</code> both pass).</li>
+</ul>
+<p>Also in this release: <code>library_facts.json</code> regenerated after the
+version bump (<code>build 0.108.2+f1</code>, digest a0cf05d3046ab3f1… — same
+library content, counts unchanged: 4684 namespaces, 6004 members, 6452
+re-exports); README/STATUS version pins refreshed.  Full suite on this
+release tree: <strong>3073 passed / 84 skipped / 0 failed.</strong>  Tagged
+v0.108.2; published to PyPI.</p>
 <h2 id="01081-2026-12-23">0.108.1 (2026-12-23)<a class="headerlink" href="#01081-2026-12-23" title="Permanent link">&para;</a></h2>
 <p><strong>Issues #236 and #237 are fixed: two scope-chain defects in semantic
 resolution.</strong></p>
