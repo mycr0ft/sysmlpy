@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## 0.108.0 (2026-12-23)
+
+**Issue #235 is implemented: the scope of `REQUIREMENT_UNCOVERED`
+warnings is now configurable.** `7ca2b71`. `analyze()` /
+`SemanticAnalyzer.analyze()` accept `uncovered_scope` (a sequence of
+qualified-name prefixes, matched at `::` boundaries — equals-or-nested-
+under) and `uncovered_leaf_only` (flag leaf requirements only: no
+nested requirement usage beneath them, covered ones included). The
+filters touch ONLY the `REQUIREMENT_UNCOVERED` emission — the full
+`extract_traceability()` report and the satisfy-or-verify clearing rule
+are unchanged, and the default behavior still warns on every
+requirement usage. The CLI mirrors the API on `sysmlpy analyze` with
+`--uncovered-scope QN` (repeatable, comma-separated values also
+accepted) and `--uncovered-leaf-only`. Pinned by hermetic tests in
+`tests/issue_235_test.py` (7 tests). Also in this commit: CHANGELOG
+gained the missing 0.107.0 / 0.107.1 release entries and STATUS.md was
+refreshed (typedby rows name the shipped `Model.resolve_types()`,
+header updated to v0.107.1). Full suite on this tree: 3037 passed, 84
+skipped, 0 failed. Tagged v0.108.0; published to PyPI.
+
 ## 0.107.1 (2026-12-23)
 
 **Issue #221 is fixed: a bare leaf reference that matches a library bare
