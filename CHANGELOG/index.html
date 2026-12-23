@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01090-2026-12-23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.109.0 (2026-12-23)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01082-2026-12-23" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1028,6 +1039,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01090-2026-12-23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.109.0 (2026-12-23)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01082-2026-12-23" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1395,6 +1417,28 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01090-2026-12-23">0.109.0 (2026-12-23)<a class="headerlink" href="#01090-2026-12-23" title="Permanent link">&para;</a></h2>
+<p><strong>Enhancement #245 from Valmor F. de Almeida: machine-readable
+constraint evaluation reasons (<code>769f45a</code>).</strong></p>
+<ul>
+<li><strong>#245 structured constraint evaluation reasons.</strong> <code>ConstraintResult</code>
+  gained an additive <code>reason</code> field carrying a stable code on every
+  errored (undecidable) constraint and <code>None</code> whenever a verdict
+  exists (passed/failed): <code>MISSING_INPUT</code> (declared feature with no
+  bound value — the #232/#243 unbound-feature wording),
+  <code>UNSUPPORTED_EVALUATION</code> (textual bodies,
+  <code>UnsupportedExpressionError</code>), <code>EVALUATION_ERROR</code> (non-boolean
+  results, unknown names, other evaluation failures),
+  <code>NO_RESULT_EXPRESSION</code> (bodies without a result expression, #227),
+  <code>UNCLASSIFIED</code> (failure the classifier cannot attribute).
+  <code>check_constraints</code> now separates <code>UnsupportedExpressionError</code> from
+  its parent <code>EvaluationError</code>, and <code>ConstraintReport.to_json()</code>
+  carries <code>reason</code>. Verdicts and diagnostic messages are unchanged
+  (additive-only per the issue contract). Verdict preservation and
+  every classification path are pinned in <code>tests/issue_245_test.py</code>
+  (13 tests, including monkeypatched <code>UnsupportedExpressionError</code> and
+  foreign-exception failures).</li>
+</ul>
 <h2 id="01082-2026-12-23">0.108.2 (2026-12-23)<a class="headerlink" href="#01082-2026-12-23" title="Permanent link">&para;</a></h2>
 <p><strong>Seven defect reports from Valmor F. de Almeida against 0.108.1 are
 fixed (#238–#244), each with a regression test and its negative control
