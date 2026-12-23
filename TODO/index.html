@@ -1274,13 +1274,26 @@ before scheduling.</p>
   <code>state def M { state def C parallel { ... } }</code> yields <code>composites: []</code>
   so the def-form composite never simulates.  Fix the collector (or
   share the expansion with <code>build_state_machine</code>) and add def-form
-  parallel tests — current parallel tests all use the usage form.</li>
-<li>[ ] <strong>F6 — sim: one event → all matching regions</strong> — <code>send</code>/
-  <code>step</code> dispatch a trigger to the <em>first</em> co-active region that can
-  handle it; UML semantics give each active region its own event copy,
-  so a trigger two regions both accept should advance both.  Also:
-  <code>do &lt;action&gt;</code> / <code>send</code> effects are logged only (sim.py scope note) —
-  consider an action-invocation hook for callers.</li>
+  parallel tests — current parallel tests all use the usage form.
+  ROOT CAUSE (probed 2026-12-22, upstream of the collector): the
+  parse_to_dict tree for <code>state def M { state def C parallel { a; b;
+  transition … } s0; transition … }</code> contains exactly ONE
+  StateDefinition (M) and no nodes for C/a/b — the visitor silently
+  drops the nested <code>state def</code> member entirely (no syntax error; the
+  .g4 <code>definitionElement</code> chain stateBodyItem → definitionMember →
+  stateDefinition allows it).  So the fix is in the visitor
+  (<code>visitStateBodyItem</code>/definition-member handling), not the collector.</li>
+<li>[x] <strong>F6 — sim: one event → all matching regions</strong> — <em>(shipped
+  v0.107.0, commit 7ce6d1d)</em>: <code>send()</code> delivers one trigger event to
+  EVERY active leaf region (UML: each region its own event copy):
+  guards pre-evaluated in the pre-event state, guard-false regions
+  log per-region refusals, regions an earlier fired transition walked
+  out of are skipped.  <code>step()</code> fans the elapsed <code>after</code>/<code>at</code> clock
+  event out to every region in the same RTC step; completion and
+  deferred-signal semantics unchanged.  3 parallel-regions tests
+  (sim 64 total; suite 2982 passed / 84 skipped / 0 failed).
+  Remaining scope: <code>do &lt;action&gt;</code> / <code>send</code> effects are logged only
+  (sim.py scope note) — consider an action-invocation hook for callers.</li>
 <li>[ ] <strong>F7 — LSP: parser-side token positions for semantic
   diagnostics</strong> — position-tracked semantic issues still locate via
   the source-order pairing heuristic (element ↔ <em>n</em>-th declaration
@@ -1302,6 +1315,12 @@ before scheduling.</p>
   (reflection-driven, like the Phase-A <code>get_definition()</code> audit) to
   find any remaining silent <code>""</code> dumpers before they surface as
   v0.79.1-class bugs.</li>
+<li>[ ] <strong>F11 — <code>analyze()</code> scope filter (#235, enhancement)</strong> —
+  <code>analyze()</code> signature is <code>(model, *, library, filename,
+  style_checks, strict)</code>; no scope/leaf filter exists.  Reporter asks
+  for REQUIREMENT_UNCOVERED scope configurability; default behaviour
+  already matches their fixture's expectation.  Feature ask, not a
+  defect.</li>
 </ul>
 <hr />
 <p>Legacy candidate follow-up work:</p>
