@@ -1662,6 +1662,11 @@
 </tr>
 </tbody>
 </table>
+<p><code>Usage</code>, <code>Transition</code>, and <code>DefaultReference</code> live in <code>sysmlpy.usage</code>
+and are not re-exported at the top level — import them as
+<code>from sysmlpy.usage import Usage</code> (and likewise for the other two).
+Most concrete wrappers (<code>Part</code>, <code>Item</code>, <code>Attribute</code>, <code>State</code>, <code>Model</code>,
+<code>Package</code>) are re-exported at top level.</p>
 <h3 id="structural-elements">Structural Elements<a class="headerlink" href="#structural-elements" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -2124,8 +2129,8 @@ not on the feature declaration. Two helpers surface it:</p>
 <a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="n">attr</span> <span class="o">=</span> <span class="n">view</span><span class="o">.</span><span class="n">attributes</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 <a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a>
 <a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a><span class="nb">print</span><span class="p">(</span><span class="n">attr</span><span class="o">.</span><span class="n">get_value</span><span class="p">())</span>       <span class="c1"># → Example Value</span>
-<a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a><span class="nb">print</span><span class="p">(</span><span class="n">attr</span><span class="o">.</span><span class="n">dump</span><span class="p">())</span>            <span class="c1"># → attribute :&gt;&gt; exampleAttribute= "Example Value";</span>
-<a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a><span class="nb">print</span><span class="p">(</span><span class="n">attr</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>              <span class="c1"># → 'd68f2dc6-...'  (UUID sentinel, unchanged)</span>
+<a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a><span class="nb">print</span><span class="p">(</span><span class="n">attr</span><span class="o">.</span><span class="n">dump</span><span class="p">())</span>            <span class="c1"># → attribute :&gt;&gt; exampleAttribute = "Example Value";</span>
+<a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a><span class="nb">print</span><span class="p">(</span><span class="n">attr</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>              <span class="c1"># → None  (anonymous usage: no identifier)</span>
 <a id="__codelineno-8-16" name="__codelineno-8-16" href="#__codelineno-8-16"></a><span class="nb">print</span><span class="p">(</span><span class="n">attr</span><span class="o">.</span><span class="n">redefined_name</span><span class="p">)</span>    <span class="c1"># → 'exampleAttribute'</span>
 <a id="__codelineno-8-17" name="__codelineno-8-17" href="#__codelineno-8-17"></a><span class="nb">print</span><span class="p">(</span><span class="n">attr</span><span class="o">.</span><span class="n">display_name</span><span class="p">)</span>      <span class="c1"># → 'exampleAttribute'</span>
 </code></pre></div>
@@ -2136,10 +2141,11 @@ not on the feature declaration. Two helpers surface it:</p>
   holds a real identifier, otherwise falls back to <code>redefined_name</code>,
   suppressing the UUID sentinel. Use it for UI / log output.</li>
 </ul>
-<p><code>self.name</code> deliberately stays the UUID sentinel so symbol resolution,
-dump, and navigation behavior is preserved.</p>
+<p>Grammar-parsed anonymous usages keep <code>.name</code> as <code>None</code>; the element is
+still addressable by path and <code>redefined_name</code>, and <code>display_name</code> gives
+the user-facing identifier.</p>
 <h3 id="state-machines">State Machines<a class="headerlink" href="#state-machines" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sysmlpy</span><span class="w"> </span><span class="kn">import</span> <span class="n">State</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sysmlpy</span><span class="w"> </span><span class="kn">import</span> <span class="n">State</span><span class="p">,</span> <span class="n">loads</span>
 <a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
 <a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="c1"># State definition</span>
 <a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="n">s</span> <span class="o">=</span> <span class="n">State</span><span class="p">(</span><span class="n">definition</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"Running"</span><span class="p">)</span>
@@ -2176,7 +2182,7 @@ dump, and navigation behavior is preserved.</p>
 <a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="n">a</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="mi">1000</span> <span class="o">*</span> <span class="n">ureg</span><span class="o">.</span><span class="n">newton</span><span class="p">)</span>
 <a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="nb">print</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">get_value</span><span class="p">())</span>  <span class="c1"># 1000 newton</span>
 <a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="n">a</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">get_value</span><span class="p">()</span> <span class="o">+</span> <span class="mi">199</span> <span class="o">*</span> <span class="n">ureg</span><span class="o">.</span><span class="n">newton</span><span class="p">)</span>
-<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="nb">print</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">dump</span><span class="p">())</span>  <span class="c1"># attribute thrust= 1199[newton];</span>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="nb">print</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">dump</span><span class="p">())</span>  <span class="c1"># attribute thrust = 1199[newton];</span>
 </code></pre></div>
 <h2 id="model-navigation-v0302">Model Navigation (v0.30.2+)<a class="headerlink" href="#model-navigation-v0302" title="Permanent link">&para;</a></h2>
 <p>These methods are available on <code>Model</code>, <code>Package</code>, and every usage node for navigating and analyzing models.</p>
@@ -2325,9 +2331,9 @@ well-formedness, expression typing, and unit dimensions:</p>
 <a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="s2">        part def Engine;</span>
 <a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="s2">    }</span>
 <a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="s2">    package Vehicle {</span>
-<a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="s2">        import Types::*;</span>
-<a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="s2">        part myCar : Engine;    # resolved via import</span>
-<a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a><span class="s2">        part myWheel : Wheel;   # undefined!</span>
+<a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="s2">        public import Types::*;</span>
+<a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="s2">        part myCar : Engine;</span>
+<a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a><span class="s2">        part myWheel : Wheel;</span>
 <a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a><span class="s2">    }</span>
 <a id="__codelineno-18-12" name="__codelineno-18-12" href="#__codelineno-18-12"></a><span class="s2">"""</span><span class="p">)</span>
 <a id="__codelineno-18-13" name="__codelineno-18-13" href="#__codelineno-18-13"></a>

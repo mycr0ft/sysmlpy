@@ -1268,21 +1268,25 @@ before scheduling.</p>
   <code>succession s1 to s2;</code> works.  Check the OMG grammar for the
   member-shorthand form — may be a parser grammar gap rather than
   semantics; if the standard really rejects it, document that.</li>
-<li>[ ] <strong>F5 — nested <code>state def</code> inside a <code>state def</code> body dropped by
-  the boxes collector</strong> — <code>_collect_state_machine</code> (boxes_view.py:744)
-  only expands usage-form nesting (<code>state C parallel { ... }</code> works);
-  <code>state def M { state def C parallel { ... } }</code> yields <code>composites: []</code>
-  so the def-form composite never simulates.  Fix the collector (or
-  share the expansion with <code>build_state_machine</code>) and add def-form
-  parallel tests — current parallel tests all use the usage form.
-  ROOT CAUSE (probed 2026-12-22, upstream of the collector): the
-  parse_to_dict tree for <code>state def M { state def C parallel { a; b;
-  transition … } s0; transition … }</code> contains exactly ONE
-  StateDefinition (M) and no nodes for C/a/b — the visitor silently
-  drops the nested <code>state def</code> member entirely (no syntax error; the
-  .g4 <code>definitionElement</code> chain stateBodyItem → definitionMember →
-  stateDefinition allows it).  So the fix is in the visitor
-  (<code>visitStateBodyItem</code>/definition-member handling), not the collector.</li>
+<li>[x] <strong>F5 — nested <code>state def</code> inside a <code>state def</code> body dropped</strong> —
+  <em>(fixed 2026-12-23)</em>: two-layer fix mirroring the #188/#190
+  member-dispatch precedent. (1) <code>antlr_visitor.py</code> <code>_visit_non_behavior_body_item</code>:
+  the <code>DefinitionMemberContext</code> branch covered only dependency +
+  annotating elements, so a nested <code>state def C</code> (stateBodyItem →
+  definitionMember → stateDefinition chain is legal) fell off the end
+  and <code>return None</code> silently dropped the member and its whole body;
+  added an F5 fallback calling <code>_visit_nested_definition_element</code> and
+  re-wrapping to the v0.96.1 def-body shape.  (2) <code>usage.py</code>
+  <code>State.load_from_grammar</code>: new <code>DefinitionMember</code> arm flattens the
+  inner grammar objects into the shared <code>_load_body_members</code> dispatch,
+  so nested defs reach <code>children</code>/<code>find()</code>/dump/<code>build_state_machine</code>.
+  Regression test <code>tests/issue_f5_nested_state_test.py</code> (7 tests:
+  visit-tree, children/find/transitions, dump round-trip, sim for
+  outer and nested defs, def-form <code>parallel</code> regions in the
+  simulator); negative control on pristine sources 6 failed; full
+  suite 3043 passed / 85 skipped.  The boxes-view collector symptom
+  was downstream: with the visitor fixed, <code>composites</code> populates and
+  def-form parallel regions co-activate in <code>StateSimulator</code>.</li>
 <li>[x] <strong>F6 — sim: one event → all matching regions</strong> — <em>(shipped
   v0.107.0, commit 7ce6d1d)</em>: <code>send()</code> delivers one trigger event to
   EVERY active leaf region (UML: each region its own event copy):
@@ -1310,12 +1314,30 @@ before scheduling.</p>
   loaded, → F2); the stale v0.106.17 "In Flight" header was refreshed to
   v0.107.1 at the same time, and CHANGELOG gained the missing 0.107.0 /
   0.107.1 entries.</li>
-<li>[ ] <strong>F10 — grammar-class <code>dump()</code> coverage audit</strong> — v0.89.0
-  expanded the machine builder against the <em>collector</em> path; do a
-  systematic <code>dump()</code> round-trip audit over the ~354 grammar classes
-  (reflection-driven, like the Phase-A <code>get_definition()</code> audit) to
-  find any remaining silent <code>""</code> dumpers before they surface as
-  v0.79.1-class bugs.</li>
+<li>[x] <strong>F10 — grammar-class <code>dump()</code> coverage audit</strong> — <em>(audit done
+  2026-12-23)</em>: reflection-enumerated 377 grammar classes over a
+  523-file corpus (155 test fixtures, 58 library, 310 cache); 313
+  reached &amp; populated; dump/reparse round-trip checked per class.
+  CONFIRMED silent dumper #1 (12 corpus reparse failures +
+  AssignmentTest): <code>TargetTransitionUsage.get_definition()</code>
+  (classes.py ~2481) re-keys children into <code>ownedRelationship1..4</code> by
+  POSITION while <code>__init__</code> name-gates r2 to <code>GuardExpressionMember</code>
+  and reads successions only at r4 — a <code>[trigger, then-succession]</code>
+  parse re-emits the succession at r2 and the next ctor drops it:
+  <code>accept X then Y;</code> dumps as <code>accept X;</code> and stops re-parsing.  Fix:
+  key <code>get_definition()</code> children by NAME, mirroring <code>__init__</code>.
+  CONFIRMED silent dumper #2: <code>SourceSuccessionMember</code> populated
+  instances dump <code>''</code> — leading <code>then state W;</code> loses its <code>then</code>
+  (AssignmentTest.sysml only corpus evidence).  CONFIRMED degrader:
+  n-ary <code>connect (a, b, c, d)</code> re-emits as a binary <code>to</code>-chain (adds
+  pairwise connections, semantically different).  Byte-unstable but
+  not silent loss: empty-body usage <code>{ }</code> collapses to <code>;</code> (4 files);
+  comment/whitespace reflow (9 files, cosmetic); the other 7
+  populated-empty classes are correct optional wrappers.  64 grammar
+  classes unreached by the corpus — no PASS claim for them; candidate
+  pool for hand-built fixtures.  Full report + evidence in the
+  deleg_c4412c80 audit artifacts.  Fix R1/R2 on the next fidelity
+  pass.</li>
 <li>[x] <strong>F11 — <code>analyze()</code> scope filter (#235, enhancement)</strong> — done
   2026-12-23: <code>analyze()</code> / <code>SemanticAnalyzer.analyze()</code> take
   <code>uncovered_scope=&lt;qualified prefixes&gt;</code> and <code>uncovered_leaf_only=True</code>
