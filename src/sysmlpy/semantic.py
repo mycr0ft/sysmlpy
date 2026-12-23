@@ -6348,7 +6348,15 @@ class SemanticAnalyzer:
             if enclosing is not None:
                 scopes.append(enclosing)
         else:
-            for type_name in self._get_element_types(parent):
+            # Types of a plainly typed enclosing usage contribute one scope
+            # per declared type (``part rack : Left, Right``, issue #70).
+            # For an enclosing usage with NO declared type, subsetting still
+            # supplies the scope (``snapshot now :> rack`` inherits Rack):
+            # consult the same helper the body-resolution walk uses, not
+            # just the declared types (issue #237).
+            for type_name in self._feature_scope_types(
+                parent, symtab, set(visited), depth + 1
+            ):
                 info = symtab._definition_features.get(str(type_name))
                 if info is None or info.get("element") is None:
                     aliased = symtab.resolve_definition_key(str(type_name))
