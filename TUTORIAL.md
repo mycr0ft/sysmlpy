@@ -61,6 +61,12 @@ SysML text → ANTLR Lexer/Parser → Visitor → dict → Grammar Classes → P
 | `Package` | Namespace container | `load_from_grammar()`, `dump()` |
 | `Transition` | State machine transition (standalone) | `load_from_grammar()`, `source`, `trigger`, `guard`, `target`, `effect` |
 
+`Usage`, `Transition`, and `DefaultReference` live in `sysmlpy.usage`
+and are not re-exported at the top level — import them as
+`from sysmlpy.usage import Usage` (and likewise for the other two).
+Most concrete wrappers (`Part`, `Item`, `Attribute`, `State`, `Model`,
+`Package`) are re-exported at top level.
+
 ### Structural Elements
 
 | Python Class | SysML Keywords | Def/Usage | Grammar Class | `load_from_grammar` |
@@ -281,8 +287,8 @@ view = model.get_child("DummyUsageModel.ViewUsage")
 attr = view.attributes[0]
 
 print(attr.get_value())       # → Example Value
-print(attr.dump())            # → attribute :>> exampleAttribute= "Example Value";
-print(attr.name)              # → 'd68f2dc6-...'  (UUID sentinel, unchanged)
+print(attr.dump())            # → attribute :>> exampleAttribute = "Example Value";
+print(attr.name)              # → None  (anonymous usage: no identifier)
 print(attr.redefined_name)    # → 'exampleAttribute'
 print(attr.display_name)      # → 'exampleAttribute'
 ```
@@ -293,13 +299,14 @@ print(attr.display_name)      # → 'exampleAttribute'
   holds a real identifier, otherwise falls back to `redefined_name`,
   suppressing the UUID sentinel. Use it for UI / log output.
 
-`self.name` deliberately stays the UUID sentinel so symbol resolution,
-dump, and navigation behavior is preserved.
+Grammar-parsed anonymous usages keep `.name` as `None`; the element is
+still addressable by path and `redefined_name`, and `display_name` gives
+the user-facing identifier.
 
 ### State Machines
 
 ```python
-from sysmlpy import State
+from sysmlpy import State, loads
 
 # State definition
 s = State(definition=True, name="Running")
@@ -342,7 +349,7 @@ a = Attribute(name="thrust")
 a.set_value(1000 * ureg.newton)
 print(a.get_value())  # 1000 newton
 a.set_value(a.get_value() + 199 * ureg.newton)
-print(a.dump())  # attribute thrust= 1199[newton];
+print(a.dump())  # attribute thrust = 1199[newton];
 ```
 
 ## Model Navigation (v0.30.2+)
@@ -521,9 +528,9 @@ model = loads("""
         part def Engine;
     }
     package Vehicle {
-        import Types::*;
-        part myCar : Engine;    # resolved via import
-        part myWheel : Wheel;   # undefined!
+        public import Types::*;
+        part myCar : Engine;
+        part myWheel : Wheel;
     }
 """)
 
