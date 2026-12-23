@@ -5706,8 +5706,14 @@ class SemanticAnalyzer:
             if all_found:
                 return True
 
-            # Fall back to simple name lookup for the last part
-            return current.lookup(parts[-1]) is not None
+            # Issue #221: the bare-leaf rescue (issue #153) applies only
+            # when the qualified prefix itself fails to resolve.  A
+            # declared prefix whose member is missing (``Q::readings``
+            # with ``Q`` declared but holding no ``readings``) must not be
+            # papered over by a same-named feature at the reference site.
+            if current.lookup(parts[0]) is None:
+                return current.lookup(parts[-1]) is not None
+            return False
 
         # A name that resolves through the element's context types (a member
         # of an enclosing usage's declared type) is a MODEL symbol: try it
@@ -7250,6 +7256,31 @@ class SemanticAnalyzer:
                 return None
             current = nxt
         return current.lookup(member_name)
+
+    def _model_prefix_resolves(self, qualified_namespace: str, symtab: SymbolTable) -> bool:
+        """True when every ``::`` segment of *qualified_namespace* resolves (#221).
+
+        Unlike :meth:`_model_member` this asks only whether the prefix names
+        an existing model element, not whether it holds a member; it gates
+        the bare-leaf rescue so a declared prefix with a missing member is
+        reported instead of being papered over by a same-named feature.
+        """
+        if not qualified_namespace:
+            return False
+        current = symtab
+        for part in qualified_namespace.split("::"):
+            part = part.strip()
+            if not part:
+                return False
+            found = current.lookup(part)
+            if found is None:
+                return False
+            nxt = current._scope_for_member(part, found)
+            if nxt is None:
+                nxt = current._children.get(part)
+            if nxt is not None:
+                current = nxt
+        return True
 
     def _library_type_members(self, type_name: str) -> frozenset[str]:
         """Every member a standard library type answers, inherited included.
@@ -9260,6 +9291,24 @@ class SemanticAnalyzer:
                             if resolved_q:
                                 continue
                             if symtab.find_defining_type_for_feature(subsetted_name, def_name) is not None:
+                                continue
+                            # Issue #221: the bare-leaf rescue (issue #153)
+                            # below applies only when the qualified prefix
+                            # itself fails to resolve.  A declared prefix
+                            # whose member is missing (``Q::readings`` with
+                            # ``Q`` declared) must not be papered over by a
+                            # same-named feature of the subsetting
+                            # definition.
+                            if any(self._model_prefix_resolves(
+                                    "::".join(parts_q[:i]), symtab)
+                                    for i in range(1, len(parts_q))):
+                                issues.append(SemanticIssue(
+                                    severity="error",
+                                    code="INCOMPATIBLE_SUBSETTING",
+                                    message=f"Feature '{feat_name}' subsets undefined feature '{subsetted_name}' in '{def_name}'",
+                                    element=None,
+                                    reference=subsetted_name,
+                                ))
                                 continue
                         leaf_name = subsetted_name.split("::")[-1]
                         # Issue #220: a bare target made visible only by the
