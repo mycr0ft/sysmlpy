@@ -491,8 +491,8 @@ before scheduling.
   comment/whitespace reflow (9 files, cosmetic); the other 7
   populated-empty classes are correct optional wrappers.  64 grammar
   classes unreached by the corpus — no PASS claim for them; candidate
-  pool for hand-built fixtures.  Full report + evidence in the
-  deleg_c4412c80 audit artifacts.  Fix R1/R2 on the next fidelity
+  pool for hand-built fixtures.  Archived report:
+  `docs/archive/dump-audit-v0.108.md`.  Fix R1/R2 on the next fidelity
   pass.
 - [x] **F11 — `analyze()` scope filter (#235, enhancement)** — done
   2026-12-23: `analyze()` / `SemanticAnalyzer.analyze()` take
