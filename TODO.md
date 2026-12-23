@@ -439,12 +439,17 @@ before scheduling.
   .g4 `definitionElement` chain stateBodyItem → definitionMember →
   stateDefinition allows it).  So the fix is in the visitor
   (`visitStateBodyItem`/definition-member handling), not the collector.
-- [ ] **F6 — sim: one event → all matching regions** — `send`/
-  `step` dispatch a trigger to the *first* co-active region that can
-  handle it; UML semantics give each active region its own event copy,
-  so a trigger two regions both accept should advance both.  Also:
-  `do <action>` / `send` effects are logged only (sim.py scope note) —
-  consider an action-invocation hook for callers.
+- [x] **F6 — sim: one event → all matching regions** — *(shipped
+  v0.107.0, commit 7ce6d1d)*: `send()` delivers one trigger event to
+  EVERY active leaf region (UML: each region its own event copy):
+  guards pre-evaluated in the pre-event state, guard-false regions
+  log per-region refusals, regions an earlier fired transition walked
+  out of are skipped.  `step()` fans the elapsed `after`/`at` clock
+  event out to every region in the same RTC step; completion and
+  deferred-signal semantics unchanged.  3 parallel-regions tests
+  (sim 64 total; suite 2982 passed / 84 skipped / 0 failed).
+  Remaining scope: `do <action>` / `send` effects are logged only
+  (sim.py scope note) — consider an action-invocation hook for callers.
 - [ ] **F7 — LSP: parser-side token positions for semantic
   diagnostics** — position-tracked semantic issues still locate via
   the source-order pairing heuristic (element ↔ *n*-th declaration
@@ -466,6 +471,12 @@ before scheduling.
   (reflection-driven, like the Phase-A `get_definition()` audit) to
   find any remaining silent `""` dumpers before they surface as
   v0.79.1-class bugs.
+- [ ] **F11 — `analyze()` scope filter (#235, enhancement)** —
+  `analyze()` signature is `(model, *, library, filename,
+  style_checks, strict)`; no scope/leaf filter exists.  Reporter asks
+  for REQUIREMENT_UNCOVERED scope configurability; default behaviour
+  already matches their fixture's expectation.  Feature ask, not a
+  defect.
 
 ---
 
