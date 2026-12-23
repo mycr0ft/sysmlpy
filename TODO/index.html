@@ -1363,6 +1363,24 @@ before scheduling.</p>
   Pinned in <code>tests/issue_236_test.py</code> (2-hop + 3-hop body chains, bad-
   member control stays flagged, bodyless control unchanged); #213 suite
   10/10 still green.</li>
+<li>[x] <strong>F13 — nested redefinition through subsetting loses the enclosing
+  scope (#237)</strong> — <em>(fixed 2026-12-23)</em>: for an enclosing usage with NO
+  declared type, the nested-body walk in
+  <code>_redefined_declaration_in_enclosing_types</code> consulted only
+  <code>_get_element_types(parent)</code> (declared names). An untyped
+  <code>snapshot now :&gt; rack</code> (subsetted, no typing) contributed no scope, so
+  <code>part :&gt;&gt; pin</code> inside its body never saw <code>Board::pin</code>
+  (<code>UNDEFINED_SYMBOL</code>), and the same gap let <code>_resolve_feature_by_name</code>
+  fall back to a same-named import (<code>Lib::board : Other</code> lent <code>Other</code>'s
+  members to a body redefining <code>Rack::slot::board</code> — the #216 leak
+  class). Fix: that branch now consults
+  <code>_feature_scope_types(parent, symtab, set(visited), depth + 1)</code> — the
+  helper the body walk uses — with a FRESH visited copy (the outer set
+  usually marks the parent as visited, which would yield []) and a depth
+  bump; typed parents are unchanged (declared names are still consulted
+  first). Pinned in <code>tests/issue_237_test.py</code> (reported case, import-leak
+  case, <code>snapshot now : Rack :&gt; rack</code> control, <code>pxin</code> misspelling
+  control); #215/#216 suites 15/15 still green. Ships in 0.108.1.</li>
 <li>[ ] <strong>U2 — PlantUML color-mode label mojibake</strong> —
   <code>as_interconnection_view(..., style="color")</code> emits <code>«P #822023»</code>
   fragments into stereotype labels (guillemet + color-tag string gets

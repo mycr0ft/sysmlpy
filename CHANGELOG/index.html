@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01081-2026-12-23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.108.1 (2026-12-23)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01080-2026-12-23" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1006,6 +1017,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01081-2026-12-23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.108.1 (2026-12-23)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01080-2026-12-23" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1351,6 +1373,48 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01081-2026-12-23">0.108.1 (2026-12-23)<a class="headerlink" href="#01081-2026-12-23" title="Permanent link">&para;</a></h2>
+<p><strong>Issues #236 and #237 are fixed: two scope-chain defects in semantic
+resolution.</strong></p>
+<ul>
+<li><strong>#236 — mid-chain body scope loses the declared type.</strong> <code>8620798</code>.
+  <code>_is_resolved</code>'s dotted-chain descent stamped only the FIRST segment's
+  scope with the usage's declared type (the #213(c) arm), so an
+  intermediate usage with its own body (<code>part assembly : Assembly { part
+  display; }</code>) returned that body scope from <code>_scope_for_member</code> — it
+  holds <code>display</code> but not <code>Assembly</code>'s <code>sensor</code> and carried no
+  <code>_scope_source_type</code> — and <code>satisfy r by device.assembly.sensor</code> died
+  at the <code>sensor</code> hop with UNRESOLVED_SATISFY_PART (bodyless control
+  resolved clean).  Fix: a body scope reached from a typed segment is
+  stamped with the segment's declared type from <code>found_seg._typed_by_name</code>
+  when unset, mirroring #213(c) — declared-type members stay visible
+  alongside the body's own members at every hop.  Pinned in
+  <code>tests/issue_236_test.py</code> (2-hop + 3-hop body chains, bad-member
+  control stays flagged, bodyless control unchanged).</li>
+<li><strong>#237 — nested redefinition through subsetting loses the enclosing
+  scope.</strong> The nested-body walk in <code>_redefined_declaration_in_enclosing_types</code>
+  consulted only the enclosing usage's DECLARED types
+  (<code>_get_element_types(parent)</code>). An untyped <code>snapshot now :&gt; rack</code>
+  declares nothing, so <code>part :&gt;&gt; pin</code> inside its body never saw
+  <code>Board::pin</code> (<code>UNDEFINED_SYMBOL</code>), and the same gap let
+  <code>_resolve_feature_by_name</code> fall back to a same-named import
+  (<code>Lib::board : Other</code> lent <code>Other</code>'s members to a body redefining
+  <code>Rack::slot::board</code>).  Fix: that branch consults
+  <code>_feature_scope_types(parent, symtab, set(visited), depth + 1)</code> — the
+  helper the body walk uses — with a fresh visited copy (the outer set
+  usually marks the parent visited, which would short-circuit the
+  helper) and a depth bump; typed parents unchanged.  Pinned in
+  <code>tests/issue_237_test.py</code> (reported case, import-leak case,
+  <code>snapshot now : Rack :&gt; rack</code> control, <code>pxin</code> misspelling control).
+  #215/#216 suites 15/15 still green.</li>
+</ul>
+<p>Also in this release: <code>library_facts.json</code> regenerated after the version
+bump (<code>build 0.108.1+f1</code>, digest a0cf05d3046ab3f1…; 4684 namespaces,
+6004 members, 6452 re-exports — picks up
+<code>SampledFunctions::interpolateLinear::Linear</code> and its members);
+README/STATUS version pins refreshed.  Full suite on this release tree:
+<strong>3051 passed / 84 skipped / 0 failed.</strong>  Tagged v0.108.1; published to
+PyPI.</p>
 <h2 id="01080-2026-12-23">0.108.0 (2026-12-23)<a class="headerlink" href="#01080-2026-12-23" title="Permanent link">&para;</a></h2>
 <p><strong>Issue #235 is implemented: the scope of <code>REQUIREMENT_UNCOVERED</code>
 warnings is now configurable.</strong> <code>7ca2b71</code>. <code>analyze()</code> /
