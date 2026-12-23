@@ -1,12 +1,13 @@
 # sysmlpy — Project Status
 
-Current version: **v0.106.17** (2026-12-20, in flight on `fix/issue102-114-backlog`)
+Current version: **v0.107.1** (2026-12-23, on PyPI)
 
-Current released version: **v0.106.16** (2026-12-19, on PyPI)
+Current released version: **v0.107.1** (2026-12-23, on PyPI — see
+CHANGELOG 0.107.0/0.107.1 for the #218–#233 wave and the #221 fix)
 
 ---
 
-## In Flight (on `fix/issue102-114-backlog`, unpublished)
+## Shipped in 0.106.17 (published 2026-12-20)
 
 Thirteen defect reports from Valmor F. de Almeida against 0.106.16, all fixed
 with a regression test per report (`tests/issue_102_114_backlog_test.py`):
@@ -1030,7 +1031,7 @@ All private underscore-prefixed mutation methods given public aliases:
 |---|---|
 | `antlr_visitor.py` | ~~Top-level attribute multiplicity not captured~~ **Resolved** — bounds since v0.40.0, `ordered`/`nonunique` flags since v0.59.0 (note: `nonunique ordered` canonicalizes to `ordered nonunique` on dump; grammatically identical). |
 | `definition.py` (`RootNamespace`) | ~~`load_package_body()` raises `NotImplementedError` for `AliasMember` and `Import` nodes~~ **Resolved in v0.58.0** — node types were already dispatched; the real gap (imports/aliases moved to the end of the package body on public-API dump) is fixed. KerML `NamespaceBodyElement` roots load their members since v0.87.0. |
-| `usage.py` | ~~Type relationships (`: TypeName`) not preserved in `load_from_grammar()`~~ **Fixed in v0.57.0** — `_extract_specialization_info()` hoisted to base `Usage`; `typed_by_name` now populates on all usage kinds, including the prefixed kinds (`view`, `viewpoint`, `concern`, `allocation`, `rendering`, `constraint`, `connection`) whose dispatch branches skipped it — wired via a post-pass in v0.87.0. `typedby` object resolution is a follow-up. |
+| `usage.py` | ~~Type relationships (`: TypeName`) not preserved in `load_from_grammar()`~~ **Fixed in v0.57.0** — `_extract_specialization_info()` hoisted to base `Usage`; `typed_by_name` now populates on all usage kinds, including the prefixed kinds (`view`, `viewpoint`, `concern`, `allocation`, `rendering`, `constraint`, `connection`) whose dispatch branches skipped it — wired via a post-pass in v0.87.0. `typedby` object resolution ships as `Model.resolve_types()` (v0.79.0, opt-in pass: indexes definitions by simple name and `::`-qualified path, links `usage.typedby`, returns the number of usages resolved; library typings stay name-only until the library model is loaded). |
 | `semantic.py` | `*`/`/` dimension derivation (`mass * speed → ForceValue` inference) not yet implemented (future); `+`/`-` dimension equality and operand-category checks are complete (v0.55.0). |
 | `antlr_parser.py` | SLL error *wording* may differ from LL wording (`missing '}' at '<EOF>'` vs `extraneous input '<EOF>' ...`); source position always matches (v0.56.0). |
 
@@ -1042,7 +1043,7 @@ All private underscore-prefixed mutation methods given public aliases:
 
 | Feature | Description |
 |---|---|
-| ~Typed-by preservation~ | **Done in v0.57.0, extended in v0.87.0** — `_typed_by_name` / `typed_by_name` preserved for all usage kinds loaded from grammar. v0.57.0 covered `Part`, `Attribute`, `Item`, `Port`, `Action`, `Interface`, `UseCase`, `Requirement`, `State`, behavior children; v0.87.0 wired the prefixed kinds (`view`, `viewpoint`, `concern`, `allocation`, `rendering`, `constraint`, `connection`, `individual`, `metadata`, `satisfy`) whose dispatch branches assigned grammar manually, and made the *visitor* emit `specialization` for view/viewpoint/concern/allocation/rendering/connection/individual so `view v : Engine` round-trips its typing. Resolving `typedby` to the definition *object* via a model pass remains a follow-up. |
+| ~Typed-by preservation~ | **Done in v0.57.0, extended in v0.87.0** — `_typed_by_name` / `typed_by_name` preserved for all usage kinds loaded from grammar. v0.57.0 covered `Part`, `Attribute`, `Item`, `Port`, `Action`, `Interface`, `UseCase`, `Requirement`, `State`, behavior children; v0.87.0 wired the prefixed kinds (`view`, `viewpoint`, `concern`, `allocation`, `rendering`, `constraint`, `connection`, `individual`, `metadata`, `satisfy`) whose dispatch branches assigned grammar manually, and made the *visitor* emit `specialization` for view/viewpoint/concern/allocation/rendering/connection/individual so `view v : Engine` round-trips its typing. Resolving `typedby` to the definition *object* is available as the opt-in `Model.resolve_types()` pass (v0.79.0). |
 | ~Fix top-level attribute multiplicity~ | **Verified fixed (v0.40.0) + flags bug fixed in v0.59.0** — bounds (`[N]`, `[N..M]`, `[*]`) already survived since v0.40.0 (docs were stale); the real remaining bug was `ordered`/`nonunique` hardcoded `False` in the visitor extractors plus a `MultiplicityPart.dump()` XOR-guard that dropped `ordered`. All fixed. |
 | ~AliasMember / Import handling~ | **Done in v0.58.0** — nodes were already parsed and held on `Package.imports` (definition.py); the gap was `_ensure_body()` reordering imports/aliases to the end of the body on dump. Source-order interleaving now preserved in both Model and Package rebuild paths. |
 

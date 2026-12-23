@@ -178,7 +178,15 @@ def cmd_analyze(args) -> int:
         print(f"Parse error: {error}", file=sys.stderr)
         return 2
 
-    result = analyze(model)
+    scope = args.uncovered_scope
+    if scope:
+        # repeatable flag AND comma-separated values both accepted
+        scope = [q for chunk in scope for q in chunk.split(",") if q]
+    result = analyze(
+        model,
+        uncovered_scope=scope,
+        uncovered_leaf_only=getattr(args, "uncovered_leaf_only", False),
+    )
     errors = [i for i in result if i.severity == "error"]
     warnings = [i for i in result if i.severity == "warning"]
 
@@ -864,6 +872,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_analyze.add_argument(
         "--no-summary", action="store_true",
         help="Suppress the trailing error/warning count",
+    )
+    p_analyze.add_argument(
+        "--uncovered-scope", action="append", default=None, metavar="QN",
+        help="Restrict REQUIREMENT_UNCOVERED warnings to the qualified "
+             "name(s) given (repeatable): only requirements with that "
+             "name or nested under it are flagged (issue #235)",
+    )
+    p_analyze.add_argument(
+        "--uncovered-leaf-only", action="store_true",
+        help="Report REQUIREMENT_UNCOVERED warnings for leaf requirements "
+             "only (no nested requirement usage beneath them)",
     )
     p_analyze.set_defaults(func=cmd_analyze)
 

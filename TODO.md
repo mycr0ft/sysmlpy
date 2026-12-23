@@ -460,23 +460,27 @@ before scheduling.
   → grammar dump keeps `= 3`, API dump drops it); the anonymous
   ors+fsp member form also carries a UUID name (by design — see
   v0.88.1 notes).  Cosmetic only; batch with the next fidelity pass.
-- [ ] **F9 — STATUS.md stale typedby notes** — the Known Issues row
-  (usage.py) and the High Priority row still say "resolving `typedby`
-  to the definition *object* via a model pass remains a follow-up" —
-  shipped as the opt-in `Model.resolve_types()` in v0.79.0; refresh the
-  wording (opt-in + library typings stay name-only, → F2).
+- [x] **F9 — STATUS.md stale typedby notes** — done 2026-12-23: both
+  rows now say the `typedby` object resolution ships as the opt-in
+  `Model.resolve_types()` (v0.79.0, library typings stay name-only until
+  loaded, → F2); the stale v0.106.17 "In Flight" header was refreshed to
+  v0.107.1 at the same time, and CHANGELOG gained the missing 0.107.0 /
+  0.107.1 entries.
 - [ ] **F10 — grammar-class `dump()` coverage audit** — v0.89.0
   expanded the machine builder against the *collector* path; do a
   systematic `dump()` round-trip audit over the ~354 grammar classes
   (reflection-driven, like the Phase-A `get_definition()` audit) to
   find any remaining silent `""` dumpers before they surface as
   v0.79.1-class bugs.
-- [ ] **F11 — `analyze()` scope filter (#235, enhancement)** —
-  `analyze()` signature is `(model, *, library, filename,
-  style_checks, strict)`; no scope/leaf filter exists.  Reporter asks
-  for REQUIREMENT_UNCOVERED scope configurability; default behaviour
-  already matches their fixture's expectation.  Feature ask, not a
-  defect.
+- [x] **F11 — `analyze()` scope filter (#235, enhancement)** — done
+  2026-12-23: `analyze()` / `SemanticAnalyzer.analyze()` take
+  `uncovered_scope=<qualified prefixes>` and `uncovered_leaf_only=True`
+  (+ CLI `--uncovered-scope` repeatable / `--uncovered-leaf-only`);
+  filters apply ONLY to REQUIREMENT_UNCOVERED warnings (scope matched at
+  `::` boundaries, leaf = no nested requirement usage beneath, covered
+  ones included); `extract_traceability` report and the satisfy/verify
+  rule unchanged; pinned in `tests/issue_235_test.py` (7 tests); ships
+  in 0.108.0.
 
 ---
 

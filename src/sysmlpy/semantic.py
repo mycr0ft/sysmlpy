@@ -5263,8 +5263,17 @@ class SemanticAnalyzer:
         library: Path | Sequence[Path] | str | Sequence[str] | None = None,
         filename: str | Path | None = None,
         style_checks: bool = True,
+        uncovered_scope: Sequence[str] | None = None,
+        uncovered_leaf_only: bool = False,
     ) -> list[SemanticIssue]:
-        """Run semantic analysis on *model* and return a list of issues."""
+        """Run semantic analysis on *model* and return a list of issues.
+
+        ``uncovered_scope`` and ``uncovered_leaf_only`` filter ONLY the
+        ``REQUIREMENT_UNCOVERED`` diagnostics (issue #235); every other
+        check and the traceability report itself are unaffected.
+        """
+        self._uncovered_scope = tuple(uncovered_scope) if uncovered_scope else None
+        self._uncovered_leaf_only = bool(uncovered_leaf_only)
         issues: list[SemanticIssue] = []
 
         # Issue #185: when the caller does not pass ``library`` explicitly,
@@ -5351,7 +5360,11 @@ class SemanticAnalyzer:
         issues.extend(self._check_multiplicity_bounds_valid(model))
         issues.extend(self._check_state_machines(model))
         issues.extend(self._check_trigger_payloads(model, symtab, lib_roots))
-        issues.extend(self._check_requirement_coverage(model))
+        issues.extend(self._check_requirement_coverage(
+            model,
+            uncovered_scope=getattr(self, "_uncovered_scope", None),
+            uncovered_leaf_only=getattr(self, "_uncovered_leaf_only", False),
+        ))
         issues.extend(self._check_trace_targets(model, symtab, lib_roots))
         issues.extend(self._check_verify_targets(model, symtab, lib_roots))
         issues.extend(self._check_satisfy_parts(model, symtab, lib_roots))
@@ -7627,7 +7640,12 @@ class SemanticAnalyzer:
 
         yield from walk(model, [])
 
-    def _check_requirement_coverage(self, model: Any) -> list[SemanticIssue]:
+    def _check_requirement_coverage(
+        self,
+        model: Any,
+        uncovered_scope: Sequence[str] | None = None,
+        uncovered_leaf_only: bool = False,
+    ) -> list[SemanticIssue]:
         """Cross-check requirement traceability coverage (Goal 9).
 
         Reuses the Goal 2 traceability extractor: every requirement
@@ -7638,6 +7656,15 @@ class SemanticAnalyzer:
         requirements (satisfied but unverified or vice versa) are not
         flagged — that is a project-progress signal, not a
         well-formedness problem.
+
+        Issue #235 scoping (applies ONLY to the flagged warnings, not
+        to the traceability report): ``uncovered_scope`` restricts
+        warnings to requirements whose qualified name equals or is
+        nested under one of the given qualified-name prefixes (matched
+        at ``::`` boundaries); ``uncovered_leaf_only`` restricts
+        warnings to leaf requirements (no nested requirement usage
+        beneath them).  Default (``None``/``False``) preserves the
+        unfiltered behavior.
         """
         issues: list[SemanticIssue] = []
         try:
@@ -7645,8 +7672,32 @@ class SemanticAnalyzer:
             report = extract_traceability(model)
         except Exception:
             return issues
+        # Leaf/non-leaf is computed over ALL requirement traces (covered
+        # ones included): a nested covered requirement still makes its
+        # parent a container, not a leaf.
+        leaf_qns: set[str] | None = None
+        if uncovered_leaf_only:
+            all_qns = [
+                t.qualified_name for t in getattr(report, "requirements", [])
+                if getattr(t, "qualified_name", "")
+            ]
+            leaf_qns = {
+                qn for qn in all_qns
+                if not any(
+                    other != qn and other.startswith(qn + "::")
+                    for other in all_qns
+                )
+            }
+        prefixes = tuple(uncovered_scope) if uncovered_scope else None
         for trace in report.uncovered():
             if getattr(trace, "is_definition", False):
+                continue
+            qn = trace.qualified_name or ""
+            if prefixes is not None and not any(
+                qn == p or qn.startswith(p + "::") for p in prefixes
+            ):
+                continue
+            if leaf_qns is not None and qn not in leaf_qns:
                 continue
             # Issue #158: distinguish like-named requirements by their
             # qualified path, keep the source element on the issue, and
@@ -10569,6 +10620,8 @@ def analyze(
     filename: str | Path | None = None,
     style_checks: bool = True,
     strict: bool = False,
+    uncovered_scope: Sequence[str] | None = None,
+    uncovered_leaf_only: bool = False,
 ) -> AnalysisResult:
     """Run semantic analysis on *model* and return issues.
 
@@ -10587,6 +10640,14 @@ def analyze(
     strict : bool
         If True, raises ValueError when any error-severity issues are found.
         Default False.
+    uncovered_scope : sequence of str, optional
+        Issue #235: restrict REQUIREMENT_UNCOVERED warnings to
+        requirements whose qualified name equals or is nested under one of
+        these qualified-name prefixes. None (default) reports all.
+    uncovered_leaf_only : bool
+        Issue #235: when True, report REQUIREMENT_UNCOVERED warnings for
+        leaf requirements only (requirements with no nested requirement
+        usage beneath them, covered or not). Default False.
 
     Returns
     -------
@@ -10595,7 +10656,8 @@ def analyze(
         convenient access to ``.errors`` and ``.warnings`` properties.
     """
     issues = SemanticAnalyzer().analyze(
-        model, library=library, filename=filename, style_checks=style_checks
+        model, library=library, filename=filename, style_checks=style_checks,
+        uncovered_scope=uncovered_scope, uncovered_leaf_only=uncovered_leaf_only,
     )
     result = AnalysisResult(issues)
     if strict:

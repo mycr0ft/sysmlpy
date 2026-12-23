@@ -1,5 +1,84 @@
 # CHANGELOG
 
+## 0.107.1 (2026-12-23)
+
+**Issue #221 is fixed: a bare leaf reference that matches a library bare
+type name no longer short-circuits the inherited-element route.**
+`1c275bc`. When a subsetting/typing target's qualified prefix does not
+resolve in the model under analysis, `_is_resolved` and
+`_check_feature_specialization` now require `_model_prefix_resolves` for
+the bare-leaf fallback, so a local attribute hiding an unresolved
+qualified target is no longer accepted just because its last segment
+coincides with a library type (`find_defining_type_for_feature` must not
+treat the LIBRARY bare-name hit as final for the
+`annotatedElement.owner` route). Pinned by hermetic regression tests in
+`tests/issue_221_test.py`; negative-control reproducers still flag.
+
+Full suite: 3030 passed, 84 skipped, 0 failed on this release tree.
+Tagged v0.107.1; published to PyPI.
+
+## 0.107.0 (2026-12-22)
+
+**Sixteen defect reports (#218–#233, `dealmeidavf`) closed with a
+regression test per report (hermetic, negative controls preserved), plus
+the Goal F6 simulator semantics change from TODO.md.** Four commit
+families:
+
+- **#218, #219, #220, #225, #226 (semantic.py, `13fe9e7`):**
+  #218 — separate unnamed connections no longer raise false
+  DUPLICATE_NAME for their connection ends;
+  #219 — quantities re-exported by the ISQ library subset without
+  triggering INCOMPATIBLE_SUBSETTING;
+  #220 — an imported attribute subsetting target is no longer
+  INCOMPATIBLE_SUBSETTING;
+  #225 — a reference inside a redefined library feature is no longer a
+  false IMPLICIT_LIBRARY_IMPORT;
+  #226 — IMPLICIT_LIBRARY_IMPORT suggestions are limited to imports
+  that actually parse (the "library type without import" fix).
+
+- **#222, #223, #224 (traceability.py + semantic.py, `2e293a3`):**
+  #222 — `satisfy` members nested in requirement bodies are visited, so
+  `spec::r` does not come back uncovered just because it was satisfied
+  inside its container; #223 — satisfy targets inside requirement bodies
+  resolve in scope and are validated; #224 — a part *name* used as a
+  satisfy target is resolved to a defined usage before it is counted, so
+  it no longer appears in requirement coverage as a fake requirement.
+
+- **#227–#233 (evaluator.py, `fbcdbb7`):**
+  #227 — `check_constraints()` evaluates the constraint body again
+  instead of taking an attribute initializer as the result;
+  #228 — comparisons against inline quantities
+  (`x > 3 [StandardConstraintUnitsClasses::s]`) evaluate;
+  #229 — values declared on analysis features are honored by
+  `check_constraints()`;
+  #230 — quoted SI unit names parse and bind;
+  #231 — a model-defined unit no longer silently resolves to an
+  unrelated Pint unit;
+  #232 — equality of two unbound integer attributes is undecidable
+  rather than a false False;
+  #233 — conditional OR returns True when the left operand is false and
+  the right is true (the visitor used a chain shape where And/Equality/
+  Relational carry `operation` but Or/Xor/Implies + ConditionalExpression
+  carry PAIRED lists; the `??` NullCoalescing text fallback is a known
+  open gap, not fixed here).
+
+- **Goal F6 (sim.py, `7ce6d1d`):** event and time-trigger dispatch fans
+  out to *every co-active region* of a state machine (per-region event
+  copies, first guard-true transition per leaf, guard evaluation before
+  the event is consumed, per-region refusals recorded in the StepRecord,
+  `_all_active_leaves()` skips leaves that re-read their state) and
+  completion transitions are selected per region before event
+  transitions.
+
+Each fix is pinned by a hermetic regression test
+(`tests/issue_2{18..33}_test.py`, `tests/sim_test.py`); every negative
+control the reporter supplied still errors. #221 was closed with this
+wave and reopened as still-red during the release run of v0.107.0; it is
+fixed in 0.107.1 above. #233 was reported again as #234 (byte-identical
+model) and closed as a duplicate of #233.
+
+Tagged v0.107.0; published to PyPI.
+
 ## 0.106.34 (2026-12-22)
 
 **Issues 212-217: the five reporter defects from the 0.106.33 wave are
