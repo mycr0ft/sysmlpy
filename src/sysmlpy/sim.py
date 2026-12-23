@@ -1007,30 +1007,51 @@ class StateSimulator:
     def send(self, trigger: str) -> bool:
         """Fire *trigger* from the current state; returns whether it fired.
 
-        When several transitions carry the same trigger, the first one
-        whose guard holds fires (guard fall-through, Cameo-style).
-        With co-active parallel regions (v0.89.0) the trigger is
-        dispatched to each region in declaration order.
+        When several transitions carry the same trigger within one
+        region, the first one whose guard holds fires (guard
+        fall-through, Cameo-style).  With co-active parallel regions
+        (v0.89.0) the trigger is dispatched to **every** active region
+        (v0.107.0): UML gives each region its own copy of the event, so
+        a trigger two regions both accept advances both (previously
+        only the first region that could handle it ever saw the event).
+        Guards are evaluated in the pre-event state — the dispatch is
+        a single RTC step — and a region the event has already left
+        (an earlier fired region exited the shared parallel composite)
+        is skipped.
         """
+        planned: List[Tuple[str, int]] = []
+        had_trigger = False
         for current in self._all_active_leaves():
             indices = [i for i, t in enumerate(self.descriptor.transitions)
                        if t.source == current and t.trigger
                        and _mangle(t.trigger) == _mangle(trigger)]
             if not indices:
                 continue
+            had_trigger = True
             for i in indices:
                 if self._eval_guard(i):
-                    return self._fire(i)
-            t = self.descriptor.transitions[indices[0]]
+                    planned.append((current, i))
+                    break
+            else:
+                t = self.descriptor.transitions[indices[0]]
+                self.log.append(StepRecord(
+                    current, trigger, t.guard, False, None, [], False,
+                    note="guard false"))
+        fired_any = False
+        for leaf, i in planned:
+            # Snapshot dispatch: if an earlier fired transition walked
+            # out of this region's parallel composite, the region (and
+            # its event copy) is gone — do not fire into a dead region.
+            if leaf not in self._all_active_leaves():
+                continue
+            if self._fire(i):
+                fired_any = True
+        if not had_trigger:
             self.log.append(StepRecord(
-                current, trigger, t.guard, False, None, [], False,
-                note="guard false"))
-            return False
-        self.log.append(StepRecord(
-            self.state, trigger, None, None, None, [], False,
-            note=(f"'{trigger}' is not a trigger from "
-                  f"{self.state!r}")))
-        return False
+                self.state, trigger, None, None, None, [], False,
+                note=(f"'{trigger}' is not a trigger from "
+                      f"{self.state!r}")))
+        return fired_any
 
     def step(self) -> bool:
         """Advance one run-to-completion step.
@@ -1040,9 +1061,12 @@ class StateSimulator:
         ``accept at …``), which the clock -- not a sender -- produces.
         Signal transitions (``accept Go``) are never fired by a step: an
         invented arrival would let a model "verify" behaviour that never
-        happened, so deliver those with :meth:`send`.
+        happened, so deliver those with :meth:`send`.  Each co-active
+        region receives its own event copy, so all regions whose time
+        trigger has elapsed advance in the same step (v0.107.0).
         """
         deferred = None
+        planned: List[Tuple[str, int]] = []
         for current in self._all_active_leaves():
             indices = [i for i, t in enumerate(self.descriptor.transitions)
                        if t.source == current]
@@ -1056,9 +1080,19 @@ class StateSimulator:
                     continue
                 if _is_time_trigger(t.trigger):
                     if self._eval_guard(i):
-                        return self._fire(i)
+                        planned.append((current, i))
                 elif deferred is None:
                     deferred = (current, t.trigger)
+        fired_any = False
+        for leaf, i in planned:
+            # Snapshot dispatch: a region an earlier fired transition
+            # walked out of is gone — its event copy dies with it.
+            if leaf not in self._all_active_leaves():
+                continue
+            if self._fire(i):
+                fired_any = True
+        if fired_any:
+            return True
         note = "no enabled transition"
         refused = None
         if deferred is not None:

@@ -936,3 +936,83 @@ class TestParallelRegions:
         assert sim.state == ("Outer.r1.a2", "Outer.r2.Inner.y")
         assert sim.send("Finish") is True
         assert sim.state == "done"
+
+    def test_event_fans_out_to_all_regions(self):
+        """F6: one event is delivered to every co-active region (UML
+        gives each active region its own copy of the signal), not just
+        the first region that can handle it (v0.107.0)."""
+        model = sysmlpy.loads("""
+            package P {
+                state def M {
+                    entry; then C;
+                    state C parallel {
+                        state r1 { state a; state a2;
+                            transition t1 first a accept Go then a2; }
+                        state r2 { state b; state b2;
+                            transition t2 first b accept Go then b2; }
+                    }
+                    state done;
+                    transition tOut first C accept Finish then done;
+                }
+            }
+            """)
+        sim = StateSimulator(model)
+        assert sim.send("Go") is True
+        # BOTH regions advanced on the single event
+        assert sim.state == ("C.r1.a2", "C.r2.b2")
+        fired = [r for r in sim.log if r.fired]
+        assert len(fired) == 2
+        assert {r.from_state for r in fired} == {"C.r1.a", "C.r2.b"}
+
+    def test_region_guard_false_does_not_block_another_region(self):
+        """F6: a guard-false region logs its refusal but the event
+        still dispatches to the other region."""
+        model = sysmlpy.loads("""
+            package P {
+                state def M {
+                    entry; then C;
+                    attribute gate : ScalarValues::Integer := 1;
+                    state C parallel {
+                        state r1 { state a; state a2;
+                            transition t1 first a accept Go when gate > 1 then a2; }
+                        state r2 { state b; state b2;
+                            transition t2 first b accept Go when gate <= 1 then b2; }
+                    }
+                    state done;
+                    transition tOut first C accept Finish then done;
+                }
+            }
+            """)
+        sim = StateSimulator(model)
+        assert sim.send("Go") is True
+        # r1's guard is false -> logged, r2 still advances
+        assert sim.state == ("C.r1.a", "C.r2.b2")
+        guard_false = [r for r in sim.log if r.note == "guard false"]
+        assert len(guard_false) == 1
+        assert guard_false[0].from_state == "C.r1.a"
+        fired = [r for r in sim.log if r.fired]
+        assert [r.from_state for r in fired] == ["C.r2.b"]
+
+    def test_step_fans_out_elapsed_time_triggers(self):
+        """F6: a run-to-completion step dispatches the clock's time
+        event to every region whose ``after`` trigger has elapsed."""
+        model = sysmlpy.loads("""
+            package P {
+                state def M {
+                    entry; then C;
+                    state C parallel {
+                        state r1 { state a; state a2;
+                            transition t1 first a accept after 5 [ms] then a2; }
+                        state r2 { state b; state b2;
+                            transition t2 first b accept after 5 [ms] then b2; }
+                    }
+                    state done;
+                    transition tOut first C accept Finish then done;
+                }
+            }
+            """)
+        sim = StateSimulator(model)
+        assert sim.step() is True
+        assert sim.state == ("C.r1.a2", "C.r2.b2")
+        fired = [r for r in sim.log if r.fired]
+        assert {r.from_state for r in fired} >= {"C.r1.a", "C.r2.b"}

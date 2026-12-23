@@ -431,6 +431,14 @@ before scheduling.
   so the def-form composite never simulates.  Fix the collector (or
   share the expansion with `build_state_machine`) and add def-form
   parallel tests — current parallel tests all use the usage form.
+  ROOT CAUSE (probed 2026-12-22, upstream of the collector): the
+  parse_to_dict tree for `state def M { state def C parallel { a; b;
+  transition … } s0; transition … }` contains exactly ONE
+  StateDefinition (M) and no nodes for C/a/b — the visitor silently
+  drops the nested `state def` member entirely (no syntax error; the
+  .g4 `definitionElement` chain stateBodyItem → definitionMember →
+  stateDefinition allows it).  So the fix is in the visitor
+  (`visitStateBodyItem`/definition-member handling), not the collector.
 - [ ] **F6 — sim: one event → all matching regions** — `send`/
   `step` dispatch a trigger to the *first* co-active region that can
   handle it; UML semantics give each active region its own event copy,
