@@ -226,7 +226,7 @@ blocking once your codebase is analyzer-clean.
 ```yaml
 jobs:
   sysml-check:
-    uses: mycr0ft/sysmlpy/.github/workflows/sysml-check.yml@v0.108.1
+    uses: mycr0ft/sysmlpy/.github/workflows/sysml-check.yml@v0.108.2
     with:
       paths: models
       semantic: advisory   # off | advisory | strict
@@ -243,7 +243,7 @@ found the two real visitor crashes on named multiplicity bounds
 ```yaml
 include:
   - project: mycr0ft/sysmlpy
-    ref: v0.108.1
+    ref: v0.108.2
     file: .gitlab/sysml-check.gitlab-ci.yml
 
 sysml-check:
@@ -257,7 +257,7 @@ sysml-check:
 ```yaml
 repos:
   - repo: https://github.com/mycr0ft/sysmlpy
-    rev: v0.108.1
+    rev: v0.108.2
     hooks:
       - id: sysmlpy-ci            # parse gate + advisory semantics
 ```

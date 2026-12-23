@@ -1,5 +1,74 @@
 # CHANGELOG
 
+## 0.108.2 (2026-12-23)
+
+**Seven defect reports from Valmor F. de Almeida against 0.108.1 are
+fixed (#238–#244), each with a regression test and its negative control
+(`3503f03`, `209e6c4`).**
+
+- **#238 false `IMPLICIT_LIBRARY_IMPORT` through a local subtype.**
+  `3503f03`. `attribute u : LocalUnit { attribute :>> unitConversion {
+  … } }` with `LocalUnit :> MeasurementReferences::DimensionOneUnit`
+  warned `('IMPLICIT_LIBRARY_IMPORT', 'conversionFactor')`: the #225
+  redefinition chase stopped at the first parent without a same-name
+  definition, so the supertype's `conversionFactor` was invisible
+  through the local subtype. Fix: the chase in semantic.py now BFSes
+  library canonical supertypes (`_library_canonical_supertypes`) with a
+  bounded hop budget. Pinned in `tests/issue_238_test.py` (reported
+  case + #241 conversion body control).
+- **#242 offset-unit comparisons raise TypeError.** `209e6c4`. `value *
+  degree_Celsius` (and other offset units: `K`, `dB`) died in
+  `_apply_unit` because multiplicative ureg combination of an offset
+  unit is invalid; `_apply_unit` now falls back to
+  `ureg.Quantity(value, unit)` for real scalars (bool excluded). All
+  #228 multiplicative semantics unchanged. Pinned in
+  `tests/issue_242_test.py`.
+- **#239 quoted unit symbols unfindable.** `209e6c4`. `<'pt'>`
+  registered the registry (and its False #231 sentinel) under the
+  quoted literal key only, so use-site lookup normalized to `pt` and
+  missed it. `_register_unit` now registers every
+  `_unit_registry_keys(short_name)` variant (quoted + bare), one
+  sentinel per key. #230 normalization untouched. Pinned in
+  `tests/issue_239_test.py`.
+- **#241 conversion members dropped in one parse form.** `209e6c4`.
+  The ANTLR visitor wraps a member from
+  `attribute :>> unitConversion { attribute factor = 2.0; }` in an
+  AttributeUsage in one form and delivers it bare in the other, so
+  `_register_unit` scanned only one shape and the conversion vanished.
+  New `_conversion_member_records(usage_node)` walks both shapes;
+  `attribute pt[2.0 m] { }` and the plain form now agree (`2.0 meter`).
+  Pinned in `tests/issue_241_test.py`.
+- **#240 bound occurrence chains.** `209e6c4`. `ref part x : Cell =
+  b.c` bound `x` to the occurrence, but `x.n` died "Cannot chain into
+  value 'x'". The resolve first-segment branch now follows bindings and
+  ns.values bound references, descending the occurrence structure
+  through its declared type exactly like the direct chain `b.c.n`.
+  Pinned in `tests/issue_240_test.py` (misspelled-member control stays
+  flagged).
+- **#243 unbound typed attributes called "structures".** `209e6c4`. In
+  a `requirement def Check { attribute n : Integer; … }` an unbound `n`
+  reported "'n' is a structure, not a value"; it now names the missing
+  value: "'n' is an unbound Integer — it has no value in this context"
+  (any operator except identity). For one-sided `==` comparisons
+  `_apply_identity` reports the same text plus ", so the comparison is
+  undecidable" — verdicts unchanged (both-unbound `a == b` stays
+  "undecidable"). Binding controls (`bindings={'n': 1}`) pass. Pinned
+  in `tests/issue_243_test.py`; `tests/issue_232_test.py` one-sided
+  wording follows #243.
+- **#244 calc occurrence arguments.** `209e6c4`. `calc def readN { in
+  d : Device; return y = d.n; }` with `readN(x)` materialized the part
+  argument as a value and failed "'x' is a structure, not a value";
+  occurrence-typed `in` parameters now receive the instance (`_Occurrence`)
+  and the body navigates `d.n` through it. Pinned in
+  `tests/issue_244_test.py` (`readN(x) == 7` and `x.n == 7` both pass).
+
+Also in this release: `library_facts.json` regenerated after the
+version bump (`build 0.108.2+f1`, digest a0cf05d3046ab3f1… — same
+library content, counts unchanged: 4684 namespaces, 6004 members, 6452
+re-exports); README/STATUS version pins refreshed.  Full suite on this
+release tree: **3073 passed / 84 skipped / 0 failed.**  Tagged
+v0.108.2; published to PyPI.
+
 ## 0.108.1 (2026-12-23)
 
 **Issues #236 and #237 are fixed: two scope-chain defects in semantic
