@@ -1467,6 +1467,14 @@ class SymbolTable:
         #  it stands in for (issue #82 local-shadow fix); None on ordinary
         #  model scopes.
         self._scope_source_type: Optional[str] = None
+        #: Issue #218: members of an UNNAMED container (an anonymous
+        #: `connection {}`) register in the enclosing namespace just like
+        #: before, so every lookup path keeps its meaning; this maps those
+        #: members' element ids to the owning container's id so `register`
+        #: can tell same-named members of two different anonymous containers
+        #: (not a clash per container scope) from a repeated name inside one
+        #: container (still a duplicate).
+        self._anon_member_containers: dict[int, int] = {}
 
     def _root(self) -> "SymbolTable":
         """The topmost table of this scope chain."""
@@ -1566,7 +1574,18 @@ class SymbolTable:
                 prior = [existing] + [
                     el for n, el in self._duplicate_names if n == name
                 ]
-                if any(
+                owner = self._anon_member_containers.get(id(element))
+                if owner is not None and all(
+                    self._anon_member_containers.get(id(other)) != owner
+                    for other in prior
+                ):
+                    # Issue #218: two same-named ends of DIFFERENT anonymous
+                    # containers each scope to their own container, so this
+                    # is not a duplicate in the enclosing namespace.  A
+                    # repeat inside ONE anonymous container (same owner), or
+                    # any contact with an unstamped member, stays a clash.
+                    pass
+                elif any(
                     not self._redefines_name(other, name)
                     and not self._names_distinguishable(other, element)
                     for other in prior
@@ -1793,6 +1812,18 @@ class SymbolTable:
                         bucket = table._namespace_short_names.setdefault(short, [])
                         if qualified and qualified not in bucket:
                             bucket.append(qualified)
+        # Issue #218: an UNNAMED container (an anonymous `connection {}`)
+        # owns members but has no name to key a child scope with, so they
+        # keep registering in the enclosing namespace (all lookups see them
+        # where they always lived).  Only the DUPLICATE judgment is scoped:
+        # each direct member is stamped with its owning container here so
+        # `register` can tell two same-named ends of different anonymous
+        # containers apart from a repeated name inside one container.
+        elif is_container and name is None and elem_type != "Model":
+            container_id = id(element)
+            containers = table._anon_member_containers
+            for child in getattr(element, "children", []):
+                containers[id(child)] = container_id
 
         # Issue #213(a): `subject device : Device` is a feature of the
         # enclosing requirement/use case, but the API keeps it as a
@@ -5690,6 +5721,15 @@ class SemanticAnalyzer:
         ):
             return True
 
+        # Issue #225: the body of a redefinition of a library-inherited
+        # feature (`:>> unitConversion` under `attribute u :
+        # DimensionOneUnit`) sees the redefined feature's declared-type
+        # members (`conversionFactor : UnitConversion`) without an import.
+        if element is not None and self._resolve_through_redefinition(
+            ref_str, symtab, element
+        ):
+            return True
+
         # issue #34: a real library model decides before the scraped
         # index — facades / star-imported members resolve on truth.
         if LibrarySymbolIndex.exists_in_loaded_model(ref_str, lib_roots):
@@ -5724,8 +5764,11 @@ class SemanticAnalyzer:
         if qualified:
             package = qualified[0].rsplit("::", 1)[0]
             return (
-                f"add 'import {package}::{ref_str};' or "
-                f"'import {package}::*;'"
+                # Issue #226: bare `import` is not conformant SysML
+                # (parser rejects it), so the advice must carry the
+                # visibility keyword to be usable.
+                f"add 'private import {package}::{ref_str};' or "
+                f"'private import {package}::*;'"
             )
         return "add an explicit import of that symbol from the standard library"
 
@@ -5760,6 +5803,14 @@ class SemanticAnalyzer:
             return False
         # Context-type members are model symbols, never library fallbacks.
         if element is not None and self._resolve_through_context(
+            ref_str, symtab, element
+        ):
+            return False
+
+        # Issue #225: members of a redefined library feature's declared
+        # type are visible in the redefinition body without an explicit
+        # import, exactly as model-declared redefinitions are.
+        if element is not None and self._resolve_through_redefinition(
             ref_str, symtab, element
         ):
             return False
@@ -6120,7 +6171,100 @@ class SemanticAnalyzer:
             resolved = self._feature_scope_types(found, symtab, visited, depth + 1)
             if resolved:
                 return resolved
+        # Issue #225: a redefinition whose declaration lives only in the
+        # library lineage still narrows the feature scope its body needs.
+        #     attribute u : DimensionOneUnit { attribute :>> unitConversion
+        #         { attribute :>> conversionFactor = 2; } }
+        # MeasurementUnit declares ``unitConversion : UnitConversion``, so
+        # the body of ``:>> unitConversion`` must see UnitConversion's
+        # members even though no model element holds the declaration.
+        if symtab is not None and depth <= 4:
+            found_types = self._library_scope_types_for_redefinition(
+                usage, simple, symtab
+            )
+            if found_types:
+                return found_types
         return []
+
+    def _library_scope_types_for_redefinition(
+        self,
+        usage: Any,
+        name: str,
+        symtab: Optional[SymbolTable],
+    ) -> list[str]:
+        """Declared types of a feature redefined from a library lineage (#225).
+
+        The model walks above end at the model boundary when nothing in the
+        loaded model declares the redefined feature.  Walk the enclosing
+        declaration's library supertype chain instead and answer the
+        feature's declared type from the library element that carries it.
+        """
+        if symtab is None or not name:
+            return []
+        simple = name.rpartition("::")[2].strip() or name
+        node = getattr(usage, "parent", None)
+        hops = 0
+        while node is not None and type(node).__name__ != "Model" and hops < 100:
+            for type_name in self._get_element_types(node):
+                canonical = _library_canonical_name(str(type_name))
+                if not canonical or "::" not in canonical:
+                    continue
+                # The declaration can sit anywhere up the library supertype
+                # chain: unitConversion is declared by MeasurementUnit, not
+                # by DimensionOneUnit itself.
+                pending = [canonical]
+                seen_types = {canonical}
+                while pending:
+                    entry = pending.pop(0)
+                    if simple not in _library_features(entry):
+                        continue
+                    for element in _library_element_names(entry):
+                        feature = self._find_member(element, simple)
+                        if feature is None:
+                            continue
+                        types = [
+                            str(t) for t in self._get_element_types(feature) if t
+                        ]
+                        if types:
+                            return types
+                    for sup in self._library_type_supertypes(entry):
+                        if sup and sup not in seen_types and len(seen_types) < 40:
+                            seen_types.add(sup)
+                            pending.append(sup)
+                    if len(seen_types) >= 40:
+                        break
+            node = getattr(node, "parent", None)
+            hops += 1
+        return []
+
+    def _resolve_through_redefinition(
+        self,
+        ref_str: str,
+        symtab: SymbolTable,
+        element: Any,
+    ) -> bool:
+        """Resolve *ref_str* through a redefining ancestor's declared type (#225).
+
+        Inside ``attribute :>> unitConversion { attribute :>> conversionFactor
+        = 2; }`` the body is scoped by the redefined feature's declared type
+        (``MeasurementUnit::unitConversion : UnitConversion``), so
+        ``conversionFactor`` is a plain feature reference there -- not an
+        implicit standard-library import.
+        """
+        if symtab is None or element is None:
+            return False
+        ref = ref_str.split("::")[0]
+        node = getattr(element, "parent", None)
+        hops = 0
+        while node is not None and type(node).__name__ != "Model" and hops < 100:
+            visited: set[int] = set()
+            for scope_type in self._feature_scope_types(node, symtab, visited):
+                canonical = _library_canonical_name(str(scope_type))
+                if canonical and ref in self._library_type_members(canonical):
+                    return True
+            node = getattr(node, "parent", None)
+            hops += 1
+        return False
 
     def _redefined_declaration_in_enclosing_types(
         self,
@@ -7011,6 +7155,10 @@ class SemanticAnalyzer:
         table = LibrarySymbolIndex.library_namespace_table(type_name)
         if table is not None:
             members |= set(getattr(table, "_symbols", {}) or {})
+            # Issue #219: a KerML namespace also answers the symbols of the
+            # namespaces it imports (ISQ::length is a re-exported ISQBase
+            # symbol); membership must consult the import table too.
+            members |= set(getattr(table, "_imported_symbols", {}) or {})
 
         return frozenset(members)
 
@@ -8901,6 +9049,10 @@ class SemanticAnalyzer:
         for child_name, child_table in table._children.items():
             self._check_duplicates_in_table(child_table, issues, path + (child_name,))
 
+        # Issue #218: unnamed containers leave their members registered in
+        # the enclosing table (checked above with it); `register` scopes
+        # the judgment per anonymous container instead.
+
     def _check_cyclic_specialization(self, symtab: SymbolTable) -> list[SemanticIssue]:
         """Type.no_cyclic_specialization: A type cannot specialize itself cyclically."""
         issues: list[SemanticIssue] = []
@@ -9027,6 +9179,34 @@ class SemanticAnalyzer:
             for fs in getattr(spec, "specializations2", []):
                 self._check_feature_specialization(fs, feat_name, def_name, symtab, issues)
 
+    def _feature_through_namespace_imports(
+            self, leaf_name: str, def_name: str,
+            symtab: SymbolTable) -> bool:
+        """Issue #220: is *leaf_name* visible from the enclosing namespace?
+
+        ``find_defining_type_for_feature`` only walks the enclosing
+        definition and its supertypes, but a subsetting target may be made
+        visible by the imports of the namespace holding the subsetting
+        definition (``private import Measures::*`` in the package that
+        contains ``P::Sensor``).  Ordinary scope lookup from the
+        definition's namespace answers that visibility question.
+        """
+        if symtab is None:
+            return False
+        scope = symtab._root()
+        for part in str(def_name or "").split("::"):
+            if not part:
+                continue
+            child = scope._children.get(part)
+            if child is None:
+                break
+            scope = child
+        while scope is not None:
+            if leaf_name in scope._symbols or leaf_name in scope._imported_symbols:
+                return True
+            scope = scope._parent
+        return False
+
     def _check_feature_specialization(
         self, fs: Any, feat_name: str, def_name: str, symtab: SymbolTable, issues: list[SemanticIssue]
     ) -> None:
@@ -9081,7 +9261,15 @@ class SemanticAnalyzer:
                                 continue
                             if symtab.find_defining_type_for_feature(subsetted_name, def_name) is not None:
                                 continue
-                        if symtab.find_defining_type_for_feature(subsetted_name.split("::")[-1], def_name) is None:
+                        leaf_name = subsetted_name.split("::")[-1]
+                        # Issue #220: a bare target made visible only by the
+                        # enclosing namespace's imports (`private import
+                        # Measures::*` making `readings` resolvable) is not
+                        # an inherited feature of the subsetting definition,
+                        # but it is a legal target.
+                        if (symtab.find_defining_type_for_feature(leaf_name, def_name) is None
+                                and not self._feature_through_namespace_imports(
+                                    leaf_name, def_name, symtab)):
                             issues.append(SemanticIssue(
                                 severity="error",
                                 code="INCOMPATIBLE_SUBSETTING",
