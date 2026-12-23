@@ -6216,6 +6216,25 @@ class State(_BehaviorUsage):
                     payload = _member_payloads(member)
                     if payload:
                         self._load_body_members(payload)
+                elif member_name == 'DefinitionMember':
+                    # TODO F5: a nested `state def C { ... }` (or any other
+                    # definition) inside a state body rides StateBodyItem ->
+                    # DefinitionMember -> DefinitionElement -> <Definition>.
+                    # Flatten every DefinitionElement's children (the inner
+                    # grammar objects — StateDefinition for `state def C`)
+                    # into the shared _load_body_members dispatch, which
+                    # builds State(definition=True).  Without this arm the
+                    # member matched nothing above and the nested state
+                    # stayed out of children/find()/sim even though the
+                    # grammar-level dump kept it.
+                    payload = []
+                    for element in (getattr(member, 'children', None) or []):
+                        inner = getattr(element, 'children', None)
+                        if not isinstance(inner, list):
+                            inner = [inner] if inner is not None else []
+                        payload.extend(inner)
+                    if payload:
+                        self._load_body_members(payload)
         
         return self
     

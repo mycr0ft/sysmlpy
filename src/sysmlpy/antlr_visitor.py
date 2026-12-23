@@ -4004,7 +4004,43 @@ def _visit_non_behavior_body_item(nbi_ctx):
                                 tr = _visit_textual_representation_dict(c3.textualRepresentation())
                                 if tr:
                                     return tr
-        
+                    # TODO F5: any other definition kind inside a body
+                    # (`state def C { ... }` nested in `state def M { ... }`,
+                    # plus part/item/... defs) rides DefinitionMember ->
+                    # DefinitionElement -> <Definition>.  The original
+                    # branch covered only dependency + annotating elements,
+                    # so the whole member fell off the end (`return None`)
+                    # and nested state definitions were silently dropped:
+                    # parse_to_dict carried exactly ONE StateDefinition for
+                    # `state def M { state def C { ... } }`.  Mirror the
+                    # v0.96.1 def-body shape: unwrap the PackageMember and
+                    # emit DefinitionMember with the DefinitionElement as a
+                    # single-element list (classes.DefinitionMember walks
+                    # `ownedRelatedElement` through DefinitionElement).
+                    nested_def = _visit_nested_definition_element(c2)
+                    if nested_def is not None:
+                        if nested_def.get("name") == "PackageMember":
+                            inner_element = nested_def.get("ownedRelatedElement", {})
+                            member_prefix = None
+                            if hasattr(child, 'memberPrefix') and child.memberPrefix():
+                                mp = child.memberPrefix()
+                                if isinstance(mp, list):
+                                    mp = mp[0]
+                                if (mp is not None
+                                        and hasattr(mp, 'visibilityIndicator')
+                                        and mp.visibilityIndicator()):
+                                    member_prefix = {
+                                        "name": "MemberPrefix",
+                                        "visibility": _visit_visibility_indicator_dict(
+                                            mp.visibilityIndicator()),
+                                    }
+                            return {
+                                "name": "DefinitionMember",
+                                "prefix": member_prefix,
+                                "ownedRelatedElement": [inner_element],
+                            }
+                        return nested_def
+
         elif cname == 'VariantUsageMemberContext':
             # `variant gen4;` / `variant 'six cyl' { ... }` inside an action
             # body (issue #32): nonBehaviorBodyItem -> VariantUsageMember ->
