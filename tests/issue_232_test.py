@@ -60,11 +60,14 @@ def test_issue_232_unbound_vs_value_unknown():
     r = _result("a == 1", {})
     assert r.value is None
     assert r.error is not None
-    assert "Cannot compare an occurrence with a value" in r.error
+    # Issue #243 rewrote the one-sided diagnostic: name the missing
+    # value instead of calling the feature an "occurrence".
+    assert "unbound Integer" in r.error
+    assert "no value" in r.error
 
 
 def test_issue_232_unbound_vs_value_inequality_unknown_too():
     r = _result("a != 1", {})
     assert r.value is None
     assert r.error is not None
-    assert "Cannot compare an occurrence with a value" in r.error
+    assert "unbound Integer" in r.error

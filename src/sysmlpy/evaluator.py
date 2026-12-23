@@ -770,14 +770,19 @@ class _Collector:
         # it with the evaluator's unit map before use.
         short_name = _declared_short_name(node)
         if short_name:
-            self._register_unit(short_name, node)
-            tn = _specialization_type_name(node.get("declaration"))
-            if short_name not in self.units and tn is not None \
-                    and tn.endswith("Unit"):
-                # Declared unit without an actionable conversion: its
-                # name still belongs to the model, so it must never
-                # resolve to pint's coincidental stock symbol (#231).
-                self.units.setdefault(short_name, False)
+            # Issue #239: a quoted spelling (``<'pt'>``) keeps the quote
+            # characters in the short name, while use sites are normalized
+            # to bare symbols (#230); register under the bare symbol and
+            # with the quotes, so either spelling finds the conversion.
+            for unit_key in _unit_registry_keys(short_name):
+                self._register_unit(unit_key, node)
+                tn = _specialization_type_name(node.get("declaration"))
+                if unit_key not in self.units and tn is not None \
+                        and tn.endswith("Unit"):
+                    # Declared unit without an actionable conversion: its
+                    # name still belongs to the model, so it must never
+                    # resolve to pint's coincidental stock symbol (#231).
+                    self.units.setdefault(unit_key, False)
         if dn is None:
             # feature: it keeps the inherited name, so the instance
             # carries the redefined default under ``m0``.
@@ -827,14 +832,14 @@ class _Collector:
         """
         reference = None
         factor = None
-        for dru in _find_all_named(usage_node, "DefaultReferenceUsage"):
+        for record in _conversion_member_records(usage_node):
             if reference is not None and factor is not None:
                 break
-            target = _redefinition_target(dru.get("declaration"))
+            target = _redefinition_target(record.get("declaration"))
             if not target:
                 continue
             feature = target[-1]
-            valuepart = dru.get("valuepart")
+            valuepart = record["valuepart"]
             expr = (
                 _find_first(valuepart, "OwnedExpression")
                 if isinstance(valuepart, dict) else None
@@ -1019,6 +1024,26 @@ class _Occurrence:
         return f"<occurrence {self.node.qname}>"
 
 
+def _is_unbound_attribute(node):
+    """Issue #232/#243: True for a typed feature with no value.
+
+    An unbound attribute (declared but never assigned or bound) has a
+    type, no collected values and no instance reference; it is a name
+    whose value is missing, not a structure.
+    """
+    return (getattr(node, "usage", False) and node.type_name
+            and not node.values and not node.instance_refs
+            and node.alias is None)
+
+
+def _unbound_attribute_message(node):
+    """Issue #243: identify the missing value instead of the structure."""
+    name = getattr(node, "name", None) or "operand"
+    type_name = node.type_name or "feature"
+    return (f"'{name}' is an unbound {type_name} — it has no value in "
+            "this context")
+
+
 class _Evaluator:
     """Evaluate OwnedExpression dicts against a namespace scope."""
 
@@ -1059,9 +1084,18 @@ class _Evaluator:
         try:
             return value * unit
         except TypeError as e:
-            # Issue #228: the bracket belongs to the right operand, not
-            # to a whole comparison that already evaluated (e.g. a
-            # boolean from the glued-text fallback is not unitifiable).
+            # Issue #242: pint refuses the multiplicative use of a
+            # non-multiplicative (offset) unit (°C, dB), but applying a
+            # unit to a scalar is unambiguous — the bracket form
+            # ``2 ['°C']`` means the Quantity 2 degC, and comparisons
+            # over same-dimension quantities are well defined.  Only
+            # construct the Quantity as a fallback so every multiplicative
+            # behavior (#228) is untouched.
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                try:
+                    return ureg.Quantity(value, unit)
+                except Exception:
+                    pass
             raise EvaluationError(f"Cannot apply unit '{name}': {e}") from e
 
     # -- name resolution -------------------------------------------------
@@ -1079,6 +1113,15 @@ class _Evaluator:
                 return self._descend(context, rest, names)
         if first in self.bindings:
             if rest:
+                # Issue #244: a calc parameter that received an
+                # occurrence (an _Occurrence from the caller's scope)
+                # supports feature chains into that occurrence's
+                # structure; value bindings still cannot be chained.
+                binding = self.bindings[first]
+                node = binding.node if isinstance(binding, _Occurrence) \
+                    else None
+                if node is not None:
+                    return self._descend(node, rest, names)
                 raise UnknownNameError(
                     f"Cannot chain into binding '{first}' "
                     f"({'.'.join(names)})"
@@ -1086,6 +1129,14 @@ class _Evaluator:
             return self.bindings[first]
         for ns in self.scope:
             if first in ns.values:
+                # Issue #240: a bound reference feature
+                # (``ref part x : Cell = b.c``) is both a initializer and
+                # an occurrence name.  When the chain CONTINUES into it,
+                # navigate the occurrence's structure through its
+                # declared type instead of materializing the initializer.
+                child = ns.children.get(first)
+                if rest and child is not None and child.type_name:
+                    return self._descend(child, rest, names)
                 return self._use_value(ns, first, rest, names)
             if first in ns.children:
                 return self._descend(ns.children[first], rest, names)
@@ -1500,14 +1551,18 @@ class _Evaluator:
         ``==``/``===`` can compare occurrences by identity (issue #209).
         Only the identity operators tolerate that diagnostic: for every
         other operator it propagates unchanged, so plain chains into
-        structures still raise (the gap 4 contract).  Any other
-        diagnostic is left exactly as it was.
+        structures still raise (the gap 4 contract) — except that an
+        UNBOUND feature (issue #243) names its missing value instead of
+        being called a structure.  The rewrite fires only when an
+        operator is actually present: ``operator=None`` is plain spine
+        recursion with no operator context, and its failure must stay
+        the original UnknownNameError so outer operand wrapping (equality
+        chains, calc arguments) keeps catching it.  Any other diagnostic
+        is left exactly as it was.
         """
         try:
             return self.evaluate(expr)
         except UnknownNameError as exc:
-            if operator not in _IDENTITY_OPS:
-                raise
             if "is a structure, not a value" not in str(exc):
                 raise
             node = self._occurrence_node(expr)
@@ -1518,10 +1573,16 @@ class _Evaluator:
             # flagged unbound; _apply_identity decides the verdict there
             # (same node stays identity-decidable, any other comparison
             # is undecidable — never False, never a silent pass).
+            if operator not in _IDENTITY_OPS:
+                # Issue #243: for a real non-identity operator an
+                # unbound feature has nothing to compare — name the
+                # missing value instead of the structure.
+                if operator is not None and _is_unbound_attribute(node):
+                    raise EvaluationError(
+                        _unbound_attribute_message(node)) from exc
+                raise
             occ = _Occurrence(node, str(exc))
-            if (getattr(node, "usage", False) and node.type_name
-                    and not node.values and not node.instance_refs
-                    and node.alias is None):
+            if _is_unbound_attribute(node):
                 occ.unbound = True
             return occ
 
@@ -1822,7 +1883,23 @@ class _Evaluator:
                 if isinstance(val, dict):
                     oe = val.get("ownedRelatedElement")
                     if isinstance(oe, dict):
-                        args.append(self.evaluate(oe))
+                        try:
+                            args.append(self.evaluate(oe))
+                        except UnknownNameError as exc:
+                            # Issue #244: a calc ``in`` parameter taking
+                            # an occurrence (`in d : Device`) must
+                            # receive the instance, not a materialized
+                            # value; preserve the occurrence reference so
+                            # the calc body can chain into it.
+                            occurrence = self._occurrence_node(oe)
+                            if occurrence is None \
+                                    or "is a structure, not a value" \
+                                    not in str(exc):
+                                raise
+                            occ = _Occurrence(occurrence, str(exc))
+                            if _is_unbound_attribute(occurrence):
+                                occ.unbound = True
+                            args.append(occ)
         func = _FUNCTIONS.get(func_name)
         if func is not None:
             return func(*args)
@@ -2241,6 +2318,48 @@ def _unit_name_from(seq_expr):
     return None
 
 
+def _unit_registry_keys(short_name):
+    """Registry keys for a declared unit short name (#239).
+
+    The use site strips quote characters from the unit name (#230), so the
+    declared spelling must be registered at least under the bare symbol;
+    keep the raw spelling too, so a quoted use site (normalized to bare by
+    #230 as well) and any direct lookup of the raw key both resolve.
+    """
+    raw = str(short_name)
+    bare = raw.strip("'\"")
+    if bare and bare != raw:
+        return [bare, raw]
+    return [raw]
+
+
+def _conversion_member_records(usage_node):
+    """Redefinition member records inside a ConversionByConvention body.
+
+    The plain spelling ``:>> referenceUnit = m`` parses as a
+    DefaultReferenceUsage that carries ``declaration`` and ``valuepart``
+    at the record top, while the ``attribute :>> referenceUnit = m``
+    spelling (#241) parses as an AttributeUsage whose inner ``usage``
+    node carries ``declaration`` directly and keeps the initializer one
+    level down, under ``completion.valuepart``.  Yield both shapes in one
+    normalized form: a mapping with ``declaration`` and ``valuepart``.
+    """
+    for dru in _find_all_named(usage_node, "DefaultReferenceUsage"):
+        if dru.get("declaration") and isinstance(dru.get("valuepart"), dict):
+            yield dru
+    for au in _find_all_named(usage_node, "AttributeUsage"):
+        usage = au.get("usage")
+        if not isinstance(usage, dict) or not usage.get("declaration"):
+            continue
+        completion = usage.get("completion")
+        vp = completion.get("valuepart") \
+            if isinstance(completion, dict) else None
+        if isinstance(vp, dict):
+            record = dict(usage)
+            record["valuepart"] = vp
+            yield record
+
+
 def _apply_unary(operator, value):
     if operator == "not":
         if not isinstance(value, bool):
@@ -2271,6 +2390,16 @@ def _apply_identity(operator, left, right):
                 raise UnknownNameError(side.message)
         raise UnsupportedExpressionError(f"Unsupported operator '{operator}'")
     if (left_node is None) != (right_node is None):
+        side = left if left_node is not None else right
+        # Issue #243: comparing an unbound typed attribute with a value
+        # is undecidable — name the missing value instead of calling the
+        # feature an "occurrence".
+        if isinstance(side, _Occurrence) and getattr(side, "unbound",
+                                                     False):
+            raise EvaluationError(
+                _unbound_attribute_message(side.node)
+                + ", so the comparison is undecidable"
+            )
         raise EvaluationError(
             f"Cannot compare an occurrence with a value using '{operator}'"
         )
