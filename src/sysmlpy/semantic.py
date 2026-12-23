@@ -6217,6 +6217,45 @@ class SemanticAnalyzer:
                 return found_types
         return []
 
+    def _library_canonical_supertypes(
+        self,
+        type_name: str,
+        symtab: Optional[SymbolTable],
+    ) -> list[str]:
+        """Library-canonical names reachable via a local type's supertypes (#238).
+
+        ``attribute def LocalUnit :> MeasurementReferences::DimensionOneUnit``
+        is a model-local subtype: ``_library_canonical_name`` answers nothing
+        for ``LocalUnit`` itself, but its recorded supertype chain reaches the
+        library.  Follow the supertypes the symbol table recorded for the
+        definition, breadth-first, and return every library-canonical name
+        found (duplicates removed), bounded to keep degenerate cyclic inputs
+        finite.
+        """
+        if symtab is None or not type_name:
+            return []
+        pending = [type_name]
+        seen = {type_name}
+        found: list[str] = []
+        while pending:
+            name = pending.pop(0)
+            info = symtab._definition_features.get(name)
+            supertypes = (info or {}).get("supertypes") or []
+            for sup in supertypes:
+                sup = str(sup)
+                if not sup or sup in seen:
+                    continue
+                seen.add(sup)
+                canonical = _library_canonical_name(sup)
+                if canonical and "::" in canonical:
+                    if canonical not in found:
+                        found.append(canonical)
+                else:
+                    pending.append(sup)
+            if len(seen) >= 60:
+                break
+        return found
+
     def _library_scope_types_for_redefinition(
         self,
         usage: Any,
@@ -6229,6 +6268,11 @@ class SemanticAnalyzer:
         loaded model declares the redefined feature.  Walk the enclosing
         declaration's library supertype chain instead and answer the
         feature's declared type from the library element that carries it.
+        A scope type that is a model-local subtype of a library type
+        (``attribute def LocalUnit :> ... DimensionOneUnit``, issue #238)
+        canonicalizes to nothing by itself; its recorded supertypes are
+        chased until a library-canonical name appears before the library
+        chain walk starts.
         """
         if symtab is None or not name:
             return []
@@ -6236,10 +6280,18 @@ class SemanticAnalyzer:
         node = getattr(usage, "parent", None)
         hops = 0
         while node is not None and type(node).__name__ != "Model" and hops < 100:
+            scopes: list[str] = []
             for type_name in self._get_element_types(node):
                 canonical = _library_canonical_name(str(type_name))
-                if not canonical or "::" not in canonical:
+                if canonical and "::" in canonical:
+                    scopes.append(canonical)
                     continue
+                for chased in self._library_canonical_supertypes(
+                    str(type_name), symtab
+                ):
+                    if chased not in scopes:
+                        scopes.append(chased)
+            for canonical in scopes:
                 # The declaration can sit anywhere up the library supertype
                 # chain: unitConversion is declared by MeasurementUnit, not
                 # by DimensionOneUnit itself.
