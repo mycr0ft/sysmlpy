@@ -312,6 +312,39 @@ class TestErrors:
             as_declared_view_boxes(broken, "badFilter")
 
 
+class TestFrameAndProvenance:
+    """Composed diagrams are stamped with view provenance (plan M2)."""
+
+    def test_frame_labels_the_declared_view(self, model):
+        d = as_declared_view_boxes(model, "hierarchy")
+        f = d.frame
+        assert f is not None
+        assert f.kind == "bdd" and f.element_kind == "view"
+        assert f.element_name == "Hierarchy"
+        assert f.diagram_name == "hierarchy : Hierarchy"
+
+    def test_frame_kind_follows_the_render_member(self, model):
+        assert as_declared_view_boxes(model, "wiring").frame.kind == "ibd"
+        assert as_declared_view_boxes(model, "machineView").frame.kind == "stm"
+        assert as_declared_view_boxes(model, "actionView").frame.kind == "act"
+
+    def test_frame_survives_pruning(self, model):
+        d = as_declared_view_boxes(model, "wiring")
+        assert d.frame.kind == "ibd"
+        names = _names(d)
+        assert any(n.startswith("pump") for n in names)
+        assert not any(n.startswith("tank") for n in names)
+
+    def test_expose_members_are_recorded_as_notes(self, model):
+        texts = [c.text for c in as_declared_view_boxes(model, "Base").comments]
+        assert any("expose Propulsion::Pump" in t for t in texts)
+
+    def test_filter_members_are_recorded_as_notes(self, model):
+        texts = [c.text for c in as_declared_view_boxes(model, "filtered").comments]
+        assert any("expose" in t for t in texts)
+        assert any("filter @Annotations::Internal" in t for t in texts)
+
+
 class TestConveniences:
     """The string-returning wrappers and the package-level exports."""
 

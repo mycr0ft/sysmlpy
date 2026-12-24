@@ -2215,6 +2215,45 @@ _DECLARED_RENDERING_KINDS = (
 )
 
 
+# Frame-kind tags (SysML v1 diagram-kind labels, Delligatti §2.4) chosen
+# for each declared-view diagram kind.
+_DECLARED_FRAME_KINDS = {
+    "block": "bdd",
+    "state": "stm",
+    "interconnection": "ibd",
+    "action": "act",
+}
+
+
+def _declared_attach_frame(diagram, chain, tag, view_def, view_usage):
+    """Stamp view provenance onto a composed declared-view diagram.
+
+    The frame labels the drawing as a view (``kind [view] ViewDef``) so the
+    rendered art says which declared view produced it; comment notes record
+    the ``expose`` and ``filter`` members that were applied.
+    """
+    def_name = getattr(view_def, "name", None) if view_def is not None else None
+    usage_name = getattr(view_usage, "name", None) if view_usage is not None else None
+    diagram.add_frame(
+        tag,
+        element_kind="view",
+        element_name=def_name,
+        diagram_name=(
+            f"{usage_name} : {def_name}"
+            if usage_name and def_name
+            else usage_name or def_name
+        ),
+    )
+    for expose in _declared_body_members(chain, "expose"):
+        label = getattr(expose, "path", None) or getattr(expose, "name", None)
+        if label:
+            diagram.add_comment(f"expose {label};")
+    for filt in _declared_body_members(chain, "filter"):
+        expr = getattr(filt, "expression_name", None) or getattr(filt, "name", None)
+        if expr:
+            diagram.add_comment(f"filter {expr};")
+
+
 def _declared_norm_model(model: Union[str, "sysmlpy.Model", dict]):
     """Normalize ``model`` (SysML text / Model / visitor dict) to a Model."""
     import sysmlpy
@@ -2621,7 +2660,10 @@ def as_declared_view_boxes(
       generalization edges)
 
     The drawing is pruned to the projected elements, so the diagram shows
-    exactly what the view declares.
+    exactly what the view declares.  The returned diagram is stamped with
+    view provenance: a frame labeled as a view (``bdd [view] Hierarchy``)
+    plus comment notes recording the ``expose`` and ``filter`` members
+    applied.
 
     Parameters
     ----------
@@ -2657,28 +2699,34 @@ def as_declared_view_boxes(
         raise ValueError(f"View {view_name!r} has a render member with no rendering name")
     kind = _declared_rendering_kind(rendering)
 
+    tag = _DECLARED_FRAME_KINDS[kind]
     if not projection:
         print(f"[boxes_view] view {view_name!r} projects no elements")
-        return Diagram()
+        diagram = Diagram()
+        _declared_attach_frame(diagram, chain, tag, _view_def, _view_usage)
+        return diagram
 
     names = _declared_allowed_names(projection)
     if kind == "block":
-        return _declared_block_definition_diagram(projection)
-
-    if kind == "state":
-        # The stv walker picks one state machine; when the view exposes
-        # exactly one, name it so an unrelated machine in the same model
-        # cannot win.
-        states = [el for el in projection
-                  if getattr(el, "sysml_type", None) == "state"
-                  and getattr(el, "is_definition", False)]
-        focus = states[0].name if len(states) == 1 else None
-        diagram = as_state_transition_view_boxes(model, focus=focus)
-    elif kind == "interconnection":
-        diagram = as_interconnection_view_boxes(model)
+        diagram = _declared_block_definition_diagram(projection)
     else:
-        diagram = as_action_flow_view_boxes(model)
-    return _declared_prune(diagram, names)
+        if kind == "state":
+            # The stv walker picks one state machine; when the view exposes
+            # exactly one, name it so an unrelated machine in the same model
+            # cannot win.
+            states = [el for el in projection
+                      if getattr(el, "sysml_type", None) == "state"
+                      and getattr(el, "is_definition", False)]
+            focus = states[0].name if len(states) == 1 else None
+            diagram = as_state_transition_view_boxes(model, focus=focus)
+        elif kind == "interconnection":
+            diagram = as_interconnection_view_boxes(model)
+        else:
+            diagram = as_action_flow_view_boxes(model)
+        diagram = _declared_prune(diagram, names)
+
+    _declared_attach_frame(diagram, chain, tag, _view_def, _view_usage)
+    return diagram
 
 
 def render_declared_view(
