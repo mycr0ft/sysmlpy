@@ -1111,6 +1111,9 @@ __all__ = [
     "ChoicePseudostate", "ForkPseudostate", "JoinPseudostate",
     "FinalState", "TerminatePseudostate",
     "HistoryPseudostate", "EntryPoint", "ExitPoint", "StateNode",
+    # declared SysML v2 views (issue #269)
+    "as_declared_view_boxes", "render_declared_view",
+    "render_declared_view_svg",
 ]
 
 
@@ -2180,3 +2183,523 @@ def render_action_flow_view_boxes_svg(
     """Convenience: build + render the boxes action flow view as SVG."""
     d = as_action_flow_view_boxes(model, focus=focus)
     return d.render_svg(routing=routing, scale=scale, **layout_kw)
+
+
+# ---------------------------------------------------------------------------
+# Declared views (issue #269): project a ``view def`` body into a Diagram
+# ---------------------------------------------------------------------------
+#
+# A SysML v2 view is *declared*: a ``view`` usage names a ``view def`` whose
+# body carries ``expose`` members (what to show), ``filter`` members (what to
+# restrict to) and a ``render`` member (how to show it).  The functions below
+# turn that declaration into a boxes Diagram:
+#
+#   1. resolve the view usage by name and follow its typing to the view def
+#   2. collect the exposure set from the ``expose`` members
+#   3. apply the ``filter`` members
+#   4. read ``render`` to pick the diagram kind and dispatch
+#
+# The projection is then handed to the matching boxes walker, and the drawing
+# is pruned to the projected elements, so what the view declares is exactly
+# what the diagram draws.
+
+_VIEW_BODY_PROXY_TYPES = frozenset({"expose", "filter", "render"})
+
+#: rendering name -> diagram kind, for the renderings sysmlpy can draw
+_DECLARED_RENDERING_KINDS = (
+    (("state transition", "statetransition", "stv", "state"), "state"),
+    (("interconnection", "interconnect", "iv"), "interconnection"),
+    (("action flow", "actionflow", "afv", "action"), "action"),
+    (("block definition", "blockdefinition", "bdd", "block", "definition",
+      "tree", "general", "gv", "g"), "block"),
+)
+
+
+def _declared_norm_model(model: Union[str, "sysmlpy.Model", dict]):
+    """Normalize ``model`` (SysML text / Model / visitor dict) to a Model."""
+    import sysmlpy
+
+    if isinstance(model, str):
+        return sysmlpy.loads(model)
+    if isinstance(model, dict):
+        return sysmlpy.loads(sysmlpy.dump(model))
+    if hasattr(model, "all"):
+        return model
+    raise TypeError(f"Unsupported model type: {type(model).__name__}")
+
+
+def _declared_children(element) -> list:
+    """Named model children of *element*, minus view-body proxies.
+
+    ``expose`` / ``filter`` / ``render`` members are view declarations, not
+    members of the namespace that owns them, so they never enter an
+    exposure set.
+    """
+    out = []
+    for child in (getattr(element, "children", None) or []):
+        if getattr(child, "sysml_type", None) in _VIEW_BODY_PROXY_TYPES:
+            continue
+        if not getattr(child, "name", None):
+            continue
+        out.append(child)
+    return out
+
+
+def _declared_roots(model) -> list:
+    """Top-level nameless ``Model`` package unwrapped to its members."""
+    top = list(getattr(model, "children", None) or [])
+    if len(top) == 1 and getattr(top[0], "name", None) == "Model":
+        return _declared_children(top[0])
+    return [c for c in top if getattr(c, "name", None)]
+
+
+def _declared_walk(element):
+    """Yield *element* and all its descendants (view proxies skipped)."""
+    yield element
+    for child in _declared_children(element):
+        yield from _declared_walk(child)
+
+
+def _declared_find(model, path: Optional[str]):
+    """Resolve a possibly qualified name (``A::B::C``) to a model element.
+
+    ``Model.find`` matches on the leaf name only and happily returns an
+    ``expose`` member, so view resolution walks the tree itself: qualified
+    paths descend from the top-level package, a bare name searches the whole
+    model and prefers a definition over a usage of the same name.
+    """
+    parts = [p for p in str(path or "").split("::") if p]
+    if not parts:
+        return None
+    if len(parts) > 1:
+        scope = None
+        for root in _declared_roots(model):
+            if getattr(root, "name", None) == parts[0]:
+                scope = root
+                break
+        if scope is None:
+            return None
+        for segment in parts[1:]:
+            scope = next(
+                (c for c in _declared_children(scope)
+                 if getattr(c, "name", None) == segment),
+                None,
+            )
+            if scope is None:
+                return None
+        return scope
+
+    leaf = parts[0]
+    matches = [el for root in _declared_roots(model)
+               for el in _declared_walk(root)
+               if getattr(el, "name", None) == leaf]
+    if not matches:
+        return None
+    definitions = [el for el in matches if getattr(el, "is_definition", False)]
+    return (definitions or matches)[0]
+
+
+def _declared_views(model) -> list:
+    """Every view (definition or usage) in the model, for error messages."""
+    return [el for root in _declared_roots(model)
+            for el in _declared_walk(root)
+            if getattr(el, "sysml_type", None) == "view"]
+
+
+def _declared_super_chain(model, element, seen=None) -> list:
+    """Definitions along *element*'s specializes chain, base-most first."""
+    seen = set() if seen is None else seen
+    out = []
+    for base in _declared_supertype_names(element):
+        parent = _declared_find(model, base)
+        if parent is None:
+            continue
+        key = id(parent)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.extend(_declared_super_chain(model, parent, seen))
+        out.append(parent)
+    return out
+
+
+def _declared_view_scope(model, view_name: str):
+    """Resolve *view_name* to ``(chain, view_def, view_usage)``.
+
+    *chain* is the ordered list of elements whose bodies contribute members:
+    the view def (and its supertypes), then the view usage itself, so a usage
+    body can add exposes or override the rendering.
+    """
+    element = _declared_find(model, view_name)
+    if element is None:
+        raise ValueError(
+            f"No view named {view_name!r} in the model; "
+            f"available views: {sorted(getattr(v, 'name', '?') for v in _declared_views(model))}"
+        )
+    if getattr(element, "sysml_type", None) != "view":
+        raise ValueError(
+            f"{view_name!r} is a {getattr(element, 'sysml_type', 'element')} "
+            f"named {getattr(element, 'name', view_name)!r}, not a view"
+        )
+    if getattr(element, "is_definition", False):
+        return _declared_super_chain(model, element) + [element], element, None
+
+    typed_by = getattr(element, "typed_by_name", None)
+    if not typed_by:
+        # A self-contained view usage: its own body declares the view.
+        own = [c for c in (getattr(element, "children", None) or [])
+               if getattr(c, "sysml_type", None) in _VIEW_BODY_PROXY_TYPES]
+        if not own:
+            raise ValueError(
+                f"View usage {view_name!r} does not type a view def and has no "
+                f"view body of its own"
+            )
+        return _declared_super_chain(model, element) + [element], None, element
+
+    view_def = _declared_find(model, typed_by)
+    if view_def is None:
+        raise ValueError(
+            f"View usage {view_name!r} types {typed_by!r}, which is not in the model"
+        )
+    if getattr(view_def, "sysml_type", None) != "view":
+        raise ValueError(
+            f"View usage {view_name!r} types {typed_by!r}, a "
+            f"{getattr(view_def, 'sysml_type', 'element')} definition, not a view def"
+        )
+    if not getattr(view_def, "is_definition", False):
+        raise ValueError(
+            f"View usage {view_name!r} types {typed_by!r}, a view usage, not a view def"
+        )
+    return (_declared_super_chain(model, view_def) + [view_def, element],
+            view_def, element)
+
+
+def _declared_body_members(chain, sysml_type: str) -> list:
+    """Every direct member of *chain*'s bodies with the given ``sysml_type``."""
+    out = []
+    for element in chain:
+        for child in (getattr(element, "children", None) or []):
+            if getattr(child, "sysml_type", None) == sysml_type:
+                out.append(child)
+    return out
+
+
+def _declared_exposed(model, chain) -> list:
+    """Ordered, de-duplicated projection set from the view's ``expose`` members.
+
+    - ``expose a;``            membership — the named element itself
+    - ``expose P::*;``         namespace — every member of ``P``
+    - ``expose P::**;``        recursive — every member of ``P`` transitively
+    """
+    projection: list = []
+    seen = set()
+
+    def _add(element):
+        if element is None or id(element) in seen:
+            return
+        seen.add(id(element))
+        projection.append(element)
+
+    for expose in _declared_body_members(chain, "expose"):
+        path = getattr(expose, "path", None) or getattr(expose, "qualified_name", None)
+        target = _declared_find(model, path)
+        if target is None:
+            print(f"[boxes_view] expose {path!r}: unresolved name")
+            continue
+        recursive = bool(getattr(expose, "is_recursive", False))
+        if getattr(expose, "is_namespace", False) or recursive:
+            for member in _declared_members(target, recursive):
+                _add(member)
+        else:
+            _add(target)
+    return projection
+
+
+def _declared_members(container, recursive: bool):
+    """Members of *container*; *recursive* descends into each member."""
+    for child in _declared_children(container):
+        yield child
+        if recursive:
+            yield from _declared_members(child, recursive)
+
+
+def _declared_metadata_leaves(element) -> set:
+    """Leaf names of the metadata annotations applied to *element*."""
+    leaves = set()
+    for annotation in (getattr(element, "annotations", None) or []):
+        name = getattr(annotation, "type_name", None) or getattr(
+            annotation, "typed_by_name", None)
+        if name:
+            leaves.add(str(name).split("::")[-1])
+    return leaves
+
+
+def _declared_apply_filters(model, chain, projection) -> list:
+    """Restrict *projection* by the view's ``filter`` members.
+
+    A filter expression of the form ``@X`` (optionally qualified) keeps the
+    elements annotated with metadata ``X``; several filters combine with
+    ``and``.  Anything else is rejected rather than silently ignored, so a
+    view never renders more than it declares.
+    """
+    expressions = [getattr(f, "expression_name", None) or getattr(f, "name", None)
+                   for f in _declared_body_members(chain, "filter")]
+    expressions = [e for e in expressions if e]
+    if not expressions:
+        return projection
+
+    selected = list(projection)
+    for expression in expressions:
+        text = str(expression).strip()
+        if text.endswith(";"):
+            text = text[:-1].strip()
+        if not text.startswith("@"):
+            raise ValueError(
+                f"Unsupported filter expression {text!r}: only metadata filters "
+                f"of the form '@Metadata' can be evaluated"
+            )
+        metadata = text[1:].strip()
+        leaf = metadata.split("::")[-1]
+        selected = [el for el in selected if leaf in _declared_metadata_leaves(el)]
+    return selected
+
+
+def _declared_rendering_kind(rendering: str) -> str:
+    """Map a ``render`` name to a diagram kind, or raise naming it."""
+    key = "".join(ch for ch in str(rendering).lower() if ch.isalnum() or ch == " ")
+    key = " ".join(key.split())
+    for names, kind in _DECLARED_RENDERING_KINDS:
+        for name in names:
+            if key == name or (len(name) > 2 and name in key):
+                return kind
+    supported = sorted({kind for _, kind in _DECLARED_RENDERING_KINDS})
+    raise ValueError(
+        f"Unsupported rendering {rendering!r}: no boxes renderer matches. "
+        f"Supported renderings: state transition (stv), interconnection (iv), "
+        f"action flow (afv), block definition (bdd). "
+        f"Mapped diagram kinds: {supported}"
+    )
+
+
+def _declared_supertype_names(element) -> list:
+    """Declared supertype names of a definition (``part def X :> A, B``).
+
+    The loader keeps parsed specializations on the grammar object
+    (``definition.declaration.subclassificationpart``) rather than on
+    ``_specializes_names``, which only programmatic ``set_specializes``-style
+    callers fill, so read both.
+    """
+    names = [str(n) for n in (getattr(element, "_specializes_names", None) or [])]
+    # Part/state/action defs hang the declaration off ``grammar.definition``;
+    # a view def's grammar object *is* the definition.
+    grammar = getattr(element, "grammar", None)
+    declaration = getattr(getattr(grammar, "definition", None) or grammar,
+                          "declaration", None)
+    part = getattr(declaration, "subclassificationpart", None)
+    for child in (getattr(part, "children", None) or []):
+        try:
+            name = (child.dump() or "").strip() or None
+        except Exception:
+            name = None
+        if not name:
+            raw = getattr(child, "name", None)
+            name = str(raw) if raw else None
+        if name:
+            names.append(str(name))
+    return names
+
+
+def _declared_attribute_lines(element) -> list:
+    """Attribute / part / port compartment lines for a block-definition box."""
+    lines = []
+    for child in _declared_children(element):
+        if getattr(child, "is_definition", False):
+            continue
+        if getattr(child, "sysml_type", None) not in ("attribute", "part", "port"):
+            continue
+        typed = getattr(child, "typed_by_name", None) or getattr(child, "type_name", None)
+        leaf = str(typed).split("::")[-1] if typed else None
+        line = f"+ {child.name}"
+        if leaf and leaf != child.name:
+            line += f" : {leaf}"
+        lines.append(line)
+    return lines
+
+
+def _declared_block_definition_diagram(projection) -> "Diagram":
+    """Block definition (bdd) drawing of the projected elements.
+
+    Each element becomes a box — ``«part def»`` style stereotype, name, and an
+    attribute compartment — and a ``specializes`` edge joins each pair whose
+    classifier is also in the projection.
+    """
+    d = Diagram()
+    nodes: dict = {}
+    for element in projection:
+        kind = getattr(element, "sysml_type", "element") or "element"
+        stereotype = f"{kind} def" if getattr(element, "is_definition", False) else kind
+        nodes[element.name] = d.add_node(
+            element.name,
+            stereotypes=[stereotype],
+            attributes=_declared_attribute_lines(element),
+        )
+    for element in projection:
+        node = nodes.get(element.name)
+        if node is None:
+            continue
+        for base in _declared_supertype_names(element):
+            parent = nodes.get(str(base).split("::")[-1])
+            if parent is not None and parent is not node:
+                d.generalize(node, parent)
+    return d
+
+
+def _declared_allowed_names(projection) -> set:
+    """Node names a walker may keep: each projected element and its contents.
+
+    Exposing a container (a state machine, a package, a part) implies showing
+    what it contains, so descendants count as projected too.
+    """
+    allowed = set()
+    for element in projection:
+        for item in _declared_walk(element):
+            if getattr(item, "name", None):
+                allowed.add(item.name)
+    return allowed
+
+
+def _declared_prune(diagram, allowed) -> "Diagram":
+    """Drop every node whose element name is not in *allowed*, and its edges.
+
+    Nameless diagram objects (pseudostates live in ``diagram.activities``,
+    not in ``nodes``) are never dropped: they are not attributable to an
+    exposed element, and an edge to one stays only if the named endpoint
+    survives.
+    """
+    keep = []
+    dropped = set()
+    for node in diagram.nodes:
+        base = str(getattr(node, "name", "")).split(" : ")[0].strip()
+        if base in allowed:
+            keep.append(node)
+        else:
+            dropped.add(id(node))
+    if not keep:
+        return Diagram()
+    for node in diagram.nodes:
+        if id(node) in dropped:
+            if node.parent is not None and node in node.parent.children:
+                node.parent.children.remove(node)
+            node.parent = None
+    for node in keep:
+        if node.parent is not None and id(node.parent) in dropped:
+            if node in node.parent.children:
+                node.parent.children.remove(node)
+            node.parent = None
+    diagram.nodes[:] = keep
+    diagram.edges[:] = [e for e in diagram.edges
+                        if id(e.source) not in dropped and id(e.target) not in dropped]
+    return diagram
+
+
+def as_declared_view_boxes(
+    model: Union[str, "sysmlpy.Model", dict],
+    view_name: str,
+) -> "Diagram":
+    """Render a declared SysML v2 view into a boxes Diagram (issue #269).
+
+    Resolves ``view_name`` (a ``view`` usage or definition), follows the
+    usage's typing to its ``view def``, collects the exposure set from the
+    ``expose`` members, applies the ``filter`` members, then reads ``render``
+    to choose the diagram kind:
+
+    - ``state transition`` / ``stv`` → :func:`as_state_transition_view_boxes`
+    - ``interconnection`` / ``iv``   → :func:`as_interconnection_view_boxes`
+    - ``action flow`` / ``afv``      → :func:`as_action_flow_view_boxes`
+    - ``block definition`` / ``bdd`` / ``tree`` / ``general`` / ``g`` →
+      the block definition projection (definitions, compartments and
+      generalization edges)
+
+    The drawing is pruned to the projected elements, so the diagram shows
+    exactly what the view declares.
+
+    Parameters
+    ----------
+    model : str, sysmlpy.Model, or dict
+        SysML v2 text, a loaded Model, or a parsed definition dict.
+    view_name : str
+        Name of the view usage (``'v1'``) or view definition (``'V1'``).
+
+    Returns
+    -------
+    diagramboxes.Diagram
+
+    Raises
+    ------
+    ValueError
+        When the view does not exist, does not type a view def, declares no
+        ``render`` member, or names a rendering no boxes walker can draw.
+    """
+    model = _declared_norm_model(model)
+    chain, _view_def, _view_usage = _declared_view_scope(model, view_name)
+
+    projection = _declared_apply_filters(
+        model, chain, _declared_exposed(model, chain))
+
+    renders = _declared_body_members(chain, "render")
+    if not renders:
+        raise ValueError(
+            f"View {view_name!r} declares no render member, so no diagram kind "
+            f"can be chosen. Add 'render <rendering>;' to the view body."
+        )
+    rendering = getattr(renders[-1], "rendering_name", None) or renders[-1].name
+    if not rendering:
+        raise ValueError(f"View {view_name!r} has a render member with no rendering name")
+    kind = _declared_rendering_kind(rendering)
+
+    if not projection:
+        print(f"[boxes_view] view {view_name!r} projects no elements")
+        return Diagram()
+
+    names = _declared_allowed_names(projection)
+    if kind == "block":
+        return _declared_block_definition_diagram(projection)
+
+    if kind == "state":
+        # The stv walker picks one state machine; when the view exposes
+        # exactly one, name it so an unrelated machine in the same model
+        # cannot win.
+        states = [el for el in projection
+                  if getattr(el, "sysml_type", None) == "state"
+                  and getattr(el, "is_definition", False)]
+        focus = states[0].name if len(states) == 1 else None
+        diagram = as_state_transition_view_boxes(model, focus=focus)
+    elif kind == "interconnection":
+        diagram = as_interconnection_view_boxes(model)
+    else:
+        diagram = as_action_flow_view_boxes(model)
+    return _declared_prune(diagram, names)
+
+
+def render_declared_view(
+    model: Union[str, "sysmlpy.Model", dict],
+    view_name: str,
+    routing: str = "orthogonal",
+    **layout_kw,
+) -> str:
+    """Convenience: build a declared view + render to terminal braille."""
+    d = as_declared_view_boxes(model, view_name)
+    return d.render(routing=routing, **layout_kw)
+
+
+def render_declared_view_svg(
+    model: Union[str, "sysmlpy.Model", dict],
+    view_name: str,
+    routing: str = "orthogonal",
+    scale: float = 1.5,
+    **layout_kw,
+) -> str:
+    """Convenience: build a declared view + render to an SVG string."""
+    d = as_declared_view_boxes(model, view_name)
+    return d.render_svg(routing=routing, scale=scale, **layout_kw)
+

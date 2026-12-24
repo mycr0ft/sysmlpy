@@ -36,6 +36,9 @@ __all__ = [
 # named `boxes` — renamed in its v0.3.0; install with pip install -e ../boxes)
     "as_state_transition_view_boxes", "render_state_transition_view",
     "render_state_transition_view_svg", "boxes_view",
+    # declared SysML v2 views (issue #269)
+    "as_declared_view_boxes", "render_declared_view",
+    "render_declared_view_svg",
 ]
 __author__ = "Jon Fox"
 __version__ = "0.110.0"
@@ -548,7 +551,10 @@ def __getattr__(name):
         return bv
     if name in ("as_state_transition_view_boxes",
                 "render_state_transition_view",
-                "render_state_transition_view_svg"):
+                "render_state_transition_view_svg",
+                "as_declared_view_boxes",
+                "render_declared_view",
+                "render_declared_view_svg"):
         from sysmlpy import boxes_view as bv
         fn = getattr(bv, name)
         globals()[name] = fn
