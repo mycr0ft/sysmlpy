@@ -5810,6 +5810,10 @@ class DefinitionBodyItem:
                         # Issue #81: ``render rendering name : Type { ... }``
                         # members of a (rebuilt) view body.
                         self.children.append(ViewRenderingMember(item))
+                    elif item["name"] == "Expose":
+                        # Issue #266: ``expose e;`` / ``expose P::*;``
+                        # members of a (rebuilt) view body.
+                        self.children.append(Expose(item))
                     elif item["name"] == "Import":
                         # Imports are legal in usage bodies too
                         # (``part p1 { private import Q::*; }``) —

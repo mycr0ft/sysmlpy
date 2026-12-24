@@ -1831,6 +1831,14 @@ class Usage(Searchable):
                         # form was dropped from the model.
                         children_list.append(body_item)
                         continue
+                    if body_item.__class__.__name__ == 'Expose':
+                        # Issue #266: an `expose` member is its own payload
+                        # container (Expose -> MembershipExpose /
+                        # NamespaceExpose) and owns no BodyItem/Member/Element
+                        # wrappers, so the unwrapping below skipped it and the
+                        # whole exposure never reached the model.
+                        children_list.append(body_item)
+                        continue
                     if hasattr(body_item, 'children') and body_item.children:
                         member = body_item.children[0]
                         # View-body members like Expose carry their payload
@@ -1963,6 +1971,11 @@ class Usage(Searchable):
                 # { ... }`` inside a part/item def body was silently
                 # dropped (no .definition wrapper, no .children).
                 sc = child
+            elif child.__class__.__name__ == "Expose":
+                # Issue #266: an `expose` member is its own payload
+                # container (Expose -> MembershipExpose / NamespaceExpose),
+                # not a wrapper to unwrap into ``.children``.
+                sc = child
             elif hasattr(child, 'children'):
                 # It's a StructureUsageElement or similar
                 sc = child.children if hasattr(child, 'children') else child
@@ -1977,6 +1990,16 @@ class Usage(Searchable):
 
             # Process the child
             class_name = sc.__class__.__name__ if not hasattr(sc, '__class__') else sc.__class__.__name__
+            if class_name == "Expose":
+                # Issue #266: `expose e;` / `expose P::*;` inside a view
+                # body.  The member re-emits itself from its grammar object
+                # and exposes the qualified name, the namespace form and the
+                # recursive flag as model accessors.
+                expose_member = Expose()
+                expose_member.load_from_grammar(sc)
+                expose_member.parent = self
+                self.children.append(expose_member)
+                continue
             if class_name == "ViewRenderingMember":
                 # Issue #81: `render rendering name : Type :>> ... { ... }`
                 # and `render reference { ... }` inside a view body.  The
@@ -7148,6 +7171,119 @@ def _render_body_items(payload):
             inner = nested[0]
         members.append(inner)
     return members
+
+
+class Expose(Usage):
+    sysml_type = 'expose'
+    """An ``expose`` member of a view body (issue #266).
+
+    The grammar models ``expose e;`` / ``expose P::*;`` as an ``Expose``
+    body item whose payload is a MembershipExpose or a NamespaceExpose.
+    Like the ``render`` member (issue #81) the item is its own payload
+    container with no ``*BodyItem``/``*Member``/``*Element`` wrappers, so
+    the body flatten hands it over directly and the member becomes a
+    first-class model child of the View.
+
+    Attributes
+    ----------
+    names : list[str]
+        The qualified name path: ``['Sensor']`` or ``['P', '*']``.
+    namespace : bool
+        True for the namespace form (``expose P::*;``).
+    recursive : bool
+        True when the recursive ``**`` suffix is present.
+    """
+
+    def __init__(self, names=None, namespace=False, recursive=False):
+        """Initialize an expose member.
+
+        Parameters
+        ----------
+        names : list[str], optional
+            Qualified name path of the exposed element/namespace.
+        namespace : bool, optional
+            True for the namespace form (``expose P::*;``).
+        recursive : bool, optional
+            True when the ``**`` suffix is present.
+        """
+        Usage.__init__(self)
+        from sysmlpy.grammar.classes import Expose as GrammarExpose
+
+        self.grammar = GrammarExpose()
+        self.names = list(names) if names else []
+        self.namespace = bool(namespace)
+        self.recursive = bool(recursive)
+
+    def load_from_grammar(self, grammar):
+        """Load the member from its grammar object."""
+        self.__init__()
+        self.grammar = grammar
+        payload = grammar.children[0] if getattr(grammar, 'children', None) else None
+        if payload is None:
+            return self
+        if payload.__class__.__name__ == 'NamespaceExpose':
+            ns = payload.namespace
+            self.namespace = True
+            self.names = list(ns.namespaces.names)
+            self.recursive = bool(getattr(ns, 'isRecursive', False))
+        elif payload.__class__.__name__ == 'MembershipExpose':
+            m = payload.membership
+            self.names = list(m.name.names)
+            self.recursive = bool(getattr(m, 'isRecursive', False))
+        return self
+
+    def _get_definition(self, child=None):
+        """Re-emit the expose member from its grammar object (or accessors)."""
+        grammar = self.grammar
+        if (
+            grammar is not None
+            and getattr(grammar, 'children', None)
+            and hasattr(grammar, 'get_definition')
+        ):
+            return {
+                "name": "DefinitionBodyItem",
+                "ownedRelationship": [grammar.get_definition()],
+            }
+        if self.namespace:
+            relationship = {
+                "name": "NamespaceExpose",
+                "namespace": {
+                    "name": "ImportedNamespace",
+                    "namespace": {
+                        "name": "QualifiedName",
+                        "names": list(self.names),
+                    },
+                    "isRecursive": self.recursive,
+                },
+            }
+        else:
+            relationship = {
+                "name": "MembershipExpose",
+                "membership": {
+                    "name": "ImportedMembership",
+                    "importedMembership": {
+                        "name": "QualifiedName",
+                        "names": list(self.names),
+                    },
+                    "isRecursive": self.recursive,
+                },
+            }
+        return {
+            "name": "DefinitionBodyItem",
+            "ownedRelationship": [{
+                "name": "Expose",
+                "body": {"name": "RelationshipBody", "ownedRelationship": []},
+                "ownedRelationship": relationship,
+            }],
+        }
+
+    def __repr__(self):
+        parts = [f"names={self.names!r}"]
+        if self.namespace:
+            parts.append("namespace=True")
+        if self.recursive:
+            parts.append("recursive=True")
+        return f"Expose({', '.join(parts)})"
 
 
 class RenderMember(Usage):
