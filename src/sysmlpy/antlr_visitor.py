@@ -5,7 +5,15 @@ ANTLR4 to dictionary converter for SysML v2.0.
 This module converts the ANTLR4 parse tree to a dictionary format
 for use with the sysmlpy class hierarchy.
 """
+import re
 import uuid
+
+# Issue #264: the ANTLR lexer's REAL-rule pattern. Full-match text is
+# carried verbatim as the LiteralReal value (no float64 conversion) so
+# real literals round trip exactly.
+_REAL_LITERAL_TEXT_RE = re.compile(
+    r"(?:[0-9]*\.[0-9]+|[0-9]+)(?:[eE][+-]?[0-9]+)?"
+)
 
 
 def _extract_name_shortname(name_text):
@@ -13854,6 +13862,11 @@ def _emit_base_primary(be_ctx):
             return _make_literal_integer_primary(value)
         except ValueError:
             pass
+        # Issue #264: keep the exact literal text; a float64 conversion
+        # here is lossy (1.0000000000000001 -> 1.0, 1E-400 -> 0.0,
+        # 1E309 -> inf) and the dumped value may even fail to reparse.
+        if _REAL_LITERAL_TEXT_RE.fullmatch(lit_text):
+            return _make_literal_real_primary(lit_text)
         try:
             value = float(lit_text)
             return _make_literal_real_primary(value)
@@ -14625,6 +14638,9 @@ def _extract_number_value(text):
         return int(text), True
     except ValueError:
         pass
+    # Issue #264: exact real-literal text (no float64 conversion).
+    if _REAL_LITERAL_TEXT_RE.fullmatch(text):
+        return text, False
     try:
         return float(text), False
     except ValueError:
@@ -15082,7 +15098,83 @@ def _make_nested_usage_element(usage_type, name, shortname, prefix, body_items=N
 
 
 
+def _reattach_member_prefix_to_member(result, prefix):
+    """Move a member-level MemberPrefix onto the PackageMember wrapper.
+
+    Issue #258: the package-level dispatcher (``_visit_package_body_element_dict``)
+    captures the member prefix (``private`` / ``public`` / ``protected``) and
+    threads it down as ``prefix``, but the occurrence-usage makers routed it
+    to the wrong slot:
+
+    - stuffed into the *usage*-level ``prefix`` slot (PartUsage / ItemUsage /
+      PortUsage / ConstraintUsage / ... expect an OccurrenceUsagePrefix
+      there) — the classes layer then fails to load with
+      ``ValueError: The name of the element did not match.``
+      (``package P { private port pt1; }``),
+    - or dropped it entirely (action / allocation / view / rendering /
+      individual / snapshot usages silently lost ``private``).
+
+    Generic fix: on the returned PackageMember wrapper, put the MemberPrefix
+    on the wrapper's own ``prefix`` slot (the convention the non-occurrence
+    usages already follow) and scrub a MemberPrefix that was misrouted into
+    the usage dict underneath.  The walk only follows the
+    ``ownedRelatedElement`` / ``ownedRelationship`` envelope chain and is
+    depth-capped, so nested body members' own prefixes are never touched.
+    """
+    if not (isinstance(result, dict) and isinstance(prefix, dict)
+            and prefix.get("name") == "MemberPrefix"):
+        return result
+    if result.get("name") == "PackageMember":
+        if result.get("prefix") is None:
+            result["prefix"] = prefix
+        node = result.get("ownedRelatedElement")
+    elif (result.get("name") == "UsageElement"
+          and result.get("prefix") is None):
+        # Connection-ish makers (flow connection, case) return a bare
+        # UsageElement envelope that the body attaches directly.  Wrap it in
+        # a PackageMember so the member prefix has the same home as on the
+        # part/attribute route, and scrub the misrouted occurrence copy.
+        _scrub_misrouted_member_prefix(result.get("ownedRelatedElement"))
+        return {
+            "name": "PackageMember",
+            "prefix": prefix,
+            "ownedRelatedElement": result,
+        }
+    else:
+        node = result
+    _scrub_misrouted_member_prefix(node)
+    return result
+
+
+def _scrub_misrouted_member_prefix(node):
+    """Scrub a MemberPrefix that was misrouted into a usage-level prefix slot.
+
+    Usage dicts only ever carry OccurrenceUsagePrefix dicts in their
+    ``prefix`` slot, so a MemberPrefix there is always a misroute.  The walk
+    follows the ``ownedRelatedElement`` / ``ownedRelationship`` envelope
+    chain and is depth-capped, so nested body members' own prefixes are
+    never touched.
+    """
+    for _ in range(5):
+        if not isinstance(node, dict):
+            break
+        value = node.get("prefix")
+        if isinstance(value, dict) and value.get("name") == "MemberPrefix":
+            node["prefix"] = None
+            break
+        nxt = node.get("ownedRelatedElement")
+        if nxt is None and isinstance(node.get("ownedRelationship"), dict):
+            nxt = node["ownedRelationship"]
+        node = nxt
+
+
 def _visit_usage_element_dict(usage_elem_ctx, prefix=None):
+    """Visit a usage element context, reattaching the member prefix (#258)."""
+    result = _visit_usage_element_dict_impl(usage_elem_ctx, prefix)
+    return _reattach_member_prefix_to_member(result, prefix)
+
+
+def _visit_usage_element_dict_impl(usage_elem_ctx, prefix=None):
     """Visit a usage element context and return a dictionary."""
     # The usage element can be either:
     # 1. NonOccurrenceUsageElement (attribute, calculation, etc.)

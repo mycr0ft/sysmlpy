@@ -2890,6 +2890,10 @@ def _chain_segments(child: Any) -> list[str]:
 # definition body are reached via the tree walk, not by descending into
 # a definition's full grammar dict (which would duplicate identifiers).
 _EXPRESSION_OWNER_TYPES = frozenset({
+    "AnalysisCase",    # analysis / analysis def bodies (issue #253): the
+                       # loader never surfaces CaseBody members as child
+                       # elements, so member expressions are only reachable
+                       # through the case's own grammar
     "Constraint",      # constraint / assert constraint bodies
     "Calculation",     # calc bodies (result expressions, return members)
     "Action",          # action bodies with value expressions
@@ -3444,6 +3448,16 @@ class ExpressionIdentifierCollector:
 
         grammar = getattr(element, "grammar", None)
         if grammar is not None and elem_type in _EXPRESSION_OWNER_TYPES:
+            # Analysis-case bodies ride a loader gap: CaseBody members are
+            # parsed into the grammar but never load as child elements
+            # (issue #253), so the member elements that own each expression
+            # never reach this walk.  Harvest identifiers from the case's
+            # own grammar until that gap is closed.  When members *do* load
+            # (children present), the tree walk below reaches them — a
+            # grammar harvest here would report every unresolved identifier
+            # twice, so it is skipped.
+            if elem_type == "AnalysisCase" and getattr(element, "children", None):
+                return
             try:
                 grammar_def = grammar.get_definition()
             except Exception:

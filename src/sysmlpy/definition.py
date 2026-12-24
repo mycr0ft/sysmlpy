@@ -264,11 +264,15 @@ class Model(Searchable):
         child_defs = []
         for abc in self.children:
             v = abc._get_definition(child="PackageBody")
+            # Issue #258: the child's own serialization carries no member
+            # prefix (it lives on the member wrapper this loop rebuilds),
+            # so re-attach the prefix captured at load time.
+            mp = getattr(abc, 'member_prefix', None)
             if isinstance(v, list):
                 for subchild in v:
-                    child_defs.append(PackageMember(subchild).get_definition())
+                    child_defs.append(_package_member_def(subchild, mp))
             else:
-                child_defs.append(PackageMember(v).get_definition())
+                child_defs.append(_package_member_def(v, mp))
 
         existing = getattr(getattr(self, 'grammar', None), 'children', None)
 
@@ -620,6 +624,23 @@ class Model(Searchable):
         return resolved
 
 
+def _package_member_def(subchild, member_prefix=None):
+    """Re-serialize a body child as a ``PackageMember`` dict (issue #258).
+
+    The member prefix (``private``/``public``/``protected`` — a
+    ``MemberPrefix`` grammar object) lives on the member wrapper, which is
+    re-created on every dump; the child's own serialization always yields
+    ``prefix: None``, so the prefix captured at load time — stamped on the
+    child as ``member_prefix`` by ``Package.load_from_grammar`` — is
+    re-attached here, keeping the visibility across a load/dump round trip.
+    """
+    wrapper = PackageMember(subchild)
+    if member_prefix is not None \
+            and member_prefix.__class__.__name__ == "MemberPrefix":
+        wrapper.prefix = member_prefix
+    return wrapper.get_definition()
+
+
 def _package_annotation_member(annotating):
     """Serialize a doc/comment grammar object into a PackageMember dict.
 
@@ -826,11 +847,15 @@ class Package(Searchable):
         child_defs = []
         for abc in self.children:
             v = abc._get_definition(child="PackageBody")
+            # Issue #258: the child's own serialization carries no member
+            # prefix (it lives on the member wrapper this loop rebuilds),
+            # so re-attach the prefix captured at load time.
+            mp = getattr(abc, 'member_prefix', None)
             if isinstance(v, list):
                 for subchild in v:
-                    child_defs.append(PackageMember(subchild).get_definition())
+                    child_defs.append(_package_member_def(subchild, mp))
             else:
-                child_defs.append(PackageMember(v).get_definition())
+                child_defs.append(_package_member_def(v, mp))
 
         # RC1 (issues #177-#179, #182, #183): doc/comment annotations
         # recorded at load time merge into child_defs at their source
@@ -1232,7 +1257,17 @@ class Package(Searchable):
                     continue
             else:
                 continue
-            
+
+            # Issue #258: the member wrapper (PackageMember grammar class)
+            # carries the member prefix (`private`/`public`/`protected`).
+            # The wrapper is discarded when the public child below is
+            # built, and dump() re-serializes from the public children
+            # (_ensure_body), so remember the prefix — the dispatch chain
+            # stamps it on every child it appends, whichever branch
+            # created it.
+            wrapper_prefix = getattr(child, 'prefix', None)
+            children_before = len(self.children)
+
             inner_class = inner_element.__class__.__name__
             
             if inner_class == "ItemUsage":
@@ -1797,6 +1832,14 @@ class Package(Searchable):
                 self.children.append(d)
             else:
                 print(f"[Package.load_from_grammar] Unknown class: {inner_class} - skipping")  # pragma: no cover
+
+            # Issue #258: stamp the member prefix captured above onto
+            # every child the dispatch appended (the same mechanism the
+            # DefaultReferenceUsage branch uses); _ensure_body() re-emits
+            # it as the rebuilt PackageMember's prefix on dump.
+            if wrapper_prefix is not None:
+                for new_child in self.children[children_before:]:
+                    setattr(new_child, 'member_prefix', wrapper_prefix)
         
         # Collect Import and AliasMember grammar objects for public API access
         self._imports = []

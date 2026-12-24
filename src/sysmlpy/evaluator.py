@@ -67,6 +67,7 @@ CLI: ``sysmlpy eval FILE [--expr EXPR] [--set NAME=VALUE ...]
 
 from __future__ import annotations
 
+import ast
 import math
 import re
 from dataclasses import dataclass, field
@@ -468,6 +469,103 @@ def _literal_number(expr):
     return None
 
 
+_SI_PREFIX_FACTORS = {
+    "quetta": 1e30, "ronna": 1e27, "yotta": 1e24, "zetta": 1e21,
+    "exa": 1e18, "peta": 1e15, "tera": 1e12, "giga": 1e9, "mega": 1e6,
+    "kilo": 1e3, "hecto": 1e2, "deka": 1e1, "deca": 1e1,
+    "deci": 1e-1, "centi": 1e-2, "milli": 1e-3,
+    "micro": 1e-6, "nano": 1e-9, "pico": 1e-12, "femto": 1e-15,
+    "atto": 1e-18, "zepto": 1e-21, "yocto": 1e-24, "ronto": 1e-27,
+    "quecto": 1e-30,
+}
+
+_NUMBER_TOKEN = r"\d+(?:\.\d+)?(?:[eE][+-]?\d+)?"
+
+
+def _conversion_factor(expr):
+    """Full numeric value of a ``conversionFactor`` expression (#257).
+
+    Issue #257: only the first literal of the factor was consumed, so
+    ``conversionFactor = RationalFunctions::rat(1, 100)`` silently
+    became ``1.0`` and ``100 [ct] == 1 [m]`` reported ``False`` — a
+    wrong verdict — while the literal ``0.01`` spelling passed.  The
+    whole factor is consumed instead: plain numeric arithmetic
+    (``1.0 / 100.0``) and the conventional
+    ``RationalFunctions::rat(a, b)`` spelling reduce to their numeric
+    factor.  A factor that cannot be reduced in full returns ``None``,
+    which leaves the conversion unactionable (no silent first-literal
+    approximation); the constraint then reports UNSUPPORTED_EVALUATION.
+    """
+    text = _expression_text(expr)
+    if not isinstance(text, str):
+        return None
+    call = re.fullmatch(
+        rf"(?:\w+(?:::|\.))*rat\s*\(\s*(-?{_NUMBER_TOKEN})\s*,\s*"
+        rf"(-?{_NUMBER_TOKEN})\s*\)",
+        text.strip())
+    if call:
+        numerator, denominator = float(call.group(1)), float(call.group(2))
+        if denominator == 0.0:
+            return None
+        return numerator / denominator
+    if not re.fullmatch(rf"(?:{_NUMBER_TOKEN}|\s|[()+\-*/.]|\*\*)*", text):
+        return None
+    if not re.search(_NUMBER_TOKEN, text):
+        return None
+    tree = ast.parse(text.strip(), mode="eval")
+
+    def reduce_node(node):
+        if isinstance(node, ast.Constant) and isinstance(
+                node.value, (int, float)) and not isinstance(node.value, bool):
+            return float(node.value)
+        if isinstance(node, ast.BinOp) and isinstance(
+                node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow)):
+            left = reduce_node(node.left)
+            right = reduce_node(node.right)
+            if isinstance(node.op, ast.Add):
+                return left + right
+            if isinstance(node.op, ast.Sub):
+                return left - right
+            if isinstance(node.op, ast.Mult):
+                return left * right
+            if isinstance(node.op, ast.Div):
+                if right == 0:
+                    raise ValueError(text)
+                return left / right
+            if right == 0 or abs(right) > 64:
+                raise ValueError(text)
+            return left ** right
+        if isinstance(node, ast.UnaryOp) and isinstance(
+                node.op, (ast.USub, ast.UAdd)):
+            value = reduce_node(node.operand)
+            return -value if isinstance(node.op, ast.USub) else value
+        raise ValueError(text)
+
+    try:
+        return reduce_node(tree.body)
+    except (ValueError, OverflowError, RecursionError):
+        return None
+
+
+def _unit_registry_name_candidates(name):
+    """Quoted long-name spellings of *name* for the unit registry (#259).
+
+    ``'pound-force per square inch (psi)'`` failed registry lookup with
+    "'force' is not defined in the unit registry" while its canonical
+    entry resolves.  The parenthetical alias is stripped and separator
+    runs are normalised to underscores, yielding the registry spellings
+    to retry before the unit is declared unknown.
+    """
+    text = str(name)
+    candidates = []
+    base = re.sub(r"\([^()]*\)", "", text).strip()
+    for part in (base, text):
+        normalised = re.sub(r"[\s\-.]+", "_", part.strip()).strip("_")
+        if normalised and normalised not in candidates:
+            candidates.append(normalised)
+    return candidates
+
+
 def _occurrence_name_path(node):
     """Name path of a reference that may spell out an owned feature.
 
@@ -820,18 +918,25 @@ class _Collector:
             ns.children[dn] = child
 
     def _register_unit(self, symbol, usage_node):
-        """Collect a ConversionByConvention for a declared unit (#231).
+        """Collect a ConversionByConvention/ByPrefix for a declared unit (#231, #257, #261).
 
         A unit declared as ``<pt> pitch : LengthUnit { :>> unitConversion
         : ConversionByConvention { :>> referenceUnit = m;
         :>> conversionFactor = 2.0 } }`` becomes a pint Quantity
-        ``2.0 m`` registered under ``pt``.  Units without a conversion
-        (or whose conversion does not yield a Quantity) are left
-        unregistered, so evaluation reports them as unknown instead of
-        silently falling back to pint's stock symbol.
+        ``2.0 m`` registered under ``pt``.  #257: the full factor
+        expression is consumed (``RationalFunctions::rat(1, 100)`` and
+        ``1.0 / 100.0`` both become ``0.01``) — a non-literal factor
+        that cannot be reduced in full leaves the unit unregistered
+        instead of silently using its first literal.  #261:
+        ConversionByPrefix (``:>> prefix = kilo``) applies the declared
+        SI prefix over the reference unit.  Units without an
+        actionable conversion are left unregistered, so evaluation
+        reports them as unevaluable instead of silently falling back
+        to pint's stock symbol.
         """
         reference = None
         factor = None
+        prefix = None
         for record in _conversion_member_records(usage_node):
             if reference is not None and factor is not None:
                 break
@@ -849,7 +954,17 @@ class _Collector:
             if feature == "referenceUnit" and reference is None:
                 reference = _unit_name_from(expr)
             elif feature == "conversionFactor" and factor is None:
-                factor = _literal_number(expr)
+                # Issue #257: the full factor expression, never just
+                # its first literal.
+                factor = _conversion_factor(expr)
+            elif feature == "prefix" and prefix is None:
+                # Issue #261: ConversionByPrefix names an SI prefix
+                # (``:>> prefix = kilo``) over the reference unit.
+                prefix = _unit_name_from(expr)
+        if factor is None and prefix is not None:
+            # Only declared SI prefixes apply; anything else leaves the
+            # conversion unactionable (reported as unevaluable).
+            factor = _SI_PREFIX_FACTORS.get(str(prefix).strip())
         if reference is None or factor is None:
             return
         try:
@@ -1071,8 +1186,11 @@ class _Evaluator:
         unit = self.units.get(name)
         if unit is False:
             # The model declares this name but its conversion is not
-            # actionable: refuse instead of guessing (#231).
-            raise EvaluationError(
+            # actionable: refuse instead of guessing (#231).  The verdict
+            # is UNSUPPORTED_EVALUATION (#257), not EVALUATION_ERROR: an
+            # unevaluable conversion is outside the evaluation subset,
+            # not a failure of an otherwise evaluable expression.
+            raise UnsupportedExpressionError(
                 f"Unit '{name}' is declared by the model without an "
                 "actionable conversion \u2014 not using pint's coincidental "
                 "stock symbol")
@@ -1080,7 +1198,18 @@ class _Evaluator:
             try:
                 unit = ureg(name)
             except Exception as e:
-                raise EvaluationError(f"Unknown unit '{name}': {e}") from e
+                # Issue #259: quoted long unit names ('pound-force per
+                # square inch (psi)') must resolve like their canonical
+                # bundled registry entries; retry the normalized
+                # spellings before declaring the unit unknown.
+                for candidate in _unit_registry_name_candidates(name):
+                    try:
+                        unit = ureg(candidate)
+                        break
+                    except Exception:
+                        continue
+                if unit is None:
+                    raise EvaluationError(f"Unknown unit '{name}': {e}") from e
         try:
             return value * unit
         except TypeError as e:
@@ -1178,6 +1307,13 @@ class _Evaluator:
             value = self._evaluate_glued(first)
             if value is not None:
                 return value
+        # Issue #252: a glued "name" that carries a collection literal
+        # or sequence operations is an unsupported FORM, not an unknown
+        # identifier — report the operation specifically.
+        diagnosis = _unsupported_collection_diagnosis(first)
+        if diagnosis:
+            raise UnsupportedExpressionError(
+                f"Unsupported evaluation: {diagnosis}")
         raise UnknownNameError(
             f"Unknown name '{'.'.join(names)}' — available: "
             f"{sorted(self._available_names())}"
@@ -1635,6 +1771,11 @@ class _Evaluator:
                     # non-unitifiable value (a glued comparison) is not
                     # multiplied — the bracket belongs to one operand.
                     value = self._apply_unit(value, unit_name)
+                except UnsupportedExpressionError:
+                    # Issue #257: an unactionable declared unit is
+                    # outside the evaluation subset — keep the verdict
+                    # UNSUPPORTED_EVALUATION, do not rewrap as an error.
+                    raise
                 except Exception as e:
                     raise EvaluationError(
                         f"Unknown unit '{unit_name}': {e}"
@@ -1872,7 +2013,10 @@ class _Evaluator:
         owned = rel.get("ownedRelationship") or {}
         type_node = owned.get("type") or {}
         qn = (type_node.get("type") or {}).get("names") or []
-        func_name = qn[-1] if qn else None
+        # Issue #255: keep the full qualification — a qualified call
+        # (``OccurrenceFunctions::isDuring(...)``) must not collapse to
+        # its last segment and hijack an unrelated package's calc.
+        func_name = "::".join(qn) if qn else None
         args = []
         arg_list = rel.get("arg_list") or {}
         pos = (arg_list.get("pos_list") or {}).get("ownedRelationship") or []
@@ -1921,21 +2065,47 @@ class _Evaluator:
     # -- user-defined calc invocation --------------------------------
 
     def _lookup_calc(self, name):
-        """Find a collected calc def by bare or qualified name."""
+        """Find a collected calc def by bare or qualified name.
+
+        A qualified call matches full qnames only (#255): the suffix
+        fallback never fires for ``OccurrenceFunctions::isDuring``.  A
+        bare name falls back to last-segment matches, but only calcs
+        whose defining namespace is visible from the caller's scope
+        chain — the shared model root does not make every package
+        visible to every caller.
+        """
         calcs = self.calcs or {}
         entry = calcs.get(name)
         if entry is not None:
             return entry
-        matches = [e for q, e in calcs.items()
-                   if q.rsplit("::", 1)[-1] == name]
+        if "::" in name:
+            return None
+        matches = [(q, e) for q, e in calcs.items()
+                   if q.rsplit("::", 1)[-1] == name
+                   and self._calc_visible(e)]
         if len(matches) == 1:
-            return matches[0]
+            return matches[0][1]
         if len(matches) > 1:
             raise EvaluationError(
                 f"Ambiguous calculation '{name}' — defined as "
-                f"{sorted(q for q in calcs if q.rsplit('::', 1)[-1] == name)}"
+                f"{sorted(q for q, _ in matches)}"
             )
         return None
+
+    def _calc_visible(self, entry):
+        """Issue #255: bare-name fallback visibility of a collected calc.
+
+        ``entry`` is ``(expr, scope, params)`` with ``scope[0]`` the
+        calc's own namespace and ``scope[1:]`` its defining chain; the
+        calc is visible from a caller whose scope chain shares a
+        non-root defining namespace.  A calc declared outside any
+        package is visible everywhere by default.
+        """
+        defining = {id(ns) for ns in entry[1][1:] if ns.qname}
+        if not defining:
+            return True
+        caller = {id(ns) for ns in self.scope if ns.qname}
+        return bool(defining & caller)
 
     def _invoke_calc(self, name, args):
         entry = self._lookup_calc(name)
@@ -2018,6 +2188,45 @@ def _looks_like_expression(text):
          and not text.strip().startswith('"'))
         or _split_type_test(text.strip()) is not None
     )
+
+
+def _unsupported_collection_diagnosis(text):
+    """Specific diagnostic for glued unsupported forms (#252).
+
+    The visitor collapses collection literals (``(1, 2)``) and
+    sequence-operator chains (``xs->select { ... }->collect { ...
+    }->sum()``) into single ``QualifiedName`` strings, so name
+    resolution sees the WHOLE expression text as an unknown name.  When
+    the text clearly carries a multi-element collection literal or
+    sequence operations, return a diagnostic naming the unsupported
+    operation instead; plain identifiers (genuine unknown names) get
+    ``None`` and keep the resolution failure.
+    """
+    if not isinstance(text, str):
+        return None
+    stripped = text.strip()
+    if re.fullmatch(r"[A-Za-z_]\w*(::[A-Za-z_]\w*)*", stripped):
+        return None
+    ops = []
+    for op in re.findall(r"->\s*([A-Za-z_]\w*)", stripped):
+        if op not in ops:
+            ops.append(op)
+    # Issue #252: two unsupported forms.  (1) a multi-element collection
+    # literal '(1, 2)'; (2) 'select'/'collect' chains carrying lambda
+    # bodies '{ in x : T; <expr> }'.  A bare reduction like
+    # 'xss->sum()' over an unknown base keeps its name-resolution
+    # failure (genuine unknown name).
+    if stripped.startswith("(") and stripped.endswith(")") and "," in stripped:
+        return (f"collection literal '{stripped}' — collection elements "
+                "are not materialized")
+    if "{" not in stripped:
+        return None
+    if ops:
+        listed = ", ".join(f"'{op}'" for op in ops)
+        return (f"sequence operation(s) {listed} with lambda bodies "
+                f"({stripped!r}) — collection elements are not "
+                "materialized")
+    return None
 
 
 # Issue #161: postfix classification operators glued into glued names by
@@ -2780,6 +2989,17 @@ def check_constraints(model, bindings=None):
     collector = _collect_model(model)
     results = []
     for qname, expr, scope, textual in collector.constraints:
+        # Issue #262: the constraint's own namespace joins the scope
+        # chain, so locally-declared names resolve in the constraint's
+        # scope first instead of colliding with sibling constraints or
+        # being ignored behind a package-level feature.  An anonymous
+        # constraint's stored qname is only a label (the anon counter
+        # behind it may not match the namespace tree), so the rebuild
+        # is best-effort and falls back to the collected walk scope.
+        try:
+            scope = _scope_chain_for(collector, qname)
+        except UnknownNameError:
+            pass
         evaluator = _Evaluator(scope, bindings=bindings,
                                types=collector.types,
                                calcs=collector.calcs,
@@ -2823,6 +3043,13 @@ def check_constraints(model, bindings=None):
             result.reason = ConstraintResult.UNSUPPORTED_EVALUATION
         except EvaluationError as e:
             result.error = str(e)
+            # Issue #251/#260: a whole-body "structure" escape over an
+            # unbound typed attribute is a missing value, not a structure.
+            name = _mentioned_structure_name(result.error)
+            if name is not None:
+                node = _unbound_body_reference(evaluator, expr, name)
+                if node is not None:
+                    result.error = _unbound_attribute_message(node)
             if _is_missing_input_message(result.error):
                 # Issue #245: a declared input with no bound value (#243
                 # wording) is distinguishable from a hard evaluation error.
@@ -2844,6 +3071,39 @@ def _is_missing_input_message(message):
     those constraints classify as MISSING_INPUT too.
     """
     return "no value in this context" in message
+
+
+def _mentioned_structure_name(message):
+    """The quoted feature name of an escaped structure error (#251/#260)."""
+    match = re.search(r"'([^']+)' is a structure", message)
+    return match.group(1) if match else None
+
+
+def _unbound_body_reference(evaluator, expr, name):
+    """The unbound typed attribute ``name`` cited in the body, or None.
+
+    ``_eval_operand`` (issues #232/#243) rewrites structure escapes only
+    when the failing operand carries an operator context; a bare
+    ``flag`` and the ``not flag`` spine recurse with ``operator=None``,
+    so the diagnostic escapes whole-body evaluation.  At the constraint
+    level the missing value is still the honest verdict: if the named
+    reference in the body resolves to an unbound typed attribute,
+    classify the constraint as missing input instead of an error.
+    """
+    stack = [expr]
+    while stack:
+        node = stack.pop()
+        if not isinstance(node, dict):
+            continue
+        occurrence = evaluator._occurrence_node(node)
+        if occurrence is not None and getattr(occurrence, "name", None) == name:
+            return occurrence
+        for value in node.values():
+            if isinstance(value, dict):
+                stack.append(value)
+            elif isinstance(value, list):
+                stack.extend(item for item in value if isinstance(item, dict))
+    return None
 
 
 def _parse_expression_text(expr):
