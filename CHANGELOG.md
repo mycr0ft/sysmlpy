@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## 0.110.0 (2026-12-24)
+
+**Fixes #249: round trip drops a prefix metadata feature that carries
+assignments (`#Tag { x = 1; }` at package level).**
+
+- **#249 package-level extended usages were silently dropped.** The
+  issue's own diagnosis ("the brace form has no `ownedFeatureTyping`")
+  was wrong: the parse tree puts `{ x = 1; }` in the *usage body* of the
+  member whose `usageExtensionKeyword` carries `#Tag`, and the typing IS
+  present. The real drop was in `_visit_usage_element_dict`: its
+  `nonOccurrenceUsageElement` branch handled `referenceUsage`,
+  `defaultReferenceUsage`, and `attributeUsage` but had no
+  `extendedUsage` arm, so every package-level extended usage fell
+  through to `None`. The nested-body dispatcher (issue #25) already
+  routed `extendedUsage` through `_make_extended_usage_dict`; the
+  package-level arm now reuses it. This covers the report's
+  assignment-bearing form (`#Tag { x = 1; }` next to a definition,
+  reference, attribute, or dependency), plus the typing-only forms
+  (`#Tag M1;`, `abstract #M z2;`) the same arm had been dropping.
+  Already-working paths (#248's `#Tag dependency A to B;`, #25's
+  in-body form) are regression-guarded in `tests/issue_249_test.py`.
+
 ## 0.109.1 (2026-12-23)
 
 **Fixes #246, #247, #248 from Valmor F. de Almeida: dependency body

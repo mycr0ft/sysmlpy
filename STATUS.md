@@ -1,8 +1,10 @@
 # sysmlpy — Project Status
 
-Current version: **v0.108.2** (2026-12-23, on PyPI — see CHANGELOG 0.108.2
-for the #238–#244 defect wave: units, conversion members, occurrence
-navigation)
+Current version: **v0.110.0** (2026-12-24, on PyPI — see CHANGELOG 0.110.0
+for issue #249: package-level extended usage round trip; see 0.109.x for
+the #238–#248 defect waves: units, conversion members, occurrence
+navigation, structured constraint reasons, dependency body survival,
+multiplicity flag recovery, prefix metadata)
 
 ---
 
