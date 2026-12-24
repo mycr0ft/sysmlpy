@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01100-2026-12-24" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.110.0 (2026-12-24)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01091-2026-12-23" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1050,6 +1061,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01100-2026-12-24" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.110.0 (2026-12-24)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01091-2026-12-23" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1439,6 +1461,27 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01100-2026-12-24">0.110.0 (2026-12-24)<a class="headerlink" href="#01100-2026-12-24" title="Permanent link">&para;</a></h2>
+<p><strong>Fixes #249: round trip drops a prefix metadata feature that carries
+assignments (<code>#Tag { x = 1; }</code> at package level).</strong></p>
+<ul>
+<li><strong>#249 package-level extended usages were silently dropped.</strong> The
+  issue's own diagnosis ("the brace form has no <code>ownedFeatureTyping</code>")
+  was wrong: the parse tree puts <code>{ x = 1; }</code> in the <em>usage body</em> of the
+  member whose <code>usageExtensionKeyword</code> carries <code>#Tag</code>, and the typing IS
+  present. The real drop was in <code>_visit_usage_element_dict</code>: its
+  <code>nonOccurrenceUsageElement</code> branch handled <code>referenceUsage</code>,
+  <code>defaultReferenceUsage</code>, and <code>attributeUsage</code> but had no
+  <code>extendedUsage</code> arm, so every package-level extended usage fell
+  through to <code>None</code>. The nested-body dispatcher (issue #25) already
+  routed <code>extendedUsage</code> through <code>_make_extended_usage_dict</code>; the
+  package-level arm now reuses it. This covers the report's
+  assignment-bearing form (<code>#Tag { x = 1; }</code> next to a definition,
+  reference, attribute, or dependency), plus the typing-only forms
+  (<code>#Tag M1;</code>, <code>abstract #M z2;</code>) the same arm had been dropping.
+  Already-working paths (#248's <code>#Tag dependency A to B;</code>, #25's
+  in-body form) are regression-guarded in <code>tests/issue_249_test.py</code>.</li>
+</ul>
 <h2 id="01091-2026-12-23">0.109.1 (2026-12-23)<a class="headerlink" href="#01091-2026-12-23" title="Permanent link">&para;</a></h2>
 <p><strong>Fixes #246, #247, #248 from Valmor F. de Almeida: dependency body
 survival, multiplicity flag recovery, prefix metadata on
