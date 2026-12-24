@@ -3515,6 +3515,106 @@ def _find_named_dicts(node: Any, name: str) -> list:
     return out
 
 
+def _invocation_target_name(invocation: dict) -> Optional[str]:
+    """The ``::``-joined target of an ``InvocationExpression`` node.
+
+    Shape: ``ownedRelationship.type.type.names`` (QualifiedName) — the
+    same navigation the evaluator uses, which keeps the full
+    qualification so a qualified call never collapses to its last
+    segment (issue #255).
+    """
+    ors = invocation.get("ownedRelationship")
+    if not isinstance(ors, dict):
+        return None
+    type_node = ors.get("type")
+    if not isinstance(type_node, dict):
+        return None
+    names = (type_node.get("type") or {}).get("names")
+    if not isinstance(names, list) or not names:
+        return None
+    return "::".join(str(n) for n in names)
+
+
+def _invocation_supplied_count(invocation: dict) -> int:
+    """Number of positional arguments an invocation passes.
+
+    The grammar's ``arg_list.pos_list.ownedRelationship`` carries one
+    entry per argument (empty or absent for a zero-argument call).
+    """
+    arg_list = invocation.get("arg_list")
+    if not isinstance(arg_list, dict):
+        return 0
+    pos = arg_list.get("pos_list")
+    rels = pos.get("ownedRelationship") if isinstance(pos, dict) else None
+    if isinstance(rels, list):
+        return len(rels)
+    if rels:
+        return 1
+    return 0
+
+
+def _calc_def_invocation_params(calc: Any) -> Optional[list[tuple[str, str, bool]]]:
+    """Bindable parameters of a calculation definition.
+
+    Returns ``(name, direction, has_default)`` triples.  Model-side calc
+    parameters load as ``Reference`` children without direction or
+    default at element level, and the return parameter does not load at
+    all (issue #254 probing), so the parameters are read from the
+    definition's grammar body instead:
+
+    * only direction-bearing ``DefaultReferenceUsage`` members are
+      parameters — a member with no direction keyword is a local body
+      feature, matching the evaluator's ``_calc_parameters`` filter;
+    * the return parameter (``ReturnParameterMember`` wrapper) is not a
+      caller-side argument;
+    * ``valuepart`` is present exactly when a default ``= expr`` was
+      written; defaults are evaluated at call time (the same binding
+      contract :meth:`SemanticAnalyzer` shares with
+      ``Evaluator._bind_calc_args``), so defaulted parameters may be
+      omitted from a call.
+
+    Returns ``None`` when the definition's grammar is unavailable, so
+    callers stay silent instead of guessing.
+    """
+    grammar = getattr(calc, "grammar", None)
+    if grammar is None:
+        return None
+    try:
+        grammar_def = grammar.get_definition()
+    except Exception:
+        return None
+    if not isinstance(grammar_def, dict):
+        return None
+    body = grammar_def.get("body")
+    if not isinstance(body, dict):
+        return None
+    return_usages: set[int] = set()
+    for member in _find_named_dicts(body, "ReturnParameterMember"):
+        for usage in _find_named_dicts(member, "DefaultReferenceUsage"):
+            return_usages.add(id(usage))
+    params: list[tuple[str, str, bool]] = []
+    for member in _find_named_dicts(body, "DefaultReferenceUsage"):
+        if id(member) in return_usages:
+            continue
+        prefix = member.get("prefix") or {}
+        direction = prefix.get("direction") or {}
+        kind = None
+        for flag in ("in", "inout", "out"):
+            flag_text = direction.get(flag)
+            if isinstance(flag_text, str) and flag_text.strip():
+                kind = flag
+                break
+        if kind is None:
+            continue  # local body member, not a parameter
+        declaration = (member.get("declaration") or {}).get("declaration") or {}
+        identification = declaration.get("identification") or {}
+        name = identification.get("declaredName")
+        if not name:
+            continue
+        params.append((name, kind, member.get("valuepart") is not None))
+    return params
+
+
 def _allocation_definition_ends(allocation: Any) -> list[tuple]:
     """``(end_name, end_type, is_redefinition)`` triples from an allocation
     definition's body.
@@ -5362,6 +5462,12 @@ class SemanticAnalyzer:
         issues.extend(
             self._check_expression_derivations(model, symtab, lib_roots))
 
+        # Step 4d: Calc argument-count checking (v0.111.0, issue #254) —
+        # compare each calc invocation's positional argument count with
+        # the target definition's bindable parameter count.
+        issues.extend(
+            self._check_calc_argument_counts(model, symtab, lib_roots))
+
         # Step 5: OCL well-formedness constraints
         issues.extend(self._check_duplicate_names(symtab))
         issues.extend(self._check_cyclic_specialization(symtab))
@@ -5934,6 +6040,160 @@ class SemanticAnalyzer:
                 reference=plain_ref,
             ))
         return issues
+
+    # -- calc argument-count checking (v0.111.0, issue #254) ----------------
+
+    def _check_calc_argument_counts(
+        self,
+        model: Any,
+        symtab: SymbolTable,
+        lib_roots: list[Path] | None = None,
+    ) -> list[SemanticIssue]:
+        """Check that calc invocations supply a well-formed argument count.
+
+        Every ``InvocationExpression`` inside constraint/calc/default/guard
+        expression bodies names a target calculation; the number of
+        positional arguments is compared with the target's bindable
+        parameters:
+
+        * ``in``/``inout``/``out`` direction-bearing members count toward
+          the positional binding exactly as they do in ``bind_calc_args``;
+        * parameters written with a default are optional (defaults are
+          evaluated at call time);
+        * ``return`` members are never caller-side arguments.
+
+        Targets resolve from the referencing scope like the evaluator:
+        bare names walk up the enclosing scopes; qualified names must
+        match their namespace segments.  Targets that do not resolve are
+        left to the expression-identifier check; targets that resolve to
+        something other than a calculation definition are ignored here.
+        """
+        collector = ExpressionIdentifierCollector()
+        references = collector.collect(model)
+        issues: list[SemanticIssue] = []
+        seen_elements: set[int] = set()
+        seen_invocations: set[int] = set()
+        params_cache: dict[int, Optional[list[tuple[str, str, bool]]]] = {}
+
+        for _ref, element, scope_path in references:
+            if id(element) in seen_elements:
+                continue  # one pass per invocation body
+            seen_elements.add(id(element))
+            grammar = getattr(element, "grammar", None)
+            if grammar is None:
+                continue
+            try:
+                grammar_def = grammar.get_definition()
+            except Exception:
+                grammar_def = None
+            if not isinstance(grammar_def, dict):
+                continue
+            for expr in _find_owned_expressions(
+                grammar_def, _owned_child_names(element)
+            ):
+                for invocation in _find_named_dicts(
+                    expr, "InvocationExpression"
+                ):
+                    if id(invocation) in seen_invocations:
+                        continue
+                    seen_invocations.add(id(invocation))
+                    target = _invocation_target_name(invocation)
+                    if target is None:
+                        continue
+                    resolved = self._resolve_call_target(
+                        target, symtab, scope_path
+                    )
+                    # Only a calculation definition carries a bindable
+                    # parameter contract; everything else is not this
+                    # check's business.
+                    if resolved is None or type(resolved).__name__ != "Calculation":
+                        continue
+                    if id(resolved) in params_cache:
+                        params = params_cache[id(resolved)]
+                    else:
+                        params = _calc_def_invocation_params(resolved)
+                        params_cache[id(resolved)] = params
+                    if params is None:
+                        # Grammar unavailable: cannot state the contract,
+                        # so do not invent one.
+                        continue
+                    supplied = _invocation_supplied_count(invocation)
+                    bindable = [
+                        (name, has_default)
+                        for (name, kind, has_default) in params
+                        if kind in ("in", "inout")
+                    ]
+                    max_args = len(bindable)
+                    min_args = len(
+                        [name for (name, has_default) in bindable if not has_default]
+                    )
+                    missing = [
+                        name for (name, has_default) in bindable[supplied:]
+                        if not has_default
+                    ]
+                    if supplied < min_args:
+                        missing_names = ", ".join(
+                            f"'{m}'" for m in missing
+                        ) or "unknown parameter(s)"
+                        issues.append(SemanticIssue(
+                            severity="error",
+                            code="CALC_MISSING_ARGUMENTS",
+                            message=(
+                                f"Call to calc '{target}' expects at least "
+                                f"{min_args} argument(s), supplied {supplied}; "
+                                f"missing required argument(s): {missing_names}"
+                            ),
+                            element=element,
+                            reference=target,
+                        ))
+                    elif supplied > max_args:
+                        issues.append(SemanticIssue(
+                            severity="error",
+                            code="CALC_EXCESS_ARGUMENTS",
+                            message=(
+                                f"Call to calc '{target}' expects at most "
+                                f"{max_args} argument(s), supplied {supplied}"
+                            ),
+                            element=element,
+                            reference=target,
+                        ))
+        return issues
+
+    def _resolve_call_target(
+        self,
+        target: str,
+        symtab: SymbolTable,
+        scope_path: list[str],
+    ) -> Optional[Any]:
+        """Resolve an invocation target to its defined element.
+
+        Walks to the referencing scope's symbol table (as
+        :meth:`_resolve_feature_chain` does), descends through qualified
+        namespace segments, and looks the target up in the resulting
+        scope.  Bare names consult enclosing scopes (the symbol table
+        walks parents); the descent for qualified names walks parents too
+        so a target declared in an outer package resolves from an inner
+        scope.
+        """
+        segments = target.split("::")
+        current_table = symtab
+        for scope_name in scope_path:
+            child = current_table._children.get(scope_name)
+            if child is not None:
+                current_table = child
+            else:
+                break
+        for segment in segments[:-1]:
+            next_table = None
+            table = current_table
+            while table is not None and next_table is None:
+                next_table = table._children.get(segment)
+                if next_table is None:
+                    table = getattr(table, "_parent", None)
+            if next_table is None:
+                return None
+            current_table = next_table
+        return current_table.lookup(segments[-1])
 
     def _resolve_feature_chain(
         self,
