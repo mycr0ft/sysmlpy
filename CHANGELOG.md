@@ -1,5 +1,58 @@
 # CHANGELOG
 
+## 0.111.0 (2026-12-24)
+
+**Static calc argument-count checking (#254) plus the view-semantics
+catalog and declared-view rendering (#265-#269).**
+
+- **#254 static calc invocation arity.** `analyze()` now harvests
+  `InvocationExpression` call sites (same collector + expression-walk
+  infrastructure as the #253 identifier check) and compares each call's
+  positional argument count with the target calc's bindable parameters,
+  following `Evaluator._bind_calc_args` semantics: required = `in`/
+  `inout` parameters without a default, defaulted parameters optional,
+  `out` and `return` never count (return is excluded via its
+  `ReturnParameterMember` wrapper; bare keyword-less body members are
+  locals). New diagnostics `CALC_MISSING_ARGUMENTS` /
+  `CALC_EXCESS_ARGUMENTS` carry the expected counts, the supplied count
+  and missing parameter names. Qualified `Q::g()` targets resolve
+  through namespace descent; unresolved targets stay with the
+  expression-identifier check. `tests/issue_254_test.py` (8 tests).
+
+- **#265 `expose` accepted in view def bodies.** The shipped grammar
+  had dropped the published 2026-05 grammar's `expose` alternative from
+  `viewDefinitionBodyItem`, so any view def with an expose body failed
+  to parse. `viewDefinitionBodyItem` now carries the alternative, the
+  parser is regenerated, and `_visit_view_definition_body_dict`
+  mirrors `_visit_view_body_dict`'s expose handling.
+
+- **#266/#267 expose and filter members reach `View.children`.** The
+  `Usage.load_from_grammar` body flatten path (already special-casing
+  `ViewRenderingMember` since #81) now surfaces `Expose` as
+  `ViewExpose` and `ElementFilterMember` as `ViewFilter` model
+  children, with typed accessors for membership vs namespace form, the
+  qualified name path, the recursive flag, and the filter expression.
+  Standalone dump and whole-model round trip verified for membership,
+  wildcard `P::*`, recursive `P::**`, and mixed bodies.
+
+- **#268 render member usable.** The #81 render child was a raw
+  grammar payload whose `dump()` raised; it is now a proper
+  `RenderMember` model wrapper with standalone dump plus
+  `rendering_name` / `rendering_path` accessors. The #163
+  filter-preserve path no longer duplicates a modeled filter.
+
+- **#269 declared-view rendering.** `as_declared_view_boxes(model,
+  view_name)` resolves the view usage through its typing to the view
+  def (supertype chain included, so inherited exposes count),
+  projects the exposure set (membership expose adds the resolved
+  element, `P::*` all members, `P::**` transitively), applies filter
+  members, and reads the render member to dispatch on the existing
+  walkers (block/tree, state transition, interconnection, action
+  flow), with a `ValueError` naming the rendering when none matches.
+  `render_declared_view` and the SVG convenience ride alongside; the
+  entry points are in the package exports. 42 cases in
+  `tests/boxes_view_declared_test.py`.
+
 ## 0.110.0 (2026-12-24)
 
 **Fixes #249: round trip drops a prefix metadata feature that carries

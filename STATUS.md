@@ -1,7 +1,9 @@
 # sysmlpy — Project Status
 
-Current version: **v0.110.0** (2026-12-24, on PyPI — see CHANGELOG 0.110.0
-for issue #249: package-level extended usage round trip; see 0.109.x for
+Current version: **v0.111.0** (2026-12-24, on PyPI — see CHANGELOG 0.111.0
+for #254: static calc argument-count checking, and the view-semantics
+catalog + declared-view rendering #265-#269; see 0.110.0 for #249:
+package-level extended usage round trip; see 0.109.x for
 the #238–#248 defect waves: units, conversion members, occurrence
 navigation, structured constraint reasons, dependency body survival,
 multiplicity flag recovery, prefix metadata)
