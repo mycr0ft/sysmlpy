@@ -15450,7 +15450,15 @@ def _visit_usage_element_dict_impl(usage_elem_ctx, prefix=None):
                                                 "specialization": specialization
                                             }
                                         },
-                                        "valuepart": None
+                                        # Issue #271: package-level `action y = x;`
+                                        # and `action z default x;` lost their
+                                        # value clause here (hardcoded None). The
+                                        # ANTLR tree carries valuePart(); the same
+                                        # helper used by the nested arms (#159/#206)
+                                        # extracts it.
+                                        "valuepart": _value_part_from_action_usage_declaration(
+                                            ctx.actionUsageDeclaration()
+                                        ) if ctx.actionUsageDeclaration() else None
                                     },
                                     "body": {
                                         "name": "ActionBody",

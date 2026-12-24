@@ -1,5 +1,35 @@
 # CHANGELOG
 
+## 0.111.1 (2026-12-24)
+
+**Package-level action binding/default preservation (#271) and a fresh
+library-facts snapshot for the shipped wheel (#272).**
+
+- **#271 package-level action bindings and defaults survive load/dump.**
+  Action usages declared directly in a package lost their value clauses on
+  the first load: `action y = x;` dumped as `action y;` and `action z
+  default x;` dumped as `action z;`. The package-level `actionUsage` arm of
+  `_visit_usage_element_dict_impl()` hardcoded `"valuepart": None` while the
+  ANTLR tree carries the `valuePart?` half of
+  `actionUsageDeclaration : usageDeclaration? valuePart?`. The arm now uses
+  the same `_value_part_from_action_usage_declaration()` helper the nested
+  paths use (#159/#206). The loss happened before any dump, and the
+  truncated tree was stable on reload, so dump-to-dump comparison missed
+  it. `tests/issue_271_test.py` (6 tests) gates the dump against the source
+  text, inspects the parse dict, keeps the nested-owner and clean-model
+  controls, and pins that an unresolved binding target still reports
+  `UNRESOLVED_EXPRESSION_IDENTIFIER`.
+
+- **#272 regenerate the bundled library-facts snapshot for 0.111.0.** The
+  v0.111.0 release shipped `library_facts.json` with the 0.110.0 build id,
+  so `_load_snapshot()` rejected it and every fresh environment paid a
+  cold ~4-minute rebuild on first semantic analysis. The snapshot is now
+  regenerated at the current version (build `0.111.1+f1`, library digest
+  unchanged — the fixes are library-neutral). The release checklist
+  (facts regen moves with every version bump) is reinforced by the
+  standing `test_shipped_snapshot_matches_this_build_and_library` gate,
+  which was red on the 0.111.0 tree.
+
 ## 0.111.0 (2026-12-24)
 
 **Static calc argument-count checking (#254) plus the view-semantics
