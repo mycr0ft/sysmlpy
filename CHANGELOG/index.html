@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01091-2026-12-23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.109.1 (2026-12-23)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01090-2026-12-23" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1039,6 +1050,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01091-2026-12-23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.109.1 (2026-12-23)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01090-2026-12-23" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1417,6 +1439,40 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01091-2026-12-23">0.109.1 (2026-12-23)<a class="headerlink" href="#01091-2026-12-23" title="Permanent link">&para;</a></h2>
+<p><strong>Fixes #246, #247, #248 from Valmor F. de Almeida: dependency body
+survival, multiplicity flag recovery, prefix metadata on
+<code>dependency</code>.</strong></p>
+<ul>
+<li><strong>#246 dependency members dropped when a definition body had more
+  than one member.</strong> <code>Usage._ensure_body</code> recovered <code>Dependency</code>
+  members only when they arrived as the sole item of a definition
+  body; any sibling (doc note, usage, or another relationship) evicted
+  them. Body items are now captured first and dependency items
+  re-emitted into the body afterwards, so the member survives in
+  every layout. The doc note named in the report was incidental — the
+  trigger is "not the only member of the body".</li>
+<li><strong>#247 <code>ordered</code>/<code>nonunique</code> flags dropped on multiplicity parts.</strong>
+  <code>_extract_multiplicity_from_mp</code> (and its <code>featureSpecializationPart</code>
+  variant) read the flags only after falling into the bounds chain,
+  so <code>ORDERED</code>/<code>NONUNIQUE</code> keywords silently degraded to <code>False</code> and
+  vanished on dump whenever no bounds were present. Flags are now read
+  before the chain and emitted as a flags-only multiplicity part when
+  no bounds exist.</li>
+<li><strong>#248 prefix metadata lost on <code>#Tag dependency A to B;</code>.</strong> The
+  dependency rule accepts <code>prefixMetadataAnnotation*</code> before the
+  keyword, but <code>_make_dependency_dict</code> never read them and the grammar
+  <code>Dependency</code> class had no <code>prefixMetadata</code> field, so the tag was
+  silently dropped on dump. The visitor now collects each <code>#</code>-prefixed
+  feature as a <code>MetadataFeature</code> (the same shape <code>_collect_prefix_metadata</code>
+  emits for <code>#M part def Y;</code>), <code>Dependency</code> gained the field plus
+  <code>#</code>-prefix rendering before the keyword (mirroring <code>ReferenceUsage</code>),
+  and <code>get_definition()</code> round-trips it. Multi-prefix <code>#Tag1 #Tag2</code>
+  verified.</li>
+</ul>
+<p>Pinned by <code>tests/issue_246_test.py</code> (8 tests), <code>tests/issue_247_test.py</code>
+(6 tests), and <code>tests/issue_248_test.py</code> (5 tests); full suite at the
+release commit: 3105 passed / 84 skipped.</p>
 <h2 id="01090-2026-12-23">0.109.0 (2026-12-23)<a class="headerlink" href="#01090-2026-12-23" title="Permanent link">&para;</a></h2>
 <p><strong>Enhancement #245 from Valmor F. de Almeida: machine-readable
 constraint evaluation reasons (<code>769f45a</code>).</strong></p>
