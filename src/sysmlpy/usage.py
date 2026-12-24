@@ -1013,13 +1013,18 @@ class Usage(Searchable):
                 # Issue #163: a view `filter` member never reaches
                 # self.children (load_from_grammar skips empty-children body
                 # items), so rebuilding from children used to delete it
-                # whenever the body also carried doc/attribute siblings.
-                # Keep the original ElementFilterMember items alongside the
-                # rebuilt members.
-                preserved = [
-                    item for item in self.grammar.body.children
-                    if type(item).__name__ == "ElementFilterMember"
-                ]
+                # Issue #163: a view `filter` that never reached
+                # self.children is preserved from the grammar body.
+                # Issue #267: a filter now does reach self.children (as a
+                # ViewFilter), so it must not also be preserved here or it
+                # would be serialized twice.
+                if any(type(c).__name__ == "ViewFilter" for c in self.children):
+                    preserved = []
+                else:
+                    preserved = [
+                        item for item in self.grammar.body.children
+                        if type(item).__name__ == "ElementFilterMember"
+                    ]
                 self.grammar.body.children = preserved + [
                     DefinitionBodyItem(item) for item in body
                 ]
@@ -1831,6 +1836,16 @@ class Usage(Searchable):
                         # form was dropped from the model.
                         children_list.append(body_item)
                         continue
+                    if body_item.__class__.__name__ in ('Expose', 'ElementFilterMember'):
+                        # Issues #266/#267: `expose x;` and `filter @f;` are
+                        # body members whose payload (MembershipExpose /
+                        # NamespaceExpose / OwnedExpression) owns no model
+                        # child, so the unwrapping below dropped them and a
+                        # view body with only expose/filter members loaded
+                        # ``children == []``.  Hand the member itself to the
+                        # loader, as for ViewRenderingMember (Issue #81).
+                        children_list.append(body_item)
+                        continue
                     if hasattr(body_item, 'children') and body_item.children:
                         member = body_item.children[0]
                         # View-body members like Expose carry their payload
@@ -1963,6 +1978,13 @@ class Usage(Searchable):
                 # { ... }`` inside a part/item def body was silently
                 # dropped (no .definition wrapper, no .children).
                 sc = child
+            elif child.__class__.__name__ in ("Expose", "ElementFilterMember"):
+                # Issues #266/#267: expose/filter members of a view body are
+                # payload containers (Expose.children = [MembershipExpose] /
+                # [NamespaceExpose], ElementFilterMember.children = []), so the
+                # generic .children unwrap turned ``sc`` into a list (or an
+                # empty one) and the member never reached its dispatch.
+                sc = child
             elif hasattr(child, 'children'):
                 # It's a StructureUsageElement or similar
                 sc = child.children if hasattr(child, 'children') else child
@@ -1987,6 +2009,22 @@ class Usage(Searchable):
                 render_member.load_from_grammar(sc)
                 render_member.parent = self
                 self.children.append(render_member)
+                continue
+            if class_name == "Expose":
+                # Issue #266: `expose Sensor;` / `expose P::*;` inside a view
+                # body reach the model as a ViewExpose child.
+                expose = ViewExpose()
+                expose.load_from_grammar(sc)
+                expose.parent = self
+                self.children.append(expose)
+                continue
+            if class_name == "ElementFilterMember":
+                # Issue #267: `filter @f1;` inside a view body reaches the
+                # model as a ViewFilter child.
+                view_filter = ViewFilter()
+                view_filter.load_from_grammar(sc)
+                view_filter.parent = self
+                self.children.append(view_filter)
                 continue
             if class_name in ("Documentation", "CommentSysML"):
                 # v0.96.1: ``doc /* ... */`` on a usage/definition body
@@ -7233,8 +7271,62 @@ class RenderMember(Usage):
             self._load_body_members(members)
         return self
 
+    @property
+    def rendering_name(self):
+        """Name of the rendering this member refers to or declares (#268).
+
+        Reference form ``render gridX`` yields the last segment of the
+        qualified name (``'gridX'``); the declaration form yields the
+        declared usage name.  Falls back to ``self.name``.
+        """
+        payload = self.rendering_usage
+        if payload is not None:
+            declared = getattr(payload, 'usage_name', None)
+            if declared:
+                return declared
+            reference = getattr(payload, 'reference', None)
+            names = getattr(reference, 'names', None) if reference is not None else None
+            if isinstance(names, list) and names:
+                last = names[-1]
+                if isinstance(last, str):
+                    return last
+                name = getattr(last, 'name', None)
+                if name:
+                    return name
+        return getattr(self, 'name', None)
+
+    @property
+    def rendering_path(self):
+        """Qualified name of the referenced rendering, or ``None`` (#268)."""
+        payload = self.rendering_usage
+        reference = getattr(payload, 'reference', None) if payload is not None else None
+        names = getattr(reference, 'names', None) if reference is not None else None
+        if isinstance(names, list) and names:
+            return '::'.join(str(n) for n in names)
+        return None
+
+    def dump(self, child=None):
+        """Serialize this member standalone (#268).
+
+        ``Usage.dump`` walks ``_get_definition`` through ``classtree``,
+        whose root accepts only package/namespace bodies; a view-body
+        member rooted at ``DefinitionBodyItem`` made that raise
+        ``ValueError('Not expecting any other root node names.')``.
+        The stored grammar member already knows how to emit itself.
+        """
+        grammar = self.render_member if self.render_member is not None else self.grammar
+        if grammar is not None and hasattr(grammar, 'dump'):
+            return grammar.dump()
+        return ''
+
+    def __repr__(self):
+        return f"RenderMember(name={self.name!r})"
+
     def _get_definition(self, child=None):
-        """Re-emit the rendering member from its grammar object."""
+        """Re-emit the rendering member (#268).
+
+        `_ensure_body` expects a `DefinitionBodyItem`-shaped dict here.
+        """
         grammar = self.render_member if self.render_member is not None else self.grammar
         if grammar is None or not hasattr(grammar, 'get_definition'):
             return None
@@ -7242,6 +7334,182 @@ class RenderMember(Usage):
             "name": "DefinitionBodyItem",
             "ownedRelationship": [grammar.get_definition()],
         }
+
+
+class ViewExpose(Searchable):
+    sysml_type = 'expose'
+    """An ``expose`` member of a view body (issues #265, #266).
+
+    The grammar models an expose as ``expose : 'expose' ( membershipExpose |
+    namespaceExpose ) relationshipBody``.  Both forms own no model
+    children of their own, so the body flatten path handed the raw member
+    to the loader (as for ``RenderMember``, issue #81).
+
+    Examples
+    --------
+    >>> expose = ViewExpose()
+    >>> expose.is_membership
+    True
+    """
+
+    def __init__(self):
+        self.grammar = None
+        self.children = []
+        self.parent = None
+        self.name = None
+        self._kind = None
+        self._path = None
+        self._is_recursive = False
+
+    def load_from_grammar(self, grammar):
+        """Load the expose payload (membership or namespace form)."""
+        self.grammar = grammar
+        self.children = []
+        payload = grammar.children[0] if getattr(grammar, 'children', None) else None
+        payload_name = payload.__class__.__name__ if payload is not None else None
+        if payload_name == 'MembershipExpose':
+            self._kind = 'membership'
+            imported = getattr(payload, 'membership', None)
+            qualified = getattr(imported, 'name', None)
+            self._is_recursive = bool(getattr(imported, 'isRecursive', False))
+        elif payload_name == 'NamespaceExpose':
+            self._kind = 'namespace'
+            imported = getattr(payload, 'namespace', None)
+            qualified = getattr(imported, 'namespaces', None)
+            self._is_recursive = bool(getattr(imported, 'isRecursive', False))
+        else:
+            qualified = None
+        names = getattr(qualified, 'names', None) if qualified is not None else None
+        if isinstance(names, list) and names:
+            self._path = '::'.join(str(n) for n in names)
+            self.name = str(names[-1])
+        return self
+
+    @property
+    def is_membership(self):
+        """True for the ``expose Sensor;`` (membership) form."""
+        return self._kind == 'membership'
+
+    @property
+    def is_namespace(self):
+        """True for the ``expose P::*;`` (namespace) form."""
+        return self._kind == 'namespace'
+
+    @property
+    def is_wildcard(self):
+        """True when the expose imports a whole namespace (``P::*``)."""
+        return self.is_namespace
+
+    @property
+    def is_recursive(self):
+        """True for the recursive ``::**`` suffix of the imported name."""
+        return self._is_recursive
+
+    @property
+    def qualified_name(self):
+        """Dotted-out qualified name path, e.g. ``'P'`` or ``'A::B'``."""
+        return self._path
+
+    @property
+    def path(self):
+        """Alias of :attr:`qualified_name`."""
+        return self._path
+
+    def dump(self, child=None):
+        """Serialize the expose member (``expose Sensor;``)."""
+        grammar = self.grammar
+        if grammar is not None and hasattr(grammar, 'dump'):
+            return grammar.dump()
+        return ''
+
+    def _get_definition(self, child=None):
+        """Re-emit the expose member (#266).
+
+        `_ensure_body` expects a `DefinitionBodyItem`-shaped dict here.
+        """
+        grammar = self.grammar
+        if grammar is None or not hasattr(grammar, 'get_definition'):
+            return None
+        return {
+            "name": "DefinitionBodyItem",
+            "ownedRelationship": [grammar.get_definition()],
+        }
+
+    def __repr__(self):
+        return (
+            f"ViewExpose(kind={self._kind!r}, path={self._path!r}, "
+            f"recursive={self._is_recursive!r})"
+        )
+
+
+class ViewFilter(Searchable):
+    sysml_type = 'filter'
+    """An ``filter`` member of a view body (issue #267).
+
+    The grammar models a filter as ``elementFilterMember : memberPrefix?
+    'filter' ownedExpression ';'``.  Its payload owns no model children,
+    so the body flatten path hands the member itself to the loader.
+
+    Examples
+    --------
+    >>> view_filter = ViewFilter()
+    >>> view_filter.expression_name is None
+    True
+    """
+
+    def __init__(self):
+        self.grammar = None
+        self.children = []
+        self.parent = None
+        self.name = None
+        self.prefix = None
+        self.expression = None
+        self._expression_name = None
+
+    def load_from_grammar(self, grammar):
+        """Load the filter expression and its optional member prefix."""
+        self.grammar = grammar
+        self.children = []
+        self.prefix = getattr(grammar, 'prefix', None)
+        self.expression = getattr(grammar, 'filter_expression', None)
+        if self.expression is not None and hasattr(self.expression, 'dump'):
+            text = self.expression.dump()
+            self._expression_name = text
+            self.name = text
+        return self
+
+    @property
+    def expression_name(self):
+        """Text of the filter expression, e.g. ``'@f1'``."""
+        return self._expression_name
+
+    @property
+    def filter_expression(self):
+        """The underlying grammar ``OwnedExpression`` node, or ``None``."""
+        return self.expression
+
+    def dump(self, child=None):
+        """Serialize the filter member (``filter @f1;``)."""
+        grammar = self.grammar
+        if grammar is not None and hasattr(grammar, 'dump'):
+            return grammar.dump()
+        return ''
+
+    def _get_definition(self, child=None):
+        """Re-emit the filter member (#267).
+
+        `_ensure_body` expects a `DefinitionBodyItem`-shaped dict here.
+        """
+        grammar = self.grammar
+        if grammar is None or not hasattr(grammar, 'get_definition'):
+            return None
+        return {
+            "name": "DefinitionBodyItem",
+            "ownedRelationship": [grammar.get_definition()],
+        }
+
+    def __repr__(self):
+        return f"ViewFilter(expression_name={self._expression_name!r})"
 
 
 class Individual(Usage):

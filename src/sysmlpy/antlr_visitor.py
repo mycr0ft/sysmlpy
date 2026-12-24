@@ -10077,6 +10077,7 @@ def _visit_view_definition_body_dict(body_ctx):
         | elementFilterMember
         | renderStateMember
         | viewRenderingMember
+        | expose
         ;
     """
     if body_ctx is None:
@@ -10102,6 +10103,10 @@ def _visit_view_definition_body_dict(body_ctx):
                     items.append(item_dict)
             elif hasattr(item_ctx, 'elementFilterMember') and item_ctx.elementFilterMember():
                 item_dict = _make_element_filter_member_dict(item_ctx.elementFilterMember())
+                if item_dict:
+                    items.append(item_dict)
+            elif hasattr(item_ctx, 'expose') and item_ctx.expose():
+                item_dict = _make_expose_dict(item_ctx.expose())
                 if item_dict:
                     items.append(item_dict)
     

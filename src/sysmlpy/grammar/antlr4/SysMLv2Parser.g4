@@ -2057,6 +2057,7 @@ viewDefinitionBodyItem
     : definitionBodyItem
     | elementFilterMember
     | viewRenderingMember
+    | expose
     ;
 
 viewRenderingMember
