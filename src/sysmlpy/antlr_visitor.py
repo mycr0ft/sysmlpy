@@ -8035,20 +8035,38 @@ def _extract_multiplicity_from_mp(mp_ctx):
     """Extract multiplicity from a MultiplicityPartContext and return a dict."""
     if mp_ctx is None:
         return None
-    
+
+    # Issue #247: ordered/nonunique indicators live at MultiplicityPart
+    # level and are valid without an OwnedMultiplicity; extract them
+    # before the bounds chain so a bound-less MultiplicityPart still
+    # round-trips its flags (MultiplicityPart.dump() emits the bare
+    # keyword when ownedRelationship is empty).
+    is_ordered = bool(mp_ctx.ORDERED()) if hasattr(mp_ctx, 'ORDERED') else False
+    is_nonunique = bool(mp_ctx.NONUNIQUE()) if hasattr(mp_ctx, 'NONUNIQUE') else False
+
+    def _flags_only_dict():
+        return {
+            "name": "MultiplicityPart",
+            "isOrdered": is_ordered,
+            "isNonunique": is_nonunique,
+            "ownedRelationship": [],
+        }
+
+    _has_flags = is_ordered or is_nonunique
+
     try:
         # MultiplicityPart -> OwnedMultiplicity -> OwnedMultiplicityRange -> MultiplicityBounds
         omc = mp_ctx.ownedMultiplicity()
         if isinstance(omc, list):
             omc = omc[0] if omc else None
         if omc is None:
-            return None
+            return _flags_only_dict() if _has_flags else None
         omrc = omc.ownedMultiplicityRange()
         if omrc is None:
-            return None
+            return _flags_only_dict() if _has_flags else None
         bounds = omrc.multiplicityBounds()
         if bounds is None:
-            return None
+            return _flags_only_dict() if _has_flags else None
         members = bounds.multiplicityExpressionMember()
         if not isinstance(members, list):
             members = [members] if members else []
@@ -8092,10 +8110,12 @@ def _extract_multiplicity_from_mp(mp_ctx):
         elif len(members) == 2:
             bound_dicts = [_make_bound(members[0].getText()), _make_bound(members[1].getText())]
         else:
-            return None
-        
-        is_ordered = bool(mp_ctx.ORDERED()) if hasattr(mp_ctx, 'ORDERED') else False
-        is_nonunique = bool(mp_ctx.NONUNIQUE()) if hasattr(mp_ctx, 'NONUNIQUE') else False
+            # Issue #247: unparsable bound count — keep the flags if the
+            # MultiplicityPart carried any.
+            return _flags_only_dict() if _has_flags else None
+
+        # is_ordered/is_nonunique extracted before the bounds chain
+        # (issue #247); the multiplicity dict is built once more below.
         return {
             "name": "MultiplicityPart",
             "isOrdered": is_ordered,
@@ -8113,8 +8133,7 @@ def _extract_multiplicity_from_mp(mp_ctx):
             ]
         }
     except (IndexError, AttributeError):
-        return None
-
+        return _flags_only_dict() if _has_flags else None
 
 
 def _build_item_feature_member_from_payload(pfm_ctx):
@@ -9258,6 +9277,31 @@ def _make_dependency_dict(ctx, member_prefix=None):
     if ctx is None:
         return None
 
+    # Issue #248: the dependency rule itself accepts
+    # (prefixMetadataAnnotation)* before the DEPENDENCY keyword
+    # (`#Tag dependency A to B;`); the visitor never read them, so the
+    # tag was silently dropped. Collect each `#`-prefixed feature as a
+    # MetadataFeature dict — the same shape _collect_prefix_metadata
+    # emits for `#M part def Y;` — and carry it on the Dependency dict;
+    # the grammar Dependency class renders it before the keyword.
+    prefix_metadata = []
+    for pma in (ctx.prefixMetadataAnnotation() or []):
+        feature = pma.prefixMetadataFeature()
+        if (feature is not None and hasattr(feature, "ownedFeatureTyping")
+                and feature.ownedFeatureTyping()):
+            prefix_metadata.append({
+                "name": "MetadataFeature",
+                "prefixMetadataMember": [],
+                "identification": None,
+                "ownedFeatureTyping":
+                    _visit_owned_feature_typing_dict(feature.ownedFeatureTyping()),
+                "ownedRelationship_about": [],
+                # `#M part def Y;` — the prefix form's sigil (issue #36)
+                "declaredKeyword": "#",
+                "body": "",
+                "bodyFeatures": [],
+            })
+
     identification = None
     clients = []
     suppliers = []
@@ -9330,6 +9374,7 @@ def _make_dependency_dict(ctx, member_prefix=None):
                     for qn in suppliers if qn is not None
                 ],
                 "body": body,
+                "prefixMetadata": prefix_metadata,
             }
         }
     }
@@ -15891,7 +15936,24 @@ def _get_multiplicity_part(fsp_ctx):
             break
     else:
         return None
-    
+
+    # Issue #247: ordered/nonunique indicators live at MultiplicityPart
+    # level and are valid without an OwnedMultiplicity; extract them
+    # before the bounds chain so a bound-less MultiplicityPart still
+    # round-trips its flags.
+    is_ordered = bool(mp_ctx.ORDERED()) if hasattr(mp_ctx, 'ORDERED') else False
+    is_nonunique = bool(mp_ctx.NONUNIQUE()) if hasattr(mp_ctx, 'NONUNIQUE') else False
+
+    def _flags_only_dict():
+        return {
+            "name": "MultiplicityPart",
+            "isOrdered": is_ordered,
+            "isNonunique": is_nonunique,
+            "ownedRelationship": [],
+        }
+
+    _has_flags = is_ordered or is_nonunique
+
     try:
         omc = mp_ctx.children[0]       # OwnedMultiplicityContext
         omrc = omc.children[0]          # OwnedMultiplicityRangeContext
@@ -15937,14 +15999,15 @@ def _get_multiplicity_part(fsp_ctx):
             # [N..M]
             bound_dicts = [_make_bound(members[0].getText()), _make_bound(members[1].getText())]
         else:
-            return None
+            # Issue #247: unparsable bound count — keep the flags if the
+            # MultiplicityPart carried any.
+            return _flags_only_dict() if _has_flags else None
 
         # ORDERED / NONUNIQUE indicators follow ownedMultiplicity in
         # multiplicityPart (grammar: `ownedMultiplicity ( ORDERED ( NONUNIQUE )?
         # | NONUNIQUE ( ORDERED )? )?`).  Previously hardcoded False, silently
-        # dropping the keywords on dump.
-        is_ordered = bool(mp_ctx.ORDERED()) if hasattr(mp_ctx, 'ORDERED') else False
-        is_nonunique = bool(mp_ctx.NONUNIQUE()) if hasattr(mp_ctx, 'NONUNIQUE') else False
+        # dropping the keywords on dump.  They are now extracted before the
+        # bounds chain (issue #247).
 
         return {
             "name": "MultiplicityPart",
@@ -15963,7 +16026,7 @@ def _get_multiplicity_part(fsp_ctx):
             ]
         }
     except (IndexError, AttributeError):
-        return None
+        return _flags_only_dict() if _has_flags else None
 
 
 def _build_full_specialization_from_ctx(ctx):

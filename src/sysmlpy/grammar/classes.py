@@ -11625,12 +11625,18 @@ class Dependency:
     # dependency : (DEPENDENCY identification?)? qualifiedName (COMMA qualifiedName)* TO qualifiedName (COMMA qualifiedName)* relationshipBody
     def __init__(self, definition=None):
         self.keyword = "dependency"
+        self.prefixMetadata = []
         self.identification = None
         self.clients = []
         self.suppliers = []
         self.body = None
         if definition is not None:
             if valid_definition(definition, self.__class__.__name__):
+                # Issue #248: `#Tag dependency A to B;` — the tag rides the
+                # dependency rule as prefixMetadataAnnotation*; render it
+                # before the keyword, mirroring ReferenceUsage.
+                for mf in definition.get("prefixMetadata", None) or []:
+                    self.prefixMetadata.append(MetadataFeature(mf))
                 if definition.get("identification") is not None:
                     self.identification = Identification(definition["identification"])
                 for client in definition.get("clients", []):
@@ -11641,7 +11647,12 @@ class Dependency:
                     self.body = RelationshipBody(definition["body"])
 
     def dump(self):
-        output = [self.keyword]
+        output = []
+        for mf in self.prefixMetadata:
+            nm = _prefix_metadata_name(mf)
+            if nm:
+                output.append("#" + nm)
+        output.append(self.keyword)
         if self.identification is not None:
             output.append(self.identification.dump())
             # Issue #4: the ANTLR grammar ambiguity means an unnamed-form
@@ -11664,6 +11675,7 @@ class Dependency:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
+            "prefixMetadata": [mf.get_definition() for mf in self.prefixMetadata],
             "identification": self.identification.get_definition() if self.identification else None,
             "clients": [c.get_definition() for c in self.clients],
             "suppliers": [s.get_definition() for s in self.suppliers],

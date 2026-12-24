@@ -967,6 +967,18 @@ class Usage(Searchable):
                 body_item_name=body_item_name))
 
         if len(body) > 0:
+            # Issue #246: a `dependency` member of a definition body never
+            # becomes a semantic child, so the rebuild below used to erase
+            # it whenever the body also carried a sibling (a usage/action
+            # member, or a doc/annotation sibling which already makes
+            # ``body`` non-empty via the annotation merge).  Capture the
+            # dependency-carrying items of the body being replaced and
+            # re-emit them with the rebuilt members (order among the
+            # children-driven members is not preserved; a dependency is a
+            # relationship, not an ordered child).
+            dep_items = _collect_dependency_body_items(
+                self.grammar, subgrammar)
+            body.extend(item.get_definition() for item in dep_items)
             # Most usages (Part, Item, Attribute, ...) nest their body under
             # ``grammar.usage.completion.body.body`` (a DefinitionBody).  Prefixed
             # usages such as ViewUsage carry the body directly on ``grammar.body``
@@ -5512,6 +5524,59 @@ def _comment_body_to_text(body):
         if line:
             lines.append(line)
     return '\n'.join(lines) if lines else None
+
+
+def _body_item_holds_dependency(item):
+    """True when a definition-body grammar item is a direct dependency
+    member (issue #246).
+
+    The dependency reaches the member through the
+    ``DefinitionBodyItem -> DefinitionMember -> DefinitionElement ->
+    Dependency`` chain only; members nested deeper than that belong to
+    nested elements (each with a body of its own) and must not be
+    treated as members of the outer body.
+    """
+    if type(item).__name__ != "DefinitionBodyItem":
+        return False
+    for member in getattr(item, "children", None) or []:
+        for element in getattr(member, "children", None) or []:
+            if type(element).__name__ != "DefinitionElement":
+                continue
+            for dep in getattr(element, "children", None) or []:
+                if type(dep).__name__ == "Dependency":
+                    return True
+    return False
+
+
+def _collect_dependency_body_items(grammar, subgrammar):
+    """Collect the Dependency-carrying items of a definition body before
+    the children-driven rebuild replaces it (issue #246).
+
+    A ``dependency`` member never becomes a semantic child, so
+    ``Usage._ensure_body`` erases it whenever the rebuilt body is
+    non-empty (any usage/action sibling, or a doc/annotation sibling).
+    The body about to be replaced may live at
+    ``grammar.<subgrammar>.body`` (definitions),
+    ``grammar.<subgrammar>.completion.body.body`` (usage completions) or
+    ``grammar.body`` (views); duplicates are removed by identity in case
+    more than one slot aliases the same item.
+    """
+    target = getattr(grammar, subgrammar, None) if subgrammar else None
+    candidates = (
+        getattr(getattr(getattr(target, "completion", None),
+                        "body", None), "body", None),
+        getattr(target, "body", None),
+        getattr(grammar, "body", None),
+    )
+    items, seen = [], set()
+    for body in candidates:
+        for item in getattr(body, "children", None) or []:
+            key = id(item)
+            if key in seen or not _body_item_holds_dependency(item):
+                continue
+            seen.add(key)
+            items.append(item)
+    return items
 
 
 def _annotation_body_item(annotating, body_item_name="DefinitionBodyItem"):

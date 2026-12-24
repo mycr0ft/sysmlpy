@@ -1,5 +1,41 @@
 # CHANGELOG
 
+## 0.109.1 (2026-12-23)
+
+**Fixes #246, #247, #248 from Valmor F. de Almeida: dependency body
+survival, multiplicity flag recovery, prefix metadata on
+`dependency`.**
+
+- **#246 dependency members dropped when a definition body had more
+  than one member.** `Usage._ensure_body` recovered `Dependency`
+  members only when they arrived as the sole item of a definition
+  body; any sibling (doc note, usage, or another relationship) evicted
+  them. Body items are now captured first and dependency items
+  re-emitted into the body afterwards, so the member survives in
+  every layout. The doc note named in the report was incidental — the
+  trigger is "not the only member of the body".
+- **#247 `ordered`/`nonunique` flags dropped on multiplicity parts.**
+  `_extract_multiplicity_from_mp` (and its `featureSpecializationPart`
+  variant) read the flags only after falling into the bounds chain,
+  so `ORDERED`/`NONUNIQUE` keywords silently degraded to `False` and
+  vanished on dump whenever no bounds were present. Flags are now read
+  before the chain and emitted as a flags-only multiplicity part when
+  no bounds exist.
+- **#248 prefix metadata lost on `#Tag dependency A to B;`.** The
+  dependency rule accepts `prefixMetadataAnnotation*` before the
+  keyword, but `_make_dependency_dict` never read them and the grammar
+  `Dependency` class had no `prefixMetadata` field, so the tag was
+  silently dropped on dump. The visitor now collects each `#`-prefixed
+  feature as a `MetadataFeature` (the same shape `_collect_prefix_metadata`
+  emits for `#M part def Y;`), `Dependency` gained the field plus
+  `#`-prefix rendering before the keyword (mirroring `ReferenceUsage`),
+  and `get_definition()` round-trips it. Multi-prefix `#Tag1 #Tag2`
+  verified.
+
+Pinned by `tests/issue_246_test.py` (8 tests), `tests/issue_247_test.py`
+(6 tests), and `tests/issue_248_test.py` (5 tests); full suite at the
+release commit: 3105 passed / 84 skipped.
+
 ## 0.109.0 (2026-12-23)
 
 **Enhancement #245 from Valmor F. de Almeida: machine-readable
