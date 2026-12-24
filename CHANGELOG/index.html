@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01110-2026-12-24" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.111.0 (2026-12-24)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01100-2026-12-24" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1061,6 +1072,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01110-2026-12-24" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.111.0 (2026-12-24)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01100-2026-12-24" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1461,6 +1483,64 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01110-2026-12-24">0.111.0 (2026-12-24)<a class="headerlink" href="#01110-2026-12-24" title="Permanent link">&para;</a></h2>
+<p><strong>Static calc argument-count checking (#254) plus the view-semantics
+catalog and declared-view rendering (#265-#269).</strong></p>
+<ul>
+<li>
+<p><strong>#254 static calc invocation arity.</strong> <code>analyze()</code> now harvests
+  <code>InvocationExpression</code> call sites (same collector + expression-walk
+  infrastructure as the #253 identifier check) and compares each call's
+  positional argument count with the target calc's bindable parameters,
+  following <code>Evaluator._bind_calc_args</code> semantics: required = <code>in</code>/
+  <code>inout</code> parameters without a default, defaulted parameters optional,
+  <code>out</code> and <code>return</code> never count (return is excluded via its
+  <code>ReturnParameterMember</code> wrapper; bare keyword-less body members are
+  locals). New diagnostics <code>CALC_MISSING_ARGUMENTS</code> /
+  <code>CALC_EXCESS_ARGUMENTS</code> carry the expected counts, the supplied count
+  and missing parameter names. Qualified <code>Q::g()</code> targets resolve
+  through namespace descent; unresolved targets stay with the
+  expression-identifier check. <code>tests/issue_254_test.py</code> (8 tests).</p>
+</li>
+<li>
+<p><strong>#265 <code>expose</code> accepted in view def bodies.</strong> The shipped grammar
+  had dropped the published 2026-05 grammar's <code>expose</code> alternative from
+  <code>viewDefinitionBodyItem</code>, so any view def with an expose body failed
+  to parse. <code>viewDefinitionBodyItem</code> now carries the alternative, the
+  parser is regenerated, and <code>_visit_view_definition_body_dict</code>
+  mirrors <code>_visit_view_body_dict</code>'s expose handling.</p>
+</li>
+<li>
+<p><strong>#266/#267 expose and filter members reach <code>View.children</code>.</strong> The
+  <code>Usage.load_from_grammar</code> body flatten path (already special-casing
+  <code>ViewRenderingMember</code> since #81) now surfaces <code>Expose</code> as
+  <code>ViewExpose</code> and <code>ElementFilterMember</code> as <code>ViewFilter</code> model
+  children, with typed accessors for membership vs namespace form, the
+  qualified name path, the recursive flag, and the filter expression.
+  Standalone dump and whole-model round trip verified for membership,
+  wildcard <code>P::*</code>, recursive <code>P::**</code>, and mixed bodies.</p>
+</li>
+<li>
+<p><strong>#268 render member usable.</strong> The #81 render child was a raw
+  grammar payload whose <code>dump()</code> raised; it is now a proper
+  <code>RenderMember</code> model wrapper with standalone dump plus
+  <code>rendering_name</code> / <code>rendering_path</code> accessors. The #163
+  filter-preserve path no longer duplicates a modeled filter.</p>
+</li>
+<li>
+<p><strong>#269 declared-view rendering.</strong> <code>as_declared_view_boxes(model,
+  view_name)</code> resolves the view usage through its typing to the view
+  def (supertype chain included, so inherited exposes count),
+  projects the exposure set (membership expose adds the resolved
+  element, <code>P::*</code> all members, <code>P::**</code> transitively), applies filter
+  members, and reads the render member to dispatch on the existing
+  walkers (block/tree, state transition, interconnection, action
+  flow), with a <code>ValueError</code> naming the rendering when none matches.
+  <code>render_declared_view</code> and the SVG convenience ride alongside; the
+  entry points are in the package exports. 42 cases in
+  <code>tests/boxes_view_declared_test.py</code>.</p>
+</li>
+</ul>
 <h2 id="01100-2026-12-24">0.110.0 (2026-12-24)<a class="headerlink" href="#01100-2026-12-24" title="Permanent link">&para;</a></h2>
 <p><strong>Fixes #249: round trip drops a prefix metadata feature that carries
 assignments (<code>#Tag { x = 1; }</code> at package level).</strong></p>
