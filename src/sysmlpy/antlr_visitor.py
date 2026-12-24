@@ -15402,6 +15402,25 @@ def _visit_usage_element_dict(usage_elem_ctx, prefix=None):
                     },
                 }
 
+        if hasattr(non_occ, 'extendedUsage') and non_occ.extendedUsage():
+            # Issue #249: package-level extended usages
+            # (`#Tag { x = 1; }`, bare `#Tag M1;`, `private ref #M z1;`)
+            # fell through to None and were dropped from the model. The
+            # nested-body dispatcher (issue #25) already routes
+            # extendedUsage through _make_extended_usage_dict; mirror it
+            # here with the same wrapper shape.
+            ctx = non_occ.extendedUsage()
+            inner = _make_extended_usage_dict(ctx)
+            if inner:
+                return {
+                    "name": "PackageMember",
+                    "prefix": prefix,
+                    "ownedRelatedElement": {
+                        "name": "UsageElement",
+                        "ownedRelatedElement": inner,
+                    },
+                }
+
         if hasattr(non_occ, 'attributeUsage') and non_occ.attributeUsage():
             ctx = non_occ.attributeUsage()
             name, shortname = _get_usage_identification(ctx)
