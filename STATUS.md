@@ -1,7 +1,10 @@
 # sysmlpy — Project Status
 
-Current version: **v0.111.1** (2026-12-24, on PyPI — see CHANGELOG 0.111.1
-for #271: package-level action binding/default preservation, and #272: the
+Current version: **v0.111.2** (2026-12-25, on PyPI — see CHANGELOG 0.111.2
+for #273/#274: per-case scopes for body-less analysis subjects, #275:
+a visible model calc shadows the same-named built-in, #276: redefinition
+identity, #277: unbounded multiplicity is multivalued; see 0.111.1 for
+#271: package-level action binding/default preservation, and #272: the
 regenerated bundled library-facts snapshot; see 0.111.0 for #254: static
 calc argument-count checking, and the view-semantics
 catalog + declared-view rendering #265-#269; see 0.110.0 for #249:

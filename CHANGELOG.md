@@ -1,5 +1,64 @@
 # CHANGELOG
 
+## 0.111.2 (2026-12-25)
+
+**Defect wave for #273–#277: analysis-subject scoping, evaluator identity,
+and multiplicity verdicts.** All four reports are from Valmor F. de Almeida
+against 0.111.x/0.111.1, each gated by a convention test in `tests/`.
+
+- **#273/#274 sibling analysis subjects resolve independently.** A
+  body-less named AnalysisCase (`analysis Test { subject d : Device; … }`)
+  kept its grammar-only members out of the namespace it owned, because
+  `owns_namespace()` returned False when the loader surfaces no children
+  (#253). `_register_grammar_declarations()` then registered both sibling
+  analyses' `subject d` in the ONE shared package table, first-wins, so
+  `d.ready` resolved or failed depending on declaration order (Test-last
+  reported `UNRESOLVED_EXPRESSION_IDENTIFIER`; Other-last passed silently
+  against the WRONG `d`). A body-less AnalysisCase now owns a namespace, so
+  each case registers its subject, out parameters and expressions in its own
+  child symbol table, and the `ExpressionIdentifierCollector` harvest for a
+  child-less case resolves from the case's own scope path. A misspelled
+  member (`d.typo`) still reports `UNRESOLVED_EXPRESSION_IDENTIFIER` with
+  reference `d.typo` in both orderings. `tests/issue_273_test.py` (2 tests)
+  covers both declaration orders plus the negative control.
+
+- **#275 a visible model calculation shadows the same-named built-in.**
+  `_eval_invocation()` consulted the built-in function table before any
+  model lookup, so a model `calc def ln` was evaluated by the built-in
+  logarithm under the bare spelling while `P::ln(…)` reached the calc —
+  bare and qualified spellings of the same call returned different verdicts
+  with no analyze issues (semantic analysis already resolved both to the
+  model calc). Built-ins now lose to a model calculation visible in the call
+  scope (the #255 visibility discipline), and are used only when no
+  competing model calc is visible. Rename control (`bump`) takes the model
+  path on both spellings; `tests/issue_275_test.py` gates the pair plus the
+  rename control.
+
+- **#276 a `:>>` redefinition implies the identity alias.** Evaluator
+  aliases were recorded only for explicit `= y` bindings (#209); a
+  `local :>> original` redefinition produced two distinct namespace nodes,
+  so `_apply_identity()`'s `left_node is right_node` check failed and
+  `local == original` returned **False** with `local != original` **True** —
+  a false verdict with no analyze issues (KerML 8.3.4.5: in the domain of
+  the redefining feature, the redefining feature IS the redefined one).
+  `_redefinition_alias()` records the redefinition chain alongside the
+  binding aliases, with the same occurrence-following as #209; when the
+  chain cannot be resolved in context the result is unevaluable, not a
+  Boolean (#232 rule). `tests/issue_276_test.py` gates `eq`/`ne`/`selfCheck`.
+
+- **#277 unbounded multiplicity bypassed the single-value check.**
+  `_check_multiplicity()` rejected multivalued operands only for a finite
+  `upper > 1`, so `[2..*]` and `[*]` passed the guard and returned a
+  definitive False/True verdict, and the bare-name path entered the feature
+  check with no remaining segments and skipped even a finite `[2..3]` bound.
+  `upper is None` now counts as multivalued (a `[2..*]` operand can never
+  supply one value), an indeterminate `lower <= 1`/`upper None` case is
+  unevaluable with a multiplicity diagnostic rather than a silent verdict,
+  and the guard also applies on the bare-name path. A `[2..3]` bundle that
+  was previously EVALUATION_ERROR-qualified/False-bare is now
+  EVALUATION_ERROR in both spellings. `tests/issue_277_test.py` gates the
+  three bound shapes on both spellings.
+
 ## 0.111.1 (2026-12-24)
 
 **Package-level action binding/default preservation (#271) and a fresh
