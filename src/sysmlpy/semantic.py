@@ -1171,13 +1171,30 @@ def owns_namespace(element: Any) -> bool:
     Model roots are excluded (their uuid name is not a real symbol) and so
     is any element that owns no members — a body-less usage has no members
     to scope, and every walker here agrees on that rule so scope paths and
-    symbol-table scopes stay in step.
+    symbol-table scopes stay in step.  (Issue #273 is the exception: a
+    body-less analysis case owns grammar-only CaseBody members until the
+    loader surfaces them as children — see the AnalysisCase branch below.)
     """
     if element is None:
         return False
     if type(element).__name__ == "Model":
         return False
     if getattr(element, "is_definition", False) or type(element).__name__ == "Package":
+        return True
+    # Issue #273: a body-less `analysis Test { subject d ... }` still owns
+    # members — its subject, out parameters and expressions live only in
+    # the grammar because the loader keeps CaseBody items out of the
+    # element tree (issue #253).  If such a case owned no namespace, its
+    # grammar declarations were registered in the ENCLOSING package scope
+    # on a first-wins basis, so two sibling cases declaring a same-named
+    # subject (`subject d : Device` / `subject d : Base`) shared one
+    # binding and the second case's expressions resolved against the
+    # first case's subject type — order dependent, and the failing order
+    # reported UNRESOLVED_EXPRESSION_IDENTIFIER for `d.ready`.  Owning a
+    # scope keyed by the case name gives each case its own lexical space,
+    # and both walkers (build and _register_grammar_declarations) follow
+    # it automatically.
+    if type(element).__name__ == "AnalysisCase":
         return True
     return bool(getattr(element, "children", None))
 
@@ -1830,7 +1847,24 @@ class SymbolTable:
         # (name, type) pair, not a child element, so the walk above never
         # registers it.  Register a typed stand-in in the owner's scope so a
         # nested `satisfy r by device.sensor` can descend into `Device`.
-        self._register_subject_members(element, child_table)
+        # Issue #273: an AnalysisCase's `subject` pair lives only in the
+        # grammar (the loader never surfaces CaseBody members as elements,
+        # issue #253), and a body-less usage `analysis Test` owns no
+        # namespace, so the stand-in used to land in the ENCLOSING package
+        # scope — where `register`'s first-wins rule kept only the first
+        # case's binding.  Two sibling cases that both declare a same-named
+        # subject (`subject d`) would then bind every later case's
+        # expressions to whichever case the walk visited first.  Key the
+        # stand-in to the case's own child scope instead.
+        grammar_table = child_table
+        if (grammar_table is table and elem_type == "AnalysisCase"
+                and name is not None and getattr(element, "subject", None)):
+            grammar_table = table._children.setdefault(name, SymbolTable())
+            grammar_table._parent = table
+            if grammar_table.scope_name is None:
+                grammar_table.scope_name = name
+            table._register_element_scope(element, grammar_table)
+        self._register_subject_members(element, grammar_table)
 
         # Collect imports from package grammar body
         if elem_type == "Package":
@@ -3448,14 +3482,19 @@ class ExpressionIdentifierCollector:
 
         grammar = getattr(element, "grammar", None)
         if grammar is not None and elem_type in _EXPRESSION_OWNER_TYPES:
-            # Analysis-case bodies ride a loader gap: CaseBody members are
-            # parsed into the grammar but never load as child elements
-            # (issue #253), so the member elements that own each expression
-            # never reach this walk.  Harvest identifiers from the case's
-            # own grammar until that gap is closed.  When members *do* load
-            # (children present), the tree walk below reaches them — a
-            # grammar harvest here would report every unresolved identifier
-            # twice, so it is skipped.
+            # Issue #273: a body-less AnalysisCase (`analysis Test { subject
+            # d …}`) owns no namespace, so its harvested identifiers used to
+            # carry the ENCLOSING package scope — which holds whichever
+            # sibling's same-named subject registered first.  The case's own
+            # scope exists under its name (created in _walk_element), so the
+            # harvest resolves from there; with children present the scope
+            # name is already in child_scope (and the harvest is skipped,
+            # issue #253).
+            if (elem_type == "AnalysisCase" and name is not None
+                    and not is_container):
+                harvest_scope = scope_path + [name]
+            else:
+                harvest_scope = child_scope
             if elem_type == "AnalysisCase" and getattr(element, "children", None):
                 return
             try:
@@ -3469,7 +3508,7 @@ class ExpressionIdentifierCollector:
                         # evaluated in this element's namespace (e.g. the SI
                         # library's `attribute ... = temperatureOfWaterAtTriplePointInK`
                         # next to that attribute's declaration).
-                        results.append((ref, element, child_scope))
+                        results.append((ref, element, harvest_scope))
 
         for child in getattr(element, "children", []):
             self._walk(child, results, child_scope)
