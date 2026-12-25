@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01112-2026-12-25" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.111.2 (2026-12-25)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01111-2026-12-24" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1083,6 +1094,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01112-2026-12-25" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.111.2 (2026-12-25)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01111-2026-12-24" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1505,6 +1527,69 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01112-2026-12-25">0.111.2 (2026-12-25)<a class="headerlink" href="#01112-2026-12-25" title="Permanent link">&para;</a></h2>
+<p><strong>Defect wave for #273–#277: analysis-subject scoping, evaluator identity,
+and multiplicity verdicts.</strong> All four reports are from Valmor F. de Almeida
+against 0.111.x/0.111.1, each gated by a convention test in <code>tests/</code>.</p>
+<ul>
+<li>
+<p><strong>#273/#274 sibling analysis subjects resolve independently.</strong> A
+  body-less named AnalysisCase (<code>analysis Test { subject d : Device; … }</code>)
+  kept its grammar-only members out of the namespace it owned, because
+  <code>owns_namespace()</code> returned False when the loader surfaces no children
+  (#253). <code>_register_grammar_declarations()</code> then registered both sibling
+  analyses' <code>subject d</code> in the ONE shared package table, first-wins, so
+  <code>d.ready</code> resolved or failed depending on declaration order (Test-last
+  reported <code>UNRESOLVED_EXPRESSION_IDENTIFIER</code>; Other-last passed silently
+  against the WRONG <code>d</code>). A body-less AnalysisCase now owns a namespace, so
+  each case registers its subject, out parameters and expressions in its own
+  child symbol table, and the <code>ExpressionIdentifierCollector</code> harvest for a
+  child-less case resolves from the case's own scope path. A misspelled
+  member (<code>d.typo</code>) still reports <code>UNRESOLVED_EXPRESSION_IDENTIFIER</code> with
+  reference <code>d.typo</code> in both orderings. <code>tests/issue_273_test.py</code> (2 tests)
+  covers both declaration orders plus the negative control.</p>
+</li>
+<li>
+<p><strong>#275 a visible model calculation shadows the same-named built-in.</strong>
+  <code>_eval_invocation()</code> consulted the built-in function table before any
+  model lookup, so a model <code>calc def ln</code> was evaluated by the built-in
+  logarithm under the bare spelling while <code>P::ln(…)</code> reached the calc —
+  bare and qualified spellings of the same call returned different verdicts
+  with no analyze issues (semantic analysis already resolved both to the
+  model calc). Built-ins now lose to a model calculation visible in the call
+  scope (the #255 visibility discipline), and are used only when no
+  competing model calc is visible. Rename control (<code>bump</code>) takes the model
+  path on both spellings; <code>tests/issue_275_test.py</code> gates the pair plus the
+  rename control.</p>
+</li>
+<li>
+<p><strong>#276 a <code>:&gt;&gt;</code> redefinition implies the identity alias.</strong> Evaluator
+  aliases were recorded only for explicit <code>= y</code> bindings (#209); a
+  <code>local :&gt;&gt; original</code> redefinition produced two distinct namespace nodes,
+  so <code>_apply_identity()</code>'s <code>left_node is right_node</code> check failed and
+  <code>local == original</code> returned <strong>False</strong> with <code>local != original</code> <strong>True</strong> —
+  a false verdict with no analyze issues (KerML 8.3.4.5: in the domain of
+  the redefining feature, the redefining feature IS the redefined one).
+  <code>_redefinition_alias()</code> records the redefinition chain alongside the
+  binding aliases, with the same occurrence-following as #209; when the
+  chain cannot be resolved in context the result is unevaluable, not a
+  Boolean (#232 rule). <code>tests/issue_276_test.py</code> gates <code>eq</code>/<code>ne</code>/<code>selfCheck</code>.</p>
+</li>
+<li>
+<p><strong>#277 unbounded multiplicity bypassed the single-value check.</strong>
+  <code>_check_multiplicity()</code> rejected multivalued operands only for a finite
+  <code>upper &gt; 1</code>, so <code>[2..*]</code> and <code>[*]</code> passed the guard and returned a
+  definitive False/True verdict, and the bare-name path entered the feature
+  check with no remaining segments and skipped even a finite <code>[2..3]</code> bound.
+  <code>upper is None</code> now counts as multivalued (a <code>[2..*]</code> operand can never
+  supply one value), an indeterminate <code>lower &lt;= 1</code>/<code>upper None</code> case is
+  unevaluable with a multiplicity diagnostic rather than a silent verdict,
+  and the guard also applies on the bare-name path. A <code>[2..3]</code> bundle that
+  was previously EVALUATION_ERROR-qualified/False-bare is now
+  EVALUATION_ERROR in both spellings. <code>tests/issue_277_test.py</code> gates the
+  three bound shapes on both spellings.</p>
+</li>
+</ul>
 <h2 id="01111-2026-12-24">0.111.1 (2026-12-24)<a class="headerlink" href="#01111-2026-12-24" title="Permanent link">&para;</a></h2>
 <p><strong>Package-level action binding/default preservation (#271) and a fresh
 library-facts snapshot for the shipped wheel (#272).</strong></p>
