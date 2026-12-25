@@ -602,6 +602,24 @@ def _declaration_value_path(decl):
     return None
 
 
+def _redefinition_alias(decl, dn):
+    """Alias path a ``:>>`` redefinition implies, or ``None`` (issue #276).
+
+    ``local :>> original`` re-binds ``local`` to the occurrence the
+    redefined feature names — exactly like the explicit ``= original``
+    binding of issue #209: in the domain of the redefining feature the
+    two names denote the same occurrence.  A nameless ``part :>> m0``
+    keeps the inherited name, so its target equals the member's own
+    name; no alias there, or the alias chase would cycle on itself and
+    refuse the feature.
+    """
+    if not isinstance(decl, dict):
+        return None
+    target = _redefinition_target(decl)
+    if not target or target[-1] == dn:
+        return None
+    return target
+
 
 class _Collector:
     """Walk the raw parser dict, building the namespace tree."""
@@ -719,8 +737,14 @@ class _Collector:
             if child.alias is None:
                 # ``ref action x [1] = y`` re-binds ``x`` to the
                 # occurrence ``y`` names: comparing the two is an
-                # identity test (issue #209).
-                child.alias = _declaration_value_path(decl)
+                # identity test (issue #209).  A ``local :>> original``
+                # redefinition implies the same binding (issue #276) —
+                # only on usages, not on definitions.
+                child.alias = (
+                    _declaration_value_path(decl)
+                    or (None if is_definition else
+                        _redefinition_alias(decl, dn))
+                )
             if is_definition:
                 self.types.setdefault(dn, child)
                 if name != "Package":
@@ -773,7 +797,10 @@ class _Collector:
         if not child.supertypes:
             child.supertypes = _specialization_supertypes(decl)
         if child.alias is None:
-            child.alias = _declaration_value_path(decl)
+            # ``= y`` binding (#209) and ``:>> y`` redefinition (#276)
+            # both re-bind the member to the occurrence ``y`` names.
+            child.alias = (_declaration_value_path(decl)
+                           or _redefinition_alias(decl, dn))
         child.usage = True
         return child
 
@@ -1418,7 +1445,7 @@ class _Evaluator:
             return ("value", ns.values[seg], ns)
         if seg in ns.children:
             child = ns.children[seg]
-            self._check_multiplicity(child, seg, full_names)
+            self._check_multiplicity(child, seg, full_names, owner=ns)
             return ("child", child, ns)
         if ns.type_name:
             tdef = self.types.get(ns.type_name)
@@ -1440,7 +1467,7 @@ class _Evaluator:
             return ("value", tdef.values[seg], tdef)
         if seg in tdef.children:
             child = tdef.children[seg]
-            self._check_multiplicity(child, seg, full_names)
+            self._check_multiplicity(child, seg, full_names, owner=tdef)
             return ("child", child, tdef)
         found = []
         for supertype in tdef.supertypes:
@@ -1459,31 +1486,57 @@ class _Evaluator:
             )
         return found[0][1] if found else None
 
-    def _check_multiplicity(self, child, seg, full_names):
+    def _check_multiplicity(self, child, seg, full_names, owner=None):
         """Guard single-value selection on a structure feature.
 
         A feature may stand in for a value only when its multiplicity
         admits exactly one instance: a single instance is selected in
         declaration order, a finite upper bound of two or more (which
         would need a collection) is an error, and a zero upper bound
-        selects nothing.
+        selects nothing.  An unbounded upper does not establish a
+        single operand either (issue #277): ``[2..*]`` can never
+        supply exactly one value, and for ``[*]`` the declaration
+        alone does not establish how many values exist, so a
+        single-value selection is refused unless the feature is bound
+        to one identified instance (``feature = s1`` recorded in the
+        owning namespace's instance refs).
         """
         bounds = child.multiplicity
         if bounds is None:
             return
         lower, upper = bounds
+        path_text = "'" + ".".join(
+            str(n) for n in (full_names or ())) + "'"
         if upper == 0:
             raise EvaluationError(
                 f"Feature '{seg}' has multiplicity 0 — "
                 f"no value to select in "
-                f"'{'.'.join(str(n) for n in (full_names or ()))}'"
+                f"{path_text}"
             )
         if upper is not None and upper > 1:
             raise EvaluationError(
                 f"Feature '{seg}' has multiplicity "
                 f"[{lower}..{upper}] — cannot select a single value in "
-                f"'{'.'.join(str(n) for n in (full_names or ()))}'"
+                f"{path_text}"
             )
+        if upper is not None:
+            return
+        # Issue #277: unbounded upper — the verdict must be unevaluable
+        # with a multiplicity diagnostic, not a node-identity Boolean.
+        if owner is not None and seg in owner.instance_refs:
+            return
+        if lower > 1:
+            raise EvaluationError(
+                f"Feature '{seg}' has multiplicity [{lower}..*] — "
+                f"cannot supply exactly one value in "
+                f"{path_text}"
+            )
+        raise EvaluationError(
+            f"Feature '{seg}' has unbounded multiplicity "
+            f"[{lower}..*] — the declaration alone does not establish "
+            f"how many values exist, so no single value can be "
+            f"selected in {path_text}"
+        )
 
 
     def _descend(self, node, rest, full_names):
@@ -1701,7 +1754,8 @@ class _Evaluator:
         except UnknownNameError as exc:
             if "is a structure, not a value" not in str(exc):
                 raise
-            node = self._occurrence_node(expr)
+            node = self._occurrence_node(
+                expr, check_multiplicity=operator in _IDENTITY_OPS)
             if node is None:
                 raise
             # Issue #232: an unbound typed attribute (declared but never
@@ -1722,8 +1776,15 @@ class _Evaluator:
                 occ.unbound = True
             return occ
 
-    def _occurrence_node(self, expr):
-        """Instance node a plain feature reference denotes, or ``None``."""
+    def _occurrence_node(self, expr, check_multiplicity=False):
+        """Instance node a plain feature reference denotes, or ``None``.
+
+        With ``check_multiplicity`` the resolved node must itself stand
+        for a single value (issue #277): the scope-chain lookup used for
+        bare paths skips :meth:`_check_multiplicity`, so without this
+        replay an unbounded or multivalued feature is compared by
+        node identity instead of reported unevaluable.
+        """
         names = _occurrence_name_path(expr)
         if not names:
             return None
@@ -1739,6 +1800,9 @@ class _Evaluator:
             if target is None:
                 return None
             node = target
+        if check_multiplicity:
+            self._check_multiplicity(node, names[-1], names,
+                                     owner=getattr(node, "parent", None))
         return node
 
     def _eval_primary(self, node):
@@ -2045,7 +2109,12 @@ class _Evaluator:
                                 occ.unbound = True
                             args.append(occ)
         func = _FUNCTIONS.get(func_name)
-        if func is not None:
+        # Issue #275: a model calculation visible in this scope shadows a
+        # same-named built-in for both spellings — bare ``ln(1)`` and
+        # qualified ``P::ln(1)`` must reach the model calc, not be
+        # captured by the built-in table first.  Only when no matching
+        # model calc exists does the built-in table answer.
+        if func is not None and self._lookup_calc(func_name) is None:
             return func(*args)
         return self._invoke_calc(func_name, args)
 
