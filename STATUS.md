@@ -1,9 +1,12 @@
 # sysmlpy — Project Status
 
-Current version: **v0.111.2** (2026-12-25, on PyPI — see CHANGELOG 0.111.2
-for #273/#274: per-case scopes for body-less analysis subjects, #275:
-a visible model calc shadows the same-named built-in, #276: redefinition
-identity, #277: unbounded multiplicity is multivalued; see 0.111.1 for
+Current version: **v0.112.0** (2026-12-26 — see CHANGELOG for #263:
+sequence and collection evaluation in the constraint evaluator —
+collection literals `(1, 2, 3)` and `->select`/`->collect`/`->sum`
+chains evaluate in scope; see 0.111.2 for #273/#274: per-case scopes
+for body-less analysis subjects, #275: a visible model calc shadows
+the same-named built-in, #276: redefinition identity, #277: unbounded
+multiplicity is multivalued; see 0.111.1 for
 #271: package-level action binding/default preservation, and #272: the
 regenerated bundled library-facts snapshot; see 0.111.0 for #254: static
 calc argument-count checking, and the view-semantics

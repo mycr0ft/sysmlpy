@@ -1,5 +1,39 @@
 # CHANGELOG
 
+## 0.112.0 (2026-12-26)
+
+**#263 sequence and collection evaluation.** Collection literals and
+sequence operator chains now evaluate in the constraint evaluator, and
+the issue's canonical example evaluates to 10 with the constraint
+passing.
+
+- **Collection literals and chains evaluate in scope.** The visitor
+  glues collection literals (`(1, 2, 3)`) and sequence-operator chains
+  (`xs->select { in x : Integer; x > 1 }`) into single `QualifiedName`
+  feature references (#250/#251 glue), so `resolve()` saw the whole
+  expression as (at best, since #252) an unsupported-collection
+  diagnosis. `_evaluate_glued()` now routes text that starts with a
+  collection literal or carries a `->` chain into
+  `_Evaluator._eval_sequence_expression()`: the base expression
+  evaluates in scope (collection literal, feature reference, or nested
+  chain), then each operator applies left-to-right to the item
+  sequence (a scalar wraps as a singleton list). Supported operators:
+  `select{lambda}`, `reject{lambda}`, `collect{lambda}` (lambda
+  bodies: `in` parameter declarations bound to the current element,
+  last top-level `;` fragment as the body expression), reductions
+  `sum`, `size`/`count` (empty `sum` is 0), `first`/`last`
+  (`first` is unreachable through `->` — a lexer keyword; reachable,
+  for now, only from programmatic bindings), `isEmpty`, and
+  membership tests `contains`/`includes`/`excludes`. The #252
+  diagnosis remains for residual forms (e.g. the member-call
+  `sum(pair)` spelling). `tests/issue_263_sequence_test.py` (16
+  tests) gates literals, filters, maps, chained reductions, scalar
+  wrapping, membership, the flagship chain feeding
+  `assert constraint c { total == 10 }`, the negative-control
+  unknown-operator diagnosis, and direct `evaluate_expression` use;
+  `tests/issue_252_test.py` updated so the glued chain now passes
+  while the member-call form keeps its diagnosis.
+
 ## 0.111.2 (2026-12-25)
 
 **Defect wave for #273–#277: analysis-subject scoping, evaluator identity,

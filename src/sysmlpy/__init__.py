@@ -41,7 +41,7 @@ __all__ = [
     "render_declared_view_svg",
 ]
 __author__ = "Jon Fox"
-__version__ = "0.111.2"
+__version__ = "0.112.0"
 
 from sysmlpy.usage import (
     Item, Attribute, Part, Occurrence, Port, Action, Reference, UseCase, Requirement, Interface, Message,

@@ -1,4 +1,10 @@
-"""Issue #252: unsupported collection/sequence forms are not unknown names."""
+"""Issue #252 / #263: glued collection text is not an unknown name.
+
+Issue #263 made the evaluator evaluate collection literals and sequence
+operator chains, so those constraints now pass; the ``sum(pair)``
+member-call form remains diagnosed as UNSUPPORTED_EVALUATION.  In both
+states the text never resolves as "unknown name".
+"""
 import sysmlpy
 
 
@@ -17,9 +23,15 @@ SRC = """package P {
 def test_collections_report_unsupported_not_unknown_name():
     results = sysmlpy.check_constraints(sysmlpy.loads(SRC)).results
     assert len(results) == 2
+    by_name = {result.qualified_name: result for result in results}
+    # #263: glued chain text evaluates (scalar xs -> [1] -> [2] -> 2).
+    evaluated = by_name["P::b"]
+    assert evaluated.value is True
+    assert evaluated.reason is None
+    # The sum(pair) member-call form is still outside the evaluator.
+    member_call = by_name["P::a"]
+    assert member_call.reason == sysmlpy.ConstraintResult.UNSUPPORTED_EVALUATION
     for result in results:
-        assert result.reason == sysmlpy.ConstraintResult.UNSUPPORTED_EVALUATION, (
-            result.reason, result.error)
         assert "Unknown name" not in (result.error or "")
 
 

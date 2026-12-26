@@ -1930,6 +1930,16 @@ class _Evaluator:
             if type_test is not None:
                 operand_text, strict, type_ref = type_test
                 return self._eval_type_test(operand_text, strict, type_ref)
+            # Issue #263: the visitor glues collection literals and
+            # sequence-operator chains (``(1, 2, 3)``;
+            # ``xs->select { ... }``; ``xs->collect { ... }->sum()``)
+            # into a single FeatureReferenceMember name; evaluate them
+            # in scope here instead of reporting them unsupported.
+            if not stripped.startswith('"') and (
+                    stripped.startswith("(") or "->" in stripped):
+                result = self._eval_sequence_expression(stripped)
+                if result is not None:
+                    return result
             if stripped.endswith("]") and "[" in stripped \
                     and not stripped.startswith('"'):
                 idx = stripped.index("[")
@@ -2131,6 +2141,168 @@ class _Evaluator:
             return value
         return self._eval_text_in_scope(frag)
 
+    # -- collection literals and sequence operator chains (issue #263) --
+
+    def _eval_sequence_expression(self, text):
+        """Evaluate ``(1, 2, 3)`` or ``xs->op ... ->op`` forms (#263).
+
+        Returns ``None`` when *text* is not one of these glued forms so
+        the caller falls back to the regular expression parse; raises
+        (UnknownNameError / UnsupportedExpressionError / EvaluationError)
+        when the form is recognized but fails to evaluate.
+        """
+        chain = _split_sequence_chain(text)
+        if chain is None:
+            literal = _split_collection_literal(text)
+            if literal is None:
+                return None
+            return [self._eval_sequence_element(e) for e in literal]
+        base_text, ops = chain
+        value = self._eval_sequence_base(base_text)
+        for name, arg in ops:
+            handler = _SEQUENCE_OP_TABLE.get(name)
+            if handler is None:
+                raise UnsupportedExpressionError(
+                    f"Unsupported evaluation: sequence operation "
+                    f"'{name}' is outside the supported subset "
+                    f"({', '.join(sorted(_SEQUENCE_OP_TABLE))})"
+                )
+            value = getattr(self, handler)(value, arg)
+        return value
+
+    def _eval_sequence_base(self, text):
+        """Evaluate the head of a sequence-operator chain (#263)."""
+        literal = _split_collection_literal(text)
+        if literal is not None:
+            return [self._eval_sequence_element(e) for e in literal]
+        if "->" in text and _split_sequence_chain(text) is not None:
+            inner = self._eval_sequence_expression(text)
+            if inner is not None:
+                return inner
+        return self._eval_text_in_scope(text)
+
+    def _eval_sequence_element(self, text):
+        """Evaluate one collection-literal element (#263)."""
+        text = text.strip()
+        if ("(" in text or "->" in text) and (
+                _split_collection_literal(text) is not None
+                or _split_sequence_chain(text) is not None):
+            inner = self._eval_sequence_expression(text)
+            if inner is not None:
+                return inner
+        return self._eval_text_in_scope(text)
+
+    def _eval_lambda(self, body_text, element):
+        """Evaluate a select/collect body ``in x : T; <expr>`` (#263).
+
+        ``in`` parameter declarations are stripped and their names bound
+        to the current element; the last top-level ``;`` fragment is the
+        body expression (assignment fragments are outside the supported
+        subset).  With several declared parameters, each name is bound
+        to the same element; single-parameter bodies are the supported
+        subset.
+        """
+        names = []
+        body = body_text.strip()
+        while True:
+            m = _LAMBDA_PARAM_RE.match(body)
+            if m is None:
+                break
+            names.append(m.group(1))
+            body = body[m.end():]
+        if not body:
+            raise UnsupportedExpressionError(
+                "Unsupported evaluation: sequence lambda has an empty body")
+        fragments = [f.strip() for f in _split_top_level(body, ";")]
+        expr = fragments[-1] if fragments else body
+        if not expr:
+            raise UnsupportedExpressionError(
+                "Unsupported evaluation: sequence lambda has an empty "
+                "body expression")
+        child = _Evaluator(
+            self.scope, bindings={n: element for n in names},
+            types=self.types, calcs=self.calcs, units=self.units)
+        return child._eval_text_in_scope(expr)
+
+    @staticmethod
+    def _sequence_items(value):
+        """One feature value as an item sequence (scalar = [value])."""
+        if isinstance(value, (list, tuple)):
+            return list(value)
+        return [value]
+
+    def _op_select(self, value, arg):
+        if arg is None:
+            raise UnsupportedExpressionError(
+                "Unsupported evaluation: 'select' requires a lambda body")
+        return [it for it in self._sequence_items(value)
+                if self._eval_lambda(arg, it)]
+
+    def _op_reject(self, value, arg):
+        if arg is None:
+            raise UnsupportedExpressionError(
+                "Unsupported evaluation: 'reject' requires a lambda body")
+        return [it for it in self._sequence_items(value)
+                if not self._eval_lambda(arg, it)]
+
+    def _op_collect(self, value, arg):
+        if arg is None:
+            raise UnsupportedExpressionError(
+                "Unsupported evaluation: 'collect' requires a lambda body")
+        return [self._eval_lambda(arg, it)
+                for it in self._sequence_items(value)]
+
+    def _op_sum(self, value, arg):
+        if arg:
+            raise UnsupportedExpressionError(
+                "Unsupported evaluation: 'sum' takes no arguments")
+        items = self._sequence_items(value)
+        if not items:
+            return 0
+        total = items[0]
+        for it in items[1:]:
+            total = _apply_binary("+", total, it)
+        return total
+
+    def _op_size(self, value, arg):
+        if arg:
+            raise UnsupportedExpressionError(
+                "Unsupported evaluation: 'size' takes no arguments")
+        return len(self._sequence_items(value))
+
+    def _op_first(self, value, arg):
+        if arg:
+            raise UnsupportedExpressionError(
+                "Unsupported evaluation: 'first' takes no arguments")
+        items = self._sequence_items(value)
+        if not items:
+            raise EvaluationError("'first' of an empty collection")
+        return items[0]
+
+    def _op_last(self, value, arg):
+        if arg:
+            raise UnsupportedExpressionError(
+                "Unsupported evaluation: 'last' takes no arguments")
+        items = self._sequence_items(value)
+        if not items:
+            raise EvaluationError("'last' of an empty collection")
+        return items[-1]
+
+    def _op_isEmpty(self, value, arg):
+        if arg:
+            raise UnsupportedExpressionError(
+                "Unsupported evaluation: 'isEmpty' takes no arguments")
+        return not self._sequence_items(value)
+
+    def _op_contains(self, value, arg):
+        if arg is None or not arg.strip():
+            raise UnsupportedExpressionError(
+                "Unsupported evaluation: 'contains' requires an argument")
+        return self._eval_text_in_scope(arg) in self._sequence_items(value)
+
+    def _op_excludes(self, value, arg):
+        return not self._op_contains(value, arg)
+
     # -- user-defined calc invocation --------------------------------
 
     def _lookup_calc(self, name):
@@ -2259,17 +2431,108 @@ def _looks_like_expression(text):
     )
 
 
+def _split_top_level(text, sep):
+    """Split *text* on *sep* at bracket depth 0 (quotes respected)."""
+    parts = []
+    depth = 0
+    start = 0
+    i = 0
+    n = len(text)
+    ln = len(sep)
+    while i < n:
+        c = text[i]
+        if c in "[{(\"'":
+            depth += 1
+            if c in "\"'":
+                i += 1
+                while i < n and text[i] != c:
+                    if text[i] == "\\":
+                        i += 1
+                    i += 1
+        elif c in "]})":
+            depth = max(0, depth - 1)
+        elif depth == 0 and text.startswith(sep, i):
+            parts.append(text[start:i])
+            i += ln
+            start = i
+            continue
+        i += 1
+    parts.append(text[start:])
+    return parts
+
+
+def _split_sequence_chain(text):
+    """Split ``base->op ... ->op`` for the #263 sequence forms.
+
+    Returns ``(base_text, [(name, lambda_or_arg_text or None), ...])``
+    or ``None`` when *text* is not a chain (no depth-0 ``->``).
+    """
+    parts = [p.strip() for p in _split_top_level(text, "->")]
+    if len(parts) < 2 or not all(parts[1:]):
+        return None
+    base = parts[0].strip()
+    if not base:
+        return None
+    segments = []
+    for seg in parts[1:]:
+        m = re.match(r"([A-Za-z_]\w*)\s*(.*)$", seg, re.S)
+        if m is None:
+            return None
+        name = m.group(1)
+        rest = m.group(2).strip()
+        arg = None
+        if rest:
+            if rest.startswith("{") and rest.endswith("}"):
+                arg = rest[1:-1]
+            elif rest.startswith("(") and rest.endswith(")"):
+                arg = rest[1:-1]
+            else:
+                return None
+        segments.append((name, arg))
+    return base, segments
+
+
+def _split_collection_literal(text):
+    """Split ``(a, b, c)``; element texts, or None when not a literal."""
+    if not (text.startswith("(") and text.endswith(")")):
+        return None
+    elements = [e.strip() for e in _split_top_level(text[1:-1], ",")]
+    if len(elements) < 2 or not all(elements):
+        return None
+    return elements
+
+
+_LAMBDA_PARAM_RE = re.compile(
+    r"^in\s+([A-Za-z_]\w*)\s*(?::\s*[^;{}]+)?;\s*", re.S)
+
+_SEQUENCE_OP_TABLE = {
+    "select": "_op_select",
+    "reject": "_op_reject",
+    "collect": "_op_collect",
+    "sum": "_op_sum",
+    "size": "_op_size",
+    "count": "_op_size",
+    "first": "_op_first",
+    "last": "_op_last",
+    "isEmpty": "_op_isEmpty",
+    "contains": "_op_contains",
+    "includes": "_op_contains",
+    "excludes": "_op_excludes",
+}
+
+
 def _unsupported_collection_diagnosis(text):
-    """Specific diagnostic for glued unsupported forms (#252).
+    """Specific diagnostic for glued unsupported forms (#252, #263).
 
     The visitor collapses collection literals (``(1, 2)``) and
     sequence-operator chains (``xs->select { ... }->collect { ...
     }->sum()``) into single ``QualifiedName`` strings, so name
-    resolution sees the WHOLE expression text as an unknown name.  When
-    the text clearly carries a multi-element collection literal or
-    sequence operations, return a diagnostic naming the unsupported
-    operation instead; plain identifiers (genuine unknown names) get
-    ``None`` and keep the resolution failure.
+    resolution sees the WHOLE expression text as an unknown name.
+    Since #263 the evaluator evaluates the recognizable glued forms at
+    the glue site (``_eval_sequence_expression``), so this diagnostic
+    only fires for residual or malformed collection text; plain
+    identifiers (genuine unknown names) get ``None`` and keep the
+    resolution failure.
     """
     if not isinstance(text, str):
         return None
@@ -2280,11 +2543,12 @@ def _unsupported_collection_diagnosis(text):
     for op in re.findall(r"->\s*([A-Za-z_]\w*)", stripped):
         if op not in ops:
             ops.append(op)
-    # Issue #252: two unsupported forms.  (1) a multi-element collection
-    # literal '(1, 2)'; (2) 'select'/'collect' chains carrying lambda
-    # bodies '{ in x : T; <expr> }'.  A bare reduction like
-    # 'xss->sum()' over an unknown base keeps its name-resolution
-    # failure (genuine unknown name).
+    # Residual forms (post-#263): a multi-element collection literal
+    # that did not evaluate (e.g. glued inside a larger unsupported
+    # form) or lambda bodies that failed to route through the #263
+    # chain evaluator.  A bare reduction like 'xss->sum()' over an
+    # unknown base keeps its name-resolution failure (genuine unknown
+    # name).
     if stripped.startswith("(") and stripped.endswith(")") and "," in stripped:
         return (f"collection literal '{stripped}' — collection elements "
                 "are not materialized")
