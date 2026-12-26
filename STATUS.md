@@ -1,6 +1,8 @@
 # sysmlpy — Project Status
 
-Current version: **v0.112.0** (2026-12-26 — see CHANGELOG for #263:
+Current version: **v0.112.1** (2026-12-26 — 0.112.1 regenerates the
+shipped library-facts snapshot for the current build id; see CHANGELOG
+for #263:
 sequence and collection evaluation in the constraint evaluator —
 collection literals `(1, 2, 3)` and `->select`/`->collect`/`->sum`
 chains evaluate in scope; see 0.111.2 for #273/#274: per-case scopes

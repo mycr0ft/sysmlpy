@@ -6,7 +6,7 @@ build-backend = "poetry.core.masonry.api"
 
 [project]
 name = "sysmlpy"
-version = "0.112.0"
+version = "0.112.1"
 license = "MIT"
 description = "SysML v2.1 (Beta 2) toolkit for Python — ANTLR4 parser on OMG release 2026-08, 123/123 XPect, round-trip dump(), semantic analyzer, 16 PlantUML/boxes views, state-machine simulation, graph backends."
 keywords = [

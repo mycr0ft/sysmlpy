@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.112.1 (2026-12-26)
+
+- **Regenerate the shipped library-facts snapshot.** v0.112.0 tagged
+  before `scripts/gen_library_facts.py` ran, so the packaged snapshot
+  carried build id `0.111.2+f1` and both snapshot tests failed
+  (`test_shipped_snapshot_matches_this_build_and_library`,
+  `test_snapshot_is_used_for_the_bundled_library` fell back to the
+  ~276 s source build instead of the fast snapshot read).  The
+  snapshot is now regenerated for `0.112.1+f1` (same digest
+  `a0cf05d…` — library files unchanged; only the build id changed).
+
 ## 0.112.0 (2026-12-26)
 
 **#263 sequence and collection evaluation.** Collection literals and
