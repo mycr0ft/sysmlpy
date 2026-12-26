@@ -2126,6 +2126,14 @@ class _Evaluator:
         # model calc exists does the built-in table answer.
         if func is not None and self._lookup_calc(func_name) is None:
             return func(*args)
+        # Issue #252: library sequence/collection ops reached in
+        # function-call spelling (``sum(pair)``, ``size(xs)``,
+        # ``includes(xs, x)``) reuse the same operator handlers as the
+        # '->' chain spelling (#263).  A model calc of the same name
+        # shadows the library function (#275 rule, checked first).
+        cap = _COLLECTION_FUNCTION_CAPTURE(func_name)
+        if cap is not None and self._lookup_calc(func_name) is None:
+            return self._invoke_collection_function(cap, args)
         return self._invoke_calc(func_name, args)
 
     def _eval_fragment(self, text):
@@ -2302,6 +2310,30 @@ class _Evaluator:
 
     def _op_excludes(self, value, arg):
         return not self._op_contains(value, arg)
+
+    def _invoke_collection_function(self, name, args):
+        """Library function-call spelling of a sequence op (#252).
+
+        ``sum(pair)``, ``size(xs)``, ``includes(xs, x)`` and the
+        qualified spellings from the sequence/collection library
+        packages route into the same handlers as the '->' chain
+        spelling (#263).  Malformed calls raise a specific
+        unsupported-evaluation diagnostic naming the operation, never
+        the generic unknown-function error.
+        """
+        handler = getattr(self, _SEQUENCE_OP_TABLE[name])
+        if name in ("includes", "contains", "excludes"):
+            if len(args) != 2:
+                raise UnsupportedExpressionError(
+                    f"Unsupported evaluation: '{name}' takes a collection "
+                    f"and an item argument, got {len(args)} arguments")
+            contained = args[1] in self._sequence_items(args[0])
+            return not contained if name == "excludes" else contained
+        if len(args) != 1:
+            raise UnsupportedExpressionError(
+                f"Unsupported evaluation: '{name}' takes one collection "
+                f"argument, got {len(args)} arguments")
+        return handler(args[0], None)
 
     # -- user-defined calc invocation --------------------------------
 
@@ -2519,6 +2551,25 @@ _SEQUENCE_OP_TABLE = {
     "includes": "_op_contains",
     "excludes": "_op_excludes",
 }
+
+# Issue #252: sequence ops in function-call spelling.  A bare name may
+# be captured anywhere (a model calc shadows it first); a qualified
+# name only when its qualifier is a real collection/sequence library
+# package, so unrelated ``P::size(...)`` calls stay name-resolution
+# failures instead of being hijacked by the last segment.
+_COLLECTION_LIBRARY_QUALIFIERS = {"SequenceFunctions", "CollectionFunctions"}
+
+
+def _COLLECTION_FUNCTION_CAPTURE(func_name):
+    """Bare sequence-op name for ``func_name`` in call spelling, or None."""
+    if func_name in _SEQUENCE_OP_TABLE:
+        return func_name
+    if "::" in func_name:
+        qualifier, _, last = func_name.rpartition("::")
+        if (qualifier in _COLLECTION_LIBRARY_QUALIFIERS
+                and last in _SEQUENCE_OP_TABLE):
+            return last
+    return None
 
 
 def _unsupported_collection_diagnosis(text):

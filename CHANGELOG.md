@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## 0.113.0 (2026-12-26)
+
+**#252 sequence/collection evaluation — function-call spelling.** The
+library sequence operations now evaluate when reached as function
+calls, not only as `->` operator chains (#263):
+
+- `sum(pair)`, `size(xs)`, `isEmpty(pair)`, `includes(pair, x)`,
+  `excludes(pair, x)`, `count(xs)` dispatch into the same #263 operator
+  handlers; the qualified spelling works for the real library
+  packages (`SequenceFunctions::sum(pair)`,
+  `CollectionFunctions::size(...)`).
+- Bare names are captured when no visible model calc shadows them
+  (#275 rule); unrelated qualified calls (`P::size(...)`) keep their
+  name-resolution failure instead of being hijacked by the last
+  segment.
+- Malformed calls (`sum()`, `sum(xs, 7)`) keep a specific
+  UNSUPPORTED_EVALUATION diagnostic naming the operation — never the
+  generic "Unknown function" error.
+- Gated by 5 tests in `tests/issue_252_test.py` (evaluation in both
+  spellings, library forms, arity diagnostics, calc shadowing,
+  unknown-name negative control).
+
 ## 0.112.1 (2026-12-26)
 
 - **Regenerate the shipped library-facts snapshot.** v0.112.0 tagged
