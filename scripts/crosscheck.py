@@ -56,10 +56,15 @@ RELEASE = Path(os.environ.get("SYSMLPY_RELEASE_TREE",
                               Path.home() / "proj/third_party/SysML-v2-Release"))
 OS_REFERENCE = Path.home() / "proj" / "third_party" / "OpenSysML-reference" / "bin" / "sysml"
 OS_WORKTREE = Path.home() / "proj" / "third_party" / "OpenSysML" / "bin" / "sysml"
+# Durable default: ~/proj/sysml_ref_implementation_check provisions both the
+# interpreter and the `sysml` kernelspec (see that project's README); the old
+# scratch location survives only as a fallback.
+CHECKER_ROOT = Path.home() / "proj" / "sysml_ref_implementation_check"
 JUPYTER_PATH_HINT = Path(os.environ.get(
     "SYSMLPY_REFERENCE_KERNELS",
-    Path.home() / ".hermes/cache/scratch/sysmlenv/share/jupyter"))
+    CHECKER_ROOT / "env/share/jupyter"))
 REFERENCE_PYTHON_PROBE = (
+    CHECKER_ROOT / "env/bin/python",
     Path.home() / ".hermes/cache/scratch/sysmlenv/bin/python",
 ) if os.environ.get("SYSMLPY_REFERENCE_PYTHON_PROBE", "1") != "0" else ()
 # The reference kernel resolves through the SysML v2 API service it is

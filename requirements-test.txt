@@ -1,0 +1,14 @@
+# requirements-test.txt — optional-dependency stack for the sysmlpy test suite.
+# Fills every "optional dependency not installed" skip: kuzu (7), openpyxl (6),
+# IPython (4), reqif (1), plus pytest and the Cayley/NetworkX extras.
+# Build:
+#   cd ~/proj/sysmlpy
+#   uv venv .venv-test
+#   uv pip install --python .venv-test/bin/python -r requirements-test.txt
+# Run: .venv-test/bin/python -m pytest tests/ -m "not conformance" -q
+# The reference-interpreter crosscheck additionally needs the OMG reference
+# implementation's Jupyter kernel + network access (SYSMLPY_REFERENCE_PYTHON);
+# installing jupyter_client alone does not enable it.
+-e .[kuzu,xlsx,reqif,jupyter,graph,cayley,sim]
+pytest>=8.0,<9.0
+jupyter_client>=8
