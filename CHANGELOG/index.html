@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01130-2026-12-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.113.0 (2026-12-26)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01121-2026-12-26" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1116,6 +1127,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01130-2026-12-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.113.0 (2026-12-26)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01121-2026-12-26" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1571,6 +1593,27 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01130-2026-12-26">0.113.0 (2026-12-26)<a class="headerlink" href="#01130-2026-12-26" title="Permanent link">&para;</a></h2>
+<p><strong>#252 sequence/collection evaluation — function-call spelling.</strong> The
+library sequence operations now evaluate when reached as function
+calls, not only as <code>-&gt;</code> operator chains (#263):</p>
+<ul>
+<li><code>sum(pair)</code>, <code>size(xs)</code>, <code>isEmpty(pair)</code>, <code>includes(pair, x)</code>,
+  <code>excludes(pair, x)</code>, <code>count(xs)</code> dispatch into the same #263 operator
+  handlers; the qualified spelling works for the real library
+  packages (<code>SequenceFunctions::sum(pair)</code>,
+  <code>CollectionFunctions::size(...)</code>).</li>
+<li>Bare names are captured when no visible model calc shadows them
+  (#275 rule); unrelated qualified calls (<code>P::size(...)</code>) keep their
+  name-resolution failure instead of being hijacked by the last
+  segment.</li>
+<li>Malformed calls (<code>sum()</code>, <code>sum(xs, 7)</code>) keep a specific
+  UNSUPPORTED_EVALUATION diagnostic naming the operation — never the
+  generic "Unknown function" error.</li>
+<li>Gated by 5 tests in <code>tests/issue_252_test.py</code> (evaluation in both
+  spellings, library forms, arity diagnostics, calc shadowing,
+  unknown-name negative control).</li>
+</ul>
 <h2 id="01121-2026-12-26">0.112.1 (2026-12-26)<a class="headerlink" href="#01121-2026-12-26" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Regenerate the shipped library-facts snapshot.</strong> v0.112.0 tagged
