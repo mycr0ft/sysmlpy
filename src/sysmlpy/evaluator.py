@@ -161,6 +161,74 @@ _FUNCTIONS = {
 }
 
 
+# Kernel-library functions the constraint evaluator recognizes but cannot
+# execute (issue #256).  Every name is declared in the bundled
+# ``src/sysmlpy/library/kernel/OccurrenceFunctions.kerml``; the tuple is
+# ``(declared parameter count, note)``.  A qualified spelling
+# (``OccurrenceFunctions::isDuring``) and a bare imported one must reach
+# the same verdict (#255 discipline), so both route through this table
+# instead of the generic unknown-function error.
+_KERNEL_LIBRARY_FUNCTIONS = {
+    "OccurrenceFunctions": {
+        "isDuring": (
+            1,
+            "'isDuring' tests whether this performance happens during the "
+            "input occurrence, but constraint evaluation carries no "
+            "occurrence start/end times to test containment with"),
+        "create": (
+            1,
+            "'create' starts an occurrence during this performance, which "
+            "mutates occurrence structure outside the evaluable subset"),
+        "destroy": (
+            1,
+            "'destroy' ends an occurrence during this performance, which "
+            "mutates occurrence structure outside the evaluable subset"),
+        "addNew": (
+            2,
+            "'addNew' inserts a new occurrence into a group, which mutates "
+            "occurrence structure outside the evaluable subset"),
+        "addNewAt": (
+            3,
+            "'addNewAt' inserts a new occurrence into an ordered group, "
+            "which mutates occurrence structure outside the evaluable subset"),
+        "removeOld": (
+            2,
+            "'removeOld' removes and destroys an occurrence, which mutates "
+            "occurrence structure outside the evaluable subset"),
+        "removeOldAt": (
+            2,
+            "'removeOldAt' removes and destroys an indexed occurrence, "
+            "which mutates occurrence structure outside the evaluable subset"),
+    },
+}
+
+
+def _kernel_library_function(name):
+    """Issue #256: ``(package, bare, arity, note)`` for a kernel function.
+
+    A qualified spelling must name the defining package exactly (mirroring
+    the #255 rule for calc defs).  A bare spelling matches any package: the
+    caller has already ruled out a visible model calc, so the name can only
+    be the library function or an undefined name — and saying which library
+    function it is beats "Unknown function" either way.
+    """
+    if not isinstance(name, str):
+        return None
+    package, sep, bare = name.rpartition("::")
+    if sep:
+        members = _KERNEL_LIBRARY_FUNCTIONS.get(package)
+        if members is None or bare not in members:
+            return None
+        arity, note = members[bare]
+        return package, bare, arity, note
+    for pkg, members in _KERNEL_LIBRARY_FUNCTIONS.items():
+        if name in members:
+            arity, note = members[name]
+            return pkg, name, arity, note
+    return None
+
+
+
 # ---------------------------------------------------------------------------
 # namespace tree
 # ---------------------------------------------------------------------------
@@ -2383,6 +2451,18 @@ class _Evaluator:
     def _invoke_calc(self, name, args):
         entry = self._lookup_calc(name)
         if entry is None:
+            kernel = _kernel_library_function(name)
+            if kernel is not None:
+                package, bare, arity, note = kernel
+                if len(args) != arity:
+                    raise UnsupportedExpressionError(
+                        f"Unsupported evaluation: '{bare}' takes {arity} "
+                        f"argument(s) as declared in {package}, got "
+                        f"{len(args)}"
+                    )
+                raise UnsupportedExpressionError(
+                    f"Unsupported evaluation: {note} ({package}::{bare})"
+                )
             raise UnsupportedExpressionError(
                 f"Unknown function '{name}' — supported built-ins: "
                 f"{sorted(_FUNCTIONS)}; calc defs must be defined in the "
