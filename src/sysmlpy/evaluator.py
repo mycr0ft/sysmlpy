@@ -1976,6 +1976,10 @@ class _Evaluator:
                 return self._descend(node, rest, full_names)
         if not rest:
             return self._materialize_in(ns, ns.values[name], full_names)
+        value = self._materialize_in(ns, ns.values[name], full_names)
+        collected = self._collection_chain(value, rest, full_names)
+        if collected is not None:
+            return collected
         raise UnknownNameError(
             f"Cannot chain into value '{name}' "
             f"({'.'.join(str(n) for n in full_names)})"
@@ -2332,6 +2336,31 @@ class _Evaluator:
             f"selected in {path_text}"
         )
 
+    def _collection_chain(self, value, rest, full_names):
+        """Follow a feature chain through a collection of occurrences.
+
+        KerML 1.0 §7.4.9.3: navigating a feature whose value collects
+        several occurrences collects the remainder of the chain over
+        each of them, preserving order (issue #294).  Returns ``None``
+        when *value* is not a collection of occurrences, so the caller
+        keeps its own diagnostic.
+        """
+        if not isinstance(value, list) or not value:
+            return None
+        nodes = []
+        for item in value:
+            node = item.node if isinstance(item, _Occurrence) else item
+            if not isinstance(node, _Namespace):
+                return None
+            nodes.append(node)
+        collected = []
+        for node in nodes:
+            result = self._descend(node, rest, full_names)
+            if isinstance(result, list):
+                collected.extend(result)
+            else:
+                collected.append(result)
+        return collected
 
     def _descend(self, node, rest, full_names):
         """Walk remaining chain segments through namespace nodes."""
@@ -2348,6 +2377,11 @@ class _Evaluator:
             if kind == "value":
                 if i == len(rest) - 1:
                     return self._materialize_in(owner, payload, full_names)
+                value = self._materialize_in(owner, payload, full_names)
+                collected = self._collection_chain(
+                    value, rest[i + 1:], full_names)
+                if collected is not None:
+                    return collected
                 raise UnknownNameError(
                     f"Cannot chain into value '{seg}' "
                     f"({'.'.join(str(n) for n in full_names)})"
@@ -3108,7 +3142,18 @@ class _Evaluator:
             inner = self._eval_sequence_expression(text)
             if inner is not None:
                 return inner
-        return self._eval_text_in_scope(text)
+        try:
+            return self._eval_text_in_scope(text)
+        except UnknownNameError as exc:
+            # Issue #294: a collection literal may collect occurrences,
+            # not just values (``ref part sensors[2] = (a, b)``), so a
+            # structure reference is kept as the occurrence it names.
+            if "is a structure, not a value" not in str(exc):
+                raise
+            node = self._occurrence_node(_parse_expression_text(text))
+            if node is None:
+                raise
+            return _Occurrence(node, str(exc))
 
     # -- postfix sequence index (issue #302) -----------------------------
 
