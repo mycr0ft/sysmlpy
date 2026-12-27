@@ -2,8 +2,9 @@
 postfix type test (``n istype ScalarValues::Integer``) into one
 unknown-name diagnostic instead of evaluating the classification
 operator.  The evaluator now splits ``istype``/``hastype``/``@`` from
-the operand and compares the operand's declared type (documented
-limit: direct typing only).
+the operand and compares the operand's declared type against its
+specialization closure (issue #288: a declared supertype conforms, so
+``Integer`` is a ``Real`` while ``Real`` is not an ``Integer``).
 """
 
 import sysmlpy as sp
@@ -38,7 +39,10 @@ def test_issue_161_type_mismatch_is_false_not_error():
         assert constraint { n istype ScalarValues::Real }
         assert constraint { m istype ScalarValues::Integer }
     """)
-    assert r["n istype ScalarValues::Real"] == (False, None)
+    # Issue #288: Integer specializes Real, so the widening test conforms;
+    # the narrowing test stays a definite False (not an error) because no
+    # supertype of Real is Integer.
+    assert r["n istype ScalarValues::Real"] == (True, None)
     assert r["m istype ScalarValues::Integer"] == (False, None)
 
 

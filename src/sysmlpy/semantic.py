@@ -1218,6 +1218,12 @@ def owns_namespace(element: Any) -> bool:
 
 _LIBRARY_FEATURE_CACHE: "dict[str, frozenset]" = {}
 _LIBRARY_SUPERTYPE_CACHE: "dict[str, tuple]" = {}
+#: issue #288: library type -> (own feature name -> declared type name)
+_LIBRARY_OWN_FEATURE_TYPE_CACHE: "dict[str, dict]" = {}
+#: issue #288: (library type, feature name) -> declared type name
+_LIBRARY_FEATURE_TYPE_CACHE: "dict[tuple, str]" = {}
+#: issue #288: written library type name -> (type, supertypes...) closure
+_LIBRARY_SUPERTYPE_CLOSURE_CACHE: "dict[str, tuple]" = {}
 
 # SysML 2.0 Table 31: the library type each definition kind implicitly
 # specializes when it declares no base of its own.  ``metadata def`` is handled
@@ -1449,6 +1455,91 @@ def inherited_library_features(type_name: str) -> frozenset:
     growing a second one.
     """
     return _library_features(type_name)
+
+
+def library_supertype_closure(type_name: str) -> tuple:
+    """*type_name* followed by every supertype the library declares.
+
+    KerML 1.0 counts subtypes as instances of a type, so a type test must
+    compare against the whole specialization closure rather than the
+    declared type alone.  Names are library-canonical (``Comment`` ->
+    ``KerML::Root::Comment``); the walk is breadth first, nearest
+    supertype first, and bounded so a degenerate cycle stays finite.
+    """
+    if not type_name:
+        return ()
+    cached = _LIBRARY_SUPERTYPE_CLOSURE_CACHE.get(type_name)
+    if cached is not None:
+        return cached
+    names: list = []
+    pending = [_library_canonical_name(type_name) or type_name]
+    seen: set = set()
+    while pending and len(seen) < 64:
+        current = pending.pop(0)
+        if not current or current in seen:
+            continue
+        seen.add(current)
+        names.append(current)
+        pending.extend(_library_supertypes(current))
+    result = tuple(names)
+    _LIBRARY_SUPERTYPE_CLOSURE_CACHE[type_name] = result
+    return result
+
+
+def library_feature_type(type_name: str, feature_name: str):
+    """Declared type of a standard-library feature (issue #288).
+
+    A type test on a feature chain (``c.annotatedElement``) needs the
+    feature's declared type, and the model may declare neither the
+    feature nor the type that carries it: ``Comment`` inherits
+    ``annotatedElement : Element[1..*]`` from ``AnnotatingElement``.
+    Walk the same library supertype chain :func:`inherited_library_features`
+    uses and return the qualified declared type, or None when no library
+    declaration carries the feature.
+    """
+    if not type_name or not feature_name:
+        return None
+    key = (type_name, feature_name)
+    cached = _LIBRARY_FEATURE_TYPE_CACHE.get(key)
+    if cached is not None:
+        return cached or None
+    found = None
+    for current in library_supertype_closure(type_name):
+        found = _library_own_feature_types(current).get(feature_name)
+        if found:
+            break
+    _LIBRARY_FEATURE_TYPE_CACHE[key] = found or ""
+    return found
+
+
+def _library_own_feature_types(type_name: str) -> dict:
+    """Feature name -> declared type name declared by one library type."""
+    cached = _LIBRARY_OWN_FEATURE_TYPE_CACHE.get(type_name)
+    if cached is not None:
+        return cached
+    found: dict = {}
+    for element in _library_element_names(type_name):
+        for child in getattr(element, "children", []) or []:
+            name = getattr(child, "name", None)
+            typed = getattr(child, "_typed_by_name", None)
+            if name and typed:
+                found.setdefault(
+                    str(name), _library_qualify(type_name, str(typed))
+                )
+    node = LibrarySymbolIndex.library_type_node(type_name)
+    if isinstance(node, dict):
+        for child in node.get("children") or []:
+            if not isinstance(child, dict):
+                continue
+            raw = child.get("declaredName") or child.get("declaredShortName")
+            name = raw.strip("'\"") if isinstance(raw, str) else ""
+            typed = (child.get("typed_by") or [None])[0]
+            if name and typed:
+                found.setdefault(
+                    name, _library_qualify(type_name, str(typed))
+                )
+    _LIBRARY_OWN_FEATURE_TYPE_CACHE[type_name] = found
+    return found
 
 
 def implied_library_base(kind: str):

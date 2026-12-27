@@ -80,7 +80,12 @@ from sysmlpy.usage import ureg
 # Issue #290: inherited library features (``Items::Item::subparts``) are
 # resolved through the walk ``analyze()`` already uses, so the evaluator
 # does not grow a second supertype walk of its own.
-from sysmlpy.semantic import implied_library_base, inherited_library_features
+from sysmlpy.semantic import (
+    implied_library_base,
+    inherited_library_features,
+    library_feature_type,
+    library_supertype_closure,
+)
 
 __all__ = [
     "EvaluationError",
@@ -2683,13 +2688,14 @@ class _Evaluator:
     # -- postfix type tests (istype / hastype / @) -----------------------
 
     def _eval_type_test(self, operand_text, strict, type_ref):
-        """Evaluate ``<operand> istype <TypeRef>`` (issue #161).
+        """Evaluate ``<operand> istype <TypeRef>`` (issues #161, #288).
 
-        The evaluator tracks only the *direct* declared type of each
-        usage, so ``istype``/``@`` and ``hastype`` both compare against
-        that direct type; full supertype conformance is outside the
-        supported subset and would need the semantic index.  A definite
-        False is returned rather than an error when the types differ.
+        KerML 1.0 counts subtypes as instances of the target type, so the
+        operand's declared type is tested against its whole specialization
+        closure (``_type_closure``) rather than by name equality: a
+        declared supertype — model-local (``B :> A``) or from the
+        standard library (``Comment :> AnnotatingElement``) — conforms.
+        A definite False is returned when no supertype matches.
         """
         target = type_ref.split("::")[-1]
         operand_type = self._type_name_of(operand_text)
@@ -2699,7 +2705,36 @@ class _Evaluator:
                 f"{operand_text!r} — istype/hastype requires a declared "
                 "typing on the operand"
             )
-        return operand_type == target
+        return target in self._type_closure(operand_type)
+
+    def _type_closure(self, type_name):
+        """*type_name* plus every supertype the model or library declares.
+
+        Model definitions answer through the ``:>`` walk the evaluator
+        already follows (plus the Table 31 implied library base); a
+        supertype the model does not define is a standard-library type
+        and answers through the semantic layer's library index, so no
+        element name is spelled out here (issue #288).
+        """
+        leaves, pending, seen = [], [type_name], set()
+        while pending and len(seen) < 64:
+            name = str(pending.pop(0))
+            leaf = name.rpartition("::")[2]
+            if not leaf or leaf in seen:
+                continue
+            seen.add(leaf)
+            leaves.append(leaf)
+            node = self.types.get(leaf)
+            if node is None:
+                pending.extend(library_supertype_closure(name))
+                continue
+            for path in node.supertypes:
+                pending.append("::".join(str(part) for part in path))
+            if node.definition:
+                base = implied_library_base(node.kind)
+                if base:
+                    pending.append(base)
+        return leaves
 
     def _type_name_of(self, text):
         """Best-effort declared type name for a type-test operand."""
@@ -2741,15 +2776,18 @@ class _Evaluator:
         Intermediate segments are located through ``_find_feature``, so a
         segment inherited from the previous feature's declared type (or
         one of its ``:>`` supertypes) is found as well as one declared
-        in a literal body.  A segment that is a plain value contributes
-        its declared type.  Returns None when the chain does not resolve,
-        which keeps a misspelled member unevaluable rather than raising.
+        in a literal body.  A segment the model does not declare is
+        resolved through the library's declared feature types (issue
+        #288: ``c.annotatedElement`` where ``c`` is a ``Comment``).  A
+        segment that is a plain value contributes its declared type.
+        Returns None when the chain does not resolve, which keeps a
+        misspelled member unevaluable rather than raising.
         """
         current = node
-        for seg in segs[1:-1]:
+        for index, seg in enumerate(segs[1:-1], start=1):
             hit = self._find_feature(current, seg, segs)
             if hit is None or hit[0] != "child":
-                return None
+                return self._library_chain_type(current, segs[index:])
             current = hit[1]
         last = segs[-1]
         child = current.children.get(last)
@@ -2757,11 +2795,28 @@ class _Evaluator:
             return child.type_name
         hit = self._find_feature(current, last, segs)
         if hit is None:
-            return None
+            return self._library_chain_type(current, [last])
         kind, payload, owner = hit
         if kind == "child":
             return payload.type_name
         return owner.value_types.get(last)
+
+    def _library_chain_type(self, node, segs):
+        """Declared type of a chain tail the model does not declare (#288).
+
+        ``c.annotatedElement``: the feature is inherited from a standard
+        library type (``AnnotatingElement``), not declared in the model,
+        so resolve the remaining segments through the semantic layer's
+        library feature types instead of failing the type test.
+        """
+        type_name = node.type_name
+        for seg in segs:
+            if not type_name:
+                return None
+            type_name = library_feature_type(type_name, seg)
+            if type_name is None:
+                return None
+        return type_name
 
     def _eval_invocation(self, rel):
         owned = rel.get("ownedRelationship") or {}
