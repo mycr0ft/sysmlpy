@@ -1,14 +1,20 @@
 # sysmlpy — Project Status
 
-Current version: **v0.114.0** (2026-12-26 — 0.114.0 evaluates constraints
-straight from the parse tree the model already holds, #250: `dump()` +
-ANTLR re-parse are gone from the hot path, measured 9.1x/17.1x/15.0x
-faster at 3.4/20.5/61.6 KB with identical verdicts, and a `dump()` the
-grammar cannot re-parse no longer fails the check; the evaluator now
-accepts a `Model`, its grammar tree, a `Package` or a parser dict, and
-falls back to `dump()` + re-parse only for programmatic models or a
-public tree mutated after parsing; see 0.113.1 for #256: the kernel
-`OccurrenceFunctions` package in the constraint evaluator; see 0.113.0 for
+Current version: **v0.115.0** (2026-12-27 — seventeen defects from Valmor
+de Almeida's December report plus two serializer bugs found while
+triaging them: `dump()` keeps the `then` target of an accept transition
+(#296), package-less sources get one anonymous namespace (#297), the
+evaluator/analyzer gained imported-calc resolution (#280/#289, #298),
+scientific notation with units (#281/#282), inherited subparts (#290),
+transparent grouping (#292), occurrence arguments `this` and bound
+aliases (#284/#291), conformance-based `istype` over the library closure
+(#288), conjoined redefinition typing (#293), lexical redefinition
+targets (#279), structural type reading (#283/#285), and a report that
+survives diagnostic recovery (#278); see 0.114.0 for #250: constraint
+evaluation straight from the parse tree the model already holds,
+measured 9.1x/17.1x/15.0x faster with identical verdicts; see 0.113.1 for
+#256: the kernel `OccurrenceFunctions` package in the constraint
+evaluator; see 0.113.0 for
 #263: sequence and collection evaluation in the constraint evaluator;
 see 0.111.2 for #273/#274: per-case scopes
 for body-less analysis subjects, #275: a visible model calc shadows

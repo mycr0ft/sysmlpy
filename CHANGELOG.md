@@ -1,5 +1,82 @@
 # CHANGELOG
 
+## 0.115.0 (2026-12-27)
+
+**Seventeen defects from Valmor F. de Almeida's December report, plus two
+serializer bugs found while triaging them.** Two clusters: the text layer
+(`Model.dump()` round-trip) and the evaluation/analysis layer
+(`check_constraints()`, `evaluate_calculation()`, `analyze()`). Every fix
+ships with a `tests/issue_NNN_test.py` that fails on 0.114.0 and passes
+here.
+
+Serialization and round-trip:
+
+- **#296 — `dump()` dropped the `then` target of an accept transition.**
+  `get_definition()` wrote transition members into fixed slots by
+  *position*: a trigger and a `then` target landed in slots 1 and 2, the
+  second of which is the guard slot, so the emitted text either described
+  a different transition or did not parse at all (`mismatched input ';'
+  expecting {'do', 'if', 'then'}`; 4 of 211 conformance files affected).
+  Members are now keyed by class and an unrecognised member warns instead
+  of vanishing. Only the four-member form round-tripped before.
+- **#297 — one element yielded both `__anon1::X` and `__anon2::X`.**
+  Package-less sources got a second anonymous namespace when merged
+  members were appended to a fresh container. One element, one namespace.
+- **#298 — `MeasurementReferences::one`** resolves again as the
+  dimensionless unit in a quantity literal and as a conversion reference,
+  in both the `direct` and `scaled` forms.
+
+Evaluation and analysis:
+
+- **#278 — a secondary failure during diagnostic recovery no longer loses
+  the report.** An error inside recovery used to abort the whole call; the
+  offending constraint now keeps its own errored result and its siblings
+  still run, and a foreign exception is reported as `UNCLASSIFIED` instead
+  of escaping.
+- **#280, #289 — imported calculations are found,** and a same-named
+  built-in no longer shadows them.
+- **#281, #282 — `1.2E3 [m]`** no longer reports `E3` as an unresolved
+  identifier: the exponent is part of the literal, with or without a unit.
+- **#290 — inherited subparts resolve.** The standard library's derived
+  composite collections (`subparts`, `subitems`) are honoured, so a
+  required `part unitA : Module[1]` is visible through its owner's lineage.
+- **#292 — parentheses around a navigation are transparent:**
+  `(rack.sensor).reading` binds like `rack.sensor.reading`.
+- **#279 — an unrelated same-name action no longer breaks redefinition
+  equality.** The collector registered definitions by a fixed parser-node
+  name list that missed `ActionDefinition`/`StateDefinition`, so an
+  unqualified `:>>` target was recorded as a bare alias and identity fell
+  back to a namespace-wide unique-name search — correct only while the
+  name happened to be unique.
+- **#283, #285 — the declared type is read from the `Typings` member.**
+  Taking the first qualified name in the specialization part made
+  `part :>> holder : Box` record `holder` as its own type, so `:>>` before
+  or after `: Box` changed an `istype` verdict. Declaration wrappers are
+  also walked rather than assumed to be one level deep, which is what an
+  attribute read through a typed action or a `perform action` needs.
+- **#284, #291 — occurrence arguments keep their bindings.** A path headed
+  by `this` starts at the enclosing occurrence (with no enclosing
+  occurrence it is a clean diagnostic, not the model root), and a feature
+  bound to another occurrence (`proxy = rack.sensor`) is followed before
+  the feature's own empty or type-only namespace.
+- **#288 — `istype` tests conformance, not equality.** The operand's type
+  is closed over model supertypes, the implied library base and the
+  library's own specialization chain, so `c istype
+  KerML::Root::AnnotatingElement` holds for a `Comment`, `b istype A`
+  holds when `part def B :> A`, and an unrelated type is still `False`.
+- **#293 — redefinition conjoins typings.** `ys : B :>> xs` over `xs : A`
+  carries the effective typing of `ys : A, B :>> xs`, so only a
+  declaration that drops an inherited type (a proper supertype) is
+  reported as `INCOMPATIBLE_REDEFINITION`; unrelated types stay undecided.
+
+Verification: `pytest tests/ -m "not conformance"` on the release tree —
+3302 passed, 84 skipped, 123 deselected, 0 failed in 639.63s. Two
+pre-existing tests encoded the old defective behaviour and were corrected
+with their premises stated: `tests/issue_250_test.py` used the #296-broken
+serializer as its fixture, and `tests/issue_278_test.py` pinned a
+diagnostic that the #277 multiplicity check now supersedes (bare `this`
+still reports "is a structure, not a value", now pinned separately).
+
 ## 0.114.0 (2026-12-26)
 
 **#250 constraint evaluation reads the parse tree the model already
