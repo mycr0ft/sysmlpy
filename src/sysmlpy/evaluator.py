@@ -1807,18 +1807,33 @@ class _Evaluator:
         )
 
     def _node_for_path(self, path):
-        """Resolve a feature name path to an instance node, if any."""
+        """Resolve a feature name path to an instance node, if any.
+
+        Issue #284: a path headed by ``this`` starts at the enclosing
+        occurrence — the same context :meth:`resolve` gives a
+        constraint's ``this`` — so a calculation argument spelled
+        ``this`` binds the occurrence instead of failing as a
+        structure.  Without a context the path resolves to nothing, so
+        an unbound occurrence context stays a clean diagnostic rather
+        than silently naming the model root.
+        """
         if not path:
             return None
-        node = None
-        for ns in self.scope:
-            if path[0] in ns.children:
-                node = ns.children[path[0]]
-                break
-            if path[0] in ns.values:
-                node = self._node_for_path(ns.instance_refs.get(path[0]) or ())
-                if node is not None:
+        if path[0] == "this":
+            node = self._context_namespace()
+            if node is None:
+                return None
+        else:
+            node = None
+            for ns in self.scope:
+                if path[0] in ns.children:
+                    node = ns.children[path[0]]
                     break
+                if path[0] in ns.values:
+                    target = ns.instance_refs.get(path[0])
+                    node = self._node_for_path(target or ())
+                    if node is not None:
+                        break
         if node is None:
             node = self.types.get(path[0])
         if node is None:
