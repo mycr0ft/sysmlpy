@@ -290,6 +290,8 @@ class _Namespace:
 
 
 _IN_PROGRESS = object()
+# sentinel: a name is not bound locally (no value yet in this body)
+_NO_BINDING = object()
 
 
 # ---------------------------------------------------------------------------
@@ -1104,14 +1106,26 @@ class _Collector:
             # calc is registered against the parent scope.
             if name in _CALC_TYPES:
                 expr = self._body_expression(body)
+                steps = self._calc_steps(body)
                 if expr is not None:
                     # scope: the calc's own namespace first (body locals
                     # are visible), then the enclosing namespaces.
                     self.calcs["::".join(qname + (dn,))] = (
                         expr, [child] + list(scope),
                         self._calc_parameters(body),
+                        steps,
                     )
                     ns.values.setdefault(dn, ("calc", expr))
+                elif steps:
+                    # Issue #301: an executable body with no result
+                    # expression is still a calculation; registering it
+                    # lets evaluation report that its result is
+                    # undetermined instead of "no such calculation".
+                    self.calcs["::".join(qname + (dn,))] = (
+                        None, [child] + list(scope),
+                        self._calc_parameters(body),
+                        steps,
+                    )
             for k, v in node.items():
                 if k not in ("declaration", "body"):
                     self._walk(v, ns, qname, scope)
@@ -1484,13 +1498,166 @@ class _Collector:
         if node.get("name") == "OwnedExpression":
             return node
         for key, value in node.items():
-            if key in ("valuepart",):
+            if key in ("valuepart", "node"):
                 # a declaration's initializer is not the body's result
+                # (#227); Issue #301: neither is the body of an action
+                # node.  `assign scratch := 7;` *supplies* the value 7 to
+                # `scratch`, it does not return it (SysML 2.0 §7.19.2),
+                # so an action node's nested expressions must not be
+                # mistaken for the calculation's result expression.
                 continue
             expr = _Collector._bare_body_expression(value)
             if expr is not None:
                 return expr
         return None
+
+    # -- calculation body statements (issue #300) --------------------------
+
+    @staticmethod
+    def _calc_steps(body):
+        """Executable statements of a calculation body, in body order.
+
+        A calculation body is a sequence of actions (SysML 2.0 §7.19),
+        so its result expression is evaluated *after* the statements
+        that precede it.  A local feature's initial value is therefore
+        not the value the result expression reads when the body assigns
+        to it (issue #300: ``attribute n := 0; for i in (2, 3) {
+        assign n := n + i; } n`` is ``5``, not ``0``).
+
+        Returns tuples describing the statements the evaluator can
+        execute, in order:
+
+        ``("assign", name, expr)``           ``assign name := expr;``
+        ``("for", var, collection, steps)``  ``for var in (2, 3) { ... }``
+
+        A statement whose effect cannot be executed but which could
+        change a local is returned as ``("unsupported", label)``, so
+        evaluation reports an unsupported result instead of a stale
+        value.  Declaration members (``attribute n := 0;``) execute
+        nothing: the collector already registers their value.
+        """
+        if not isinstance(body, dict):
+            return []
+        steps = []
+        for part in _Collector._owned_items(body, "part", "parts"):
+            for item in _Collector._owned_items(part, "item", "items"):
+                steps.extend(_Collector._action_body_steps(item))
+        return steps
+
+    @staticmethod
+    def _owned_items(container, *keys):
+        """The child elements of ``container`` under any of ``keys``.
+
+        The parse dict nests children under ``part``/``item``, the
+        round-trip dict built by the grammar classes under
+        ``parts``/``items``; a single child may be stored unwrapped.
+        """
+        if not isinstance(container, dict):
+            return []
+        for key in keys:
+            found = container.get(key)
+            if isinstance(found, list):
+                return [i for i in found if isinstance(i, dict)]
+            if isinstance(found, dict):
+                return [found]
+        return []
+
+    @staticmethod
+    def _action_body_steps(container):
+        """Steps of the ``ActionBodyItem`` held by ``container``."""
+        item = _Collector._action_body_item(container)
+        if item is None:
+            return []
+        rel = item.get("ownedRelationship")
+        members = rel if isinstance(rel, list) else [rel]
+        steps = []
+        for member in members:
+            step = _Collector._member_step(member)
+            if step is not None:
+                steps.append(step)
+        return steps
+
+    @staticmethod
+    def _action_body_item(container, depth=0):
+        """The first ``ActionBodyItem`` at or under ``container``."""
+        if not isinstance(container, dict) or depth > 4:
+            return None
+        if container.get("name") == "ActionBodyItem":
+            return container
+        for key in ("item", "items"):
+            found = container.get(key)
+            children = found if isinstance(found, list) else [found]
+            for child in children:
+                item = _Collector._action_body_item(child, depth + 1)
+                if item is not None:
+                    return item
+        return None
+
+    @staticmethod
+    def _member_step(member):
+        """The step for one body member, or None when it runs nothing."""
+        if not isinstance(member, dict):
+            return None
+        if member.get("name") != "ActionNodeMember":
+            # A declaration member (`attribute n := 0;`, `ref x;`)
+            # declares a local; nothing executes for it.
+            return None
+        element = member.get("ownedRelatedElement")
+        node = element.get("node") if isinstance(element, dict) else None
+        if not isinstance(node, dict):
+            return None
+        label = node.get("name") or "action node"
+        if label == "AssignmentNode":
+            return _Collector._assignment_step(node)
+        if label == "ForLoopNode":
+            return _Collector._for_step(node)
+        if _find_first(node, "AssignmentNode") is not None:
+            # `if`/`while`/`perform`/... bodies are not executed; when
+            # one assigns to a local, the result expression would read a
+            # stale value, so the statement is reported, not skipped.
+            return ("unsupported", str(label))
+        return None
+
+    @staticmethod
+    def _assignment_step(node):
+        """``("assign", name, expr)`` for an ``AssignmentNode``."""
+        decl = node.get("declaration")
+        if not isinstance(decl, dict):
+            return ("unsupported", "AssignmentNode")
+        if decl.get("target") is not None:
+            # `assign a.b := ...` rebinds a feature of another
+            # occurrence, not a body local: not executed.
+            return ("unsupported", "AssignmentNode")
+        chain = decl.get("ownedRelationship1")
+        element = chain.get("memberElement") if isinstance(chain, dict) \
+            else None
+        names = element.get("names") if isinstance(element, dict) else None
+        if not isinstance(names, list) or len(names) != 1:
+            return ("unsupported", "AssignmentNode")
+        value = _find_first(decl.get("ownedRelationship2"),
+                            "OwnedExpression")
+        if value is None:
+            return ("unsupported", "AssignmentNode")
+        return ("assign", names[0], value)
+
+    @staticmethod
+    def _for_step(node):
+        """``("for", var, collection, steps)`` for a ``ForLoopNode``."""
+        source = node
+        if not isinstance(node.get("variable"), str):
+            # the round-trip dict keeps the header on the declaration
+            decl = node.get("declaration")
+            if isinstance(decl, dict):
+                source = decl
+        variable = source.get("variable")
+        collection = source.get("collection")
+        if not isinstance(variable, str) or not isinstance(collection, str):
+            return ("unsupported", "ForLoopNode")
+        nested = []
+        for item in _Collector._owned_items(node.get("body"),
+                                           "item", "items"):
+            nested.extend(_Collector._action_body_steps(item))
+        return ("for", variable.strip(), collection.strip(), tuple(nested))
 
     @staticmethod
     def _body_textual_representations(body):
@@ -3178,7 +3345,7 @@ class _Evaluator:
                 f"{sorted(_FUNCTIONS)}; calc defs must be defined in the "
                 "model to be invocable"
             )
-        expr, scope, params = entry
+        expr, scope, params, steps = _calc_entry(entry)
         bindings = _bind_calc_args(params, args, scope, self.types,
                                    self.calcs, self._calc_depth, name,
                                    units=self.units)
@@ -3190,7 +3357,78 @@ class _Evaluator:
                 f"calc recursion limit ({_CALC_RECURSION_LIMIT}) "
                 f"exceeded evaluating '{name}'"
             )
-        return child.evaluate(expr)
+        return child._evaluate_calc_body(expr, steps, name)
+
+    def _evaluate_calc_body(self, expr, steps, name):
+        """Run a calc body's statements, then evaluate its result.
+
+        Issue #300: statements run first, in body order, so a result
+        expression that reads a local sees what the body assigned to
+        it.  Issue #301: a body with no result expression supplies no
+        value for the return parameter (SysML 2.0 §7.19.2), so the
+        result is undetermined — an assignment's right-hand side is
+        not the calculation's result.
+        """
+        if steps:
+            self._run_steps(steps)
+        if expr is None:
+            raise UnsupportedExpressionError(
+                f"Unsupported evaluation: calculation '{name}' has no "
+                "result expression, so its result is undetermined "
+                "(SysML 2.0 \u00a77.19.2)"
+            )
+        return self.evaluate(expr)
+
+    def _run_steps(self, steps):
+        """Execute calculation-body statements against ``self.bindings``.
+
+        Only the statement kinds the collector reports as executable
+        are handled (``assign`` and ``for`` over a literal sequence);
+        anything else raises :class:`UnsupportedExpressionError`, so a
+        caller never receives a stale value dressed as a verdict.
+        """
+        for step in steps:
+            kind = step[0]
+            if kind == "assign":
+                self.bindings[step[1]] = self.evaluate(step[2])
+            elif kind == "for":
+                self._run_for_step(step)
+            else:
+                raise UnsupportedExpressionError(
+                    "Unsupported evaluation: cannot execute "
+                    f"'{step[1]}' in a calculation body, so the result "
+                    "is undetermined"
+                )
+
+    def _run_for_step(self, step):
+        """``for var in <sequence> { ... }`` — issue #300."""
+        _, variable, collection, nested = step
+        items = self._loop_items(collection)
+        saved = self.bindings.get(variable, _NO_BINDING)
+        try:
+            for item in items:
+                self.bindings[variable] = item
+                self._run_steps(nested)
+        finally:
+            if saved is _NO_BINDING:
+                self.bindings.pop(variable, None)
+            else:
+                self.bindings[variable] = saved
+
+    def _loop_items(self, collection):
+        """The sequence a body ``for`` loop iterates, or unsupported."""
+        text = collection.strip()
+        items = self._eval_sequence_expression(text)
+        if items is None and _NAME_PATH_RE.match(text):
+            items = self._eval_text_in_scope(text)
+        if isinstance(items, tuple):
+            items = list(items)
+        if not isinstance(items, list):
+            raise UnsupportedExpressionError(
+                "Unsupported evaluation: cannot iterate over "
+                f"{collection!r} in a calculation body"
+            )
+        return items
 
     # -- conditional expressions --------------------------------------
 
@@ -4340,6 +4578,17 @@ def evaluate_expression(expr, model=None, element=None, bindings=None):
     return evaluator.evaluate(expr_dict)
 
 
+def _calc_entry(entry):
+    """``(expression, scope, parameters, steps)`` of a collected calc.
+
+    The statement list (issue #300) is the fourth field; entries
+    collected by an older path carry three, and run nothing.
+    """
+    expression, scope, params = entry[:3]
+    steps = entry[3] if len(entry) > 3 else ()
+    return expression, scope, params, steps
+
+
 def evaluate_calculation(model, calc_name, bindings=None, args=None):
     """Evaluate a named ``calc def`` result expression.
 
@@ -4359,7 +4608,7 @@ def evaluate_calculation(model, calc_name, bindings=None, args=None):
             f"No calculation named '{calc_name}' — found: "
             f"{sorted(collector.calcs)}"
         )
-    expr, scope, params = entry
+    expr, scope, params, steps = _calc_entry(entry)
     call_bindings = _bind_calc_args(params, args, scope, collector.types,
                                     collector.calcs, 0, calc_name,
                                     collector.units)
@@ -4368,7 +4617,7 @@ def evaluate_calculation(model, calc_name, bindings=None, args=None):
     evaluator = _Evaluator(scope, bindings=call_bindings,
                            types=collector.types, calcs=collector.calcs,
                            units=collector.units)
-    return evaluator.evaluate(expr)
+    return evaluator._evaluate_calc_body(expr, steps, calc_name)
 
 
 def check_constraints(model, bindings=None):
