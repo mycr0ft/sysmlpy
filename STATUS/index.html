@@ -344,6 +344,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../collection-navigation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Navigating Collections of Parts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../requirement-satisfaction/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Requirement Satisfaction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../ci-integration/" class="md-nav__link">
         
   
@@ -656,8 +710,20 @@
 
 
 <h1 id="sysmlpy-project-status">sysmlpy — Project Status<a class="headerlink" href="#sysmlpy-project-status" title="Permanent link">&para;</a></h1>
-<p>Current version: <strong>v0.116.0</strong> (2026-12-27 — wave 3, four evaluator and
-reference defects from the December report: a calculation body is a
+<p>Current version: <strong>v0.117.0</strong> (2026-12-27 — two enhancements from the
+December report: a feature chain that meets a collection now applies
+the rest of the chain to every element and collects the results in
+declaration order (KerML 1.0 §7.4.9.3), so <code>size(rack.sensors.reading)</code>,
+<code>rack.sensors.reading-&gt;sum()</code> and <code>...#(2)</code> evaluate over <code>ref part
+sensors[2] = (a, b)</code>, over composite <code>subparts</code> collections and over
+nested collections (#294); and a <code>require constraint</code> declared in a
+requirement definition is now reported for every usage of that
+definition with the usage's redefined inputs bound (SysML 2.0 §7.21),
+so one <code>good</code> usage of <code>actual &gt;= 5</code> reports <code>True</code> and one <code>bad</code>
+reports <code>False</code>, while the definition's own row stays the honest
+unknown (#286). Both ship with a documentation page and a runnable
+example pair. Previous: v0.116.0 — wave 3, four evaluator and
+reference defects: a calculation body is a
 sequence of actions, so its statements now run in source order before
 the result expression is evaluated, which stops a calc that updates a
 local from returning the stale initializer (#300) and stops a local

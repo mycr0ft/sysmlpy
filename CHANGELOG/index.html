@@ -344,6 +344,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../collection-navigation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Navigating Collections of Parts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../requirement-satisfaction/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Requirement Satisfaction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../ci-integration/" class="md-nav__link">
         
   
@@ -618,6 +672,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#01170-2026-12-27" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.117.0 (2026-12-27)
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#01160-2026-12-27" class="md-nav__link">
@@ -1193,6 +1258,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01170-2026-12-27" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.117.0 (2026-12-27)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01160-2026-12-27" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1725,6 +1801,36 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01170-2026-12-27">0.117.0 (2026-12-27)<a class="headerlink" href="#01170-2026-12-27" title="Permanent link">&para;</a></h2>
+<p><strong>Two enhancements reported by @dealmeidavf: collection-aware navigation
+and per-usage requirement satisfaction, each with a documentation page
+and a runnable example pair.</strong></p>
+<ul>
+<li><strong>#294: a feature chain stopped at a collection.</strong> A chain whose head
+  evaluates to a collection of occurrences now applies the remaining
+  segments to every element and collects the results in declaration
+  order (KerML 1.0 §7.4.9.3). <code>SequenceFunctions::size(rack.sensors
+  .reading)</code>, <code>rack.sensors.reading-&gt;sum()</code>, <code>...#(2)</code> and
+  <code>-&gt;contains(...)</code> all work over <code>ref part sensors[2] = (a, b)</code>, over
+  composite <code>subparts</code> collections, and over nested collections, which
+  flatten one link at a time. Collection literals accept occurrence
+  elements, so the <code>ref part</code> initializer materializes as occurrences
+  instead of failing as a non-value. Chaining into a genuine value
+  still raises the original <code>Cannot chain into value ...</code> error.
+  Docs: <code>docs/collection-navigation.md</code>.</li>
+<li><strong>#286: an inherited <code>require constraint</code> was never evaluated per
+  requirement usage.</strong> Conditions declared in a requirement definition
+  are now reported for every usage of that definition, with the usage's
+  redefined inputs bound (SysML 2.0 §7.21)
+  (<code>_inherited_requirement_constraints()</code>), so
+  <code>requirement good : R { attribute :&gt;&gt; actual = 8; }</code> reports <code>True</code>
+  and <code>requirement bad : R { attribute :&gt;&gt; actual = 2; }</code> reports
+  <code>False</code> under <code>require constraint { actual &gt;= 5 }</code>. The
+  definition-level row is retained as the honest unknown; a feature the
+  usage does not redefine is inherited from the definition, so an
+  unbound input reports <code>MISSING_INPUT</code> for that usage only. Docs:
+  <code>docs/requirement-satisfaction.md</code>.</li>
+</ul>
 <h2 id="01160-2026-12-27">0.116.0 (2026-12-27)<a class="headerlink" href="#01160-2026-12-27" title="Permanent link">&para;</a></h2>
 <p><strong>Wave 3: four evaluator and reference defects reported by @dealmeidavf.</strong>
 A calculation body is a sequence of actions (SysML 2.0 §7.19), so its
