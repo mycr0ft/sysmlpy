@@ -2444,23 +2444,48 @@ class TargetTransitionUsage:
     # 	body=ActionBody
     # ;
     # Here transition is optional
+    #
+    # The four slots are positional in the grammar but sparse in practice:
+    # 'accept Sig then t' fills slots 1 and 4 only.  Both directions must
+    # therefore key on the member's own class, never on the slot index or
+    # on a child's position in self.children (issue #296).
+    _member_slots = (
+        "ownedRelationship1",
+        "ownedRelationship2",
+        "ownedRelationship3",
+        "ownedRelationship4",
+    )
+    _member_rank = {
+        "TriggerActionMember": 0,
+        "GuardExpressionMember": 1,
+        "EffectBehaviorMember": 2,
+        "TransitionSuccessionMember": 3,
+    }
+
     def __init__(self, definition):
         self.children = []
         self.body = None
         if valid_definition(definition, self.__class__.__name__):
-            child = definition.get("ownedRelationship1")
-            if child is not None and child.get("name") == "TriggerActionMember":
-                self.children.append(TriggerActionMember(child))
-
-            child = definition.get("ownedRelationship2")
-            if child is not None and child.get("name") == "GuardExpressionMember":
-                self.children.append(GuardExpressionMember(child))
-            child = definition.get("ownedRelationship3")
-            if child is not None and child.get("name") == "EffectBehaviorMember":
-                self.children.append(EffectBehaviorMember(child))
-            child = definition.get("ownedRelationship4")
-            if child is not None and child.get("name") == "TransitionSuccessionMember":
-                self.children.append(TransitionSuccessionMember(child))
+            # Read every slot and reorder by member class, so a dict that
+            # puts a member in an unexpected slot still loads completely.
+            found = {}
+            for slot in self._member_slots:
+                child = definition.get(slot)
+                if not isinstance(child, dict):
+                    continue
+                name = child.get("name")
+                if name in self._member_rank and name not in found:
+                    found[name] = child
+            for name in sorted(found, key=self._member_rank.get):
+                child = found[name]
+                if name == "TriggerActionMember":
+                    self.children.append(TriggerActionMember(child))
+                elif name == "GuardExpressionMember":
+                    self.children.append(GuardExpressionMember(child))
+                elif name == "EffectBehaviorMember":
+                    self.children.append(EffectBehaviorMember(child))
+                elif name == "TransitionSuccessionMember":
+                    self.children.append(TransitionSuccessionMember(child))
 
             self.body = ActionBody(definition["body"])
 
@@ -2487,14 +2512,17 @@ class TargetTransitionUsage:
             "ownedRelationship4": None,
             "body": None,
         }
-        if len(self.children) > 0:
-            output["ownedRelationship1"] = self.children[0].get_definition()
-        if len(self.children) > 1:
-            output["ownedRelationship2"] = self.children[1].get_definition()
-        if len(self.children) > 2:
-            output["ownedRelationship3"] = self.children[2].get_definition()
-        if len(self.children) > 3:
-            output["ownedRelationship4"] = self.children[3].get_definition()
+        # Lay each member into the slot its class owns.  self.children is a
+        # compacted list (absent members are skipped), so writing it out by
+        # index moves e.g. a succession into the guard slot, where the
+        # reader drops it (issue #296).
+        for child in self.children:
+            name = child.__class__.__name__
+            rank = self._member_rank.get(name)
+            if rank is None:
+                print(f"[TargetTransitionUsage] Unknown element type: {name}")
+                continue
+            output[self._member_slots[rank]] = child.get_definition()
         if self.body is not None:
             output["body"] = self.body.get_definition()
         return output
