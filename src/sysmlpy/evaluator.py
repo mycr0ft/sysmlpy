@@ -557,6 +557,28 @@ _SI_PREFIX_FACTORS = {
     "quecto": 1e-30,
 }
 
+# Issue #298: the standard library's dimension-one unit.  It is not a
+# unit *definition*, so the model walk below never sees it:
+# ``MeasurementReferences`` declares ``attribute one : DimensionOneUnit
+# [1] = new DimensionOneUnit();`` and ``DimensionOneUnit`` fixes
+# ``unitPowerFactors = ()``, i.e. ``one`` is dimensionless by
+# definition.  pint has no ``one`` entry, so ``1 [one]`` and a
+# ``ConversionByConvention`` whose ``:>> referenceUnit = one`` were both
+# rejected (EVALUATION_ERROR / UNSUPPORTED_EVALUATION).  Seeding the
+# unit map leaves the declaration path untouched: a model-declared
+# ``one`` still overrides this entry when it is registered.
+_LIBRARY_DIMENSIONLESS_UNITS = {"one": ureg.dimensionless}
+
+
+def _dimensionless_units():
+    """Fresh unit map seeded with the library's dimension-one unit.
+
+    A fresh mapping per collector and per bare evaluator keeps the
+    seeding cheap and lets a model declaration shadow the entry.
+    """
+    return dict(_LIBRARY_DIMENSIONLESS_UNITS)
+
+
 _NUMBER_TOKEN = r"\d+(?:\.\d+)?(?:[eE][+-]?\d+)?"
 
 
@@ -710,8 +732,9 @@ class _Collector:
         #  [(language, text), ...] textual representations)
         self.constraints = []
         # Issue #231: unit symbol -> pint Quantity built from the
-        # model's ConversionByConvention declarations.
-        self.units = {}
+        # model's ConversionByConvention declarations.  Issue #298:
+        # seeded with the library's dimension-one unit ``one``.
+        self.units = _dimensionless_units()
         self._anon = 0
 
     # -- entry ---------------------------------------------------------
@@ -1072,12 +1095,39 @@ class _Collector:
             factor = _SI_PREFIX_FACTORS.get(str(prefix).strip())
         if reference is None or factor is None:
             return
+        unit = self._reference_unit(reference)
+        if unit is None:
+            # a malformed conversion stays unregistered; evaluation
+            # will report the unit as unknown rather than guess
+            return
         try:
-            self.units[symbol] = ureg.Quantity(factor, reference)
+            self.units[symbol] = ureg.Quantity(factor, unit)
         except Exception:
             # a malformed conversion stays unregistered; evaluation
             # will report the unit as unknown rather than guess
             pass
+
+    def _reference_unit(self, reference):
+        """pint unit named by a conversion's ``referenceUnit`` (#298).
+
+        A symbol already in the unit map wins over pint's registry, so
+        a reference to the library's dimension-one ``one`` resolves to
+        the dimensionless unit and a reference to another
+        model-declared unit chains over that unit.  A symbol declared
+        without an actionable conversion stays unactionable.  Registry
+        symbols parse exactly as before.
+        """
+        if reference in self.units:
+            known = self.units[reference]
+            if known is False:
+                return None
+            if isinstance(known, ureg.Quantity):
+                return known.units
+            return known
+        try:
+            return ureg.Unit(reference)
+        except Exception:
+            return None
 
     def _handle_constraint(self, node, qname, scope):
         expr = self._body_expression(node.get("body"))
@@ -1277,8 +1327,10 @@ class _Evaluator:
         # qname string -> (result expr dict, scope namespaces, params)
         self.calcs = calcs if calcs is not None else {}
         # Issue #231: model-declared unit symbols -> pint Quantity
-        # derived from the model's ConversionByConvention.
-        self.units = units if units is not None else {}
+        # derived from the model's ConversionByConvention.  Issue #298:
+        # a bare evaluator also starts from the library's
+        # dimension-one unit.
+        self.units = units if units is not None else _dimensionless_units()
         self._calc_depth = 0
 
     def _apply_unit(self, value, name):
