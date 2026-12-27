@@ -856,6 +856,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#calculation-argument-type-checking-v01180-issue-309" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Calculation argument type checking (v0.118.0 — issue #309)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1405,7 +1416,7 @@
 <blockquote>
 <p><strong>For:</strong> Future agents and team members
 <strong>Last Updated:</strong> December 27, 2026
-<strong>Current Version:</strong> v0.117.0
+<strong>Current Version:</strong> v0.118.0
 <strong>Repository:</strong> https://github.com/mycr0ft/sysmlpy
 <strong>Roadmap:</strong> the 10-goal Adoption Roadmap (docs/archive/DEVELOPMENT_PLAN.md,
 now archived) is <strong>complete</strong> as of v0.77.0 — see CHANGELOG.md</p>
@@ -1722,20 +1733,56 @@ fallback.</p>
   after parsing, take the <code>dump()</code> + re-parse path — the count guard makes
   a stale-tree verdict impossible.</li>
 </ul>
+<h4 id="calculation-argument-type-checking-v01180-issue-309">Calculation argument type checking (v0.118.0 — issue #309)<a class="headerlink" href="#calculation-argument-type-checking-v01180-issue-309" title="Permanent link">&para;</a></h4>
+<p><code>analyze()</code> matches every positional argument of a calculation
+invocation against the corresponding <code>in</code> parameter's declared type
+(step 4e, <code>_check_calc_argument_types()</code>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sysmlpy</span><span class="w"> </span><span class="kn">import</span> <span class="n">loads</span><span class="p">,</span> <span class="n">analyze</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">model</span> <span class="o">=</span> <span class="n">loads</span><span class="p">(</span><span class="s2">"""</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="s2">package P {</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="s2">    part def Device;</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="s2">    part def Lamp;</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="s2">    calc def CountDevices { in devices : Device[*];</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="s2">        return n : ScalarValues::Natural = SequenceFunctions::size(devices); }</span>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="s2">    part lm : Lamp;</span>
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="s2">    analysis sample { subject device : Device;</span>
+<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="s2">        quantityHere = CountDevices(lm); }</span>
+<a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="s2">}"""</span><span class="p">)</span>
+<a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="p">[</span><span class="n">issue</span><span class="o">.</span><span class="n">code</span> <span class="k">for</span> <span class="n">issue</span> <span class="ow">in</span> <span class="n">analyze</span><span class="p">(</span><span class="n">model</span><span class="p">)]</span>   <span class="c1"># -&gt; ['CALC_INCOMPATIBLE_ARGUMENT', ...]</span>
+</code></pre></div>
+<ul>
+<li>The message names the argument, its type, the parameter and the
+  calc: <code>Argument 'lm' of type 'Lamp' is incompatible with parameter
+  'devices' of calc 'CountDevices' (expected 'Device').</code></li>
+<li>A collection literal is checked element by element, so
+  <code>CountDevices((device, lm))</code> reports the offending element only.</li>
+<li>Compatibility follows specialization in both directions (a
+  <code>Lamp :&gt; Device</code> argument satisfies <code>in devices : Device</code>, and a
+  parameter declared with a supertype accepts a subtype), and the check
+  stays silent when either side's type is undeterminable — an untyped
+  argument, a library typing it cannot see, or a parameter with no
+  declared type — so it cannot manufacture a false positive.</li>
+</ul>
+<p>The same release fixes three reference-resolution defects found by the
+same reporter: a collection-typed link in a feature chain no longer
+raises a single-occurrence diagnostic while resolving a calculation
+local (#306), collected initializers are materialized in their owning
+instance's scope instead of the caller's (#307), and imported members
+are consulted before the model-wide ambiguity fallbacks (#308).</p>
 <h3 id="json-interchange-v0630-adoption-roadmap-goal-3">JSON Interchange (v0.63.0 — Adoption Roadmap Goal 3)<a class="headerlink" href="#json-interchange-v0630-adoption-roadmap-goal-3" title="Permanent link">&para;</a></h3>
 <p>Models exchange as JSON-LD-style partition documents in the style of the
 SysML v2 spec's JSON interchange: a flat <code>@graph</code> of elements, each with
 a deterministic <code>@id</code> (uuid5 from tree position) and <code>@type</code> (the
 abstract-syntax metaclass name), scalar properties inline, structural
 properties as <code>{"@id": ...}</code> references:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>sysmlpy<span class="w"> </span><span class="nb">export</span><span class="w"> </span>model.sysml<span class="w"> </span>-o<span class="w"> </span>model.json<span class="w">      </span><span class="c1"># SysML text → interchange JSON</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>sysmlpy<span class="w"> </span>import<span class="w"> </span>model.json<span class="w"> </span>-o<span class="w"> </span>roundtrip.sysml<span class="w">  </span><span class="c1"># interchange JSON → SysML text</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>sysmlpy<span class="w"> </span><span class="nb">export</span><span class="w"> </span>model.sysml<span class="w"> </span>-o<span class="w"> </span>model.json<span class="w">      </span><span class="c1"># SysML text → interchange JSON</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>sysmlpy<span class="w"> </span>import<span class="w"> </span>model.json<span class="w"> </span>-o<span class="w"> </span>roundtrip.sysml<span class="w">  </span><span class="c1"># interchange JSON → SysML text</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sysmlpy</span><span class="w"> </span><span class="kn">import</span> <span class="n">loads</span><span class="p">,</span> <span class="n">to_interchange</span><span class="p">,</span> <span class="n">from_interchange</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="n">model</span> <span class="o">=</span> <span class="n">loads</span><span class="p">(</span><span class="s2">"package P { part def V; }"</span><span class="p">)</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">doc</span> <span class="o">=</span> <span class="n">to_interchange</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>          <span class="c1"># dict; json.dumps for wire format</span>
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="n">same</span> <span class="o">=</span> <span class="n">from_interchange</span><span class="p">(</span><span class="n">doc</span><span class="p">)</span>         <span class="c1"># live Model, losslessly rebuilt</span>
-<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="k">assert</span> <span class="n">same</span><span class="o">.</span><span class="n">dump</span><span class="p">()</span> <span class="o">==</span> <span class="n">model</span><span class="o">.</span><span class="n">dump</span><span class="p">()</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sysmlpy</span><span class="w"> </span><span class="kn">import</span> <span class="n">loads</span><span class="p">,</span> <span class="n">to_interchange</span><span class="p">,</span> <span class="n">from_interchange</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="n">model</span> <span class="o">=</span> <span class="n">loads</span><span class="p">(</span><span class="s2">"package P { part def V; }"</span><span class="p">)</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="n">doc</span> <span class="o">=</span> <span class="n">to_interchange</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>          <span class="c1"># dict; json.dumps for wire format</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="n">same</span> <span class="o">=</span> <span class="n">from_interchange</span><span class="p">(</span><span class="n">doc</span><span class="p">)</span>         <span class="c1"># live Model, losslessly rebuilt</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="k">assert</span> <span class="n">same</span><span class="o">.</span><span class="n">dump</span><span class="p">()</span> <span class="o">==</span> <span class="n">model</span><span class="o">.</span><span class="n">dump</span><span class="p">()</span>
 </code></pre></div>
 <p>Export is lossless: the rebuilt model's <code>dump()</code> text, grammar-object
 tree, and traceability report are identical to the original, and
@@ -2042,28 +2089,43 @@ backs the <code>sysmlpy diff</code> CLI. 16 tests (<code>tests/diff_test.py</cod
 <tbody>
 <tr>
 <td>Grammar round-trip</td>
-<td>143</td>
-<td>✅ 143 pass (100%)</td>
+<td>168</td>
+<td>✅ 168 pass (100%)</td>
 </tr>
 <tr>
 <td>Semantic analysis</td>
-<td>170</td>
-<td>✅ 170 pass</td>
+<td>180</td>
+<td>✅ 180 pass</td>
 </tr>
 <tr>
 <td>PlantUML rendering</td>
-<td>122</td>
-<td>✅ 122 pass</td>
+<td>164</td>
+<td>✅ 164 pass</td>
 </tr>
 <tr>
 <td>Storage backends</td>
-<td>97</td>
-<td>✅ pass (optional deps skipped if missing)</td>
+<td>160</td>
+<td>✅ 160 pass (Kùzu/Cayley need optional deps or a live server)</td>
 </tr>
 <tr>
 <td>Programmatic API</td>
-<td>75</td>
-<td>✅ 75 pass</td>
+<td>84</td>
+<td>✅ 84 pass</td>
+</tr>
+<tr>
+<td>Validator</td>
+<td>84</td>
+<td>✅ 84 pass</td>
+</tr>
+<tr>
+<td>JSON interchange</td>
+<td>73</td>
+<td>✅ 73 pass</td>
+</tr>
+<tr>
+<td>LSP server</td>
+<td>73</td>
+<td>✅ 73 pass</td>
 </tr>
 <tr>
 <td>Traceability</td>
@@ -2071,24 +2133,9 @@ backs the <code>sysmlpy diff</code> CLI. 16 tests (<code>tests/diff_test.py</cod
 <td>✅ 46 pass</td>
 </tr>
 <tr>
-<td>JSON interchange</td>
-<td>38</td>
-<td>✅ 38 pass</td>
-</tr>
-<tr>
 <td>Expression evaluator</td>
 <td>44</td>
 <td>✅ 44 pass</td>
-</tr>
-<tr>
-<td>LSP server</td>
-<td>37</td>
-<td>✅ 37 pass</td>
-</tr>
-<tr>
-<td>Spreadsheet bridge</td>
-<td>37</td>
-<td>✅ 35 pass, 2 skip</td>
 </tr>
 <tr>
 <td>Model navigation</td>
@@ -2101,9 +2148,9 @@ backs the <code>sysmlpy diff</code> CLI. 16 tests (<code>tests/diff_test.py</cod
 <td>✅ 39 pass</td>
 </tr>
 <tr>
-<td>Validator</td>
-<td>34</td>
-<td>✅ 34 pass</td>
+<td>Spreadsheet bridge</td>
+<td>37</td>
+<td>✅ 35 pass, 2 skip</td>
 </tr>
 <tr>
 <td>Import resolution</td>
@@ -2112,8 +2159,8 @@ backs the <code>sysmlpy diff</code> CLI. 16 tests (<code>tests/diff_test.py</cod
 </tr>
 <tr>
 <td>Multi-file loading</td>
-<td>17</td>
-<td>✅ 17 pass</td>
+<td>21</td>
+<td>✅ 21 pass</td>
 </tr>
 <tr>
 <td>Conformance</td>
@@ -2122,8 +2169,8 @@ backs the <code>sysmlpy diff</code> CLI. 16 tests (<code>tests/diff_test.py</cod
 </tr>
 <tr>
 <td><strong>Total</strong></td>
-<td><strong>1205</strong></td>
-<td><strong>1082 fast + 123 conformance pass (25 skipped: optional deps)</strong></td>
+<td><strong>3585 collected</strong></td>
+<td><strong>3382 fast + 123 conformance pass (83 skipped: optional deps)</strong></td>
 </tr>
 </tbody>
 </table>
@@ -2384,42 +2431,42 @@ backs the <code>sysmlpy diff</code> CLI. 16 tests (<code>tests/diff_test.py</cod
 <hr />
 <h2 id="quick-reference">Quick Reference<a class="headerlink" href="#quick-reference" title="Permanent link">&para;</a></h2>
 <h3 id="running-tests">Running Tests<a class="headerlink" href="#running-tests" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="c1"># All tests</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>pytest<span class="w"> </span>tests/
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="c1"># Specific suites</span>
-<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>pytest<span class="w"> </span>tests/grammar_test.py<span class="w">        </span><span class="c1"># Round-trip</span>
-<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>pytest<span class="w"> </span>tests/class_test.py<span class="w">          </span><span class="c1"># Programmatic API</span>
-<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>pytest<span class="w"> </span>tests/semantic_test.py<span class="w">       </span><span class="c1"># Semantic analysis</span>
-<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>pytest<span class="w"> </span>tests/project_test.py<span class="w">        </span><span class="c1"># Multi-file loading</span>
-<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a>pytest<span class="w"> </span>tests/store_test.py<span class="w">          </span><span class="c1"># Storage backends</span>
-<a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a>pytest<span class="w"> </span>tests/conformance_test.py<span class="w">    </span><span class="c1"># OMG conformance (slow)</span>
-<a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a>
-<a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="c1"># Skip conformance (fast development)</span>
-<a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a>pytest<span class="w"> </span>-m<span class="w"> </span><span class="s2">"not conformance"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="c1"># All tests</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>pytest<span class="w"> </span>tests/
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="c1"># Specific suites</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>pytest<span class="w"> </span>tests/grammar_test.py<span class="w">        </span><span class="c1"># Round-trip</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>pytest<span class="w"> </span>tests/class_test.py<span class="w">          </span><span class="c1"># Programmatic API</span>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>pytest<span class="w"> </span>tests/semantic_test.py<span class="w">       </span><span class="c1"># Semantic analysis</span>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a>pytest<span class="w"> </span>tests/project_test.py<span class="w">        </span><span class="c1"># Multi-file loading</span>
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a>pytest<span class="w"> </span>tests/store_test.py<span class="w">          </span><span class="c1"># Storage backends</span>
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a>pytest<span class="w"> </span>tests/conformance_test.py<span class="w">    </span><span class="c1"># OMG conformance (slow)</span>
+<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a>
+<a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a><span class="c1"># Skip conformance (fast development)</span>
+<a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a>pytest<span class="w"> </span>-m<span class="w"> </span><span class="s2">"not conformance"</span>
 </code></pre></div>
 <h3 id="adding-a-new-ocl-constraint">Adding a New OCL Constraint<a class="headerlink" href="#adding-a-new-ocl-constraint" title="Permanent link">&para;</a></h3>
 <ol>
 <li>
 <p>Add a check method to <code>SemanticAnalyzer</code> in <code>semantic.py</code>:
-   <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">_check_my_constraint</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">symtab</span><span class="p">:</span> <span class="n">SymbolTable</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">SemanticIssue</span><span class="p">]:</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>    <span class="n">issues</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">SemanticIssue</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>    <span class="c1"># Walk model, check constraint, append issues</span>
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>    <span class="k">return</span> <span class="n">issues</span>
+   <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">_check_my_constraint</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">symtab</span><span class="p">:</span> <span class="n">SymbolTable</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">SemanticIssue</span><span class="p">]:</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>    <span class="n">issues</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">SemanticIssue</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>    <span class="c1"># Walk model, check constraint, append issues</span>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>    <span class="k">return</span> <span class="n">issues</span>
 </code></pre></div></p>
 </li>
 <li>
 <p>Call it from <code>analyze()</code>:
-   <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="n">issues</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_check_my_constraint</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">symtab</span><span class="p">))</span>
+   <div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">issues</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_check_my_constraint</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">symtab</span><span class="p">))</span>
 </code></pre></div></p>
 </li>
 <li>
 <p>Add tests to <code>tests/semantic_test.py</code>:
-   <div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">TestMyConstraint</span><span class="p">:</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">test_violation</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>        <span class="n">model</span> <span class="o">=</span> <span class="n">loads</span><span class="p">(</span><span class="s2">"..."</span><span class="p">)</span>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>        <span class="n">issues</span> <span class="o">=</span> <span class="n">analyze</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>        <span class="k">assert</span> <span class="nb">any</span><span class="p">(</span><span class="n">i</span><span class="o">.</span><span class="n">code</span> <span class="o">==</span> <span class="s2">"MY_CONSTRAINT"</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">issues</span><span class="p">)</span>
+   <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">TestMyConstraint</span><span class="p">:</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">test_violation</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>        <span class="n">model</span> <span class="o">=</span> <span class="n">loads</span><span class="p">(</span><span class="s2">"..."</span><span class="p">)</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>        <span class="n">issues</span> <span class="o">=</span> <span class="n">analyze</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>        <span class="k">assert</span> <span class="nb">any</span><span class="p">(</span><span class="n">i</span><span class="o">.</span><span class="n">code</span> <span class="o">==</span> <span class="s2">"MY_CONSTRAINT"</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">issues</span><span class="p">)</span>
 </code></pre></div></p>
 </li>
 </ol>
@@ -2427,16 +2474,16 @@ backs the <code>sysmlpy diff</code> CLI. 16 tests (<code>tests/diff_test.py</cod
 <ol>
 <li>
 <p>Subclass <code>Store</code> in <code>store.py</code>:
-    <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">MyStore</span><span class="p">(</span><span class="n">Store</span><span class="p">):</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">put</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">element_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">element_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span> <span class="o">...</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>    <span class="c1"># ... implement all abstract methods</span>
+    <div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">MyStore</span><span class="p">(</span><span class="n">Store</span><span class="p">):</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">put</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">element_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">element_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span> <span class="o">...</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>    <span class="c1"># ... implement all abstract methods</span>
 </code></pre></div></p>
 </li>
 <li>
 <p>Register in <code>create_store()</code>:
-    <div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">elif</span> <span class="n">backend</span> <span class="o">==</span> <span class="s2">"my"</span><span class="p">:</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>    <span class="k">return</span> <span class="n">MyStore</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+    <div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="k">elif</span> <span class="n">backend</span> <span class="o">==</span> <span class="s2">"my"</span><span class="p">:</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>    <span class="k">return</span> <span class="n">MyStore</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 </code></pre></div></p>
 </li>
 <li>

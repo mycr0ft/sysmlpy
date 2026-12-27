@@ -674,6 +674,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01180-2026-12-27" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.118.0 (2026-12-27)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01170-2026-12-27" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1258,6 +1269,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01180-2026-12-27" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.118.0 (2026-12-27)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01170-2026-12-27" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1801,6 +1823,49 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01180-2026-12-27">0.118.0 (2026-12-27)<a class="headerlink" href="#01180-2026-12-27" title="Permanent link">&para;</a></h2>
+<p><strong>Wave 4: the four defects from @dealmeidavf's December report — three
+evaluator/reference bugs and one new analyzer check.</strong></p>
+<ul>
+<li><strong>#306: a calculation local ignored the bound argument in a feature
+  chain.</strong> Identity resolution asks whether a path denotes a <em>single
+  occurrence</em>; it was reusing value selection, so a
+  collection-typed link such as <code>x.sensors.level</code> over <code>ref part
+  sensors[2]</code> raised "Feature 'sensors' has multiplicity [2..2] —
+  cannot select a single value" instead of reporting "no single node".
+  <code>attribute levels : Integer[2] = x.sensors.level;</code> in a calculation
+  body now initializes from the chain, and <code>sum(levels)</code> returns the
+  bound argument's total. The value-selection diagnostic is unchanged
+  where a single element really is required.</li>
+<li><strong>#307: a collection initializer resolved sibling names outside its
+  declaring scope.</strong> Values collected for a nested feature arrive as
+  <code>("expr", dict)</code> / <code>("calc", dict)</code> entries, never <code>("lazy", ...)</code>,
+  so <code>_materialize_in()</code> skipped the scope substitution and evaluated
+  every initializer in the <em>caller's</em> scope. A collection literal
+  <code>(a, b)</code> declared in one definition then resolved against same-named
+  parts visible at the call site — reporting <code>Ambiguous name 'a' —
+  defined in ['Demo::Other::a', 'Demo::Rack::a']</code>. Every collected
+  entry is now materialized under its owning instance's scope, with
+  the memo key including the owner; already-materialized
+  <code>("value", v)</code> entries are untouched.</li>
+<li><strong>#308: constraint evaluation treated an imported value as ambiguous
+  with a nested feature.</strong> An import is a member of the namespace that
+  declares it, so <code>import Defaults::*</code> (or <code>import Defaults::limitValue</code>)
+  makes the name visible exactly like a local member. The new
+  <code>_imported_member()</code> lookup runs before the "defined somewhere in the
+  model" fallbacks, honours membership, <code>::*</code> and <code>::**</code> imports, and
+  stops an unrelated same-named feature nested under a part usage from
+  making the reference ambiguous.</li>
+<li><strong>#309: static type checking for calculation arguments.</strong> <code>analyze()</code>
+  gained step 4e (<code>_check_calc_argument_types()</code>), which matches every
+  positional argument of a calculation invocation against the
+  corresponding <code>in</code> parameter's declared type, including the elements
+  of a collection literal, and reports
+  <code>CALC_INCOMPATIBLE_ARGUMENT</code>. Specialization is honoured in both
+  directions, and the check stays silent whenever either side's type is
+  undeterminable, so library typings and untyped inputs cannot produce
+  a false positive.</li>
+</ul>
 <h2 id="01170-2026-12-27">0.117.0 (2026-12-27)<a class="headerlink" href="#01170-2026-12-27" title="Permanent link">&para;</a></h2>
 <p><strong>Two enhancements reported by @dealmeidavf: collection-aware navigation
 and per-usage requirement satisfaction, each with a documentation page
