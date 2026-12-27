@@ -292,9 +292,24 @@ _IN_PROGRESS = object()
 
 _CONSTRAINT_TYPES = ("AssertConstraintUsage", "ConstraintUsage")
 _CALC_TYPES = ("CalculationDefinition", "CalculationUsage", "FunctionDefinition")
-_DEFINITION_CONTAINERS = (
-    "Package", "Definition", "CalculationDefinition", "FunctionDefinition",
-)
+
+
+def _defines_type(name):
+    """True when *name* is the wrapper element of a definition (#285).
+
+    ``part def`` wraps its declaration in ``PartDefinition`` over an
+    inner ``Definition``, but ``action def`` arrives as a single
+    ``ActionDefinition`` carrying the declaration and body itself, and
+    the remaining kind wrappers (``ItemDefinition``, ``StateDefinition``,
+    ...) follow that same one-node shape — so the suffix, not a fixed
+    list of names, identifies a definition.  A definition is the type a
+    usage's declared name resolves through, so missing one leaves the
+    type's members unreadable.
+    """
+    return name == "Package" or (
+        isinstance(name, str) and name.endswith("Definition")
+    )
+
 
 # Issue #290: derived composite collections every item and part
 # occurrence inherits from the standard library, with the kinds of
@@ -396,18 +411,37 @@ def _typing_name_paths(part):
 def _specialization_type_name(decl):
     """Last segment of the declared type name in a declaration dict.
 
-    The type comes from the grammar structure (the ``Typings`` member),
-    never from the position of the specialization in the declaration,
-    so ``:>>`` before or after ``: Box`` cannot change the verdict of
-    ``istype`` (issue #283).
+    The type comes from the grammar structure: the declaration wrapper
+    is walked because it stacks differently by element kind (a
+    ``PartUsage`` carries its ``FeatureDeclaration`` under
+    ``UsageDeclaration``, an action usage adds an
+    ``ActionUsageDeclaration`` / ``PerformActionUsageDeclaration`` on
+    top), and the name is then read from the ``Typings`` member only,
+    never from the first ``QualifiedName`` in the specialization part,
+    so ``:>>`` before or after ``: Box`` cannot change the verdict
+    (issues #283, #285).  A ``perform action`` declaration that types
+    through an owned reference subsetting keeps its typing in
+    ``fspart`` beside the declaration.
     """
     if not isinstance(decl, dict):
         return None
-    inner = decl.get("declaration")
+    node = decl
     spec = None
-    if isinstance(inner, dict):
-        spec = inner.get("specialization")
-    if not isinstance(spec, dict):
+    for _ in range(5):
+        if not isinstance(node, dict):
+            break
+        found = node.get("specialization")
+        if isinstance(found, dict):
+            spec = found
+            break
+        node = node.get("declaration")
+    if spec is None:
+        typed_by = _find_first(decl.get("fspart"), "TypedBy")
+        qn = _find_first(typed_by, "QualifiedName")
+        if qn is not None:
+            names = qn.get("names")
+            if isinstance(names, list) and names:
+                return names[-1]
         return None
     if spec.get("name") == "FeatureSpecializationPart":
         # A feature without a ``: Type`` declares no type — its
@@ -1022,10 +1056,7 @@ class _Collector:
         body = node.get("body")
         if isinstance(decl, dict) and isinstance(body, dict):
             dn = _declared_name(decl) or self._anon_name()
-            is_definition = name in (
-                "Package", "Definition", "CalculationDefinition",
-                "FunctionDefinition",
-            )
+            is_definition = _defines_type(name)
             child = ns.children.get(dn)
             if child is None:
                 child = _Namespace(dn, qname + (dn,))
