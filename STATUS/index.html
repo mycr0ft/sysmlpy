@@ -656,7 +656,13 @@
 
 
 <h1 id="sysmlpy-project-status">sysmlpy — Project Status<a class="headerlink" href="#sysmlpy-project-status" title="Permanent link">&para;</a></h1>
-<p>Current version: <strong>v0.115.0</strong> (2026-12-27 — seventeen defects from Valmor
+<p>Current version: <strong>v0.115.1</strong> (2026-12-27 — #304: a programmatic edit
+(<code>set_value()</code>, <code>set_name()</code>, <code>_set_child()</code>, …) now bumps an edit
+revision that the evaluator checks against the model's last synchronized
+revision, so <code>check_constraints()</code> can no longer silently evaluate a
+pre-edit parse tree and pass a constraint the edit violated; the fast
+tree path is unchanged for unedited models. Previous: v0.115.0 —
+seventeen defects: fifteen from Valmor
 de Almeida's December report plus two serializer bugs found while
 triaging them: <code>dump()</code> keeps the <code>then</code> target of an accept transition
 (#296), package-less sources get one anonymous namespace (#297), the

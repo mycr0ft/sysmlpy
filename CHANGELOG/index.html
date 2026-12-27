@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01151-2026-12-27" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.115.1 (2026-12-27)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01150-2026-12-27" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1160,6 +1171,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01151-2026-12-27" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.115.1 (2026-12-27)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01150-2026-12-27" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1659,10 +1681,41 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01151-2026-12-27">0.115.1 (2026-12-27)<a class="headerlink" href="#01151-2026-12-27" title="Permanent link">&para;</a></h2>
+<p><strong>#304 — a programmatic edit no longer leaves the evaluator reading a
+stale parse tree.</strong> 0.114.0 made <code>check_constraints()</code>,
+<code>collect_values()</code> and <code>evaluate_expression()</code> read the model's own
+grammar instead of <code>dump()</code>-ing and re-parsing it. That is correct only
+while the grammar body matches the public object tree: <code>Attribute.set_value()</code>
+(and every other <code>set_*</code>/<code>add_*</code>/<code>remove_*</code> mutator) updates the edited
+element's own <code>grammar</code>, but the body the model-level tree hangs from is
+rebuilt from <code>self.children</code> on <code>dump()</code>. So</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">model</span> <span class="o">=</span> <span class="n">loads</span><span class="p">(</span><span class="s2">"package P { attribute level = 2; assert constraint low { level &lt;= 5 } }"</span><span class="p">)</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">level</span><span class="p">,</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"level"</span><span class="p">)</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">level</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="mi">9</span><span class="p">)</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">check_constraints</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>     <span class="c1"># reported True, with value -3 -- the pre-edit tree</span>
+</code></pre></div>
+<p>read <code>2 - 3</code>, while the same model serialized and re-loaded read <code>9 - 4</code>.
+A stale tree can turn a violated constraint into a passing one, which is
+the worst failure mode this API has.</p>
+<ul>
+<li>A monotonic edit revision (<code>sysmlpy._revision</code>) is bumped by every
+  public mutator; a <code>Model</code> stamps the revision it was last synchronized
+  with (on construction, after <code>load_from_grammar()</code>, and after each
+  <code>dump()</code>), and the evaluator's tree-root helper refuses a tree whose
+  stamp is behind. The existing dump/re-parse fallback takes over, so the
+  public API and the fast path for unedited models are unchanged.</li>
+<li><code>_set_child()</code> and <code>_set_name()</code> count as edits, so a member appended
+  straight onto <code>model.children</code> (the #250 tree path) is picked up too,
+  and the two constraint-count fallbacks no longer run back to back.</li>
+<li><code>tests/issue_304_test.py</code> (7 tests) pins the reported repro plus
+  <code>set_name</code>/<code>set_type</code>/<code>add</code>-style edits, a structural edit, and the
+  untouched-model fast path; four of them fail on 0.115.0.</li>
+</ul>
 <h2 id="01150-2026-12-27">0.115.0 (2026-12-27)<a class="headerlink" href="#01150-2026-12-27" title="Permanent link">&para;</a></h2>
-<p><strong>Seventeen defects from Valmor F. de Almeida's December report, plus two
-serializer bugs found while triaging them.</strong> Two clusters: the text layer
-(<code>Model.dump()</code> round-trip) and the evaluation/analysis layer
+<p><strong>Seventeen defects: fifteen from Valmor F. de Almeida's December report,
+plus two serializer bugs found while triaging them.</strong> Two clusters: the
+text layer (<code>Model.dump()</code> round-trip) and the evaluation/analysis layer
 (<code>check_constraints()</code>, <code>evaluate_calculation()</code>, <code>analyze()</code>). Every fix
 ships with a <code>tests/issue_NNN_test.py</code> that fails on 0.114.0 and passes
 here.</p>
@@ -3133,12 +3186,12 @@ Valmor F. de Almeida).</strong></p>
   rendering members (SysML 2.0 8.2.2.12.4 <code>viewRenderingMember</code>) in two
   forms, an explicit declaration and a reference:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>view def ReportX {
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    render rendering tableX : GridX :&gt;&gt; Views::View::viewRendering {
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>        view panelX : ColumnX { attribute :&gt;&gt; enabledX default false; }
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    }
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    render gridX;
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>view def ReportX {
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    render rendering tableX : GridX :&gt;&gt; Views::View::viewRendering {
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>        view panelX : ColumnX { attribute :&gt;&gt; enabledX default false; }
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    }
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>    render gridX;
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>}
 </code></pre></div>
 <p>The explicit form was dropped whole on load: the member, its declared name
   <code>tableX</code> and its nested <code>view panelX</code> never reached the model, so the saved
@@ -3172,8 +3225,8 @@ Valmor F. de Almeida).</strong></p>
   matrix is seven declaration forms, each written once with a usage name and
   once without:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>perform action runX   : JobX [0..*] :&gt;&gt; slotX, otherX;
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>perform action        : JobX :&gt;&gt; slotX, otherX;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>perform action runX   : JobX [0..*] :&gt;&gt; slotX, otherX;
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>perform action        : JobX :&gt;&gt; slotX, otherX;
 </code></pre></div>
 <p>Both branches of <code>_visit_perform_action_usage_declaration()</code> re-derived a
   declaration that held only the typing, so redefinitions (<code>:&gt;&gt;</code>),
@@ -3738,8 +3791,8 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
   is (a non-occurrence usage kept in the tree, <code>DefinitionBodyItem →
   NonOccurrenceUsageMember → NonOccurrenceUsageElement</code> on the way back), with
   <code>source</code> / <code>target</code> / <code>ends</code> readable from the connector ends:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">p</span><span class="o">.</span><span class="n">children</span>                     <span class="c1"># [Attribute('x'), Succession(None)]</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">p</span><span class="o">.</span><span class="n">children</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="o">.</span><span class="n">target</span>  <span class="c1"># ('a', 'b')   — chains too: ('a.b', 'c.d')</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">p</span><span class="o">.</span><span class="n">children</span>                     <span class="c1"># [Attribute('x'), Succession(None)]</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">p</span><span class="o">.</span><span class="n">children</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="o">.</span><span class="n">target</span>  <span class="c1"># ('a', 'b')   — chains too: ('a.b', 'c.d')</span>
 </code></pre></div>
 <p>The <code>succession</code> keyword is preserved, multiple successions keep their order,
   and any position in the body works (first, middle, last).</p>
@@ -3759,11 +3812,11 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
   re-parse to identical text, contain no raw dicts, and print nothing.</strong>
   Measured on the 0.103.1 wheel against the 0.103.2 tree:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>              before   after
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>parse failures    1       0      Actions.sysml (reparse returned None)
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>not idempotent    2       0      SampledFunctions, VerificationCases
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>raw dicts         0       0
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>stdout noise      2       0      AnalysisCases, Cases
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>              before   after
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>parse failures    1       0      Actions.sysml (reparse returned None)
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>not idempotent    2       0      SampledFunctions, VerificationCases
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>raw dicts         0       0
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>stdout noise      2       0      AnalysisCases, Cases
 </code></pre></div>
 <ol>
 <li><strong><code>then perform body;</code> lost its target</strong> (<code>Actions.sysml</code> — the one file
@@ -3866,7 +3919,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
   is a comma list, but <code>Redefinitions.dump()</code> joined the targets with a plain
   space:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>attribute :&gt;&gt; ThermodynamicTemperatureUnit::quantityDimension TemperatureDifferenceUnit::quantityDimension {
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>attribute :&gt;&gt; ThermodynamicTemperatureUnit::quantityDimension TemperatureDifferenceUnit::quantityDimension {
 </code></pre></div>
 <p>which the grammar rejects. The whole <code>attribute</code> line then failed to load, so
   SI.sysml, USCustomaryUnits.sysml and ShapeItems.sysml were never re-parseable —
