@@ -1840,6 +1840,92 @@ class _Evaluator:
             node = hit[1]
         return node
 
+    def _alias_node(self, node):
+        """Structure an alias path denotes in the aliasing element.
+
+        ``local :>> original`` records the one-segment target
+        ``original`` — a feature *inherited* from the redefined
+        definition.  It must resolve lexically from the aliasing
+        element, through its declared type and ``:>`` supertypes,
+        before any global search runs; otherwise an unrelated
+        same-named feature elsewhere makes the lookup ambiguous and the
+        redefining feature unevaluable (issue #279).
+        """
+        path = node.alias
+        if not path:
+            return None
+        for ns in self._alias_context(node):
+            found = self._member_node(ns, path[0])
+            if found is None:
+                continue
+            for seg in path[1:]:
+                found = self._member_node(found, seg)
+                if found is None:
+                    return None
+            return found
+        return None
+
+    def _alias_context(self, node):
+        """Namespaces an alias is resolved in, innermost first."""
+        owner = getattr(node, "parent", None)
+        seen = set()
+        for ns in [owner] + list(self.scope):
+            if ns is None or id(ns) in seen:
+                continue
+            seen.add(id(ns))
+            yield ns
+
+    def _member_node(self, ns, seg):
+        """Structure feature *seg* declared in or inherited by *ns*.
+
+        Identity lookups name a feature, not a selected value, so no
+        multiplicity check applies here (issue #279).
+        """
+        stack = [ns]
+        seen = set()
+        while stack:
+            cur = stack.pop()
+            if cur is None or id(cur) in seen:
+                continue
+            seen.add(id(cur))
+            if seg in cur.children:
+                return cur.children[seg]
+            for name in self._related_type_names(cur):
+                tdef = self._type_node(name)
+                if tdef is not None:
+                    stack.append(tdef)
+        return None
+
+    @staticmethod
+    def _related_type_names(ns):
+        """Type names *ns* is declared as or specializes."""
+        names = []
+        if ns.type_name:
+            names.append(ns.type_name)
+        for path in ns.supertypes:
+            if path and path[-1]:
+                names.append(path[-1])
+        return names
+
+    def _type_node(self, name):
+        """Namespace a type name denotes, or ``None``.
+
+        ``self.types`` holds definitions the collector registered by
+        bare name, and an action or state definition is not among them
+        (its node carries ``declaration``/``body`` directly, so the
+        collector never treats it as a definition container).  Fall back
+        to resolving the name path through the enclosing namespaces so
+        an inherited feature stays reachable, as in issue #279.
+        """
+        if not name:
+            return None
+        text = str(name)
+        node = self.types.get(text.rpartition("::")[2])
+        if node is not None:
+            return node
+        parts = tuple(p for p in text.split("::") if p)
+        return self._node_for_path(parts) if parts else None
+
     def _find_feature(self, ns, seg, full_names):
         """Locate one chain segment in an instance node's feature set.
 
@@ -2300,7 +2386,9 @@ class _Evaluator:
             if id(node) in seen:
                 return None
             seen.add(id(node))
-            target = self._node_for_path(node.alias)
+            target = self._alias_node(node)
+            if target is None:
+                target = self._node_for_path(node.alias)
             if target is None:
                 return None
             node = target
