@@ -4077,78 +4077,107 @@ def check_constraints(model, bindings=None):
     collector = _collect_model(model)
     results = []
     for qname, expr, scope, textual in collector.constraints:
-        # Issue #262: the constraint's own namespace joins the scope
-        # chain, so locally-declared names resolve in the constraint's
-        # scope first instead of colliding with sibling constraints or
-        # being ignored behind a package-level feature.  An anonymous
-        # constraint's stored qname is only a label (the anon counter
-        # behind it may not match the namespace tree), so the rebuild
-        # is best-effort and falls back to the collected walk scope.
-        try:
-            scope = _scope_chain_for(collector, qname)
-        except UnknownNameError:
-            pass
-        evaluator = _Evaluator(scope, bindings=bindings,
-                               types=collector.types,
-                               calcs=collector.calcs,
-                               units=collector.units)
-        result = ConstraintResult(qualified_name=qname)
-        if expr is None:
-            if textual:
-                language, text = textual[0]
-                result.expression_text = text
-                result.error = (
-                    "not machine-evaluable \u2014 textual body in language "
-                    f"'{language or 'unspecified'}': {text!r}"
-                )
-                # Issue #245: a textual body is outside the supported
-                # evaluation subset, not an evaluation failure.
-                result.reason = ConstraintResult.UNSUPPORTED_EVALUATION
-            else:
-                # Issue #227: no result expression — the honest verdict is
-                # unknown, not silent success.
-                result.error = (
-                    "constraint body has no result expression \u2014 "
-                    "verdict is unknown"
-                )
-                result.reason = ConstraintResult.NO_RESULT_EXPRESSION
-            results.append(result)
-            continue
-        result.expression_text = _expression_text(expr)
-        try:
-            value = evaluator.evaluate(expr)
-            if not isinstance(value, bool):
-                result.error = (
-                    f"constraint did not evaluate to a boolean "
-                    f"(got {type(value).__name__}: {value!r})"
-                )
-                result.value = value
-                result.reason = ConstraintResult.EVALUATION_ERROR
-            else:
-                result.value = value
-        except UnsupportedExpressionError as e:
-            result.error = str(e)
-            result.reason = ConstraintResult.UNSUPPORTED_EVALUATION
-        except EvaluationError as e:
-            result.error = str(e)
-            # Issue #251/#260: a whole-body "structure" escape over an
-            # unbound typed attribute is a missing value, not a structure.
-            name = _mentioned_structure_name(result.error)
-            if name is not None:
-                node = _unbound_body_reference(evaluator, expr, name)
-                if node is not None:
-                    result.error = _unbound_attribute_message(node)
-            if _is_missing_input_message(result.error):
-                # Issue #245: a declared input with no bound value (#243
-                # wording) is distinguishable from a hard evaluation error.
-                result.reason = ConstraintResult.MISSING_INPUT
-            else:
-                result.reason = ConstraintResult.EVALUATION_ERROR
-        except Exception as e:  # pint dimensionality errors etc.
-            result.error = f"{type(e).__name__}: {e}"
-            result.reason = ConstraintResult.UNCLASSIFIED
-        results.append(result)
+        results.append(
+            _constraint_result(collector, qname, expr, scope, textual,
+                               bindings)
+        )
     return ConstraintReport(results=results)
+
+
+def _constraint_result(collector, qname, expr, scope, textual,
+                       bindings=None):
+    """One :class:`ConstraintResult`; never raises (issue #278).
+
+    The report is a sum of independent results, so the recovery path
+    for a single constraint has to be total: a failure while
+    evaluating the body, or a second failure while explaining the
+    first one, is recorded on *this* result and cannot cost the caller
+    the rest of the report.
+    """
+    result = ConstraintResult(qualified_name=qname)
+    try:
+        _fill_constraint_result(result, collector, expr, scope, textual,
+                                bindings)
+    except Exception as e:  # defect in evaluation or in recovery itself
+        result.value = None
+        result.error = f"{type(e).__name__}: {e}"
+        result.reason = ConstraintResult.UNCLASSIFIED
+    return result
+
+
+def _fill_constraint_result(result, collector, expr, scope, textual,
+                            bindings=None):
+    """Populate ``result`` in place; may raise (caught by the caller)."""
+    # Issue #262: the constraint's own namespace joins the scope
+    # chain, so locally-declared names resolve in the constraint's
+    # scope first instead of colliding with sibling constraints or
+    # being ignored behind a package-level feature.  An anonymous
+    # constraint's stored qname is only a label (the anon counter
+    # behind it may not match the namespace tree), so the rebuild
+    # is best-effort and falls back to the collected walk scope.
+    try:
+        scope = _scope_chain_for(collector, result.qualified_name)
+    except Exception:
+        pass
+    evaluator = _Evaluator(scope, bindings=bindings,
+                           types=collector.types,
+                           calcs=collector.calcs,
+                           units=collector.units)
+    if expr is None:
+        if textual:
+            language, text = textual[0]
+            result.expression_text = text
+            result.error = (
+                "not machine-evaluable \u2014 textual body in language "
+                f"'{language or 'unspecified'}': {text!r}"
+            )
+            # Issue #245: a textual body is outside the supported
+            # evaluation subset, not an evaluation failure.
+            result.reason = ConstraintResult.UNSUPPORTED_EVALUATION
+        else:
+            # Issue #227: no result expression — the honest verdict is
+            # unknown, not silent success.
+            result.error = (
+                "constraint body has no result expression \u2014 "
+                "verdict is unknown"
+            )
+            result.reason = ConstraintResult.NO_RESULT_EXPRESSION
+        return
+    result.expression_text = _expression_text(expr)
+    try:
+        value = evaluator.evaluate(expr)
+        if not isinstance(value, bool):
+            result.error = (
+                f"constraint did not evaluate to a boolean "
+                f"(got {type(value).__name__}: {value!r})"
+            )
+            result.value = value
+            result.reason = ConstraintResult.EVALUATION_ERROR
+        else:
+            result.value = value
+    except UnsupportedExpressionError as e:
+        result.error = str(e)
+        result.reason = ConstraintResult.UNSUPPORTED_EVALUATION
+    except EvaluationError as e:
+        result.error = str(e)
+        # Issue #251/#260: a whole-body "structure" escape over an
+        # unbound typed attribute is a missing value, not a structure.
+        # Issue #278: the lookup is advisory, so it degrades to the
+        # primary message instead of raising a second time.
+        name = _mentioned_structure_name(result.error)
+        if name is not None:
+            node = _unbound_body_reference(evaluator, expr, name)
+            if node is not None:
+                result.error = _unbound_attribute_message(node)
+        if _is_missing_input_message(result.error):
+            # Issue #245: a declared input with no bound value (#243
+            # wording) is distinguishable from a hard evaluation error.
+            result.reason = ConstraintResult.MISSING_INPUT
+        else:
+            result.reason = ConstraintResult.EVALUATION_ERROR
+    except Exception as e:  # pint dimensionality errors etc.
+        result.error = f"{type(e).__name__}: {e}"
+        result.reason = ConstraintResult.UNCLASSIFIED
 
 
 def _is_missing_input_message(message):
@@ -4183,7 +4212,15 @@ def _unbound_body_reference(evaluator, expr, name):
         node = stack.pop()
         if not isinstance(node, dict):
             continue
-        occurrence = evaluator._occurrence_node(node)
+        try:
+            occurrence = evaluator._occurrence_node(node)
+        except Exception:
+            # Issue #278: this is an advisory lookup made while
+            # explaining a primary failure.  Resolving the *other*
+            # operand can fail on its own (e.g. #277 unbounded
+            # multiplicity), and that secondary failure must not
+            # replace the primary diagnostic — report "no rewrite".
+            occurrence = None
         if occurrence is not None and getattr(occurrence, "name", None) == name:
             return occurrence
         for value in node.values():
