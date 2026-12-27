@@ -1,7 +1,19 @@
 # sysmlpy — Project Status
 
-Current version: **v0.116.0** (2026-12-27 — wave 3, four evaluator and
-reference defects from the December report: a calculation body is a
+Current version: **v0.117.0** (2026-12-27 — two enhancements from the
+December report: a feature chain that meets a collection now applies
+the rest of the chain to every element and collects the results in
+declaration order (KerML 1.0 §7.4.9.3), so `size(rack.sensors.reading)`,
+`rack.sensors.reading->sum()` and `...#(2)` evaluate over `ref part
+sensors[2] = (a, b)`, over composite `subparts` collections and over
+nested collections (#294); and a `require constraint` declared in a
+requirement definition is now reported for every usage of that
+definition with the usage's redefined inputs bound (SysML 2.0 §7.21),
+so one `good` usage of `actual >= 5` reports `True` and one `bad`
+reports `False`, while the definition's own row stays the honest
+unknown (#286). Both ship with a documentation page and a runnable
+example pair. Previous: v0.116.0 — wave 3, four evaluator and
+reference defects: a calculation body is a
 sequence of actions, so its statements now run in source order before
 the result expression is evaluated, which stops a calc that updates a
 local from returning the stale initializer (#300) and stops a local

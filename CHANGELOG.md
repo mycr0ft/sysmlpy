@@ -1,5 +1,36 @@
 # CHANGELOG
 
+## 0.117.0 (2026-12-27)
+
+**Two enhancements reported by @dealmeidavf: collection-aware navigation
+and per-usage requirement satisfaction, each with a documentation page
+and a runnable example pair.**
+
+- **#294: a feature chain stopped at a collection.** A chain whose head
+  evaluates to a collection of occurrences now applies the remaining
+  segments to every element and collects the results in declaration
+  order (KerML 1.0 §7.4.9.3). `SequenceFunctions::size(rack.sensors
+  .reading)`, `rack.sensors.reading->sum()`, `...#(2)` and
+  `->contains(...)` all work over `ref part sensors[2] = (a, b)`, over
+  composite `subparts` collections, and over nested collections, which
+  flatten one link at a time. Collection literals accept occurrence
+  elements, so the `ref part` initializer materializes as occurrences
+  instead of failing as a non-value. Chaining into a genuine value
+  still raises the original `Cannot chain into value ...` error.
+  Docs: `docs/collection-navigation.md`.
+- **#286: an inherited `require constraint` was never evaluated per
+  requirement usage.** Conditions declared in a requirement definition
+  are now reported for every usage of that definition, with the usage's
+  redefined inputs bound (SysML 2.0 §7.21)
+  (`_inherited_requirement_constraints()`), so
+  `requirement good : R { attribute :>> actual = 8; }` reports `True`
+  and `requirement bad : R { attribute :>> actual = 2; }` reports
+  `False` under `require constraint { actual >= 5 }`. The
+  definition-level row is retained as the honest unknown; a feature the
+  usage does not redefine is inherited from the definition, so an
+  unbound input reports `MISSING_INPUT` for that usage only. Docs:
+  `docs/requirement-satisfaction.md`.
+
 ## 0.116.0 (2026-12-27)
 
 **Wave 3: four evaluator and reference defects reported by @dealmeidavf.**
