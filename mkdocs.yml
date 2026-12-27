@@ -32,6 +32,7 @@ nav:
   - Home: index.md
   - Tutorial: TUTORIAL.md
   - Quick Start: quickstart.md
+  - Navigating Collections of Parts: collection-navigation.md
   - CI Integration: ci-integration.md
   - Vee Link (SysML-STEP): vee-link.md
   - Jupyter %%sysml How-to: jupyter.md
