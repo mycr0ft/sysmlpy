@@ -656,7 +656,14 @@
 
 
 <h1 id="sysmlpy-project-status">sysmlpy — Project Status<a class="headerlink" href="#sysmlpy-project-status" title="Permanent link">&para;</a></h1>
-<p>Current version: <strong>v0.115.1</strong> (2026-12-27 — #304: a programmatic edit
+<p>Current version: <strong>v0.115.2</strong> (2026-12-27 — #305: binding connectors
+inside action, calculation and state bodies now load into the model, so
+<code>find()</code> and <code>children</code> finally see the <code>bind</code> statements the source
+declares; the connector had been parsed and round-tripped by <code>dump()</code> but
+never became a model child, because the shared body loader re-unwrapped a
+<code>BindingConnector</code> into a list before its own arm could run and the action
+loader routed the member only to the parameter/plain-attribute extractors.
+Previous: v0.115.1 — #304: a programmatic edit
 (<code>set_value()</code>, <code>set_name()</code>, <code>_set_child()</code>, …) now bumps an edit
 revision that the evaluator checks against the model's last synchronized
 revision, so <code>check_constraints()</code> can no longer silently evaluate a

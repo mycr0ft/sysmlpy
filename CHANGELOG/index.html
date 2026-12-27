@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01152-2026-12-27" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.115.2 (2026-12-27)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01151-2026-12-27" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1171,6 +1182,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01152-2026-12-27" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.115.2 (2026-12-27)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01151-2026-12-27" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1681,6 +1703,26 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01152-2026-12-27">0.115.2 (2026-12-27)<a class="headerlink" href="#01152-2026-12-27" title="Permanent link">&para;</a></h2>
+<p><strong>#305 — <code>bind x = y;</code> now reaches <code>children</code> and <code>find()</code> inside action,
+calculation and state bodies.</strong> Only a part definition surfaced the
+connector; every other owner kind dropped it from the public tree while
+<code>dump()</code> kept printing it, so a tool walking the tree reported no
+connection between two explicitly bound features.</p>
+<ul>
+<li><code>Action.load_from_grammar()</code> routed <code>NonOccurrenceUsageMember</code> to the
+  parameter and plain-attribute extractors only; a <code>BindingConnector</code> is
+  neither, so it was skipped. It now hands the connector to the shared body
+  dispatch, which owns the <code>Binding</code> arm.</li>
+<li>The calculation and state loaders pass an already-unwrapped
+  <code>BindingConnector</code> to <code>_load_body_members()</code>, which unwrapped it a second
+  time (a connector has <code>children</code>) into a list, so the <code>BindingConnector</code>
+  arm never ran. The connector now dispatches on itself.</li>
+<li><code>tests/issue_305_test.py</code> (23 tests) pins the report's table — each of
+  the seven owner kinds, parent identity, <code>find()</code> agreement, dump
+  round-trip, a nested state body, and two bindings in source order;
+  20 of them fail on 0.115.1.</li>
+</ul>
 <h2 id="01151-2026-12-27">0.115.1 (2026-12-27)<a class="headerlink" href="#01151-2026-12-27" title="Permanent link">&para;</a></h2>
 <p><strong>#304 — a programmatic edit no longer leaves the evaluator reading a
 stale parse tree.</strong> 0.114.0 made <code>check_constraints()</code>,
