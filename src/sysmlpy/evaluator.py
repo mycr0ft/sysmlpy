@@ -3315,6 +3315,24 @@ def _tree_member_name(member):
     return None
 
 
+def _tree_declared_names(tree, names=None):
+    """Every ``declaredName`` string carried anywhere in a subtree."""
+    if names is None:
+        names = set()
+    if isinstance(tree, dict):
+        declared = tree.get("declaredName")
+        if isinstance(declared, str):
+            names.add(declared)
+        for value in tree.values():
+            if isinstance(value, (dict, list)):
+                _tree_declared_names(value, names)
+    elif isinstance(tree, list):
+        for value in tree:
+            if isinstance(value, (dict, list)):
+                _tree_declared_names(value, names)
+    return names
+
+
 def _append_merged_members(source, members):
     """Add top-level members the root tree is missing.
 
@@ -3331,9 +3349,11 @@ def _append_merged_members(source, members):
     if not children:
         return True
     covered = {_tree_member_name(member) for member in members}
+    covered.discard(None)
+    root_names = None
     for child in children:
         name = getattr(child, "name", None)
-        if name in covered:
+        if name is not None and name in covered:
             continue
         grammar = getattr(child, "grammar", None)
         get_definition = getattr(grammar, "get_definition", None)
@@ -3344,6 +3364,22 @@ def _append_merged_members(source, members):
         except Exception:
             return False
         if not isinstance(child_tree, dict):
+            return False
+        # Issue #297: ``loads()`` wraps a package-less source in a
+        # synthetic root ``Package`` whose ``name`` is ``None``.  The root
+        # grammar already carries that package as its member, but a
+        # nameless child can never match its own member by name, so the
+        # body used to be merged a second time and one element collected
+        # two anonymous namespaces (``__anon1::X`` and ``__anon2::X``).
+        # Coverage of a nameless child is therefore decided by the
+        # declared names it carries: already present means "covered".
+        # Anything else is not guessed at -- the caller re-parses instead,
+        # so no member is ever dropped here.
+        if name is None:
+            if root_names is None:
+                root_names = _tree_declared_names(members)
+            if _tree_declared_names(child_tree) <= root_names:
+                continue
             return False
         members.append({
             "name": "PackageMember",
