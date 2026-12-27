@@ -788,6 +788,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Expression Evaluation (v0.64.0 — Adoption Roadmap Goal 4)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#evaluator-input-path-v01140-issue-250" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Evaluator input path (v0.114.0 — issue #250)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -1622,6 +1639,35 @@ evaluation — the bridge from "is this well-formed" to trade studies:</p>
 <code>and or not</code>, functions (<code>sqrt abs min max floor ceil round pow</code>),
 feature chains (<code>wheels.mass</code>). Values are lazily evaluated with
 cycle detection; unknown names raise <code>UnknownNameError</code>.</p>
+<h4 id="evaluator-input-path-v01140-issue-250">Evaluator input path (v0.114.0 — issue #250)<a class="headerlink" href="#evaluator-input-path-v01140-issue-250" title="Permanent link">&para;</a></h4>
+<p>The evaluator consumes the <em>raw parser dictionary</em>, which is complete and
+faithful, but it no longer obtains that dictionary by serializing the
+model and re-running ANTLR. Since v0.114.0 it rebuilds the dictionary from
+the parse tree the model already holds
+(<code>model.grammar.get_definition()</code>); <code>dump()</code> + re-parse survives as the
+fallback.</p>
+<ul>
+<li>Measured 9.1x / 17.1x / 15.0x faster at 3.4 KB / 20.5 KB / 61.6 KB
+  synthetic models (worst of four runs; the legacy leg's 2.2 s varies
+  5-10%), verdicts identical (<code>poetry run python
+  scripts/bench_constraints.py --gate</code>).</li>
+<li>A <code>dump()</code> the grammar cannot re-parse (a state body that loses
+  <code>accept X then y</code>) used to raise <code>SysMLSyntaxError</code> from
+  <code>check_constraints()</code> even though the source parsed; reading the tree
+  removes that failure mode.</li>
+<li><code>check_constraints()</code>, <code>collect_values()</code> and <code>evaluate_expression()</code>
+  accept a <code>Model</code>, its grammar tree, a <code>Package</code>, or a raw parser dict.</li>
+<li>A <code>Package</code> keeps its members under <code>body</code>, so the tree adapter
+  normalizes that nesting; a <code>Model</code> exposes them at the top level.</li>
+<li>Namespaces merged in by <code>library=</code> live only on the model's child list,
+  not in the root grammar, so the adapter appends their own trees; a
+  declared short name registers under its bare spelling (<code>&lt;klen&gt;</code> ⇒
+  <code>klen</code>), keeping model-defined unit conversions on the same footing as
+  the re-parsed dict.</li>
+<li>Programmatic models, and models whose public tree gained constraints
+  after parsing, take the <code>dump()</code> + re-parse path — the count guard makes
+  a stale-tree verdict impossible.</li>
+</ul>
 <h3 id="json-interchange-v0630-adoption-roadmap-goal-3">JSON Interchange (v0.63.0 — Adoption Roadmap Goal 3)<a class="headerlink" href="#json-interchange-v0630-adoption-roadmap-goal-3" title="Permanent link">&para;</a></h3>
 <p>Models exchange as JSON-LD-style partition documents in the style of the
 SysML v2 spec's JSON interchange: a flat <code>@graph</code> of elements, each with

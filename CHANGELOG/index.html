@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01140-2026-12-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.114.0 (2026-12-26)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01131-2026-12-26" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1138,6 +1149,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01140-2026-12-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.114.0 (2026-12-26)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01131-2026-12-26" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1615,6 +1637,53 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01140-2026-12-26">0.114.0 (2026-12-26)<a class="headerlink" href="#01140-2026-12-26" title="Permanent link">&para;</a></h2>
+<p><strong>#250 constraint evaluation reads the parse tree the model already
+holds.</strong> <code>check_constraints()</code>, <code>collect_values()</code> and
+<code>evaluate_expression()</code> used to serialize the model with <code>dump()</code> and hand
+the text back to ANTLR before every collector pass, which cost 90-95% of
+the call and grew quadratically with model size. The collector's raw
+dictionary is now rebuilt from <code>model.grammar.get_definition()</code>:</p>
+<ul>
+<li>Measured on synthetic models (N packages x 40 parts x 6 constraints,
+  warmed parser, median of 3): <strong>9.1x / 17.1x / 15.0x faster</strong> at 3,418 B /
+  20,513 B / 61,567 B (worst of four runs; the 2.2 s legacy leg varies
+  5-10% between runs), with verdict-for-verdict identical reports
+  (qualified name, value, reason, error).</li>
+<li><code>check_constraints()</code> now accepts a <code>Model</code>, the grammar tree
+  (<code>model.grammar</code>), a <code>Package</code>, or a raw parser dict; a tree input keeps
+  its fully qualified constraint names.</li>
+<li>No staleness class was introduced: a member appended to the public tree
+  after parsing (until <code>dump()</code> merges it into the grammar body) is
+  detected by a constraint-count guard, and that call falls back to the
+  authoritative <code>dump()</code> + re-parse path; programmatic models take the
+  same fallback.</li>
+<li>The rebuilt dictionary matches the re-parsed one where the collector
+  reads: a <code>Package</code>'s members are lifted out of <code>body</code>, namespaces merged
+  in by <code>library=</code> are added back from their own trees (the root grammar
+  keeps only the model's own members), and a declared short name registers
+  under its bare spelling (<code>&lt;klen&gt;</code> ⇒ <code>klen</code>), so model-defined unit
+  conversions resolve on both paths.</li>
+<li><code>scripts/bench_constraints.py</code> reproduces the table and gates it
+  (<code>--gate</code>: tree path at least 3x faster on the largest model, verdicts
+  identical).</li>
+<li>A model whose <code>dump()</code> the grammar cannot re-parse (a state body that
+  loses <code>accept X then y</code>, for one) used to make <code>check_constraints()</code>
+  raise <code>SysMLSyntaxError</code> although the source parsed cleanly. Reading the
+  tree removes that failure mode: the dict is no longer a serialization
+  round trip.</li>
+<li>Corpus-wide sweep, 217 <code>.sysml</code> files under <code>tests/</code>: <code>collect_values()</code>
+  and every <code>ConstraintReport</code> identical on both paths. Two models carry
+  anonymous elements the tree keeps and <code>dump()</code> drops; that shows up only
+  in the "available names" hint of an unresolved-name message, never in a
+  verdict.</li>
+<li>Gated by 13 tests in <code>tests/issue_250_test.py</code> (path parity on three
+  fixtures, no re-parse on a parsed model, every accepted input shape,
+  qualified names through a nested package, bindings on the tree path,
+  the stale-tree fallback, programmatic models, no mutation of the model,
+  merged <code>library=</code> namespaces, a short-named unit and an unreparseable
+  <code>dump()</code>, all on the tree path).</li>
+</ul>
 <h2 id="01131-2026-12-26">0.113.1 (2026-12-26)<a class="headerlink" href="#01131-2026-12-26" title="Permanent link">&para;</a></h2>
 <p><strong>#256 <code>OccurrenceFunctions::isDuring</code> is recognized, not misfiled as an
 unknown function.</strong> <code>isDuring</code> (and the rest of the kernel

@@ -656,14 +656,17 @@
 
 
 <h1 id="sysmlpy-project-status">sysmlpy — Project Status<a class="headerlink" href="#sysmlpy-project-status" title="Permanent link">&para;</a></h1>
-<p>Current version: <strong>v0.113.1</strong> (2026-12-26 — 0.113.1 recognizes the kernel
-<code>OccurrenceFunctions</code> package in the constraint evaluator, #256: <code>isDuring</code>
-and its siblings report a specific unevaluable diagnostic (naming the
-package, checking declared arity) instead of "Unknown function", with both
-spellings agreeing; see 0.113.0 for #263:
-sequence and collection evaluation in the constraint evaluator —
-collection literals <code>(1, 2, 3)</code> and <code>-&gt;select</code>/<code>-&gt;collect</code>/<code>-&gt;sum</code>
-chains evaluate in scope; see 0.111.2 for #273/#274: per-case scopes
+<p>Current version: <strong>v0.114.0</strong> (2026-12-26 — 0.114.0 evaluates constraints
+straight from the parse tree the model already holds, #250: <code>dump()</code> +
+ANTLR re-parse are gone from the hot path, measured 9.1x/17.1x/15.0x
+faster at 3.4/20.5/61.6 KB with identical verdicts, and a <code>dump()</code> the
+grammar cannot re-parse no longer fails the check; the evaluator now
+accepts a <code>Model</code>, its grammar tree, a <code>Package</code> or a parser dict, and
+falls back to <code>dump()</code> + re-parse only for programmatic models or a
+public tree mutated after parsing; see 0.113.1 for #256: the kernel
+<code>OccurrenceFunctions</code> package in the constraint evaluator; see 0.113.0 for</p>
+<h1 id="263-sequence-and-collection-evaluation-in-the-constraint-evaluator">263: sequence and collection evaluation in the constraint evaluator;<a class="headerlink" href="#263-sequence-and-collection-evaluation-in-the-constraint-evaluator" title="Permanent link">&para;</a></h1>
+<p>see 0.111.2 for #273/#274: per-case scopes
 for body-less analysis subjects, #275: a visible model calc shadows
 the same-named built-in, #276: redefinition identity, #277: unbounded
 multiplicity is multivalued; see 0.111.1 for</p>
