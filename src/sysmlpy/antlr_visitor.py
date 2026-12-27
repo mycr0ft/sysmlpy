@@ -13755,6 +13755,15 @@ def _emit_primary_level(ctx):
     if not suffix_terms:
         return _emit_base_primary(be_ctx)
 
+    # Postfix sequence index `base#(i)`: keep the primary a primary so
+    # the enclosing operator layers keep their structure (issue #302
+    # follow-up).  The evaluator resolves the index from the text.  When
+    # this fell through to the whole-expression text fallback,
+    # `xs#(1) == 8` became one feature reference named `xs#(1) == 8`,
+    # which no scope can resolve, so the comparison had no verdict.
+    if any(k == "term" and v == "#" for k, v in suffix_terms):
+        return _make_feature_reference_primary(ctx.getText())
+
     # Single argumentList suffix: invocation (name(args))
     if len(suffix_terms) == 1 and suffix_terms[0][0] == "ctx" \
             and type(suffix_terms[0][1]).__name__ == "ArgumentListContext":

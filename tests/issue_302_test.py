@@ -85,3 +85,27 @@ def test_index_of_a_bound_feature():
     """)
     assert sp.evaluate_calculation(m, "First") == 7
     assert sp.evaluate_calculation(m, "Last") == 9
+
+
+def test_index_inside_a_comparison():
+    # The index primary must stay a primary: when the emitter gave up on
+    # the suffix, the whole expression came back as one feature
+    # reference named "xs#(1) == 8", so the constraint had no verdict.
+    m = sp.loads("""
+        package P {
+            attribute xs : ScalarValues::Integer[2] ordered
+                nonunique := (8, 3);
+            part box { attribute ys : ScalarValues::Integer[2] ordered
+                nonunique := (7, 9); }
+            assert constraint c1 { xs#(1) == 8 }
+            assert constraint c2 { xs#(2) == 3 }
+            assert constraint c3 { box.ys#(2) == 9 }
+            assert constraint c4 { xs#(3) == 8 }
+        }
+    """)
+    got = {r.qualified_name: r for r in sp.check_constraints(m).results}
+    assert got["P::c1"].value is True
+    assert got["P::c2"].value is True
+    assert got["P::c3"].value is True
+    assert got["P::c4"].value is None
+    assert "out of range" in got["P::c4"].error
