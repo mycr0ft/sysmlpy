@@ -2733,6 +2733,13 @@ class _Evaluator:
             grouped_nav = _split_grouped_navigation(stripped)
             if grouped_nav is not None:
                 return self._eval_grouped_navigation(*grouped_nav)
+            # Issue #302: the postfix sequence index ``xs#(1)`` (KerML
+            # 1.0 §7.4.9.3, one-based) is glued into the same single
+            # name.  It must be handled before the collection-literal
+            # branch below, which would read ``(1, 2)#(1)`` as a
+            # three-element literal.
+            if _split_sequence_index(stripped) is not None:
+                return self._eval_sequence_index(stripped)
             # Issue #263: the visitor glues collection literals and
             # sequence-operator chains (``(1, 2, 3)``;
             # ``xs->select { ... }``; ``xs->collect { ... }->sum()``)
@@ -3102,6 +3109,54 @@ class _Evaluator:
             if inner is not None:
                 return inner
         return self._eval_text_in_scope(text)
+
+    # -- postfix sequence index (issue #302) -----------------------------
+
+    def _eval_sequence_index(self, text):
+        """Evaluate ``base#(index)`` — one-based sequence indexing.
+
+        KerML 1.0 §7.4.9.3 selects the *index*-th element of a
+        sequence, counting from one.  Returns ``None`` only when *text*
+        is not an index form, so the caller can fall back to the
+        regular expression parse; a recognized form either yields the
+        selected element or raises.
+        """
+        split = _split_sequence_index(text)
+        if split is None:
+            return None
+        base_text, index_text = split
+        value = self._eval_sequence_base(base_text)
+        return self._index_sequence(
+            value, self._eval_text_in_scope(index_text), index_text)
+
+    def _index_sequence(self, value, index, index_text):
+        """Select element *index* (one-based) of *value* (issue #302).
+
+        An out-of-range or non-positive index and a non-sequence
+        operand are evaluation errors that name the operator: folding
+        them to ``None`` or to the last element would let a broken
+        constraint read as a verdict.
+        """
+        operator = f"#({index_text})"
+        if not isinstance(value, (list, tuple)):
+            raise EvaluationError(
+                f"Sequence index operator '{operator}' requires a "
+                f"sequence operand, got {type(value).__name__}: "
+                f"{value!r}")
+        if isinstance(index, bool) or not isinstance(index, int):
+            raise EvaluationError(
+                f"Sequence index operator '{operator}' requires an "
+                f"integer index, got {type(index).__name__}: {index!r}")
+        if index < 1:
+            raise EvaluationError(
+                f"Sequence index operator '{operator}' is one-based "
+                f"(KerML 1.0 \u00a77.4.9.3), so index {index} is out "
+                f"of range")
+        if index > len(value):
+            raise EvaluationError(
+                f"Sequence index operator '{operator}' is out of range "
+                f"for a sequence of {len(value)} element(s)")
+        return value[index - 1]
 
     def _eval_lambda(self, body_text, element):
         """Evaluate a select/collect body ``in x : T; <expr>`` (#263).
@@ -3560,6 +3615,68 @@ def _split_collection_literal(text):
     if len(elements) < 2 or not all(elements):
         return None
     return elements
+
+
+_SEQUENCE_INDEX_RE = re.compile(r"#\s*\(")
+
+
+def _matching_paren(text, start):
+    """Index of the ``)`` closing the ``(`` at *start*, or None."""
+    depth = 0
+    for i in range(start, len(text)):
+        if text[i] == "(":
+            depth += 1
+        elif text[i] == ")":
+            depth -= 1
+            if depth == 0:
+                return i
+    return None
+
+
+def _split_sequence_index(text):
+    """Split ``base#(index)`` for the postfix sequence index (#302).
+
+    The visitor glues ``xs#(1)`` into a single QualifiedName name, so
+    the form reaches the evaluator as text.  Returns
+    ``(base_text, index_text)`` when *text* ends with a depth-0
+    ``#(index)`` suffix, else ``None``.  KerML 1.0 §7.4.9.3 makes the
+    index one-based.
+    """
+    if not isinstance(text, str):
+        return None
+    stripped = text.strip()
+    if not stripped.endswith(")"):
+        return None
+    found = None
+    depth = 0
+    i = 0
+    n = len(stripped)
+    while i < n:
+        c = stripped[i]
+        if c in "\"'":
+            i += 1
+            while i < n and stripped[i] != c:
+                if stripped[i] == "\\":
+                    i += 1
+                i += 1
+        elif c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth = max(0, depth - 1)
+        elif c == "#" and depth == 0:
+            match = _SEQUENCE_INDEX_RE.match(stripped, i)
+            if match is not None:
+                open_at = match.end() - 1
+                close = _matching_paren(stripped, open_at)
+                if close == n - 1:
+                    base = stripped[:i].strip()
+                    inner = stripped[open_at + 1:close].strip()
+                    if base and inner:
+                        found = (base, inner)
+                if close is not None:
+                    i = close
+        i += 1
+    return found
 
 
 _LAMBDA_PARAM_RE = re.compile(
