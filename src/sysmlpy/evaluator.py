@@ -354,19 +354,73 @@ def _find_first(node, want_name):
     return None
 
 
+def _qualname_paths(node):
+    """Name paths of every ``QualifiedName`` under ``node`` (in order)."""
+    paths = []
+    for item in _iter_nodes(node):
+        if item.get("name") != "QualifiedName":
+            continue
+        names = item.get("names")
+        if isinstance(names, list) and names:
+            paths.append(tuple(str(n) for n in names))
+    return paths
+
+
+def _typing_name_paths(part):
+    """Name paths of the types declared by a feature's ``Typings``.
+
+    ``part p :>> holder : Box`` and ``part p : Box :>> holder`` declare
+    the same type: the explicit type is the ``Typings`` member of the
+    feature specialization part, while ``:>>`` (redefinition), ``:>``
+    (subsetting) and ``::>`` (reference) name *other features*.  Reading
+    whichever ``QualifiedName`` came first therefore picked up the
+    redefinition target whenever the redefinition was written first
+    (issue #283).  Empty when the part declares no typing at all.
+    """
+    if not isinstance(part, dict):
+        return ()
+    paths = []
+    for key in ("specialization", "specialization2"):
+        members = part.get(key)
+        if not isinstance(members, list):
+            continue
+        for member in members:
+            rel = (member.get("ownedRelationship")
+                   if isinstance(member, dict) else None)
+            if not isinstance(rel, dict) or rel.get("name") != "Typings":
+                continue
+            paths.extend(_qualname_paths(rel))
+    return tuple(paths)
+
+
 def _specialization_type_name(decl):
-    """Last segment of the declared type name in a declaration dict."""
+    """Last segment of the declared type name in a declaration dict.
+
+    The type comes from the grammar structure (the ``Typings`` member),
+    never from the position of the specialization in the declaration,
+    so ``:>>`` before or after ``: Box`` cannot change the verdict of
+    ``istype`` (issue #283).
+    """
     if not isinstance(decl, dict):
         return None
     inner = decl.get("declaration")
     spec = None
     if isinstance(inner, dict):
         spec = inner.get("specialization")
-    qn = _find_first(spec, "QualifiedName") if spec is not None else None
-    if qn is not None:
-        names = qn.get("names")
-        if isinstance(names, list) and names:
-            return names[-1]
+    if not isinstance(spec, dict):
+        return None
+    if spec.get("name") == "FeatureSpecializationPart":
+        # A feature without a ``: Type`` declares no type — its
+        # redefinition/subsetting target is not one.
+        paths = _typing_name_paths(spec)
+        if paths:
+            return paths[0][-1]
+        return None
+    # Any other shape (e.g. a definition's ``SubclassificationPart``)
+    # keeps the historical first-QualifiedName reading.
+    paths = _qualname_paths(spec)
+    if paths:
+        return paths[0][-1]
     return None
 
 
@@ -978,7 +1032,10 @@ class _Collector:
                 child.parent = ns
                 ns.children[dn] = child
             if child.type_name is None:
-                child.type_name = _specialization_type_name(decl)
+                child.type_name = (
+                    _specialization_type_name(decl)
+                    or self._redefined_type_name(decl, ns)
+                )
             if child.kind is None:
                 # The wrapper (``PartDefinition``) names the element
                 # kind; the inner ``Definition`` carries only the
@@ -1130,6 +1187,39 @@ class _Collector:
         scan(body)
         return params
 
+    def _redefined_type_name(self, decl, ns, seen=None):
+        """Type a ``:>>``-only declaration inherits from its target.
+
+        A redefinition that declares no type of its own keeps the type
+        of the feature it refines, so ``part r :>> holder;`` is still a
+        ``Box`` when ``Base::holder : Box`` (issue #283).  A target that
+        cannot be resolved leaves the feature untyped, as before.
+        """
+        target = _redefinition_target(decl)
+        if not target:
+            return None
+        return self._namespace_type_name(ns, target[-1], seen)
+
+    def _namespace_type_name(self, ns, name, seen=None):
+        """Declared type of *name* in *ns* or its ``:>`` supertypes."""
+        seen = set() if seen is None else seen
+        if id(ns) in seen:
+            return None
+        seen.add(id(ns))
+        if name in ns.value_types:
+            return ns.value_types[name]
+        child = ns.children.get(name)
+        if child is not None and child.type_name:
+            return child.type_name
+        for part in ns.supertypes:
+            target = self.types.get(part[-1])
+            if target is None:
+                continue
+            found = self._namespace_type_name(target, name, seen)
+            if found is not None:
+                return found
+        return None
+
     def _handle_usage(self, node, ns):
         completion = node.get("completion")
         valuepart = (
@@ -1196,6 +1286,8 @@ class _Collector:
         # No value — but a typed usage (``part w : W;``) still becomes a
         # chain-resolvable instance node.
         type_name = _specialization_type_name(decl)
+        if type_name is None:
+            type_name = self._redefined_type_name(decl, ns)
         if type_name is not None and dn not in ns.children:
             child = _Namespace(dn, ns.qname + (dn,))
             child.parent = ns
