@@ -2973,6 +2973,18 @@ _RESOLVABLE_REFERENCE = re.compile(
 _RAW_EXPRESSION_TOKEN = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*(?:\.\w+)*")
 _EXPRESSION_STRING_LITERAL = re.compile(r'"[^"]*"|\'[^\']*\'')
 _EXPRESSION_UNIT_BRACKETS = re.compile(r"\[[^\]]*\]")
+#: A complete numeric literal, exponent included: ``1.5``, ``1.2E3``,
+#  ``1.5e-6``.  The exponent letter belongs to the literal, so the literal has
+#  to be consumed before identifiers are extracted from expression text;
+#  otherwise ``1.2E3`` yielded ``E3`` as a reference (issues #281/#282).  The
+#  guards keep it from biting into a name that merely contains digits
+#  (``wheel1``) or into a standalone name such as ``E3``.
+_EXPRESSION_NUMERIC_LITERAL = re.compile(
+    r"(?<![A-Za-z_0-9.])"          # not the tail of a name or a chain
+    r"[0-9]+(?:\.[0-9]+)?"        # integer or decimal part
+    r"(?:[eE][+-]?[0-9]+)?"       # optional exponent, sign included
+    r"(?![0-9.A-Za-z_])"          # not the head of a longer name
+)
 #: A cast type: a qualified name, never dotted.
 _CAST_TYPE_RE = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
 #: The navigation that may follow a parenthesized receiver: ``.code``,
@@ -3097,11 +3109,17 @@ def _cast_receiver(text: str) -> tuple[Optional[str], Optional[str], list[str]]:
 def _tokenized_references(text: str) -> list[str]:
     """Bare references inside free-form expression text.
 
-    Keywords, string literals and unit brackets are dropped and a trailing
-    ``.metadata`` suffix stripped (metadata access is an operator, not a name,
-    issue #57).
+    Keywords, string literals, numeric literals and unit brackets are dropped
+    and a trailing ``.metadata`` suffix stripped (metadata access is an
+    operator, not a name, issue #57).
+
+    Numeric literals are consumed whole, exponent and all, before identifiers
+    are matched: ``1.2E3 [m]`` is one quantity, not the literal ``1.2`` plus a
+    name ``E3`` (issues #281/#282).  A standalone ``E3`` is untouched, so a
+    genuinely undeclared name is still reported.
     """
     body = _EXPRESSION_STRING_LITERAL.sub(" ", text)
+    body = _EXPRESSION_NUMERIC_LITERAL.sub(" ", body)
     body = _EXPRESSION_UNIT_BRACKETS.sub(" ", body)
     references: list[str] = []
     for token in _RAW_EXPRESSION_TOKEN.findall(body):
