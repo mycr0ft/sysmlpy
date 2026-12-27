@@ -266,6 +266,12 @@ class _Namespace:
         # = y``), or None.  Two names that reach the same occurrence
         # instance are the same occurrence (issue #209).
         self.alias = None
+        # Issue #280/#289: imports declared in this namespace, each a
+        # ``(kind, names, recursive)`` triple — ``kind`` is
+        # ``"membership"`` (``import A::f``) or ``"namespace"``
+        # (``import A::*``).  The evaluator's calc lookup consults these
+        # so an imported calc is as visible as a local one.
+        self.imports = []
 
 
 _IN_PROGRESS = object()
@@ -721,6 +727,41 @@ def _redefinition_alias(decl, dn):
     return target
 
 
+def _import_target(imp):
+    """Import target as ``(kind, names, recursive)``, or ``None``.
+
+    Issue #280/#289: the visitor emits an import as an ``Import`` node
+    whose ``ownedRelationship`` names either an ``ImportedMembership``
+    (``import A::f`` — one member, ``kind="membership"``) or an
+    ``ImportedNamespace`` (``import A::*`` — a wildcard,
+    ``kind="namespace"``).  ``names`` is the qualified-name tuple and
+    ``recursive`` flags ``**``.
+    """
+    payload = imp.get("ownedRelationship")
+    if not isinstance(payload, dict):
+        return None
+    kind = payload.get("name")
+    if kind == "MembershipImport":
+        member = payload.get("membership")
+        if not isinstance(member, dict):
+            return None
+        qname = member.get("importedMembership") or {}
+        names = tuple(qname.get("names") or ())
+        if not names:
+            return None
+        return ("membership", names, bool(member.get("isRecursive")))
+    if kind == "NamespaceImport":
+        space = payload.get("namespace")
+        if not isinstance(space, dict):
+            return None
+        qname = space.get("namespace") or {}
+        names = tuple(qname.get("names") or ())
+        if not names:
+            return None
+        return ("namespace", names, bool(space.get("isRecursive")))
+    return None
+
+
 class _Collector:
     """Walk the raw parser dict, building the namespace tree."""
 
@@ -787,6 +828,16 @@ class _Collector:
                 if isinstance(child, dict) and \
                         child.get("name") == "RequirementConstraintUsage":
                     self._handle_constraint(child, qname, scope)
+
+        # Issue #280/#289: an import is a member of the namespace that
+        # declares it.  Record it on that namespace so calc lookup can
+        # treat imported calcs like local ones (and prefer them over a
+        # same-named built-in).
+        if name == "Import":
+            target = _import_target(node)
+            if target is not None:
+                ns.imports.append(target)
+            return
 
         # typed usage carrying its own body: ``part vehicle { ... }``.
         # The feature belongs to the enclosing namespace; its members
@@ -2473,9 +2524,16 @@ class _Evaluator:
         A qualified call matches full qnames only (#255): the suffix
         fallback never fires for ``OccurrenceFunctions::isDuring``.  A
         bare name falls back to last-segment matches, but only calcs
-        whose defining namespace is visible from the caller's scope
-        chain — the shared model root does not make every package
-        visible to every caller.
+        that are visible from the caller's scope chain — either a
+        defining namespace shared with the caller (a calc declared in
+        the caller's own or an enclosing namespace) or a namespace the
+        caller imports (#280/#289).  The shared model root does not make
+        every package visible to every caller (#255).
+
+        Local and imported matches run through this one path: a calc
+        that resolves at all is returned here, and every caller of
+        :meth:`_lookup_calc` — built-in dispatch included — sees the
+        same answer.
         """
         calcs = self.calcs or {}
         entry = calcs.get(name)
@@ -2483,9 +2541,16 @@ class _Evaluator:
             return entry
         if "::" in name:
             return None
-        matches = [(q, e) for q, e in calcs.items()
-                   if q.rsplit("::", 1)[-1] == name
-                   and self._calc_visible(e)]
+        local = []
+        imported = []
+        for qname, candidate in calcs.items():
+            if qname.rsplit("::", 1)[-1] != name:
+                continue
+            if self._calc_visible(candidate):
+                local.append((qname, candidate))
+            elif self._calc_imported(qname):
+                imported.append((qname, candidate))
+        matches = local or imported
         if len(matches) == 1:
             return matches[0][1]
         if len(matches) > 1:
@@ -2494,6 +2559,34 @@ class _Evaluator:
                 f"{sorted(q for q, _ in matches)}"
             )
         return None
+
+    def _calc_imported(self, qname):
+        """Issue #280/#289: does an import in the caller chain name it?
+
+        Imports are members of the namespace that declares them, so they
+        are visible from that namespace and every nested scope — hence
+        the walk over the whole caller scope chain.  A membership import
+        (``import A::f``) names the calc exactly; a wildcard import
+        (``import A::*``) names its direct members, and ``A::**`` its
+        members at any depth.
+        """
+        segments = tuple(qname.split("::"))
+        for ns in self.scope:
+            for kind, names, recursive in ns.imports:
+                if kind == "membership":
+                    if segments == names:
+                        return True
+                    if recursive and len(segments) > len(names) \
+                            and segments[:len(names)] == names:
+                        return True
+                    continue
+                depth = len(names)
+                if len(segments) <= depth or \
+                        segments[:depth] != names:
+                    continue
+                if recursive or len(segments) == depth + 1:
+                    return True
+        return False
 
     def _calc_visible(self, entry):
         """Issue #255: bare-name fallback visibility of a collected calc.
