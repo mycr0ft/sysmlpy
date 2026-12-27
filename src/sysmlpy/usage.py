@@ -11,6 +11,7 @@ Created on Fri Jun 30 23:23:31 2023
 
 # os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
+from sysmlpy._revision import touch as _touch
 import uuid as uuidlib
 from collections import namedtuple
 
@@ -1366,6 +1367,7 @@ class Usage(Searchable):
         Usage
             Self for chaining.
         """
+        _touch()  # issue #304
         if hasattr(self.grammar, "usage"):
             path = self.grammar.usage.declaration.declaration
         elif hasattr(self.grammar, "definition"):
@@ -1412,6 +1414,7 @@ class Usage(Searchable):
         Usage
             Self for chaining.
         """
+        _touch()  # issue #304
         self.children.append(child)
         child.parent = self
         return self
@@ -2503,6 +2506,7 @@ class Usage(Searchable):
         Usage
             Self for chaining.
         """
+        _touch()  # issue #304: parse tree is stale
         self._set_child(DefaultReference()._set_name(name).set_direction(direction))
         return self
 
@@ -2834,6 +2838,7 @@ class Attribute(Usage):
         >>> attr.get_value()
         <Quantity(5.0, 'kilogram')>
         """
+        _touch()  # issue #304: parse tree is stale
         if not isinstance(value, pint.Quantity):
             value = value * ureg.dimensionless
         if isinstance(value, pint.Quantity):
@@ -3467,6 +3472,7 @@ class Port(Usage):
             name: Attribute name
             type_name: Optional type
         """
+        _touch()  # issue #304: parse tree is stale
         self.port_attributes.append((name, type_name))
         return self
 
@@ -3477,6 +3483,7 @@ class Port(Usage):
             name: Item name
             type_name: Optional type
         """
+        _touch()  # issue #304: parse tree is stale
         self.port_in_items.append((name, type_name))
         return self
 
@@ -3487,6 +3494,7 @@ class Port(Usage):
             name: Item name
             type_name: Optional type
         """
+        _touch()  # issue #304: parse tree is stale
         self.port_out_items.append((name, type_name))
         return self
 
@@ -3497,6 +3505,7 @@ class Port(Usage):
             name: Item name
             type_name: Optional type
         """
+        _touch()  # issue #304: parse tree is stale
         self.port_inout_items.append((name, type_name))
         return self
 
@@ -3599,6 +3608,7 @@ class Interface(Usage):
             type_name: Optional type (e.g., 'FuelOutPort')
             multiplicity: Optional multiplicity (e.g., '1', '1..*')
         """
+        _touch()  # issue #304: parse tree is stale
         self.ends.append((name, type_name, multiplicity))
         return self
 
@@ -3609,6 +3619,7 @@ class Interface(Usage):
             from_path: Source path (e.g., 'suppliedBy.hot')
             to_path: Target path (e.g., 'deliveredTo.hot')
         """
+        _touch()  # issue #304: parse tree is stale
         self.iface_connections.append((from_path, to_path))
         return self
 
@@ -4027,6 +4038,7 @@ class Action(Usage):
             name: Name of the input
             type_name: Optional type (e.g., 'Scene')
         """
+        _touch()  # issue #304: parse tree is stale
         self.action_inputs.append((name, type_name))
         self._action_parameters.append(ActionParameter(name, type_name, 'in'))
         return self
@@ -4038,6 +4050,7 @@ class Action(Usage):
             name: Name of the output  
             type_name: Optional type (e.g., 'Image')
         """
+        _touch()  # issue #304: parse tree is stale
         self.action_outputs.append((name, type_name))
         self._action_parameters.append(ActionParameter(name, type_name, 'out'))
         return self
@@ -4783,6 +4796,7 @@ class UseCase(Usage):
             name: Name of the subject
             type_name: Optional type (e.g., 'Vehicle')
         """
+        _touch()  # issue #304: parse tree is stale
         self.subject = (name, type_name)
         return self
 
@@ -4793,6 +4807,7 @@ class UseCase(Usage):
             name: Name of the actor
             type_name: Optional type (e.g., 'Driver')
         """
+        _touch()  # issue #304: parse tree is stale
         self.actors.append((name, type_name))
         return self
 
@@ -4802,6 +4817,7 @@ class UseCase(Usage):
         Args:
             use_case: UseCase object or name string to include
         """
+        _touch()  # issue #304: parse tree is stale
         name = use_case.name if hasattr(use_case, 'name') else str(use_case)
         self.includes.append(name)
         return self
@@ -5021,6 +5037,7 @@ class Requirement(Usage):
             name: Name of the subject
             type_name: Optional type (e.g., 'Vehicle')
         """
+        _touch()  # issue #304: parse tree is stale
         self.subject = (name, type_name)
         return self
 
@@ -5031,6 +5048,7 @@ class Requirement(Usage):
             name: Name of the actor
             type_name: Optional type
         """
+        _touch()  # issue #304: parse tree is stale
         self.actors.append((name, type_name))
         return self
 
@@ -5040,6 +5058,7 @@ class Requirement(Usage):
         Args:
             text: Documentation text
         """
+        _touch()  # issue #304: parse tree is stale
         self.doc = text
         return self
 
@@ -5050,6 +5069,7 @@ class Requirement(Usage):
             name: Attribute name
             type_name: Optional type
         """
+        _touch()  # issue #304: parse tree is stale
         self.req_attributes.append((name, type_name))
         return self
 
@@ -5059,6 +5079,7 @@ class Requirement(Usage):
         Args:
             expr: Constraint expression string (e.g., 'massActual <= massReqd')
         """
+        _touch()  # issue #304: parse tree is stale
         self.req_constraints.append(expr)
         return self
 
@@ -5068,6 +5089,7 @@ class Requirement(Usage):
         Args:
             expr: Assume constraint expression string
         """
+        _touch()  # issue #304: parse tree is stale
         self.assume_constraints.append(expr)
         return self
 
@@ -5701,6 +5723,7 @@ class Message(Usage):
         Args:
             from_port: Source path string or element with .name
         """
+        _touch()  # issue #304: parse tree is stale
         self.from_port = from_port.name if hasattr(from_port, 'name') else str(from_port)
         return self
 
@@ -5710,6 +5733,7 @@ class Message(Usage):
         Args:
             to_port: Target path string or element with .name
         """
+        _touch()  # issue #304: parse tree is stale
         self.to_port = to_port.name if hasattr(to_port, 'name') else str(to_port)
         return self
 
@@ -5719,6 +5743,7 @@ class Message(Usage):
         Args:
             of_type: Item type string or element with .name
         """
+        _touch()  # issue #304: parse tree is stale
         self.of_type = of_type.name if hasattr(of_type, 'name') else str(of_type)
         return self
 
@@ -7975,6 +8000,7 @@ class Reference(Usage):
         Args:
             type_obj: Another element (Item, Part, etc.) to reference
         """
+        _touch()  # issue #304: parse tree is stale
         self.ref_type = type_obj
         return self
 
@@ -8246,6 +8272,7 @@ class DefaultReference(Usage):
         self.grammar = DefaultReferenceUsage()
 
     def set_direction(self, direction):
+        _touch()  # issue #304: parse tree is stale
         r = RefPrefix()
         if direction == "in":
             r.direction.isIn = True

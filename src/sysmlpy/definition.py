@@ -6,6 +6,8 @@ Created on Tue Jul 11 10:14:18 2023
 @author: mycr0ft
 """
 
+from sysmlpy._revision import touch as _touch
+from sysmlpy import _revision
 import uuid as uuidlib
 
 from typing import TypeVar
@@ -69,6 +71,9 @@ class Model(Searchable):
         self.typedby = None
         self.grammar = None
         self.parent = None
+        # Issue #304: revision of the object tree the grammar body was last
+        # built from; the evaluator re-parses when an edit moved it on.
+        self._synced_revision = _revision.current()
 
     def __repr__(self):
         """Return a developer-friendly string representation.
@@ -298,6 +303,10 @@ class Model(Searchable):
                 {"name": "PackageBodyElement", "ownedRelationship": body}
             )
 
+        # Issue #304: the grammar now matches the object tree.
+        if isinstance(self, Model):
+            self._synced_revision = _revision.current()
+
         return self
 
     def _get_definition(self):
@@ -357,6 +366,7 @@ class Model(Searchable):
         Model
             Self for chaining.
         """
+        _touch()  # issue #304
         self.children.append(child)
         child.parent = self
         return self
@@ -758,6 +768,7 @@ class Package(Searchable):
         Package
             Self for chaining.
         """
+        _touch()  # issue #304
         if short:
             if self.grammar.declaration.identification is None:
                 self.grammar.declaration.identification = Identification()
@@ -795,6 +806,7 @@ class Package(Searchable):
         Package
             Self for chaining.
         """
+        _touch()  # issue #304
         self.children.append(child)
         child.parent = self
         return self
@@ -1010,6 +1022,7 @@ class Package(Searchable):
         >>> pkg.add_import('ISQ::Mechanics', visibility='public')
         >>> pkg.add_import('BaseTypes', visibility='protected', membership='SomeElement')
         """
+        _touch()  # issue #304: parse tree is stale
         from sysmlpy.grammar.classes import (
             Import, NamespaceImport, MembershipImport, ImportPrefix,
             ImportedNamespace, ImportedMembership,
@@ -1866,6 +1879,10 @@ class Package(Searchable):
                 except Exception as exc:  # pragma: no cover
                     print(f"[Package.load_from_grammar] specialization extraction failed for {getattr(child, 'name', child)!r}: {exc}")
         
+        # Issue #304: loading a model rebuilds its children (and bumps the
+        # edit revision); the grammar just loaded is the current state.
+        if isinstance(self, Model):
+            self._synced_revision = _revision.current()
         return self
 
     def _get_grammar(self):

@@ -76,6 +76,7 @@ import math
 import re
 from dataclasses import dataclass, field
 
+from sysmlpy import _revision
 from sysmlpy.usage import ureg
 # Issue #290: inherited library features (``Items::Item::subparts``) are
 # resolved through the walk ``analyze()`` already uses, so the evaluator
@@ -4139,6 +4140,13 @@ def _tree_root_dict(source):
     """
     if isinstance(source, dict):
         return source
+    # Issue #304: a programmatic edit updates the edited child's grammar but
+    # not the model-level body, so a cached tree read can return stale
+    # values and ``check_constraints()`` can pass a constraint that should
+    # fail.  Fall back to the dump/re-parse path until the next sync.
+    synced = getattr(source, "_synced_revision", None)
+    if synced is not None and synced != _revision.current():
+        return None
     grammar = getattr(source, "grammar", None)
     if grammar is None:
         grammar = source
@@ -4204,6 +4212,7 @@ def _api_constraint_count(source):
 def _collect_model(source):
     """Collect namespaces from a model, a grammar tree, or a parser dict."""
     root = _tree_root_dict(source)
+    tree_path = root is not None
     if root is None:
         root = _parse_root_dict(source)
     collector = _Collector()
@@ -4212,7 +4221,9 @@ def _collect_model(source):
     # public tree until ``dump()`` merges it into the grammar body, so a
     # strictly larger API-side constraint count means the tree is stale and
     # the dump/re-parse path is the authoritative one.
-    if _api_constraint_count(source) > len(collector.constraints):
+    # Issue #304: when the tree was already rejected as stale, the parse
+    # above synchronized the grammar body -- re-parsing again is wasted.
+    if tree_path and _api_constraint_count(source) > len(collector.constraints):
         collector = _Collector()
         collector.collect(_parse_root_dict(source))
     return collector
