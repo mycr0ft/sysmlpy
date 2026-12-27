@@ -9,9 +9,13 @@ model's own attribute values (pint ``Quantity``-aware), enabling
 what-if evaluation and trade studies from Python.
 
 Architecture: the evaluator works on the *raw parser dictionary* of the
-model (``load_grammar(model.dump())``), which is complete and faithful
-(the public-API object tree drops some body content, e.g. ``calc def``
-bodies inside ``part def``).  A collector pass builds a namespace tree
+model, which is complete and faithful (the public-API object tree drops
+some body content, e.g. ``calc def`` bodies inside ``part def``).  Since
+v0.114.0 that dictionary is rebuilt from the parse tree the model already
+holds (``model.grammar.get_definition()``); ``load_grammar(model.dump())``
+remains the fallback for programmatic models and for models whose public
+tree was mutated after parsing (issue #250).  A collector pass builds a
+namespace tree
 (package → part → … → attribute values); an evaluator pass evaluates
 expressions lazily with memoization and cycle detection.
 
@@ -491,7 +495,13 @@ def _declared_short_name(node):
     if isinstance(ident, dict):
         short_name = ident.get("declaredShortName")
         if short_name:
-            return str(short_name)
+            text = str(short_name)
+            # Issue #250: a re-parsed dict carries the bare short name
+            # (``klen``) while the tree keeps the declared spelling
+            # (``<klen>``); both must register the same unit name.
+            if len(text) > 2 and text.startswith("<") and text.endswith(">"):
+                text = text[1:-1]
+            return text
     return None
 
 
@@ -3285,8 +3295,115 @@ def _expression_text(expr_dict):
     return None
 
 
-def _model_root_dict(model):
-    """Raw, faithful parser dictionary for the model."""
+def _tree_member_name(member):
+    """Declared name found in a root-member dict, or ``None``."""
+    if isinstance(member, dict):
+        name = member.get("declaredName")
+        if isinstance(name, str):
+            return name
+        for value in member.values():
+            if isinstance(value, (dict, list)):
+                found = _tree_member_name(value)
+                if found is not None:
+                    return found
+    elif isinstance(member, list):
+        for value in member:
+            if isinstance(value, (dict, list)):
+                found = _tree_member_name(value)
+                if found is not None:
+                    return found
+    return None
+
+
+def _append_merged_members(source, members):
+    """Add top-level members the root tree is missing.
+
+    A model loaded with ``library=`` owns merged library namespaces as
+    children, but the root grammar keeps only the model's own members, so
+    the tree alone would lose them.  Each missing child contributes its own
+    grammar dict, wrapped exactly like a parsed root member.  Returns
+    ``False`` when a missing child has no usable tree, which sends the call
+    to the dump/re-parse path.
+    """
+    if type(source).__name__ != "Model":
+        return True
+    children = getattr(source, "children", None) or []
+    if not children:
+        return True
+    covered = {_tree_member_name(member) for member in members}
+    for child in children:
+        name = getattr(child, "name", None)
+        if name in covered:
+            continue
+        grammar = getattr(child, "grammar", None)
+        get_definition = getattr(grammar, "get_definition", None)
+        if get_definition is None:
+            return False
+        try:
+            child_tree = get_definition()
+        except Exception:
+            return False
+        if not isinstance(child_tree, dict):
+            return False
+        members.append({
+            "name": "PackageMember",
+            "ownedRelatedElement": {
+                "name": "DefinitionElement",
+                "ownedRelatedElement": child_tree,
+            },
+        })
+        covered.add(name)
+    return True
+
+
+def _tree_root_dict(source):
+    """Root parser dict rebuilt from an existing parse tree, or ``None``.
+
+    Issue #250: a parsed model already holds its parse tree, so the
+    collector's input can be rebuilt in Python instead of serializing the
+    model and re-running ANTLR over the text.  ``None`` means "no usable
+    tree" (a programmatically built model, an empty model, or an input
+    shape this function does not understand), leaving the caller on the
+    dump/re-parse path.
+
+    ``source`` may be a :class:`~sysmlpy.definition.Model`, a grammar tree
+    (``Model.grammar``), a ``Package`` object, or an already-built parser
+    dict.
+    """
+    if isinstance(source, dict):
+        return source
+    grammar = getattr(source, "grammar", None)
+    if grammar is None:
+        grammar = source
+    get_definition = getattr(grammar, "get_definition", None)
+    if get_definition is None:
+        return None
+    try:
+        tree = get_definition()
+    except Exception:
+        return None
+    if not isinstance(tree, dict):
+        return None
+    members = tree.get("ownedRelationship") or []
+    if not members:
+        # A ``Package`` keeps its members one level down, in ``body``;
+        # an empty relationship list anywhere else means the tree carries
+        # no parsed content (a programmatic model).
+        body = tree.get("body")
+        if isinstance(body, dict):
+            members = body.get("ownedRelationship") or []
+        if not members:
+            return None
+        if not _append_merged_members(source, members):
+            return None
+        return {"name": "PackageBodyElement", "ownedRelationship": members}
+    if not _append_merged_members(source, members):
+        return None
+    return tree
+
+
+def _parse_root_dict(model):
+    """Raw, faithful parser dictionary for the model (dump + re-parse)."""
     from sysmlpy import load_grammar
     try:
         text = model.dump()
@@ -3297,9 +3414,40 @@ def _model_root_dict(model):
     return load_grammar(text)
 
 
-def _collect_model(model):
+def _model_root_dict(model):
+    """Raw parser dictionary for the model, avoiding a re-parse when possible."""
+    root = _tree_root_dict(model)
+    if root is not None:
+        return root
+    return _parse_root_dict(model)
+
+
+def _api_constraint_count(source):
+    """Number of ``constraint`` usages visible in the public object tree."""
+    stack = list(getattr(source, "children", None) or [])
+    count = 0
+    while stack:
+        node = stack.pop()
+        if type(node).__name__ == "Constraint":
+            count += 1
+        stack.extend(getattr(node, "children", None) or [])
+    return count
+
+
+def _collect_model(source):
+    """Collect namespaces from a model, a grammar tree, or a parser dict."""
+    root = _tree_root_dict(source)
+    if root is None:
+        root = _parse_root_dict(source)
     collector = _Collector()
-    collector.collect(_model_root_dict(model))
+    collector.collect(root)
+    # Issue #250: a member appended to ``model.children`` lives only in the
+    # public tree until ``dump()`` merges it into the grammar body, so a
+    # strictly larger API-side constraint count means the tree is stale and
+    # the dump/re-parse path is the authoritative one.
+    if _api_constraint_count(source) > len(collector.constraints):
+        collector = _Collector()
+        collector.collect(_parse_root_dict(source))
     return collector
 
 
@@ -3447,6 +3595,12 @@ def evaluate_calculation(model, calc_name, bindings=None, args=None):
 
 def check_constraints(model, bindings=None):
     """Evaluate every constraint body in the model.
+
+    ``model`` may be a :class:`~sysmlpy.definition.Model` returned by
+    :func:`~sysmlpy.loads`/:func:`~sysmlpy.load`, its grammar tree
+    (``model.grammar``), a ``Package``, or a raw parser dict.  A parsed
+    tree is used as-is, so no serialization or re-parse happens per call
+    (issue #250); programmatic models fall back to ``dump()`` + re-parse.
 
     Returns a :class:`ConstraintReport`.
     """
