@@ -3075,15 +3075,32 @@ _RAW_EXPRESSION_KEYWORDS = frozenset(
     }
 )
 
+#: One reference segment.  KerML 1.0 spells a restricted name with quotes
+#  only when it has to be escaped, so ``'my box'`` is the same name as the
+#  plain spelling it escapes (issue #303).  Double quotes delimit string
+#  literals and are consumed before any reference pattern runs.
+_EXPRESSION_SEGMENT = r"(?:'[^']*'|[A-Za-z_]\w*)"
+#: A single-quoted token with no ``.``/``::`` around it.  Nothing says such a
+#  token names a feature, and a quoted literal handed to a string-valued
+#  feature reads exactly like one, so it stays a literal (issue #303).
+_LONE_QUOTED_NAME = re.compile(r"'[^']*'")
 # A reference the resolver can look up as written: qualified name with an
 # optional dotted feature chain (``ScalarValues::Real``, ``wheel1.mass``).
 _RESOLVABLE_REFERENCE = re.compile(
     r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*(?:\.\w+)*"
 )
 # Identifier tokens inside free-form expression text.  The dotted tail lets a
-# chain such as ``MissingX.metadata`` arrive as one token.
-_RAW_EXPRESSION_TOKEN = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*(?:\.\w+)*")
-_EXPRESSION_STRING_LITERAL = re.compile(r'"[^"]*"|\'[^\']*\'')
+# chain such as ``MissingX.metadata`` arrive as one token.  A quoted segment
+# is a name like any other, so ``'my box'.readingQ7`` and
+# ``box.'absentQ7'`` keep their chain instead of losing a segment to the
+# string-literal pass (issue #303).
+_RAW_EXPRESSION_TOKEN = re.compile(
+    _EXPRESSION_SEGMENT
+    + r"(?:::" + _EXPRESSION_SEGMENT + r")*"
+    + r"(?:\.(?:" + _EXPRESSION_SEGMENT + r"|\w+))*"
+)
+# Only double-quoted text is a string literal; single quotes are names.
+_EXPRESSION_STRING_LITERAL = re.compile(r'"[^"]*"')
 _EXPRESSION_UNIT_BRACKETS = re.compile(r"\[[^\]]*\]")
 #: A complete numeric literal, exponent included: ``1.5``, ``1.2E3``,
 #  ``1.5e-6``.  The exponent letter belongs to the literal, so the literal has
@@ -3107,6 +3124,65 @@ _CHAIN_TAIL = re.compile(r"(?:\s*\.\s*[A-Za-z_]\w*)+")
 #  (issue #103).  A cast type never contains a dot, so the first dotted
 #  segment after the separator is unambiguous.
 _CAST_SEPARATOR = "|"
+
+
+_PLAIN_NAME = re.compile(r"[A-Za-z_]\w*")
+
+
+def _split_quoted_segments(ref_str: str) -> list[str]:
+    """Split a reference at dots that are not inside a quoted name."""
+    segments: list[str] = []
+    current: list[str] = []
+    quoted = False
+    for char in ref_str:
+        if char == "'":
+            quoted = not quoted
+        if char == "." and not quoted:
+            segments.append("".join(current))
+            current = []
+            continue
+        current.append(char)
+    segments.append("".join(current))
+    return [seg for seg in segments if seg]
+
+
+def _quote_variant(segment: str, quoted: bool) -> Optional[str]:
+    """*segment* respelled with (or without) its single quotes."""
+    if quoted:
+        if (
+            _PLAIN_NAME.fullmatch(segment)
+            and segment not in _RAW_EXPRESSION_KEYWORDS
+        ):
+            return f"'{segment}'"
+        return None
+    if len(segment) > 2 and segment[0] == "'" and segment[-1] == "'":
+        inner = segment[1:-1]
+        if _PLAIN_NAME.fullmatch(inner):
+            return inner
+    return None
+
+
+def _quoting_variants(ref_str: str) -> list[str]:
+    """Respelt forms of *ref_str* that differ only in single quoting.
+
+    KerML 1.0 makes quoting a spelling choice for an unrestricted name
+    (issue #303), but a declaration keeps the spelling it was written
+    with, so ``'box'.readingQ7`` must still find a ``box`` declared
+    plain.  Only a segment that is a plain identifier can be respelled;
+    a name that needs its quotes (spaces, keywords) stays as written.
+    """
+    if "'" not in ref_str:
+        return []
+    segments = _split_quoted_segments(ref_str)
+    if not segments:
+        return []
+    variants: list[str] = []
+    for wanted in (False, True):
+        respelt = [_quote_variant(seg, wanted) or seg for seg in segments]
+        candidate = ".".join(respelt)
+        if candidate != ref_str and candidate not in variants:
+            variants.append(candidate)
+    return variants
 
 
 def _split_cast_chain(ref_str: str) -> tuple[str, list[str], Optional[str], list[str]]:
@@ -3229,6 +3305,12 @@ def _tokenized_references(text: str) -> list[str]:
     are matched: ``1.2E3 [m]`` is one quantity, not the literal ``1.2`` plus a
     name ``E3`` (issues #281/#282).  A standalone ``E3`` is untouched, so a
     genuinely undeclared name is still reported.
+
+    Only double-quoted text is dropped as a string literal.  A single-quoted
+    segment is a KerML unrestricted name, so quoting either end of a chain is
+    a spelling choice and changes nothing: ``'box'.readingQ7`` keeps its owner
+    (it used to arrive as a bare ``readingQ7``) and ``box.'absentQ7'`` keeps
+    the member that does not exist (issue #303).
     """
     body = _EXPRESSION_STRING_LITERAL.sub(" ", text)
     body = _EXPRESSION_NUMERIC_LITERAL.sub(" ", body)
@@ -3236,6 +3318,12 @@ def _tokenized_references(text: str) -> list[str]:
     references: list[str] = []
     for token in _RAW_EXPRESSION_TOKEN.findall(body):
         if token in _RAW_EXPRESSION_KEYWORDS:
+            continue
+        if _LONE_QUOTED_NAME.fullmatch(token) and " " in token:
+            # Prose only: a quoted literal handed to a string-valued feature
+            # reads exactly like this, so it stays a literal.  A quoted token
+            # that could not be prose is still a candidate feature name, so a
+            # missing one is reported rather than skipped (issue #303).
             continue
         if token.endswith(".metadata"):
             token = token[: -len(".metadata")]
@@ -6186,18 +6274,9 @@ class SemanticAnalyzer:
             seen.add(key)
             # Cast annotations are a resolver hint, not part of the source.
             plain_ref = _split_cast_chain(ref_str)[0] or ref_str
-            if self._is_resolved(plain_ref, symtab, scope_path, lib_roots):
-                continue
-            # Dotted feature chains (`wheel1.mass`): resolve the head, then
-            # each successive step as a member of the previous step's element.
-            if "." in plain_ref and self._resolve_feature_chain(
-                ref_str, symtab, scope_path, lib_roots, element=element
+            if self._expression_reference_resolves(
+                ref_str, plain_ref, symtab, scope_path, lib_roots, element
             ):
-                continue
-            # Single identifiers (and chains whose head could not be found
-            # from the scope) may still be members of an enclosing usage's
-            # declared type (v0.60.0).
-            if self._resolve_through_context(plain_ref, symtab, element):
                 continue
             issues.append(SemanticIssue(
                 severity="error",
@@ -6209,6 +6288,44 @@ class SemanticAnalyzer:
                 reference=plain_ref,
             ))
         return issues
+
+    def _expression_reference_resolves(
+        self,
+        ref_str: str,
+        plain_ref: str,
+        symtab: SymbolTable,
+        scope_path: Any,
+        lib_roots: list[Path] | None,
+        element: Any,
+    ) -> bool:
+        """Whether *ref_str* names something, in any permitted spelling.
+
+        Single quoting is a spelling choice for an unrestricted name
+        (issue #303), while a declaration keeps the spelling it was
+        written with.  A reference is therefore retried with its
+        quoted segments respelled; a missing name is still reported
+        because no spelling of it resolves anywhere.
+        """
+        spellings = [(ref_str, plain_ref)]
+        for variant in _quoting_variants(ref_str):
+            plain = _split_cast_chain(variant)[0] or variant
+            spellings.append((variant, plain))
+        for spelling, plain in spellings:
+            if self._is_resolved(plain, symtab, scope_path, lib_roots):
+                return True
+            # Dotted feature chains (`wheel1.mass`): resolve the head, then
+            # each successive step as a member of the previous step's
+            # element.
+            if "." in plain and self._resolve_feature_chain(
+                spelling, symtab, scope_path, lib_roots, element=element
+            ):
+                return True
+            # Single identifiers (and chains whose head could not be found
+            # from the scope) may still be members of an enclosing usage's
+            # declared type (v0.60.0).
+            if self._resolve_through_context(plain, symtab, element):
+                return True
+        return False
 
     # -- calc argument-count checking (v0.111.0, issue #254) ----------------
 
