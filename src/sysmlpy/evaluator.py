@@ -495,15 +495,89 @@ def _feature_chain_names(member):
 
 _NAME_PATH_RE = re.compile(r"^[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*$")
 
+# Single-child links of the expression spine: a parenthesised operand
+# reaches its inner expression through exactly one of these keys at
+# every level, so the table lets a reader step from an OwnedExpression
+# down to the PrimaryExpression that carries the grouping.
+_GROUPING_SPINE_KEYS = (
+    "expression", "implies", "or", "xor", "and", "equality",
+    "classification", "relational", "range", "additive", "multiplicitive",
+    "exponential", "unary", "extent", "primary", "operand", "base",
+)
+
+
+def _grouped_expression(expr):
+    """Inner expression when *expr* is nothing but a parenthesised one.
+
+    The visitor parses ``(x)`` as a ``SequenceExpression`` owning a
+    single ``OwnedExpression``; the parentheses carry no value of their
+    own (KerML 1.0 §7.4.9.3), so a reader of the operand has to look
+    through the wrapper.  Following the single-child expression spine
+    keeps that unwrapping structural rather than textual: a level that
+    carries operators, or a wrapper owning several relationships (a
+    real collection literal), stays opaque, so grouping keeps its
+    meaning everywhere else.  Returns ``None`` when *expr* is not a
+    pure grouping.
+    """
+    node = expr
+    for _ in range(40):
+        if not isinstance(node, dict):
+            return None
+        name = node.get("name")
+        if name == "SequenceExpression":
+            rel = node.get("ownedRelationship")
+            if isinstance(rel, list):
+                if len(rel) != 1:
+                    return None
+                rel = rel[0]
+            if not isinstance(rel, dict):
+                return None
+            if rel.get("name") != "OwnedExpression":
+                return None
+            inner = rel.get("expression")
+            return inner if isinstance(inner, dict) else None
+        if name == "BaseExpression":
+            rel = node.get("ownedRelationship")
+            if isinstance(rel, list):
+                if len(rel) != 1:
+                    return None
+                rel = rel[0]
+            if not isinstance(rel, dict):
+                return None
+            node = rel
+            continue
+        if node.get("operation") or node.get("operator"):
+            return None
+        child = None
+        for key in _GROUPING_SPINE_KEYS:
+            value = node.get(key)
+            if isinstance(value, list):
+                if not value:
+                    continue
+                if len(value) != 1:
+                    return None
+                value = value[0]
+            if not isinstance(value, dict):
+                continue
+            if child is not None:
+                return None
+            child = value
+        if child is None:
+            return None
+        node = child
+    return None
+
 
 def _name_path(expr):
     """Name path when ``expr`` is nothing but a feature reference."""
     text = _expression_text(expr)
-    if not isinstance(text, str):
-        return None
-    text = text.strip()
-    if _NAME_PATH_RE.match(text):
-        return tuple(text.split("::"))
+    if isinstance(text, str):
+        text = text.strip()
+        if _NAME_PATH_RE.match(text):
+            return tuple(text.split("::"))
+    inner = _grouped_expression(expr)
+    if inner is not None:
+        return _name_path(inner)
     return None
 
 
@@ -695,14 +769,17 @@ def _occurrence_name_path(node):
     """Name path of a reference that may spell out an owned feature.
 
     Unlike :func:`_name_path` the ``.`` separator is accepted, so
-    ``host.original`` yields ``("host", "original")``.
+    ``host.original`` yields ``("host", "original")``.  A parenthesised
+    operand is transparent (issue #292).
     """
     text = _expression_text(node)
-    if not isinstance(text, str):
-        return None
-    text = text.strip()
-    if _OCCURRENCE_NAME_RE.match(text):
-        return tuple(seg for seg in re.split(r"::|\.", text) if seg)
+    if isinstance(text, str):
+        text = text.strip()
+        if _OCCURRENCE_NAME_RE.match(text):
+            return tuple(seg for seg in re.split(r"::|\.", text) if seg)
+    inner = _grouped_expression(node)
+    if inner is not None:
+        return _occurrence_name_path(inner)
     return None
 
 
@@ -2234,6 +2311,13 @@ class _Evaluator:
             if type_test is not None:
                 operand_text, strict, type_ref = type_test
                 return self._eval_type_test(operand_text, strict, type_ref)
+            # Issue #292: the same glue swallows a parenthesised
+            # operand and the navigation after it, so ``(x).y``
+            # reaches here as one name.  Parentheses only group, so
+            # evaluate the group, then navigate from its value.
+            grouped_nav = _split_grouped_navigation(stripped)
+            if grouped_nav is not None:
+                return self._eval_grouped_navigation(*grouped_nav)
             # Issue #263: the visitor glues collection literals and
             # sequence-operator chains (``(1, 2, 3)``;
             # ``xs->select { ... }``; ``xs->collect { ... }->sum()``)
@@ -2303,6 +2387,56 @@ class _Evaluator:
         """Parse *text* and evaluate it against this evaluator's scope."""
         expr_dict = _parse_expression_text(text)
         return self.evaluate(expr_dict)
+
+    # -- navigation from a parenthesised operand (issue #292) ------------
+
+    def _eval_grouped_navigation(self, head_text, rest_text):
+        """Evaluate ``(head).seg...`` — a group only wraps its value.
+
+        The parentheses are transparent for navigation (KerML 1.0
+        §7.4.9.3), so resolve the group and keep walking the chain from
+        the occurrence it denotes.
+        """
+        chain = []
+        rest = rest_text
+        while rest.startswith("."):
+            match = re.match(r"\.\s*([A-Za-z_]\w*)", rest)
+            if match is None:
+                raise UnsupportedExpressionError(
+                    f"Unsupported feature chain {rest_text!r}"
+                )
+            chain.append(match.group(1))
+            rest = rest[match.end():].lstrip()
+        expr = _parse_expression_text(head_text)
+        node = self._occurrence_node(expr)
+        if node is None:
+            raise UnsupportedExpressionError(
+                f"Cannot navigate from a non-reference value "
+                f"({head_text})"
+            )
+        names = tuple(_occurrence_name_path(expr) or ()) + tuple(chain)
+        value = self._descend(node, chain, names)
+        if not rest:
+            return value
+        if rest[0] not in "+-*/<>=!&|?":
+            raise UnsupportedExpressionError(
+                f"Unsupported feature chain {rest_text!r}"
+            )
+        return self._eval_against_value(value, rest)
+
+    def _eval_against_value(self, value, suffix):
+        """Evaluate *suffix* with *value* standing in as its subject."""
+        name = "__grouped_operand"
+        absent = object()
+        saved = self.bindings.get(name, absent)
+        self.bindings[name] = value
+        try:
+            return self._eval_text_in_scope(name + " " + suffix)
+        finally:
+            if saved is absent:
+                self.bindings.pop(name, None)
+            else:
+                self.bindings[name] = saved
 
     # -- postfix type tests (istype / hastype / @) -----------------------
 
@@ -2980,6 +3114,38 @@ _TYPE_TEST_RE = re.compile(
     r"^(?P<operand>.+?)\s+(?P<op>istype|hastype|@)\s+"
     r"(?P<typeref>[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)$"
 )
+
+
+def _split_grouped_navigation(text):
+    """Split ``(head).seg...<rest>`` into ``(head, ".seg...<rest>")``.
+
+    The visitor glues a parenthesised operand and everything after it —
+    including a whole trailing comparison — into one dotted name
+    (``(x).y``, ``(a.b).c == 7``), so the navigation has to be recovered
+    from the text here (issue #292).  Returns ``None`` unless the text
+    starts with a balanced group that a ``.`` chain follows.
+    """
+    if not isinstance(text, str) or not text.startswith("("):
+        return None
+    depth = 0
+    quoted = False
+    for i, ch in enumerate(text):
+        if ch == '"':
+            quoted = not quoted
+            continue
+        if quoted:
+            continue
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                head = text[1:i].strip()
+                rest = text[i + 1:].strip()
+                if not head or not rest.startswith("."):
+                    return None
+                return head, rest
+    return None
 
 
 def _split_type_test(text):
