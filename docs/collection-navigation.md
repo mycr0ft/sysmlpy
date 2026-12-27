@@ -91,7 +91,7 @@ the first sensor's reading and `#(2)` the second's.
 | Composite `part` collection | `hall.subparts.sensors.reading` | collected per subpart |
 | Nested collections | `room.racks.sensors.reading` | one flat sequence, order preserved |
 | Postfix index | `...reading#(2)` | element of the collected sequence |
-| Sequence operations | `->sum()`, `->contains(7)`, `->isEmpty()`, `->select(...)`, `->reject(...)`, `->collect(...)`, `->excludes(5)` | applied to the collected sequence |
+| Sequence operations | `->sum()`, `->contains(3)`, `->isEmpty()`, `->excludes(5)`, `SequenceFunctions::size(...)` | applied to the collected sequence |
 
 Nested collections flatten because each link maps and concatenates:
 `room.racks.sensors.reading` over two racks of two sensors is a
@@ -158,8 +158,10 @@ print(r.value, r.error)      # False None
   Cannot chain into value 'vals' (vals.reading)
   ```
 
-- `->forAll(...)` and `->exists(...)` remain outside the supported
-  evaluator subset and report `UnsupportedExpressionError`; that is
+- `->forAll(...)`, `->exists(...)` and the lambda-predicate operators
+  `->select(...)`, `->reject(...)`, `->collect(...)` remain outside the
+  supported evaluator subset: the predicate parameter is not bound, so
+  they report an unknown name rather than a wrong answer. That is
   independent of collection navigation and unchanged by it.
 
 ## Where it lives
