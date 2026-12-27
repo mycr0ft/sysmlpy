@@ -77,6 +77,10 @@ import re
 from dataclasses import dataclass, field
 
 from sysmlpy.usage import ureg
+# Issue #290: inherited library features (``Items::Item::subparts``) are
+# resolved through the walk ``analyze()`` already uses, so the evaluator
+# does not grow a second supertype walk of its own.
+from sysmlpy.semantic import implied_library_base, inherited_library_features
 
 __all__ = [
     "EvaluationError",
@@ -262,6 +266,11 @@ class _Namespace:
         # namespaces only and never provide a ``this`` context.
         self.usage = False
         self.definition = False
+        # Element kind of the declaration that produced the node
+        # (``PartUsage``, ``PartDefinition``, ...), or None for plain
+        # namespaces.  Issue #290: the kind decides which library base
+        # the element implicitly specializes.
+        self.kind = None
         # Name path of the occurrence this node re-binds (``ref action x
         # = y``), or None.  Two names that reach the same occurrence
         # instance are the same occurrence (issue #209).
@@ -286,6 +295,16 @@ _CALC_TYPES = ("CalculationDefinition", "CalculationUsage", "FunctionDefinition"
 _DEFINITION_CONTAINERS = (
     "Package", "Definition", "CalculationDefinition", "FunctionDefinition",
 )
+
+# Issue #290: derived composite collections every item and part
+# occurrence inherits from the standard library, with the kinds of
+# composite sub-usage each one collects.  ``Items::Item::subparts``
+# holds the composite parts, ``subitems`` the composite items and
+# parts (a part is an item).
+_LIBRARY_COLLECTIONS = {
+    "subparts": frozenset({"PartUsage"}),
+    "subitems": frozenset({"PartUsage", "ItemUsage"}),
+}
 
 
 def _declared_name(decl):
@@ -787,11 +806,11 @@ class _Collector:
 
     # -- walking -------------------------------------------------------
 
-    def _walk(self, node, ns, qname, scope):
+    def _walk(self, node, ns, qname, scope, kind=None):
         if not isinstance(node, dict):
             if isinstance(node, list):
                 for item in node:
-                    self._walk(item, ns, qname, scope)
+                    self._walk(item, ns, qname, scope, kind)
             return
 
         name = node.get("name")
@@ -855,7 +874,8 @@ class _Collector:
                 if target:
                     dn = target[-1]
             if dn is not None:
-                child = self._instance_child(ns, dn, qname, usage_decl)
+                child = self._instance_child(ns, dn, qname, usage_decl,
+                                             kind=kind or name)
                 body = _usage_body(usage_node)
                 if isinstance(body, dict):
                     self._walk_body(body, child, qname + (dn,),
@@ -882,6 +902,11 @@ class _Collector:
                 ns.children[dn] = child
             if child.type_name is None:
                 child.type_name = _specialization_type_name(decl)
+            if child.kind is None:
+                # The wrapper (``PartDefinition``) names the element
+                # kind; the inner ``Definition`` carries only the
+                # declaration and body (issue #290).
+                child.kind = kind or name
             if child.multiplicity is None:
                 child.multiplicity = _multiplicity_bounds(decl)
             if not child.supertypes:
@@ -925,23 +950,30 @@ class _Collector:
         for k, v in node.items():
             if k == "valuepart":
                 continue
-            self._walk(v, ns, qname, scope)
+            # ``PartDefinition`` wraps the ``Definition`` node holding
+            # the declaration: the wrapper names the kind (#290).
+            hint = name if k == "definition" else kind
+            self._walk(v, ns, qname, scope, hint)
 
     def _anon_name(self):
         self._anon += 1
         return f"__anon{self._anon}"
 
-    def _instance_child(self, ns, dn, qname, decl):
+    def _instance_child(self, ns, dn, qname, decl, kind=None):
         """Create or complete the instance namespace for a feature.
 
         The namespace carries the declared type, multiplicity and any
         ``:>`` supertypes so inherited defaults can be found later.
+        *kind* is the wrapper element name (``PartUsage``, ...) that
+        makes the namespace a composite part or item (issue #290).
         """
         child = ns.children.get(dn)
         if child is None:
             child = _Namespace(dn, qname + (dn,))
             child.parent = ns
             ns.children[dn] = child
+        if kind is not None:
+            child.kind = kind
         if child.type_name is None:
             child.type_name = _specialization_type_name(decl)
         if child.multiplicity is None:
@@ -1631,8 +1663,99 @@ class _Evaluator:
         if ns.type_name:
             tdef = self.types.get(ns.type_name)
             if tdef is not None and tdef is not ns:
-                return self._find_inherited(tdef, seg, full_names, set())
-        return None
+                hit = self._find_inherited(tdef, seg, full_names, set())
+                if hit is not None:
+                    return hit
+        # Issue #290: ``subparts``/``subitems`` are derived from the
+        # occurrence's own and inherited composite sub-usages, so no
+        # model declares them; every item and part inherits them from
+        # the standard library.
+        items = self._composite_collection(ns, seg)
+        if items is None:
+            return None
+        return ("value", items, ns)
+
+    def _lineage(self, ns, seen=None):
+        """Model definitions and library types *ns* specializes.
+
+        Follows ``:>`` supertypes transitively, so a two-level chain
+        (``Assembly :> Base :> Root``) reaches ``Root`` and not just its
+        parent, and adds the standard-library base each definition kind
+        implicitly specializes (``part def`` → ``Parts::Part``), which
+        is how a definition with no explicit ``:>`` still inherits the
+        library's features.  Returns ``(definitions, library_names)``,
+        nearest first; *seen* guards against specializing cycles.
+        """
+        seen = set() if seen is None else seen
+        names = []
+        if ns.type_name:
+            names.append(ns.type_name)
+        names.extend("::".join(str(part) for part in part_tuple)
+                     for part_tuple in ns.supertypes)
+        if ns.definition:
+            base = implied_library_base(ns.kind)
+            if base is not None:
+                names.append(base)
+        defs, libs = [], []
+        for name in names:
+            leaf = name.rpartition("::")[2]
+            if not leaf or leaf in seen:
+                continue
+            seen.add(leaf)
+            tdef = self.types.get(leaf)
+            if tdef is None:
+                libs.append(name)
+                continue
+            defs.append(tdef)
+            sub_defs, sub_libs = self._lineage(tdef, seen)
+            defs.extend(sub_defs)
+            libs.extend(sub_libs)
+        return defs, libs
+
+    def _composite_collection(self, ns, seg):
+        """The standard library's derived composite collections (#290).
+
+        ``Items::Item::subparts`` and ``Items::Item::subitems`` hold an
+        item's composite sub-usages — its own and the ones its
+        definition's lineage contributes — so a required subpart
+        (``part unitA : Module[1]``) makes the collection nonempty
+        (SysML 2.0 §8.4.7).
+
+        Returns a sequence of the sub-usages, or None when *seg* is not
+        one of these collections or when the occurrence's lineage does
+        not inherit it, so an undeclared name keeps its unknown-name
+        diagnostic.
+        """
+        kinds = _LIBRARY_COLLECTIONS.get(seg)
+        if kinds is None or not (ns.usage or ns.definition):
+            return None
+        defs, libs = self._lineage(ns)
+        if not any(seg in inherited_library_features(name)
+                   for name in libs):
+            return None
+        items, seen = [], set()
+        for owner in (ns,) + tuple(defs):
+            for name, child in owner.children.items():
+                # a locally declared subpart shadows the inherited one
+                if name in seen or child.kind not in kinds:
+                    continue
+                seen.add(name)
+                message = (f"'{'.'.join(str(n) for n in child.qname)}' "
+                           "is a structure, not a value")
+                for _ in range(self._declared_count(child)):
+                    items.append(_Occurrence(child, message))
+        return items
+
+    @staticmethod
+    def _declared_count(child):
+        """Instances a composite sub-usage contributes (at least one)."""
+        bounds = child.multiplicity
+        if not bounds:
+            return 1
+        lower = bounds[0]
+        if isinstance(lower, int) and lower > 1:
+            return lower
+        return 1
 
     def _find_inherited(self, tdef, seg, full_names, seen):
         """Feature lookup through a definition and its ``:>`` supertypes."""

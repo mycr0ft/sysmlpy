@@ -1440,6 +1440,27 @@ def _library_features(type_name: str) -> frozenset:
     return result
 
 
+def inherited_library_features(type_name: str) -> frozenset:
+    """Feature names a type inherits from the standard library (issue #290).
+
+    Public form of :func:`_library_features` so the constraint evaluator
+    resolves inherited library features (``Items::Item::subparts``)
+    through the same supertype walk ``analyze()`` uses, instead of
+    growing a second one.
+    """
+    return _library_features(type_name)
+
+
+def implied_library_base(kind: str):
+    """Standard-library type a definition *kind* implicitly specializes.
+
+    ``part def`` is a ``Parts::Part`` even when the source declares no
+    ``:>``, so that implicit supertype is what makes library features
+    reachable.  Returns None for kinds without such a base.
+    """
+    return _IMPLIED_LIBRARY_BASE.get(kind or "")
+
+
 # ---------------------------------------------------------------------------
 # Symbol Table
 # ---------------------------------------------------------------------------
