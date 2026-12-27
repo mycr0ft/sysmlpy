@@ -1,5 +1,53 @@
 # CHANGELOG
 
+## 0.114.0 (2026-12-26)
+
+**#250 constraint evaluation reads the parse tree the model already
+holds.** `check_constraints()`, `collect_values()` and
+`evaluate_expression()` used to serialize the model with `dump()` and hand
+the text back to ANTLR before every collector pass, which cost 90-95% of
+the call and grew quadratically with model size. The collector's raw
+dictionary is now rebuilt from `model.grammar.get_definition()`:
+
+- Measured on synthetic models (N packages x 40 parts x 6 constraints,
+  warmed parser, median of 3): **9.1x / 17.1x / 15.0x faster** at 3,418 B /
+  20,513 B / 61,567 B (worst of four runs; the 2.2 s legacy leg varies
+  5-10% between runs), with verdict-for-verdict identical reports
+  (qualified name, value, reason, error).
+- `check_constraints()` now accepts a `Model`, the grammar tree
+  (`model.grammar`), a `Package`, or a raw parser dict; a tree input keeps
+  its fully qualified constraint names.
+- No staleness class was introduced: a member appended to the public tree
+  after parsing (until `dump()` merges it into the grammar body) is
+  detected by a constraint-count guard, and that call falls back to the
+  authoritative `dump()` + re-parse path; programmatic models take the
+  same fallback.
+- The rebuilt dictionary matches the re-parsed one where the collector
+  reads: a `Package`'s members are lifted out of `body`, namespaces merged
+  in by `library=` are added back from their own trees (the root grammar
+  keeps only the model's own members), and a declared short name registers
+  under its bare spelling (`<klen>` ⇒ `klen`), so model-defined unit
+  conversions resolve on both paths.
+- `scripts/bench_constraints.py` reproduces the table and gates it
+  (`--gate`: tree path at least 3x faster on the largest model, verdicts
+  identical).
+- A model whose `dump()` the grammar cannot re-parse (a state body that
+  loses `accept X then y`, for one) used to make `check_constraints()`
+  raise `SysMLSyntaxError` although the source parsed cleanly. Reading the
+  tree removes that failure mode: the dict is no longer a serialization
+  round trip.
+- Corpus-wide sweep, 217 `.sysml` files under `tests/`: `collect_values()`
+  and every `ConstraintReport` identical on both paths. Two models carry
+  anonymous elements the tree keeps and `dump()` drops; that shows up only
+  in the "available names" hint of an unresolved-name message, never in a
+  verdict.
+- Gated by 13 tests in `tests/issue_250_test.py` (path parity on three
+  fixtures, no re-parse on a parsed model, every accepted input shape,
+  qualified names through a nested package, bindings on the tree path,
+  the stale-tree fallback, programmatic models, no mutation of the model,
+  merged `library=` namespaces, a short-named unit and an unreparseable
+  `dump()`, all on the tree path).
+
 ## 0.113.1 (2026-12-26)
 
 **#256 `OccurrenceFunctions::isDuring` is recognized, not misfiled as an

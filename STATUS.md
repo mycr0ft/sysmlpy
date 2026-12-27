@@ -1,13 +1,16 @@
 # sysmlpy — Project Status
 
-Current version: **v0.113.1** (2026-12-26 — 0.113.1 recognizes the kernel
-`OccurrenceFunctions` package in the constraint evaluator, #256: `isDuring`
-and its siblings report a specific unevaluable diagnostic (naming the
-package, checking declared arity) instead of "Unknown function", with both
-spellings agreeing; see 0.113.0 for #263:
-sequence and collection evaluation in the constraint evaluator —
-collection literals `(1, 2, 3)` and `->select`/`->collect`/`->sum`
-chains evaluate in scope; see 0.111.2 for #273/#274: per-case scopes
+Current version: **v0.114.0** (2026-12-26 — 0.114.0 evaluates constraints
+straight from the parse tree the model already holds, #250: `dump()` +
+ANTLR re-parse are gone from the hot path, measured 9.1x/17.1x/15.0x
+faster at 3.4/20.5/61.6 KB with identical verdicts, and a `dump()` the
+grammar cannot re-parse no longer fails the check; the evaluator now
+accepts a `Model`, its grammar tree, a `Package` or a parser dict, and
+falls back to `dump()` + re-parse only for programmatic models or a
+public tree mutated after parsing; see 0.113.1 for #256: the kernel
+`OccurrenceFunctions` package in the constraint evaluator; see 0.113.0 for
+#263: sequence and collection evaluation in the constraint evaluator;
+see 0.111.2 for #273/#274: per-case scopes
 for body-less analysis subjects, #275: a visible model calc shadows
 the same-named built-in, #276: redefinition identity, #277: unbounded
 multiplicity is multivalued; see 0.111.1 for

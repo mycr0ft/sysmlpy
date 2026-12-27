@@ -239,6 +239,36 @@ Supported: literals, `[unit]` values, `+ - * / % **`, comparisons,
 feature chains (`wheels.mass`). Values are lazily evaluated with
 cycle detection; unknown names raise `UnknownNameError`.
 
+#### Evaluator input path (v0.114.0 — issue #250)
+
+The evaluator consumes the *raw parser dictionary*, which is complete and
+faithful, but it no longer obtains that dictionary by serializing the
+model and re-running ANTLR. Since v0.114.0 it rebuilds the dictionary from
+the parse tree the model already holds
+(`model.grammar.get_definition()`); `dump()` + re-parse survives as the
+fallback.
+
+- Measured 9.1x / 17.1x / 15.0x faster at 3.4 KB / 20.5 KB / 61.6 KB
+  synthetic models (worst of four runs; the legacy leg's 2.2 s varies
+  5-10%), verdicts identical (`poetry run python
+  scripts/bench_constraints.py --gate`).
+- A `dump()` the grammar cannot re-parse (a state body that loses
+  `accept X then y`) used to raise `SysMLSyntaxError` from
+  `check_constraints()` even though the source parsed; reading the tree
+  removes that failure mode.
+- `check_constraints()`, `collect_values()` and `evaluate_expression()`
+  accept a `Model`, its grammar tree, a `Package`, or a raw parser dict.
+- A `Package` keeps its members under `body`, so the tree adapter
+  normalizes that nesting; a `Model` exposes them at the top level.
+- Namespaces merged in by `library=` live only on the model's child list,
+  not in the root grammar, so the adapter appends their own trees; a
+  declared short name registers under its bare spelling (`<klen>` ⇒
+  `klen`), keeping model-defined unit conversions on the same footing as
+  the re-parsed dict.
+- Programmatic models, and models whose public tree gained constraints
+  after parsing, take the `dump()` + re-parse path — the count guard makes
+  a stale-tree verdict impossible.
+
 ### JSON Interchange (v0.63.0 — Adoption Roadmap Goal 3)
 
 Models exchange as JSON-LD-style partition documents in the style of the
