@@ -1,6 +1,17 @@
 # sysmlpy — Project Status
 
-Current version: **v0.115.2** (2026-12-27 — #305: binding connectors
+Current version: **v0.116.0** (2026-12-27 — wave 3, four evaluator and
+reference defects from the December report: a calculation body is a
+sequence of actions, so its statements now run in source order before
+the result expression is evaluated, which stops a calc that updates a
+local from returning the stale initializer (#300) and stops a local
+assignment from being reported as the calculation result (#301); the
+postfix sequence index `xs#(1)` is split off the base expression and
+resolved one-based instead of being read as an unknown name (#302);
+and single-quoted identifiers are unrestricted names rather than string
+literals, so `'my box'.readingQ7` keeps its owner and `box.'absentQ7'`
+keeps the missing member it must flag (#303). Previous: v0.115.2 — #305:
+binding connectors
 inside action, calculation and state bodies now load into the model, so
 `find()` and `children` finally see the `bind` statements the source
 declares; the connector had been parsed and round-tripped by `dump()` but

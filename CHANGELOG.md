@@ -1,5 +1,60 @@
 # CHANGELOG
 
+## 0.116.0 (2026-12-27)
+
+**Wave 3: four evaluator and reference defects reported by @dealmeidavf.**
+A calculation body is a sequence of actions (SysML 2.0 §7.19), so its
+statements have to run before the result expression is evaluated; the
+evaluator read the body as if only the last expression mattered. Three
+of the four issues shared that root cause or its neighbours.
+
+- **#300: a calculation that updates a local variable returned the stale
+  initializer.** `for i in (2, 3) { assign n := n + i; }` was skipped, so
+  a `calc def Total` that should return 5 returned 0 and
+  `check_constraints()` certified `Total() == 0` while refuting
+  `Total() == 5`. The body's executable statements now run in source
+  order (`assign name := expr`, `for var in <sequence> { ... }`) and the
+  result expression sees their effects.
+- **#301: a local assignment was taken as the calculation result.** A
+  body whose only statement is `assign scratch := 7;` reported 7 as the
+  result, so an assertion over it got a definite verdict it could not
+  support. Statements are no longer candidates for the result; with no
+  result expression or return binding the outcome is undetermined and
+  the assertion stays unevaluated. A statement the evaluator cannot
+  execute raises `UnsupportedExpressionError` instead of letting a stale
+  local reach the result.
+- **#302: `xs#(1)` was reported as an unknown name.** The visitor glues
+  the postfix index into a single name, so a bound ordered sequence never
+  resolved. A depth-0 `#(index)` suffix is now split off the base
+  expression and the element selected. The index is one-based; a
+  non-positive or out-of-range index, a non-integer index and a
+  non-sequence operand each raise `EvaluationError` naming the operator,
+  so a broken constraint reads as an error rather than a verdict. The
+  check runs before the collection-literal branch, which would otherwise
+  read `(1, 2)#(1)` as a three-element literal. The index also had to stay
+  a primary expression: the emitter had no arm for the suffix, so the
+  whole expression fell back to text and `xs#(1) == 8` arrived as a single
+  feature reference named `xs#(1) == 8`, which no scope resolves. The bare
+  form looked fixed while every comparison over an index still had no
+  verdict.
+- **#303: `analyze()` dropped single-quoted identifiers from sequence
+  expressions.** The tokenizer treated every quoted span as a string
+  literal, but KerML 1.0 reserves single quotes for unrestricted names
+  and double quotes for string literals. Quoting therefore deleted part
+  of a feature chain: `('my box'.readingQ7, 0)` lost its owner and
+  `(box.'absentQ7', 0)` lost the member that does not exist, giving one
+  false error and one missed error. Only double-quoted text is a string
+  literal now; resolution retries a reference with its quoteable
+  segments respelt both ways, so `'box'.readingQ7` finds a plain `box`
+  and `box.readingQ7` finds a quoted one. Diagnostics keep the
+  reference as written.
+- `tests/issue_300_test.py` (6), `issue_301_test.py` (3),
+  `issue_302_test.py` (9) and `issue_303_test.py` (5) pin the reproducers
+  plus statement order, uninitialized locals, the unexecutable-statement
+  error path, one-based and out-of-range indexing, non-sequence operands,
+  literal sequences, indexing inside a comparison, and every quoting
+  combination; 19 of the 23 fail on 0.115.2.
+
 ## 0.115.2 (2026-12-27)
 
 **#305 — `bind x = y;` now reaches `children` and `find()` inside action,
