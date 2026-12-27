@@ -1,8 +1,10 @@
 # sysmlpy — Project Status
 
-Current version: **v0.112.1** (2026-12-26 — 0.112.1 regenerates the
-shipped library-facts snapshot for the current build id; see CHANGELOG
-for #263:
+Current version: **v0.113.1** (2026-12-26 — 0.113.1 recognizes the kernel
+`OccurrenceFunctions` package in the constraint evaluator, #256: `isDuring`
+and its siblings report a specific unevaluable diagnostic (naming the
+package, checking declared arity) instead of "Unknown function", with both
+spellings agreeing; see 0.113.0 for #263:
 sequence and collection evaluation in the constraint evaluator —
 collection literals `(1, 2, 3)` and `->select`/`->collect`/`->sum`
 chains evaluate in scope; see 0.111.2 for #273/#274: per-case scopes

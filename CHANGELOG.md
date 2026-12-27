@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## 0.113.1 (2026-12-26)
+
+**#256 `OccurrenceFunctions::isDuring` is recognized, not misfiled as an
+unknown function.** `isDuring` (and the rest of the kernel
+`OccurrenceFunctions` package: `create`, `destroy`, `addNew`, `addNewAt`,
+`removeOld`, `removeOldAt`) used to fall through to the generic
+`Unknown function 'isDuring'` error, contradicting semantic analysis,
+which resolves the declaration in the bundled kernel library:
+
+- Both spellings — `isDuring(p)` after `private import
+  OccurrenceFunctions::*` and `OccurrenceFunctions::isDuring(p)` — now
+  reach one verdict, with a diagnostic that names the containing package.
+  A qualified name from any other package (`Other::isDuring(...)`)
+  keeps its name-resolution failure instead of being hijacked (#252
+  rule).
+- Verdict stays `UNSUPPORTED_EVALUATION`: the temporal-containment
+  semantics need occurrence start/end times, which constraint evaluation
+  does not carry, so the message says so rather than implying a missing
+  feature.
+- Arity is checked against the declaration (`isDuring` takes one `in
+  occ: Occurrence[1]`), so `isDuring(p, p)` reports the declared arity
+  instead of silently evaluating.
+- A visible model `calc def` of the same name still shadows the kernel
+  function on both spellings (#275 rule).
+- Gated by 7 tests in `tests/issue_256_test.py` (spelling agreement,
+  package-naming diagnostic, arity, sibling functions, foreign-package
+  negative control, calc shadowing).
+
 ## 0.113.0 (2026-12-26)
 
 **#252 sequence/collection evaluation — function-call spelling.** The
