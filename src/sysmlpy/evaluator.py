@@ -1309,8 +1309,10 @@ class _Collector:
                 ns.value_types.setdefault(dn, vn)
             # ``part a : Stage = s1;`` binds the feature to another
             # instance rather than to a scalar: remember the name path
-            # so chains through ``a`` re-bind to ``s1``.
-            path = _name_path(expr)
+            # so chains through ``a`` re-bind to ``s1``.  Issue #291: the
+            # binding may spell out an owned feature (``proxy =
+            # rack.sensor``), so the dotted spelling counts too.
+            path = _occurrence_name_path(expr)
             if path:
                 ns.instance_refs.setdefault(dn, path)
             return
@@ -1806,7 +1808,7 @@ class _Evaluator:
             f"({'.'.join(str(n) for n in full_names)})"
         )
 
-    def _node_for_path(self, path):
+    def _node_for_path(self, path, _seen=None):
         """Resolve a feature name path to an instance node, if any.
 
         Issue #284: a path headed by ``this`` starts at the enclosing
@@ -1816,22 +1818,36 @@ class _Evaluator:
         structure.  Without a context the path resolves to nothing, so
         an unbound occurrence context stays a clean diagnostic rather
         than silently naming the model root.
+
+        Issue #291: a feature bound to another occurrence (``proxy =
+        rack.sensor``, ``named : Sensor = rack.sensor``) names that
+        occurrence, so the registered binding wins over the feature's
+        own — otherwise empty or type-only — namespace; without it a
+        chain into the alias stops at the alias instead of walking the
+        structure it is bound to.
         """
         if not path:
             return None
+        node = None
         if path[0] == "this":
             node = self._context_namespace()
             if node is None:
                 return None
-        else:
-            node = None
+        if node is None:
             for ns in self.scope:
+                bound = ns.instance_refs.get(path[0])
+                if bound and bound != path:
+                    seen = set() if _seen is None else _seen
+                    if path[0] not in seen:
+                        node = self._node_for_path(bound, seen | {path[0]})
+                        if node is not None:
+                            break
                 if path[0] in ns.children:
                     node = ns.children[path[0]]
                     break
                 if path[0] in ns.values:
-                    target = ns.instance_refs.get(path[0])
-                    node = self._node_for_path(target or ())
+                    node = self._node_for_path(
+                        ns.instance_refs.get(path[0]) or (), _seen)
                     if node is not None:
                         break
         if node is None:
