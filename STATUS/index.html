@@ -656,9 +656,11 @@
 
 
 <h1 id="sysmlpy-project-status">sysmlpy — Project Status<a class="headerlink" href="#sysmlpy-project-status" title="Permanent link">&para;</a></h1>
-<p>Current version: <strong>v0.112.1</strong> (2026-12-26 — 0.112.1 regenerates the
-shipped library-facts snapshot for the current build id; see CHANGELOG
-for #263:
+<p>Current version: <strong>v0.113.1</strong> (2026-12-26 — 0.113.1 recognizes the kernel
+<code>OccurrenceFunctions</code> package in the constraint evaluator, #256: <code>isDuring</code>
+and its siblings report a specific unevaluable diagnostic (naming the
+package, checking declared arity) instead of "Unknown function", with both
+spellings agreeing; see 0.113.0 for #263:
 sequence and collection evaluation in the constraint evaluator —
 collection literals <code>(1, 2, 3)</code> and <code>-&gt;select</code>/<code>-&gt;collect</code>/<code>-&gt;sum</code>
 chains evaluate in scope; see 0.111.2 for #273/#274: per-case scopes
