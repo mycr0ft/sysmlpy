@@ -194,8 +194,21 @@ DUMP_UNREPARSEABLE = """package S {
 """
 
 
-def test_a_dump_that_cannot_be_reparsed_no_longer_blocks_the_check():
+def test_a_dump_that_cannot_be_reparsed_no_longer_blocks_the_check(
+    monkeypatch,
+):
+    """The tree-first check must not depend on dump() being reparseable.
+
+    Until #296 the serializer itself dropped the `then` target, so this
+    model was the natural fixture.  Now that dump() round-trips, the
+    broken serializer is injected instead of relying on that bug.
+    """
     model = sp.loads(DUMP_UNREPARSEABLE)
+    assert [r.value for r in check_constraints(model).results] == [True]
+
+    monkeypatch.setattr(
+        model, "dump", lambda: "package S {\n  state def Mode {\n"
+    )
     with pytest.raises(sp.SysMLSyntaxError):
-        sp.loads(model.dump())  # the serialized form drops `then`
+        sp.loads(model.dump())  # the serialized form no longer parses
     assert [r.value for r in check_constraints(model).results] == [True]
