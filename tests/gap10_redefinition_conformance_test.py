@@ -103,13 +103,33 @@ package P {
     assert issues == []
 
 
-def test_gap10_model_defined_unrelated_type_is_rejected():
+def test_gap10_model_defined_unrelated_type_is_inherited():
+    """Unrelated types conjoin with the inherited typing (issue #293).
+
+    Redefinition is a form of subsetting, so ``W::w`` keeps the ``A`` typing
+    it inherits from ``V::w`` and effectively becomes an ``A and B``
+    feature.  Nothing in the model contradicts that intersection, so the
+    rule stays silent; only a widening is a demonstrated conflict.
+    """
     issues = _redefinition_issues("""
 package P {
     part def A;
     part def B;
     part def V { attribute w : A; }
     part def W :> V { attribute w : B :>> w; }
+}
+""")
+    assert issues == []
+
+
+def test_gap10_model_defined_widening_is_rejected():
+    """The decidable conflict: the declared type drops the inherited one."""
+    issues = _redefinition_issues("""
+package P {
+    part def A;
+    part def Special :> A;
+    part def V { attribute w : Special; }
+    part def W :> V { attribute w : A :>> w; }
 }
 """)
     assert len(issues) == 1

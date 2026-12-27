@@ -10006,12 +10006,26 @@ class SemanticAnalyzer:
     ) -> tuple[Optional[bool], Optional[tuple[str, str]]]:
         """Does a redefinition's typing conform to the redefined typing?
 
-        Returns ``(verdict, offender)``.  ``verdict`` is ``True`` when every
-        redefining type conforms, ``False`` when at least one provably does
-        not (``offender`` then names that pair), and ``None`` when nothing
-        could be decided.  A redefinition may declare several types, and
-        conformance only requires the redefined set be covered — one
-        conforming type keeps the redefinition legal.
+        Returns ``(verdict, offender)``.  ``verdict`` is ``True`` when the
+        redefinition keeps the redefined typing, ``False`` when a declared
+        type provably loses it (``offender`` then names that pair), and
+        ``None`` when nothing could be decided.  A redefinition may declare
+        several types, and conformance only requires the redefined set be
+        covered — one conforming type keeps the redefinition legal.
+
+        Issue #293: redefinition is a form of subsetting (KerML 7.3.4.5), so
+        the redefining feature also inherits the typing of the feature it
+        redefines — ``deriveFeatureType`` (KerML 1.0, p. 197) combines the
+        explicit typings with those contributed by subsetted features.  A
+        declared type that merely fails to specialize the redefined type is
+        therefore no conflict: the inherited type still applies and the
+        effective typing is the intersection of the two, which is exactly
+        what ``A, B`` spells out.  Only a *provable* conflict is reported,
+        namely a declared type that is a proper supertype of the redefined
+        type: that declaration drops the inherited typing instead of
+        conjoining with it.  Unrelated types are left to the model — an
+        intersection of unrelated types may still be non-empty (``Both :>
+        A, B`` below), so nothing is decided about them.
         """
         decided = False
         offender: Optional[tuple[str, str]] = None
@@ -10023,6 +10037,11 @@ class SemanticAnalyzer:
                     continue
                 if self._type_specializes(new_type, old_type, symtab):
                     return True, None
+                # Issue #293: a type that neither specializes nor is
+                # specialized by the redefined type still conjoins with the
+                # inherited typing; only a widening is a demonstrated loss.
+                if not self._type_specializes(old_type, new_type, symtab):
+                    continue
                 decided = True
                 offender = (new_type, old_type)
         if not decided:
