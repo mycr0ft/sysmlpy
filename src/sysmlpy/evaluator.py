@@ -4706,6 +4706,53 @@ def _scope_chain_for(collector, element_qname):
     return scope
 
 
+def _namespace_contains(outer, inner):
+    """True when *inner* is *outer* or a descendant of *outer*."""
+    node = inner
+    while node is not None:
+        if node is outer:
+            return True
+        node = node.parent
+    return False
+
+
+def _inherited_requirement_constraints(collector):
+    """Per-usage copies of a definition's required conditions (#286).
+
+    SysML 2.0 §7.21: a requirement usage supplies the context for its
+    definition, so a condition declared in the definition is also a
+    condition on each usage, evaluated with that usage's redefined
+    inputs bound.  The definition-level result stays in the report (it
+    is unknown while the definition's own inputs are unbound).
+    """
+    usages = {}
+    for ns, _qname in _iter_namespaces(collector.root):
+        if ns.definition or not ns.type_name:
+            continue
+        usages.setdefault(ns.type_name, []).append(ns)
+    if not usages:
+        return []
+    extra = []
+    for qname, expr, scope, textual in collector.constraints:
+        owner = scope[0] if scope else None
+        if owner is None or not owner.definition:
+            continue
+        if owner.kind != "RequirementDefinition":
+            continue
+        label = qname.rsplit("::", 1)[-1]
+        # The definition stays in the chain behind the usage: a feature
+        # the usage does not redefine is inherited from the definition,
+        # so an unbound input stays unbound instead of resolving to a
+        # same-named feature elsewhere in the model.
+        outer = [owner] + [ns for ns in scope if ns is not owner]
+        for usage in usages.get(owner.name, ()):
+            if _namespace_contains(owner, usage):
+                continue
+            extra.append(("::".join(usage.qname + (label,)), expr,
+                          [usage] + outer, textual))
+    return extra
+
+
 def evaluate_expression(expr, model=None, element=None, bindings=None):
     """Evaluate a standalone SysML expression against a model scope.
 
@@ -4795,7 +4842,9 @@ def check_constraints(model, bindings=None):
     """
     collector = _collect_model(model)
     results = []
-    for qname, expr, scope, textual in collector.constraints:
+    entries = list(collector.constraints)
+    entries.extend(_inherited_requirement_constraints(collector))
+    for qname, expr, scope, textual in entries:
         results.append(
             _constraint_result(collector, qname, expr, scope, textual,
                                bindings)
