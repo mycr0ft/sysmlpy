@@ -1,10 +1,45 @@
 # CHANGELOG
 
+## 0.115.1 (2026-12-27)
+
+**#304 — a programmatic edit no longer leaves the evaluator reading a
+stale parse tree.** 0.114.0 made `check_constraints()`,
+`collect_values()` and `evaluate_expression()` read the model's own
+grammar instead of `dump()`-ing and re-parsing it. That is correct only
+while the grammar body matches the public object tree: `Attribute.set_value()`
+(and every other `set_*`/`add_*`/`remove_*` mutator) updates the edited
+element's own `grammar`, but the body the model-level tree hangs from is
+rebuilt from `self.children` on `dump()`. So
+
+```python
+model = loads("package P { attribute level = 2; assert constraint low { level <= 5 } }")
+level, = model.find("level")
+level.set_value(9)
+check_constraints(model)     # reported True, with value -3 -- the pre-edit tree
+```
+
+read `2 - 3`, while the same model serialized and re-loaded read `9 - 4`.
+A stale tree can turn a violated constraint into a passing one, which is
+the worst failure mode this API has.
+
+- A monotonic edit revision (`sysmlpy._revision`) is bumped by every
+  public mutator; a `Model` stamps the revision it was last synchronized
+  with (on construction, after `load_from_grammar()`, and after each
+  `dump()`), and the evaluator's tree-root helper refuses a tree whose
+  stamp is behind. The existing dump/re-parse fallback takes over, so the
+  public API and the fast path for unedited models are unchanged.
+- `_set_child()` and `_set_name()` count as edits, so a member appended
+  straight onto `model.children` (the #250 tree path) is picked up too,
+  and the two constraint-count fallbacks no longer run back to back.
+- `tests/issue_304_test.py` (7 tests) pins the reported repro plus
+  `set_name`/`set_type`/`add`-style edits, a structural edit, and the
+  untouched-model fast path; four of them fail on 0.115.0.
+
 ## 0.115.0 (2026-12-27)
 
-**Seventeen defects from Valmor F. de Almeida's December report, plus two
-serializer bugs found while triaging them.** Two clusters: the text layer
-(`Model.dump()` round-trip) and the evaluation/analysis layer
+**Seventeen defects: fifteen from Valmor F. de Almeida's December report,
+plus two serializer bugs found while triaging them.** Two clusters: the
+text layer (`Model.dump()` round-trip) and the evaluation/analysis layer
 (`check_constraints()`, `evaluate_calculation()`, `analyze()`). Every fix
 ships with a `tests/issue_NNN_test.py` that fails on 0.114.0 and passes
 here.

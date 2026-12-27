@@ -1,6 +1,12 @@
 # sysmlpy — Project Status
 
-Current version: **v0.115.0** (2026-12-27 — seventeen defects from Valmor
+Current version: **v0.115.1** (2026-12-27 — #304: a programmatic edit
+(`set_value()`, `set_name()`, `_set_child()`, …) now bumps an edit
+revision that the evaluator checks against the model's last synchronized
+revision, so `check_constraints()` can no longer silently evaluate a
+pre-edit parse tree and pass a constraint the edit violated; the fast
+tree path is unchanged for unedited models. Previous: v0.115.0 —
+seventeen defects: fifteen from Valmor
 de Almeida's December report plus two serializer bugs found while
 triaging them: `dump()` keeps the `then` target of an accept transition
 (#296), package-less sources get one anonymous namespace (#297), the
