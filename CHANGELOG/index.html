@@ -620,6 +620,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01160-2026-12-27" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.116.0 (2026-12-27)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01152-2026-12-27" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1182,6 +1193,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01160-2026-12-27" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.116.0 (2026-12-27)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01152-2026-12-27" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1703,6 +1725,60 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01160-2026-12-27">0.116.0 (2026-12-27)<a class="headerlink" href="#01160-2026-12-27" title="Permanent link">&para;</a></h2>
+<p><strong>Wave 3: four evaluator and reference defects reported by @dealmeidavf.</strong>
+A calculation body is a sequence of actions (SysML 2.0 §7.19), so its
+statements have to run before the result expression is evaluated; the
+evaluator read the body as if only the last expression mattered. Three
+of the four issues shared that root cause or its neighbours.</p>
+<ul>
+<li><strong>#300: a calculation that updates a local variable returned the stale
+  initializer.</strong> <code>for i in (2, 3) { assign n := n + i; }</code> was skipped, so
+  a <code>calc def Total</code> that should return 5 returned 0 and
+  <code>check_constraints()</code> certified <code>Total() == 0</code> while refuting
+  <code>Total() == 5</code>. The body's executable statements now run in source
+  order (<code>assign name := expr</code>, <code>for var in &lt;sequence&gt; { ... }</code>) and the
+  result expression sees their effects.</li>
+<li><strong>#301: a local assignment was taken as the calculation result.</strong> A
+  body whose only statement is <code>assign scratch := 7;</code> reported 7 as the
+  result, so an assertion over it got a definite verdict it could not
+  support. Statements are no longer candidates for the result; with no
+  result expression or return binding the outcome is undetermined and
+  the assertion stays unevaluated. A statement the evaluator cannot
+  execute raises <code>UnsupportedExpressionError</code> instead of letting a stale
+  local reach the result.</li>
+<li><strong>#302: <code>xs#(1)</code> was reported as an unknown name.</strong> The visitor glues
+  the postfix index into a single name, so a bound ordered sequence never
+  resolved. A depth-0 <code>#(index)</code> suffix is now split off the base
+  expression and the element selected. The index is one-based; a
+  non-positive or out-of-range index, a non-integer index and a
+  non-sequence operand each raise <code>EvaluationError</code> naming the operator,
+  so a broken constraint reads as an error rather than a verdict. The
+  check runs before the collection-literal branch, which would otherwise
+  read <code>(1, 2)#(1)</code> as a three-element literal. The index also had to stay
+  a primary expression: the emitter had no arm for the suffix, so the
+  whole expression fell back to text and <code>xs#(1) == 8</code> arrived as a single
+  feature reference named <code>xs#(1) == 8</code>, which no scope resolves. The bare
+  form looked fixed while every comparison over an index still had no
+  verdict.</li>
+<li><strong>#303: <code>analyze()</code> dropped single-quoted identifiers from sequence
+  expressions.</strong> The tokenizer treated every quoted span as a string
+  literal, but KerML 1.0 reserves single quotes for unrestricted names
+  and double quotes for string literals. Quoting therefore deleted part
+  of a feature chain: <code>('my box'.readingQ7, 0)</code> lost its owner and
+  <code>(box.'absentQ7', 0)</code> lost the member that does not exist, giving one
+  false error and one missed error. Only double-quoted text is a string
+  literal now; resolution retries a reference with its quoteable
+  segments respelt both ways, so <code>'box'.readingQ7</code> finds a plain <code>box</code>
+  and <code>box.readingQ7</code> finds a quoted one. Diagnostics keep the
+  reference as written.</li>
+<li><code>tests/issue_300_test.py</code> (6), <code>issue_301_test.py</code> (3),
+  <code>issue_302_test.py</code> (9) and <code>issue_303_test.py</code> (5) pin the reproducers
+  plus statement order, uninitialized locals, the unexecutable-statement
+  error path, one-based and out-of-range indexing, non-sequence operands,
+  literal sequences, indexing inside a comparison, and every quoting
+  combination; 19 of the 23 fail on 0.115.2.</li>
+</ul>
 <h2 id="01152-2026-12-27">0.115.2 (2026-12-27)<a class="headerlink" href="#01152-2026-12-27" title="Permanent link">&para;</a></h2>
 <p><strong>#305 — <code>bind x = y;</code> now reaches <code>children</code> and <code>find()</code> inside action,
 calculation and state bodies.</strong> Only a part definition surfaced the
