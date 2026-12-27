@@ -1972,6 +1972,7 @@ class Usage(Searchable):
             elif child.__class__.__name__ in (
                 "CalculationDefinition", "ConstraintDefinition",
                 "StateDefinition", "ActorMember", "StakeholderMember",
+                "BindingConnector",
             ):
                 # v0.64.0 (Goal 4): definitions without a .definition
                 # wrapper (calc def / constraint def) — dispatch on the
@@ -4121,6 +4122,12 @@ class Action(Usage):
                             # dispatch above only records directed members, so
                             # surface plain attributes as children too.
                             self._extract_plain_attribute_from_non_occurrence(child)
+                            # Issue #305: `bind x = y;` is a BindingConnector
+                            # under the same NonOccurrenceUsageMember, and
+                            # neither extractor above surfaces it, so `bind`
+                            # never reached ``children``/``find()`` (dump kept
+                            # it only through the retained grammar).
+                            self._extract_binding_from_non_occurrence(child)
                         elif child_name == "OccurrenceUsageMember":
                             # Issue #113: `flow f;` / `succession flow;` arrive
                             # as ActionBodyItem -> OccurrenceUsageMember ->
@@ -4253,6 +4260,28 @@ class Action(Usage):
             attr.keyword = "attribute"
             attr.parent = self
             self.children.append(attr)
+
+    def _extract_binding_from_non_occurrence(self, non_occ_member):
+        """Surface `bind x = y;` in an action body as a ``Binding`` (#305).
+
+        Binding connectors ride NonOccurrenceUsageMember ->
+        NonOccurrenceUsageElement -> BindingConnector, the same shape the
+        parameter and plain-attribute extractors read; neither of them
+        accepts a connector, so the member stayed grammar-only.  Hand the
+        connector to the shared body dispatch, which owns the Binding arm.
+        """
+        elements = getattr(non_occ_member, 'children', None)
+        if not isinstance(elements, list):
+            elements = [elements] if elements is not None else []
+        for element in elements:
+            usage = getattr(element, 'children', None)
+            if isinstance(usage, list):
+                usage = usage[0] if usage else None
+            if usage is None or type(usage).__name__ != "BindingConnector":
+                continue
+            if any(getattr(c, 'grammar', None) is usage for c in self.children):
+                continue
+            self._load_body_members([usage])
 
     def _extract_parameter_from_non_occurrence(self, non_occ_member):
         """Extract in/out parameter from NonOccurrenceUsageMember -> NonOccurrenceUsageElement -> DefaultReferenceUsage."""
