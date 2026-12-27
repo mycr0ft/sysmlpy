@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## 0.115.2 (2026-12-27)
+
+**#305 — `bind x = y;` now reaches `children` and `find()` inside action,
+calculation and state bodies.** Only a part definition surfaced the
+connector; every other owner kind dropped it from the public tree while
+`dump()` kept printing it, so a tool walking the tree reported no
+connection between two explicitly bound features.
+
+- `Action.load_from_grammar()` routed `NonOccurrenceUsageMember` to the
+  parameter and plain-attribute extractors only; a `BindingConnector` is
+  neither, so it was skipped. It now hands the connector to the shared body
+  dispatch, which owns the `Binding` arm.
+- The calculation and state loaders pass an already-unwrapped
+  `BindingConnector` to `_load_body_members()`, which unwrapped it a second
+  time (a connector has `children`) into a list, so the `BindingConnector`
+  arm never ran. The connector now dispatches on itself.
+- `tests/issue_305_test.py` (23 tests) pins the report's table — each of
+  the seven owner kinds, parent identity, `find()` agreement, dump
+  round-trip, a nested state body, and two bindings in source order;
+  20 of them fail on 0.115.1.
+
 ## 0.115.1 (2026-12-27)
 
 **#304 — a programmatic edit no longer leaves the evaluator reading a

@@ -1,6 +1,13 @@
 # sysmlpy — Project Status
 
-Current version: **v0.115.1** (2026-12-27 — #304: a programmatic edit
+Current version: **v0.115.2** (2026-12-27 — #305: binding connectors
+inside action, calculation and state bodies now load into the model, so
+`find()` and `children` finally see the `bind` statements the source
+declares; the connector had been parsed and round-tripped by `dump()` but
+never became a model child, because the shared body loader re-unwrapped a
+`BindingConnector` into a list before its own arm could run and the action
+loader routed the member only to the parameter/plain-attribute extractors.
+Previous: v0.115.1 — #304: a programmatic edit
 (`set_value()`, `set_name()`, `_set_child()`, …) now bumps an edit
 revision that the evaluator checks against the model's last synchronized
 revision, so `check_constraints()` can no longer silently evaluate a
