@@ -3872,6 +3872,156 @@ def _calc_def_invocation_params(calc: Any) -> Optional[list[tuple[str, str, bool
     return params
 
 
+def _member_declared_name(member: Any) -> Optional[str]:
+    """Declared name of a grammar member dict, if it writes one.
+
+    A member's name sits in ``declaration.declaration.identification`` as
+    ``declaredName`` (a parameter writes one ``declaration`` layer, a body
+    usage two), so both nestings are followed (issue #309 probing).
+    """
+    if not isinstance(member, dict):
+        return None
+    declaration = member.get("declaration")
+    for _ in range(3):
+        if not isinstance(declaration, dict):
+            return None
+        identification = declaration.get("identification")
+        if isinstance(identification, dict):
+            name = identification.get("declaredName")
+            return name if isinstance(name, str) and name else None
+        declaration = declaration.get("declaration")
+    return None
+
+
+def _member_declared_type(member: Any) -> Optional[str]:
+    """Type name written in a grammar member's ``: Type`` specialization."""
+    if not isinstance(member, dict):
+        return None
+    for typed_by in _find_named_dicts(member, "TypedBy"):
+        for qualified in _find_named_dicts(typed_by, "QualifiedName"):
+            names = qualified.get("names")
+            if (
+                isinstance(names, list)
+                and names
+                and all(isinstance(segment, str) for segment in names)
+            ):
+                return "::".join(names)
+    return None
+
+
+def _member_value_expression(member: Any) -> Optional[dict]:
+    """Expression dict of a grammar member's ``= expr`` value part."""
+    if not isinstance(member, dict):
+        return None
+    valuepart = member.get("valuepart")
+    if not isinstance(valuepart, dict):
+        return None
+    for owned in _find_named_dicts(valuepart, "OwnedExpression"):
+        expression = owned.get("expression")
+        if isinstance(expression, dict):
+            return expression
+    return None
+
+
+def _declared_member_dicts(node: Any) -> dict[str, dict]:
+    """Grammar member dicts keyed by their declared name."""
+    found: dict[str, dict] = {}
+
+    def walk(current: Any) -> None:
+        if isinstance(current, dict):
+            name = _member_declared_name(current)
+            if name:
+                found.setdefault(name, current)
+            for value in current.values():
+                walk(value)
+        elif isinstance(current, list):
+            for value in current:
+                walk(value)
+
+    walk(node)
+    return found
+
+
+def _invocation_positional_arguments(invocation: dict) -> list[dict]:
+    """Positional argument expressions of an invocation, in call order.
+
+    Each ``arg_list.pos_list.ownedRelationship`` entry wraps the argument
+    in one or two ``ownedRelationship`` hops before the ``expression``
+    node (issue #309 probing), so the wrappers are followed rather than
+    assumed.  An entry without an expression is skipped.
+    """
+    arg_list = invocation.get("arg_list")
+    if not isinstance(arg_list, dict):
+        return []
+    pos_list = arg_list.get("pos_list")
+    if not isinstance(pos_list, dict):
+        return []
+    relationships = pos_list.get("ownedRelationship")
+    if isinstance(relationships, dict):
+        relationships = [relationships]
+    if not isinstance(relationships, list):
+        return []
+    expressions: list[dict] = []
+    for relationship in relationships:
+        node = relationship.get("ownedRelatedElement") if isinstance(relationship, dict) else None
+        for _ in range(4):
+            if not isinstance(node, dict):
+                break
+            expression = node.get("expression")
+            if isinstance(expression, dict):
+                expressions.append(expression)
+                break
+            wrapper = node.get("ownedRelationship")
+            node = wrapper.get("ownedRelatedElement") if isinstance(wrapper, dict) else None
+    return expressions
+
+
+def _written_reference_names(text: str) -> list[str]:
+    """Names a written reference text denotes, one per element.
+
+    A value such as ``componentsHere = (device, lm)`` arrives as a single
+    qualified name whose text *is* the parenthesised comma list (issue
+    #309 probing), so the list is split into its elements here.  A plain
+    reference contributes its last ``::`` segment.
+    """
+    stripped = text.strip()
+    if not stripped:
+        return []
+    if stripped.startswith("(") and stripped.endswith(")"):
+        names = []
+        for element in stripped[1:-1].split(","):
+            element = element.strip()
+            if element:
+                names.append(element.rsplit("::", 1)[-1])
+        return names
+    return [stripped.rsplit("::", 1)[-1]]
+
+
+def _argument_reference_names(expression: Any) -> list[str]:
+    """Simple names a (possibly sequence-literal) expression references.
+
+    ``(a, b)`` yields both element names in written order; a qualified or
+    dotted reference contributes its last segment only, because that is
+    the feature whose type a parameter is matched against.
+
+    Distinct from the older module-level ``_expression_reference_names``,
+    which splits the text of a *round-trip-only* feature reference; that
+    function is load-bearing for ``UNRESOLVED_EXPRESSION_IDENTIFIER`` and
+    must not be shadowed (issue #309 review).
+    """
+    names: list[str] = []
+    for reference in _find_named_dicts(expression, "FeatureReferenceExpression"):
+        for qualified in _find_named_dicts(reference, "QualifiedName"):
+            segments = qualified.get("names")
+            if isinstance(segments, list) and segments:
+                text = "::".join(str(segment) for segment in segments)
+                for name in _written_reference_names(text):
+                    if name not in names:
+                        names.append(name)
+            break
+    return names
+
+
 def _allocation_definition_ends(allocation: Any) -> list[tuple]:
     """``(end_name, end_type, is_redefinition)`` triples from an allocation
     definition's body.
@@ -5725,6 +5875,12 @@ class SemanticAnalyzer:
         issues.extend(
             self._check_calc_argument_counts(model, symtab, lib_roots))
 
+        # Step 4e: Calc argument-type checking (issue #309) — every
+        # positional argument, collection elements included, must be an
+        # instance of the parameter's declared type.
+        issues.extend(
+            self._check_calc_argument_types(model, symtab, lib_roots))
+
         # Step 5: OCL well-formedness constraints
         issues.extend(self._check_duplicate_names(symtab))
         issues.extend(self._check_cyclic_specialization(symtab))
@@ -6444,6 +6600,203 @@ class SemanticAnalyzer:
                             reference=target,
                         ))
         return issues
+
+    def _check_calc_argument_types(
+        self,
+        model: Any,
+        symtab: SymbolTable,
+        lib_roots: list[Path] | None = None,
+    ) -> list[SemanticIssue]:
+        """Check calc arguments against the declared parameter types.
+
+        Issue #309: a positional argument (including every element of a
+        collection literal such as ``(device, lm)``) must be an instance
+        of the parameter's declared type, exactly as a binding would
+        require.  The type of an argument is taken from the symbol table
+        when the referenced feature declares one, and otherwise from the
+        enclosing body's own declaration of that name -- the ``: T`` when
+        written, or the types of the names its ``= expr`` value mentions,
+        which is what a body-local alias such as ``componentsHere``
+        contributes.
+
+        Silence is the default: when either side's type cannot be
+        determined, or the two closures share a common supertype, no
+        issue is produced.  This is a *static* check, so it never
+        evaluates an expression and never reports a value-dependent
+        problem.
+        """
+        collector = ExpressionIdentifierCollector()
+        references = collector.collect(model)
+        issues: list[SemanticIssue] = []
+        seen_elements: set[int] = set()
+        seen_invocations: set[int] = set()
+        declared_types: dict[int, dict[str, str]] = {}
+
+        for _ref, element, scope_path in references:
+            if id(element) in seen_elements:
+                continue  # one pass per invocation body
+            seen_elements.add(id(element))
+            grammar = getattr(element, "grammar", None)
+            if grammar is None:
+                continue
+            try:
+                grammar_def = grammar.get_definition()
+            except Exception:
+                grammar_def = None
+            if not isinstance(grammar_def, dict):
+                continue
+            members = _declared_member_dicts(grammar_def)
+            for expr in _find_owned_expressions(
+                grammar_def, _owned_child_names(element)
+            ):
+                for invocation in _find_named_dicts(
+                    expr, "InvocationExpression"
+                ):
+                    if id(invocation) in seen_invocations:
+                        continue
+                    seen_invocations.add(id(invocation))
+                    target = _invocation_target_name(invocation)
+                    if target is None:
+                        continue
+                    resolved = self._resolve_call_target(
+                        target, symtab, scope_path
+                    )
+                    if resolved is None or type(resolved).__name__ != "Calculation":
+                        continue
+                    if id(resolved) in declared_types:
+                        parameter_types = declared_types[id(resolved)]
+                    else:
+                        parameter_types = {
+                            child.name: child.typed_by_name
+                            for child in getattr(resolved, "children", None) or []
+                            if getattr(child, "name", None)
+                            and getattr(child, "typed_by_name", None)
+                        }
+                        declared_types[id(resolved)] = parameter_types
+                    if not parameter_types:
+                        # No declared types reached the element tree: the
+                        # contract is unknown, not violated.
+                        continue
+                    params = _calc_def_invocation_params(resolved)
+                    if not params:
+                        continue
+                    bindable = [
+                        name
+                        for (name, kind, _has_default) in params
+                        if kind in ("in", "inout")
+                    ]
+                    arguments = _invocation_positional_arguments(invocation)
+                    for position, argument in enumerate(arguments):
+                        if position >= len(bindable):
+                            break
+                        parameter = bindable[position]
+                        expected = parameter_types.get(parameter)
+                        if not expected:
+                            continue
+                        for argument_name, actual in self._argument_types(
+                            argument, symtab, element, members, scope_path
+                        ):
+                            if not self._argument_type_incompatible(
+                                actual, expected, symtab, element
+                            ):
+                                continue
+                            issues.append(SemanticIssue(
+                                severity="error",
+                                code="CALC_INCOMPATIBLE_ARGUMENT",
+                                message=(
+                                    f"Argument '{argument_name}' of type "
+                                    f"'{actual}' is incompatible with "
+                                    f"parameter '{parameter}' of calc "
+                                    f"'{target}' (expected '{expected}')"
+                                ),
+                                element=element,
+                                reference=target,
+                            ))
+        return issues
+
+    def _argument_types(
+        self,
+        expression: Any,
+        symtab: SymbolTable,
+        element: Any,
+        members: dict[str, dict],
+        scope_path: list[str],
+    ) -> list[tuple[str, str]]:
+        """``(written name, declared type)`` pairs for one argument."""
+        pairs: list[tuple[str, str]] = []
+        for name in _argument_reference_names(expression):
+            for pair in self._reference_types(
+                name, symtab, element, members, scope_path
+            ):
+                if pair not in pairs:
+                    pairs.append(pair)
+        return pairs
+
+    def _reference_types(
+        self,
+        name: str,
+        symtab: SymbolTable,
+        element: Any,
+        members: dict[str, dict],
+        scope_path: list[str],
+        depth: int = 0,
+    ) -> list[tuple[str, str]]:
+        """Types the names a written reference stands for denote.
+
+        The symbol table answers for a feature that declares a type;
+        otherwise the enclosing body's declaration of that name answers,
+        either with its written ``: T`` or, when it is a plain alias
+        (``componentsHere = (device, lm)``), with *every* typed name its
+        value mentions -- an alias binds a collection, so each element is
+        matched against the parameter separately.  ``depth`` bounds the
+        alias chain.
+        """
+        resolved = self._resolve_call_target(name, symtab, scope_path)
+        declared = getattr(resolved, "typed_by_name", None) if resolved is not None else None
+        if isinstance(declared, str) and declared:
+            return [(name, declared)]
+        member = members.get(name)
+        if member is None or depth >= 3:
+            return []
+        written = _member_declared_type(member)
+        if written:
+            return [(name, written)]
+        value = _member_value_expression(member)
+        if value is None:
+            return []
+        pairs: list[tuple[str, str]] = []
+        for inner in _argument_reference_names(value):
+            if inner == name:
+                continue
+            for pair in self._reference_types(
+                inner, symtab, element, members, scope_path, depth + 1
+            ):
+                if pair not in pairs:
+                    pairs.append(pair)
+        return pairs
+
+    def _argument_type_incompatible(
+        self,
+        actual: str,
+        expected: str,
+        symtab: SymbolTable,
+        element: Any,
+    ) -> bool:
+        """True only when both types are known and unrelated.
+
+        KerML 1.0 makes a subtype an instance of every supertype, so either
+        side may specialize the other.  A type that cannot be resolved on
+        either side is never reported (issue #309: no diagnostic from a
+        guess).
+        """
+        if not self._type_is_known(actual, symtab):
+            return False
+        if not self._type_is_known(expected, symtab):
+            return False
+        return not (
+            self._type_specializes(actual, expected, symtab)
+            or self._type_specializes(expected, actual, symtab)
+        )
 
     def _resolve_call_target(
         self,

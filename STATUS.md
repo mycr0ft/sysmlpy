@@ -1,6 +1,16 @@
 # sysmlpy — Project Status
 
-Current version: **v0.117.0** (2026-12-27 — two enhancements from the
+Current version: **v0.118.0** (2026-12-27 — wave 4 of the December
+report: a calculation local now resolves through a collection-typed
+link in a feature chain instead of demanding a single occurrence
+(#306); a collection initializer is evaluated in its declaring
+instance's scope, so a same-named sibling at the call site can no
+longer make it ambiguous (#307); an imported value is consulted before
+the model-wide fallbacks, so an unrelated nested feature no longer
+makes it ambiguous (#308); and `analyze()` type-checks calculation
+arguments against the `in` parameters and reports
+`CALC_INCOMPATIBLE_ARGUMENT`, staying silent whenever either type is
+undeterminable (#309). Previous: v0.117.0 — two enhancements from the
 December report: a feature chain that meets a collection now applies
 the rest of the chain to every element and collects the results in
 declaration order (KerML 1.0 §7.4.9.3), so `size(rack.sensors.reading)`,

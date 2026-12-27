@@ -2,7 +2,7 @@
 
 > **For:** Future agents and team members
 > **Last Updated:** December 27, 2026
-> **Current Version:** v0.117.0
+> **Current Version:** v0.118.0
 > **Repository:** https://github.com/mycr0ft/sysmlpy
 > **Roadmap:** the 10-goal Adoption Roadmap (docs/archive/DEVELOPMENT_PLAN.md,
 > now archived) is **complete** as of v0.77.0 — see CHANGELOG.md
@@ -269,6 +269,46 @@ fallback.
   after parsing, take the `dump()` + re-parse path — the count guard makes
   a stale-tree verdict impossible.
 
+#### Calculation argument type checking (v0.118.0 — issue #309)
+
+`analyze()` matches every positional argument of a calculation
+invocation against the corresponding `in` parameter's declared type
+(step 4e, `_check_calc_argument_types()`):
+
+```python
+from sysmlpy import loads, analyze
+model = loads("""
+package P {
+    part def Device;
+    part def Lamp;
+    calc def CountDevices { in devices : Device[*];
+        return n : ScalarValues::Natural = SequenceFunctions::size(devices); }
+    part lm : Lamp;
+    analysis sample { subject device : Device;
+        quantityHere = CountDevices(lm); }
+}""")
+[issue.code for issue in analyze(model)]   # -> ['CALC_INCOMPATIBLE_ARGUMENT', ...]
+```
+
+- The message names the argument, its type, the parameter and the
+  calc: `Argument 'lm' of type 'Lamp' is incompatible with parameter
+  'devices' of calc 'CountDevices' (expected 'Device').`
+- A collection literal is checked element by element, so
+  `CountDevices((device, lm))` reports the offending element only.
+- Compatibility follows specialization in both directions (a
+  `Lamp :> Device` argument satisfies `in devices : Device`, and a
+  parameter declared with a supertype accepts a subtype), and the check
+  stays silent when either side's type is undeterminable — an untyped
+  argument, a library typing it cannot see, or a parameter with no
+  declared type — so it cannot manufacture a false positive.
+
+The same release fixes three reference-resolution defects found by the
+same reporter: a collection-typed link in a feature chain no longer
+raises a single-occurrence diagnostic while resolving a calculation
+local (#306), collected initializers are materialized in their owning
+instance's scope instead of the caller's (#307), and imported members
+are consulted before the model-wide ambiguity fallbacks (#308).
+
 ### JSON Interchange (v0.63.0 — Adoption Roadmap Goal 3)
 
 Models exchange as JSON-LD-style partition documents in the style of the
@@ -443,23 +483,23 @@ backs the `sysmlpy diff` CLI. 16 tests (`tests/diff_test.py`).
 
 | Suite | Count | Status |
 |-------|-------|--------|
-| Grammar round-trip | 143 | ✅ 143 pass (100%) |
-| Semantic analysis | 170 | ✅ 170 pass |
-| PlantUML rendering | 122 | ✅ 122 pass |
-| Storage backends | 97 | ✅ pass (optional deps skipped if missing) |
-| Programmatic API | 75 | ✅ 75 pass |
+| Grammar round-trip | 168 | ✅ 168 pass (100%) |
+| Semantic analysis | 180 | ✅ 180 pass |
+| PlantUML rendering | 164 | ✅ 164 pass |
+| Storage backends | 160 | ✅ 160 pass (Kùzu/Cayley need optional deps or a live server) |
+| Programmatic API | 84 | ✅ 84 pass |
+| Validator | 84 | ✅ 84 pass |
+| JSON interchange | 73 | ✅ 73 pass |
+| LSP server | 73 | ✅ 73 pass |
 | Traceability | 46 | ✅ 46 pass |
-| JSON interchange | 38 | ✅ 38 pass |
 | Expression evaluator | 44 | ✅ 44 pass |
-| LSP server | 37 | ✅ 37 pass |
-| Spreadsheet bridge | 37 | ✅ 35 pass, 2 skip |
 | Model navigation | 42 | ✅ 42 pass |
 | CLI | 39 | ✅ 39 pass |
-| Validator | 34 | ✅ 34 pass |
+| Spreadsheet bridge | 37 | ✅ 35 pass, 2 skip |
 | Import resolution | 31 | ✅ 31 pass |
-| Multi-file loading | 17 | ✅ 17 pass |
+| Multi-file loading | 21 | ✅ 21 pass |
 | Conformance | 123 | ✅ 123 pass |
-| **Total** | **1205** | **1082 fast + 123 conformance pass (25 skipped: optional deps)** |
+| **Total** | **3585 collected** | **3382 fast + 123 conformance pass (83 skipped: optional deps)** |
 
 ---
 

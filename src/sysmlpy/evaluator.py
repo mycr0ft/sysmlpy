@@ -1884,6 +1884,19 @@ class _Evaluator:
                 return self._use_value(ns, first, rest, names)
             if first in ns.children:
                 return self._descend(ns.children[first], rest, names)
+        # Issue #308: an imported name is visible exactly like a local
+        # member, so it must be consulted before the "defined somewhere
+        # in the model" fallbacks below.  Otherwise an unrelated
+        # same-named feature nested under a part usage makes the lookup
+        # ambiguous even though the import names the intended one.
+        imported = self._imported_member(first)
+        if imported is not None:
+            child = imported.children.get(first)
+            if rest and child is not None and child.type_name:
+                return self._descend(child, rest, names)
+            if first in imported.values:
+                return self._use_value(imported, first, rest, names)
+            return self._descend(child, rest, names)
         # type fallback: the first segment may name a definition
         tnode = self.types.get(first)
         if tnode is not None:
@@ -2042,7 +2055,17 @@ class _Evaluator:
         if node is None:
             return None
         for seg in path[1:]:
-            hit = self._find_feature(node, seg, path)
+            # Issue #306: identity resolution asks "does this path denote
+            # a single occurrence?", not "what does this chain select".
+            # A collection-typed feature along the way has no single
+            # occurrence to name, so the multiplicity diagnostic raised
+            # by value selection does not apply here — report "no single
+            # node" instead and let the caller fall back to the feature's
+            # own value.
+            try:
+                hit = self._find_feature(node, seg, path)
+            except EvaluationError:
+                return None
             if hit is None or hit[0] != "child":
                 return None
             node = hit[1]
@@ -2419,12 +2442,21 @@ class _Evaluator:
         A value declared inside an instance (``vehicle.combined``) must
         see its sibling features (``a.m0``), so it is evaluated with that
         instance on the scope chain instead of the caller's scope.
+
+        Issue #307: collected entries arrive as ``("expr", dict)`` (and
+        ``("calc", dict)``) — never ``("lazy", ...)``, so the scope
+        substitution below never ran and every feature initializer was
+        evaluated in the *caller's* scope.  A collection literal such as
+        ``(a, b)`` declared in one definition then resolved against
+        whatever same-named parts were visible at the call site, which
+        is why an unrelated definition's ``a`` made it ambiguous.
+        Already-materialized ``("value", v)`` entries stay untouched.
         """
         if owner is None or not isinstance(entry, tuple) or \
-                entry[0] != "lazy":
+                entry[0] == "value":
             return self._materialize(entry, full_names)
         payload = entry[1]
-        key = ("lazy", id(payload))
+        key = ("lazy", id(payload), id(owner))
         if key in self.memo:
             value = self.memo[key]
             if value is _IN_PROGRESS:
@@ -3380,6 +3412,47 @@ class _Evaluator:
                 f"Ambiguous calculation '{name}' — defined as "
                 f"{sorted(q for q, _ in matches)}"
             )
+        return None
+
+    def _imported_member(self, name):
+        """Namespace whose import in the scope chain brings ``name`` in.
+
+        Issue #308: imports are members of the namespace that declares
+        them, so a wildcard import (``import Defaults::*``) or a
+        membership import (``import Defaults::limitValue``) makes the
+        name visible exactly like a locally declared member.  The search
+        walks the whole caller scope chain (an import is visible from the
+        importing namespace and everything nested in it), descends into
+        nested namespaces only for a recursive (``::**``) import, and
+        returns ``None`` when no import names the member.
+        """
+        by_qname = {}
+        for ns in self._all_namespaces():
+            by_qname.setdefault(tuple(ns.qname), ns)
+        for ns in self.scope:
+            for kind, names, recursive in ns.imports:
+                if kind == "membership":
+                    if not names or names[-1] != name:
+                        continue
+                    owner = by_qname.get(tuple(names[:-1]))
+                    if owner is not None:
+                        return owner
+                    continue
+                prefix = tuple(names)
+                owner = by_qname.get(prefix)
+                if owner is None:
+                    continue
+                if name in owner.values or name in owner.children:
+                    return owner
+                if not recursive:
+                    continue
+                for qname, candidate in by_qname.items():
+                    if len(qname) <= len(prefix) or \
+                            qname[:len(prefix)] != prefix:
+                        continue
+                    if name in candidate.values or \
+                            name in candidate.children:
+                        return candidate
         return None
 
     def _calc_imported(self, qname):

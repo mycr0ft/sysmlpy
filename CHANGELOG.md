@@ -1,5 +1,49 @@
 # CHANGELOG
 
+## 0.118.0 (2026-12-27)
+
+**Wave 4: the four defects from @dealmeidavf's December report — three
+evaluator/reference bugs and one new analyzer check.**
+
+- **#306: a calculation local ignored the bound argument in a feature
+  chain.** Identity resolution asks whether a path denotes a *single
+  occurrence*; it was reusing value selection, so a
+  collection-typed link such as `x.sensors.level` over `ref part
+  sensors[2]` raised "Feature 'sensors' has multiplicity [2..2] —
+  cannot select a single value" instead of reporting "no single node".
+  `attribute levels : Integer[2] = x.sensors.level;` in a calculation
+  body now initializes from the chain, and `sum(levels)` returns the
+  bound argument's total. The value-selection diagnostic is unchanged
+  where a single element really is required.
+- **#307: a collection initializer resolved sibling names outside its
+  declaring scope.** Values collected for a nested feature arrive as
+  `("expr", dict)` / `("calc", dict)` entries, never `("lazy", ...)`,
+  so `_materialize_in()` skipped the scope substitution and evaluated
+  every initializer in the *caller's* scope. A collection literal
+  `(a, b)` declared in one definition then resolved against same-named
+  parts visible at the call site — reporting `Ambiguous name 'a' —
+  defined in ['Demo::Other::a', 'Demo::Rack::a']`. Every collected
+  entry is now materialized under its owning instance's scope, with
+  the memo key including the owner; already-materialized
+  `("value", v)` entries are untouched.
+- **#308: constraint evaluation treated an imported value as ambiguous
+  with a nested feature.** An import is a member of the namespace that
+  declares it, so `import Defaults::*` (or `import Defaults::limitValue`)
+  makes the name visible exactly like a local member. The new
+  `_imported_member()` lookup runs before the "defined somewhere in the
+  model" fallbacks, honours membership, `::*` and `::**` imports, and
+  stops an unrelated same-named feature nested under a part usage from
+  making the reference ambiguous.
+- **#309: static type checking for calculation arguments.** `analyze()`
+  gained step 4e (`_check_calc_argument_types()`), which matches every
+  positional argument of a calculation invocation against the
+  corresponding `in` parameter's declared type, including the elements
+  of a collection literal, and reports
+  `CALC_INCOMPATIBLE_ARGUMENT`. Specialization is honoured in both
+  directions, and the check stays silent whenever either side's type is
+  undeterminable, so library typings and untyped inputs cannot produce
+  a false positive.
+
 ## 0.117.0 (2026-12-27)
 
 **Two enhancements reported by @dealmeidavf: collection-aware navigation
