@@ -1,6 +1,14 @@
 # sysmlpy — Project Status
 
-Current version: **v0.119.0** (2026-12-27 — the temporal model that #295
+Current version: **v0.119.1** (2026-12-28 — two evaluator defects from the
+second external report. `istype`/`hastype` now test the element a sequence
+lambda is iterating over instead of looking the parameter's name up in the
+enclosing scopes, so `rack.subparts->select { in x : Sensor; x istype Probe }`
+is decidable and an unrelated `part x` can no longer answer for the parameter
+(#310). `subparts`/`subitems` count a composite usage's multiplicity lower
+bound, so `Module[*] default null`, `Module[0..3]` and `Module[0]` contribute
+nothing while a required subpart still contributes one (#311). Previous:
+v0.119.0 — the temporal model that #295
 (`isDuring`) and #287 (`Time::TimeOf`) need. A new `sysmlpy.temporal`
 module records when an occurrence started and ended, on named clocks with
 registered conversions, and `check_constraints()`, `evaluate_expression()`

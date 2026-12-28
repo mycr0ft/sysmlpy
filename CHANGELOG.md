@@ -1,9 +1,34 @@
 # CHANGELOG
 
-## Unreleased
+## 0.119.1 (2026-12-28)
 
-**Documentation: the occurrence-timing feature now has a tutorial, a
-how-to collection, and a checked reference.** No code change.
+**Two evaluator defects from @dealmeidavf's second report: a type test that
+looked past the sequence lambda's parameter, and a subpart count that ignored
+an empty multiplicity.**
+
+- **#310: `istype`/`hastype` resolved the operand through the enclosing
+  scopes instead of the binding.** A sequence lambda binds its parameter to
+  the current element (`->select { in x : Sensor; x istype Probe }`), but the
+  type test asked the model for a feature named `x`. With nothing of that
+  name the operand was unevaluable ("Cannot determine the declared type of
+  type-test operand 'x'"); with an unrelated `part x` in the model, *that*
+  part answered and the constraint returned a wrong verdict instead of
+  failing. A bound name now shadows the scope: the operand's declared type is
+  the element the lambda iterates over, so the reproducer counts one subpart,
+  adding an outer `part x` changes nothing, and a name the lambda does not
+  bind still reports its unknown-name diagnostic. `select`, `reject` and
+  `collect` share the binding.
+- **#311: `subparts`/`subitems` counted a composite usage with lower bound
+  zero as one occurrence.** `part modules : Module[*] default null;` reported
+  `subparts->size() == 1`; the count honoured a lower bound only when it
+  exceeded one, so `Module[*]` (`0..*`), `Module[0..3]` and `Module[0]` all
+  contributed one instance. The lower bound is now the count: a collection
+  that may be empty contributes nothing, a required subpart still contributes
+  one, and `Module[3]` still contributes three.
+
+**Documentation: the occurrence-timing feature now has a tutorial, a how-to
+collection, and a checked reference.** No code change; the pages ship in this
+release.
 
 - **`docs/temporal-tutorial.md`**: a ten-step walkthrough that builds a
   rover mission, asks a timing question before any data exists, records

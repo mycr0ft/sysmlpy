@@ -2353,12 +2353,20 @@ class _Evaluator:
 
     @staticmethod
     def _declared_count(child):
-        """Instances a composite sub-usage contributes (at least one)."""
+        """Instances a composite sub-usage contributes (issue #311).
+
+        The multiplicity's lower bound is the number of instances the
+        usage declares, so a collection that may be empty contributes
+        none: ``Module[*]``, ``Module[0..3]`` and ``Module[0]`` add
+        nothing to ``subparts``, while a required subpart (no
+        multiplicity, ``[1]``, ``[1..*]``) contributes one and ``[3]``
+        contributes three.
+        """
         bounds = child.multiplicity
         if not bounds:
             return 1
         lower = bounds[0]
-        if isinstance(lower, int) and lower > 1:
+        if isinstance(lower, int):
             return lower
         return 1
 
@@ -3076,6 +3084,15 @@ class _Evaluator:
             return "Boolean"
         if len(s) >= 2 and s.startswith('"') and s.endswith('"'):
             return "String"
+        # Issue #310: a name that is bound is the operand.  A sequence
+        # lambda parameter (``->select { in x : Sensor; x istype Probe }``)
+        # stands for the current element, so the element's declared type
+        # answers and the enclosing scopes must not be consulted at all —
+        # an unrelated ``part x`` in the model used to be substituted for
+        # the parameter and the constraint answered wrongly instead of
+        # failing loudly.
+        if s in self.bindings:
+            return self._binding_type(self.bindings[s])
         for ns in self.scope:
             if s in ns.value_types:
                 return ns.value_types[s]
@@ -3097,6 +3114,31 @@ class _Evaluator:
                 typed = self._chain_terminal_type(node, segs)
                 if typed is not None:
                     return typed
+        return None
+
+    @staticmethod
+    def _binding_type(value):
+        """Declared type name of a bound value, or None (issue #310).
+
+        A lambda parameter is bound to the sequence element, which is
+        either an occurrence (``_Occurrence``, carrying the node of the
+        sub-usage it names) or a namespace node.  A plain Python value
+        answers with the same literal type names the literal branches of
+        ``_type_name_of`` use.  None means "no declared typing", which
+        keeps the type test unevaluable rather than guessing.
+        """
+        node = getattr(value, "node", value)
+        name = getattr(node, "type_name", None)
+        if name:
+            return str(name).rpartition("::")[2]
+        if isinstance(value, bool):
+            return "Boolean"
+        if isinstance(value, int):
+            return "Integer"
+        if isinstance(value, float):
+            return "Real"
+        if isinstance(value, str):
+            return "String"
         return None
 
     def _chain_terminal_type(self, node, segs):

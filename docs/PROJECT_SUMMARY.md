@@ -1,8 +1,8 @@
 # sysmlpy — Project Work Summary
 
 > **For:** Future agents and team members
-> **Last Updated:** December 27, 2026
-> **Current Version:** v0.119.0
+> **Last Updated:** December 28, 2026
+> **Current Version:** v0.119.1
 > **Repository:** https://github.com/mycr0ft/sysmlpy
 > **Roadmap:** the 10-goal Adoption Roadmap (docs/archive/DEVELOPMENT_PLAN.md,
 > now archived) is **complete** as of v0.77.0 — see CHANGELOG.md
@@ -308,6 +308,27 @@ raises a single-occurrence diagnostic while resolving a calculation
 local (#306), collected initializers are materialized in their owning
 instance's scope instead of the caller's (#307), and imported members
 are consulted before the model-wide ambiguity fallbacks (#308).
+
+#### Sequence lambda type tests and empty subparts (v0.119.1 — issues
+#310, #311)
+
+`istype`/`hastype` resolved the operand of a type test through the enclosing
+scopes, so `rack.subparts->select { in x : Sensor; x istype Probe }` was
+unevaluable when nothing was named `x` and silently wrong when a `part x`
+existed elsewhere in the model: that part answered instead of the lambda's
+element. A bound name now shadows the scope and answers from the element the
+lambda iterates over (`_type_name_of` → `_binding_type`), so the reproducer
+counts one subpart, an outer `part x` changes nothing, and a name the lambda
+does not bind still reports its unknown-name diagnostic. `select`, `reject`
+and `collect` share the binding.
+
+`subparts`/`subitems` counted each composite sub-usage as at least one
+occurrence, honouring a lower bound only above one, so `Module[*]`,
+`Module[0..3]` and `Module[0]` all contributed one instance and
+`part modules : Module[*] default null` reported a size of 1. The lower bound
+is now the count: an empty-capable collection contributes nothing while a
+required subpart still contributes one and `Module[3]` still contributes
+three.
 
 #### Occurrences over time (v0.119.0 — issues #295, #287)
 
