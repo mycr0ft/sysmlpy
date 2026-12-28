@@ -1,129 +1,104 @@
-"""Every runnable block in docs/temporal.md, executed as written."""
-import os
-import tempfile
+#!/usr/bin/env python3
+"""Execute every fenced Python block in the temporal documentation.
 
-import sysmlpy as sp
-from sysmlpy import Clock, Timeline, check_constraints
+The docs claim behaviour; this script checks it. Rules:
 
-failures = []
+* Only ```` ```python ```` fences are run.  Other fences are prose.
+* Blocks on one page share a namespace and run in document order, so a
+  later block may use a name an earlier block defined.
+* A line comment `# expect: TEXT` is an assertion: TEXT must appear in
+  that block's standard output.  Several `# expect:` lines in one block
+  must all appear.
+* Any exception escapes and fails the run.  Examples that are supposed to
+  fail must catch the exception and print it.
+
+Run from the repository root:
+
+    python scripts/check_temporal_docs.py
+
+Exit status 0 means every documented block behaved as documented.
+"""
+
+from __future__ import annotations
+
+import io
+import re
+import sys
+import traceback
+from contextlib import redirect_stdout
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DOCS = [
+    ROOT / "docs" / "temporal.md",
+    ROOT / "docs" / "temporal-tutorial.md",
+    ROOT / "docs" / "temporal-howto.md",
+]
+
+FENCE = re.compile(r"^```python[ \t]*$", re.MULTILINE)
+CLOSE = re.compile(r"^```[ \t]*$", re.MULTILINE)
+EXPECT = re.compile(r"^[ \t]*#[ \t]*expect:[ \t]?(.*)$", re.MULTILINE)
 
 
-def check(label, got, want):
-    if got != want:
-        failures.append(f"{label}: got {got!r}, want {want!r}")
-    print(f"  {label}: {got!r}")
+def blocks_of(text: str):
+    """Yield (line_number, source) for each python fence in *text*."""
+    for match in FENCE.finditer(text):
+        start = match.end() + 1
+        end_match = CLOSE.search(text, start)
+        if end_match is None:
+            raise SystemExit(f"unterminated python fence at line {text.count(chr(10), 0, match.start()) + 1}")
+        source = text[start : end_match.start()]
+        yield text.count("\n", 0, match.start()) + 1, source
 
 
-# -- block 1: the worked example ---------------------------------------
-model = sp.loads('''
-package Mission {
-  part def Vehicle;
-  part rover : Vehicle;
-  part scan : Vehicle;
+def run_page(path: Path) -> tuple[int, list[str]]:
+    text = path.read_text(encoding="utf-8")
+    namespace = {"__name__": "__doc__", "__file__": str(path)}
+    failures: list[str] = []
+    count = 0
+    for line, source in blocks_of(text):
+        count += 1
+        wants = [want.strip() for want in EXPECT.findall(source)]
+        buffer = io.StringIO()
+        try:
+            with redirect_stdout(buffer):
+                exec(compile(source, f"{path.name}:{line}", "exec"), namespace)
+        except Exception:
+            failures.append(
+                f"{path.name}:{line}: block raised\n{traceback.format_exc().rstrip()}"
+            )
+            continue
+        printed = buffer.getvalue()
+        for want in wants:
+            if want not in printed:
+                failures.append(
+                    f"{path.name}:{line}: documented output missing\n"
+                    f"  expected substring: {want!r}\n"
+                    f"  actual output:\n{printed.rstrip()}"
+                )
+    if count == 0:
+        failures.append(f"{path.name}: no python blocks found")
+    return count, failures
 
-  constraint roverRunning { isDuring(Mission::scan, Mission::rover) }
-  constraint scanStarted  { TimeOf(Mission::scan) > 0.0 }
-  constraint scanLong     { DurationOf(Mission::scan) > 30.0 }
-}
-''')
 
-timeline = Timeline()
-timeline.set_occurrence('Mission::rover', 50.0, 500.0)
-timeline.set_occurrence('Mission::scan', 100.0, 160.0)
+def main() -> int:
+    failures: list[str] = []
+    total = 0
+    for path in DOCS:
+        if not path.exists():
+            failures.append(f"missing documentation page: {path}")
+            continue
+        count, page_failures = run_page(path)
+        total += count
+        failures.extend(page_failures)
+    if failures:
+        print("\n\n".join(failures), file=sys.stderr)
+        print(f"\n{len(failures)} problem(s) in the temporal documentation", file=sys.stderr)
+        return 1
+    print(f"every block behaved as documented ({len(DOCS)} pages, {total} blocks)")
+    return 0
 
-report = check_constraints(model, timeline=timeline)
-got = {r.qualified_name: r.value for r in report.results}
-print("block 1:", got)
-check("roverRunning", got['Mission::roverRunning'], True)
-check("scanStarted", got['Mission::scanStarted'], True)
-check("scanLong", got['Mission::scanLong'], True)
 
-# -- block 2: recording extents ----------------------------------------
-tl = Timeline()
-tl.set_occurrence('Mission::scan', 100.0)
-check("ongoing", tl.extent('Mission::scan').ongoing, True)
-tl.end_occurrence('Mission::scan', 160.0)
-check("duration", tl.extent('Mission::scan').duration, 60.0)
-check("contains", 'Mission::scan' in tl, True)
-check("len", len(tl), 1)
-tl.remove_occurrence('Mission::scan')
-check("removed", 'Mission::scan' in tl, False)
-check("names", Timeline.names(tl), [])
-
-path = os.path.join(tempfile.mkdtemp(), 'timeline.json')
-tl.set_occurrence('Mission::scan', 1.0, 2.0)
-tl.save(path)
-check("reloaded", Timeline.load(path).names(), ['Mission::scan'])
-
-# -- block 3: clocks ---------------------------------------------------
-tl = Timeline(clock=Clock('millis', 'ms'))
-tl.add_clock('seconds', 's')
-tl.add_conversion('millis', 'seconds', lambda value: value / 1000.0)
-tl.set_occurrence('Mission::scan', 1000.0, 5000.0)
-check("duration ms", tl.duration_of('Mission::scan'), 4000.0)
-check("duration s", tl.duration_of('Mission::scan', clock='seconds'), 4.0)
-check("time s", tl.time_of('Mission::scan', clock='seconds').value, 1.0)
-
-# -- block 3b: conversions do not survive a save ------------------------
-clocked = os.path.join(tempfile.mkdtemp(), 'clocked.json')
-tl.save(clocked)
-try:
-    Timeline.load(clocked)
-except sp.TemporalError as exc:
-    print("  refused:", str(exc)[:60], "...")
-    check("mentions the pair", 'millis->seconds' in str(exc), True)
-else:
-    failures.append("load() accepted a timeline with unregistered conversions")
-
-tl2 = Timeline.load(clocked,
-                    conversions={('millis', 'seconds'): lambda v: v / 1000.0})
-check("reloaded duration s", tl2.duration_of('Mission::scan', clock='seconds'), 4.0)
-
-# -- block 4: missing input --------------------------------------------
-check("no timeline", check_constraints(model).results[0].reason, 'MISSING_INPUT')
-
-# -- block 5: touching boundaries and open-ended outer -----------------
-tl = Timeline()
-tl.set_occurrence('Mission::rover', 10.0, 20.0)
-tl.set_occurrence('Mission::scan', 10.0, 20.0)
-check("touching", tl.is_during('Mission::scan', 'Mission::rover'), True)
-tl.remove_occurrence('Mission::rover')
-tl.set_occurrence('Mission::rover', 0.0)
-check("open-ended outer", tl.is_during('Mission::scan', 'Mission::rover'), True)
-
-# -- block 6: the clock argument in a constraint -----------------------
-clocks = sp.loads('''package Mission {
-  part def Vehicle;
-  part scan : Vehicle;
-  part seconds;
-  constraint lasted { DurationOf(Mission::scan, Mission::seconds) > 1.0 }
-}''')
-tl = Timeline(clock=Clock('millis', 'ms'))
-tl.add_clock('seconds', 's')
-tl.add_conversion('millis', 'seconds', lambda value: value / 1000.0)
-tl.set_occurrence('Mission::scan', 1000.0, 5000.0)
-check("clocked constraint", check_constraints(clocks, timeline=tl).results[0].value,
-      True)
-
-# -- block 7: one-argument isDuring inside a part ----------------------
-scoped = sp.loads('''package Mission {
-  part def Vehicle;
-  part rover : Vehicle {
-    part scan : Vehicle {
-      constraint inside { isDuring(Mission::rover) }
-    }
-  }
-}''')
-tl = Timeline()
-tl.set_occurrence('Mission::rover', 0.0, 100.0)
-tl.set_occurrence('Mission::rover::scan', 10.0, 20.0)
-check("scoped isDuring", check_constraints(scoped, timeline=tl).results[0].value,
-      True)
-
-print()
-if failures:
-    print("FAILURES")
-    for line in failures:
-        print(" -", line)
-    raise SystemExit(1)
-print("docs/temporal.md: every block behaved as documented")
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT / "src"))
+    sys.exit(main())

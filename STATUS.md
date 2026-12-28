@@ -17,8 +17,10 @@ extension because both the pilot reference implementation and OpenSysML
 names the declaring package (`OccurrenceFunctions`) and its declared count
 (#256), and with no timeline bound `isDuring` reports `MISSING_INPUT` naming
 the kernel function rather than `UNSUPPORTED_EVALUATION` (#255). Ships with
-`docs/temporal.md`, a script that executes
-every documented example, and 35 tests. Previous: v0.118.0 — wave 4 of the December
+`docs/temporal.md` (reference), `docs/temporal-tutorial.md`,
+`docs/temporal-howto.md`, a script that executes every documented block on
+all three pages and checks each `# expect:` line against its output, and 35
+tests. Previous: v0.118.0 — wave 4 of the December
 report: a calculation local now resolves through a collection-typed
 link in a feature chain instead of demanding a single occurrence
 (#306); a collection initializer is evaluated in its declaring

@@ -368,8 +368,12 @@ timeline.set_occurrence('Mission::scan', 100.0, 160.0)
   argument(s), found 2*. Neither diagnoses the dimensionless comparison
   `DurationOf(scan) > 1.0` the way OpenSysML's dimension system does;
   `sysmlpy` has no dimension system, so durations are base-unit floats.
-  `docs/temporal.md` records all of this, and
-  `scripts/check_temporal_docs.py` executes every example on that page.
+  Three pages record all of this: `docs/temporal.md` (the reference and
+  conformance tables), `docs/temporal-tutorial.md` (a ten-step walkthrough
+  from an empty model to a saved, replayed timeline), and
+  `docs/temporal-howto.md` (ten task recipes). `scripts/check_temporal_docs.py`
+  executes every fenced Python block on all three pages and asserts each
+  `# expect:` line against that block's output (39 blocks).
 
 ### JSON Interchange (v0.63.0 — Adoption Roadmap Goal 3)
 

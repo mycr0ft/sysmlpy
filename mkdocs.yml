@@ -34,7 +34,10 @@ nav:
   - Quick Start: quickstart.md
   - Navigating Collections of Parts: collection-navigation.md
   - Requirement Satisfaction: requirement-satisfaction.md
-  - Occurrences over Time: temporal.md
+  - Occurrences over Time:
+      - Reference: temporal.md
+      - Tutorial: temporal-tutorial.md
+      - How-to Guides: temporal-howto.md
   - CI Integration: ci-integration.md
   - Vee Link (SysML-STEP): vee-link.md
   - Jupyter %%sysml How-to: jupyter.md

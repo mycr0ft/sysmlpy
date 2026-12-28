@@ -347,7 +347,7 @@ def test_evaluator_clock_argument_without_conversion_is_missing_input():
 
 
 def test_the_documented_examples_still_run():
-    """docs/temporal.md is executable: this fails when the page drifts."""
+    """The temporal pages are executable: this fails when a page drifts."""
     import subprocess
     import sys
     from pathlib import Path
@@ -357,6 +357,8 @@ def test_the_documented_examples_still_run():
                           capture_output=True, text=True, timeout=180)
     assert done.returncode == 0, done.stdout + done.stderr
     assert 'every block behaved as documented' in done.stdout
+    # reference, tutorial and how-to guides: all three carry runnable blocks
+    assert '(3 pages, ' in done.stdout, done.stdout
 
 
 def test_a_saved_timeline_refuses_to_lose_its_conversions():

@@ -1,5 +1,31 @@
 # CHANGELOG
 
+## Unreleased
+
+**Documentation: the occurrence-timing feature now has a tutorial, a
+how-to collection, and a checked reference.** No code change.
+
+- **`docs/temporal-tutorial.md`**: a ten-step walkthrough that builds a
+  rover mission, asks a timing question before any data exists, records
+  extents, watches `MISSING_INPUT` become `PASS`/`FAIL`, works with an
+  open-ended extent, reads `Instant`/duration values from Python, converts
+  milliseconds to seconds, and saves/replays a timeline.
+- **`docs/temporal-howto.md`**: ten self-contained recipes (folding an
+  event log into a timeline, containment boundaries, instant arithmetic,
+  millisecond logs, `evaluate_expression`/`collect_values`, diagnosing
+  `MISSING_INPUT` from a message table, embedding a timeline in a fixture,
+  ambiguous short names, a CI helper that fails on undecided results, and
+  interactive inspection).
+- **`docs/temporal.md`** keeps the reference material (function table,
+  conformance table, `isDuring` extension caveat) and gains complete
+  `Timeline`/`Clock`/`Instant`/`Extent` API tables, the recorded JSON
+  shape, and the save/load refusal contract.
+- **`scripts/check_temporal_docs.py` now covers all three pages** and
+  checks documented output: every ` ```python ` block is executed in
+  document order, and each `# expect:` comment must appear in that block's
+  output. 39 blocks, guarded by
+  `tests/temporal_test.py::test_the_documented_examples_still_run`.
+
 ## 0.119.0 (2026-12-27)
 
 **Occurrences over time: `TimeOf`, `DurationOf` and `isDuring` now answer

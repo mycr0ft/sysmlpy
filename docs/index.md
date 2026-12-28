@@ -26,6 +26,15 @@ support.
 - [Tutorial](TUTORIAL.md) — comprehensive guide with class mapping tables
 - [Quick Start](quickstart.md) — basic usage examples
 
+### Guides
+- Occurrences over time (`TimeOf`, `DurationOf`, `isDuring`):
+  [tutorial](temporal-tutorial.md), [how-to recipes](temporal-howto.md),
+  [reference](temporal.md)
+- [Requirement Satisfaction](requirement-satisfaction.md) — `satisfy`,
+  `require constraint`, and the missing-input contract
+- [Navigating Collections of Parts](collection-navigation.md) — chains that
+  meet a collection
+
 ### Reference
 - [Project Summary](PROJECT_SUMMARY.md) — architecture and capabilities
 - [Status](STATUS.md) — conformance results, rule-code catalogue, round-trip coverage
