@@ -2,7 +2,7 @@
 
 > **For:** Future agents and team members
 > **Last Updated:** December 27, 2026
-> **Current Version:** v0.118.0
+> **Current Version:** v0.119.0
 > **Repository:** https://github.com/mycr0ft/sysmlpy
 > **Roadmap:** the 10-goal Adoption Roadmap (docs/archive/DEVELOPMENT_PLAN.md,
 > now archived) is **complete** as of v0.77.0 — see CHANGELOG.md
@@ -309,6 +309,68 @@ local (#306), collected initializers are materialized in their owning
 instance's scope instead of the caller's (#307), and imported members
 are consulted before the model-wide ambiguity fallbacks (#308).
 
+#### Occurrences over time (v0.119.0 — issues #295, #287)
+
+`Clocks::TimeOf`, `Clocks::DurationOf` and `OccurrenceFunctions::isDuring`
+need data the source text does not carry: when each occurrence actually
+started and ended. v0.119.0 supplies it as an explicit,
+inspectable argument instead of a hidden global:
+
+```python
+import sysmlpy as sp
+from sysmlpy import Timeline, check_constraints
+
+model = sp.loads("""
+package Mission {
+    part def Vehicle;
+    part rover : Vehicle;
+    part scan : Vehicle;
+    constraint roverRunning { isDuring(Mission::scan, Mission::rover) }
+    constraint scanLong { DurationOf(Mission::scan) > 30.0 }
+}""")
+
+timeline = Timeline()
+timeline.set_occurrence('Mission::rover', 50.0, 500.0)
+timeline.set_occurrence('Mission::scan', 100.0, 160.0)
+{r.qualified_name: r.value for r in check_constraints(model, timeline=timeline).results}
+# {'Mission::roverRunning': True, 'Mission::scanLong': True}
+```
+
+- `sysmlpy.temporal` (new, exported from `sysmlpy`) holds `Clock`,
+  `Instant`, `Extent` and `Timeline`. An `Instant` carries its clock, so
+  a cross-clock subtraction without a registered conversion raises
+  `MissingTemporalContext` rather than returning a number in the wrong
+  unit; `Timeline.save()` / `Timeline.load()` persist a recorded run.
+- `check_constraints()`, `evaluate_expression()` and `collect_values()`
+  accept `timeline=`; the evaluator dispatches the temporal kernel
+  functions after model-declared calcs, so a user `calc def TimeOf` still
+  wins. Both spellings work (`Time::` specializes `Clocks::`), and so do
+  bare names — which the reference implementations reject without an
+  import.
+- `DurationOf`'s declared `clock` input (`Clocks.kerml:109`,
+  `Time.sysml:53`) is now honoured: both endpoints are converted, so a
+  millisecond start never subtracts from a second end. The clock argument
+  resolves by its trailing name, so `DurationOf(scan, Mission::seconds)`
+  binds a clock registered as `seconds`.
+- Every undecidable case is `ConstraintResult.MISSING_INPUT` with the
+  reason in `.error` and `value is None`: no timeline, an unrecorded
+  occurrence, an ambiguous name, a still-running occurrence, mixed clocks
+  with no conversion, an unknown clock argument. A `False` verdict always
+  means the extents really are disjoint.
+- One-argument `isDuring(container)` — the declared form — resolves its
+  subject to the innermost enclosing scope with a recorded extent, so a
+  constraint written inside `part scan { … }` is about that scan.
+- Documented deviation: two-argument `isDuring(subject, container)` is a
+  convenience kept for #295, not conformance. Measured with
+  `scripts/crosscheck.py` against both other implementations: the pilot
+  reference (`sysml2.intercax.com`) says *Must correspond to one input
+  parameter of the invoked type*, OpenSysML 0.12.1 says *isDuring takes 1
+  argument(s), found 2*. Neither diagnoses the dimensionless comparison
+  `DurationOf(scan) > 1.0` the way OpenSysML's dimension system does;
+  `sysmlpy` has no dimension system, so durations are base-unit floats.
+  `docs/temporal.md` records all of this, and
+  `scripts/check_temporal_docs.py` executes every example on that page.
+
 ### JSON Interchange (v0.63.0 — Adoption Roadmap Goal 3)
 
 Models exchange as JSON-LD-style partition documents in the style of the
@@ -498,8 +560,9 @@ backs the `sysmlpy diff` CLI. 16 tests (`tests/diff_test.py`).
 | Spreadsheet bridge | 37 | ✅ 35 pass, 2 skip |
 | Import resolution | 31 | ✅ 31 pass |
 | Multi-file loading | 21 | ✅ 21 pass |
+| Occurrences over time | 35 | ✅ 35 pass |
 | Conformance | 123 | ✅ 123 pass |
-| **Total** | **3585 collected** | **3382 fast + 123 conformance pass (83 skipped: optional deps)** |
+| **Total** | **3619 collected** | **3496 fast + 123 conformance** |
 
 ---
 

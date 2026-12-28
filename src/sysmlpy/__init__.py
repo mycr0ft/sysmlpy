@@ -26,6 +26,9 @@ __all__ = [
     "reqif_import", "reqif_import_model", "reqif_export",
     "evaluate_expression", "evaluate_calculation", "collect_values",
     "check_constraints", "ConstraintReport", "ConstraintResult",
+    # occurrence timing (issues #287, #295)
+    "Clock", "Instant", "Extent", "Timeline",
+    "TemporalError", "MissingTemporalContext",
     "tabular_view_to_csv", "data_value_tabular_to_csv",
     "relationship_matrix_to_csv", "write_xlsx",
     "import_values_csv", "import_values_xlsx", "parse_value_literal",
@@ -41,7 +44,7 @@ __all__ = [
     "render_declared_view_svg",
 ]
 __author__ = "Jon Fox"
-__version__ = "0.118.0"
+__version__ = "0.119.0"
 
 from sysmlpy.usage import (
     Item, Attribute, Part, Occurrence, Port, Action, Reference, UseCase, Requirement, Interface, Message,
@@ -76,6 +79,10 @@ from sysmlpy.reqif_io import (
 from sysmlpy.evaluator import (
     evaluate_expression, evaluate_calculation, collect_values,
     check_constraints, ConstraintReport, ConstraintResult,
+)
+from sysmlpy.temporal import (
+    Clock, Extent, Instant, Timeline,
+    TemporalError, MissingTemporalContext,
 )
 from sysmlpy.spreadsheet import (
     tabular_view_to_csv, data_value_tabular_to_csv,

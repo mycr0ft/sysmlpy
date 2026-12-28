@@ -46,8 +46,14 @@ def test_library_calls_stay_unsupported_with_unrelated_calc_present():
     for name in ("P::library_call", "P::qualified_call"):
         result = by_name[name]
         assert result.value is None, (name, result.value, result.error)
-        assert result.reason == ConstraintResult.UNSUPPORTED_EVALUATION, (
+        # v0.119.0: isDuring is implemented now, so the verdict is a missing
+        # input (no Timeline bound) rather than an unsupported expression.
+        # The #255 property is unchanged: no value, and the diagnostic names
+        # the kernel function rather than the Q calc that shadows it.
+        assert result.reason == ConstraintResult.MISSING_INPUT, (
             name, result.reason, result.error)
+        assert "OccurrenceFunctions::isDuring" in result.error, (
+            name, result.error)
 
 
 def test_baseline_without_q_is_unchanged():
@@ -55,7 +61,7 @@ def test_baseline_without_q_is_unchanged():
     for name in ("P::library_call", "P::qualified_call"):
         result = by_name[name]
         assert result.value is None, (name, result.value, result.error)
-        assert result.reason == ConstraintResult.UNSUPPORTED_EVALUATION, (
+        assert result.reason == ConstraintResult.MISSING_INPUT, (
             name, result.reason, result.error)
 
 

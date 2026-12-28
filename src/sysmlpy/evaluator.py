@@ -87,11 +87,22 @@ from sysmlpy.semantic import (
     library_feature_type,
     library_supertype_closure,
 )
+# Issues #287/#295: occurrence start/end times and clock readings live in
+# a Timeline the caller binds per run; the evaluator only reads it.
+from sysmlpy.temporal import (
+    MissingTemporalContext,
+    TemporalError,
+    Timeline,
+    _qualified_name as _temporal_name,
+)
 
 __all__ = [
     "EvaluationError",
     "UnknownNameError",
     "UnsupportedExpressionError",
+    "MissingTemporalContext",
+    "TemporalError",
+    "Timeline",
     "collect_values",
     "evaluate_expression",
     "evaluate_calculation",
@@ -239,6 +250,79 @@ def _kernel_library_function(name):
         if name in members:
             arity, note = members[name]
             return pkg, name, arity, note
+    return None
+
+
+# ---------------------------------------------------------------------------
+# temporal library functions (issues #287, #295)
+# ---------------------------------------------------------------------------
+
+#: Kernel functions whose answer comes from occurrence start/end times
+#: rather than from the model text.  ``Clocks::TimeOf`` reads an
+#: occurrence's start snapshot and ``Clocks::DurationOf`` the difference
+#: between its end and start snapshots; the domain library re-declares
+#: both in ``Time`` (``Time::TimeOf :> Clocks::TimeOf``), and issue #287
+#: asks for that spelling too.  ``OccurrenceFunctions::isDuring`` takes
+#: the container as its only input, the subject being the performance
+#: that owns the call (``this``).  A model calc of the same name still
+#: wins — these are only reached when no visible calc def matches (the
+#: #255/#256 rule the kernel table follows).
+_TEMPORAL_FUNCTIONS = {
+    "Clocks": {
+        "TimeOf": (1, "time_of"),
+        "DurationOf": (1, "duration_of"),
+        "isDuring": (1, "is_during"),
+    },
+    "Time": {
+        "TimeOf": (1, "time_of"),
+        "DurationOf": (1, "duration_of"),
+    },
+    "OccurrenceFunctions": {
+        "isDuring": (1, "is_during"),
+    },
+}
+
+#: Argument counts sysmlpy accepts beyond the declared arity, with the
+#: wording that explains the extension.  #295 asks for the two-operand
+#: ``isDuring(a, b)``; a clock may follow the occurrence in ``TimeOf`` and
+#: ``DurationOf``.  The declaration still decides what is *invalid* — these
+#: only widen the accepted range, and the #256 diagnostic quotes the
+#: declared arity whenever a call falls outside it.
+_TEMPORAL_EXTENSIONS = {
+    "isDuring": ((1, 2), "a second operand naming the container"),
+    "TimeOf": ((1, 2), "a clock as a second argument"),
+    "DurationOf": ((1, 2), "a clock as a second argument"),
+}
+
+
+#: The package that declares each name for the purposes of a bare (unqualified,
+#: unimported) call.  ``isDuring`` is declared by ``OccurrenceFunctions`` and
+#: redefined by ``Clocks``; the diagnostic names the base declaration, which is
+#: what #256 asks a reader to see.  ``TimeOf``/``DurationOf`` are declared by
+#: ``Clocks``, with ``Time`` redefinitional aliases (``Time.sysml:53``).
+_TEMPORAL_BASE = {
+    "isDuring": "OccurrenceFunctions",
+    "TimeOf": "Clocks",
+    "DurationOf": "Clocks",
+}
+
+
+def _temporal_function(name):
+    """``(package, bare, handler, arity)`` for a temporal kernel function."""
+    if not isinstance(name, str):
+        return None
+    package, sep, bare = name.rpartition("::")
+    if sep:
+        members = _TEMPORAL_FUNCTIONS.get(package)
+        if members is None or bare not in members:
+            return None
+        arity, handler = members[bare]
+        return package, bare, handler, arity
+    for pkg in (_TEMPORAL_BASE.get(name), *_TEMPORAL_FUNCTIONS):
+        members = _TEMPORAL_FUNCTIONS.get(pkg)
+        if members and name in members:
+            arity, handler = members[name]
+            return pkg, name, handler, arity
     return None
 
 
@@ -1776,7 +1860,7 @@ class _Evaluator:
     """Evaluate OwnedExpression dicts against a namespace scope."""
 
     def __init__(self, scope, bindings=None, memo=None, types=None,
-                 calcs=None, units=None):
+                 calcs=None, units=None, timeline=None):
         # scope: innermost-first list of _Namespace
         self.scope = list(scope)
         self.bindings = dict(bindings or {})
@@ -1789,6 +1873,10 @@ class _Evaluator:
         # a bare evaluator also starts from the library's
         # dimension-one unit.
         self.units = units if units is not None else _dimensionless_units()
+        # Issues #287/#295: the caller's occurrence times for this run.
+        # None means no temporal context was supplied, which the temporal
+        # functions report as a missing input rather than a wrong answer.
+        self.timeline = timeline
         self._calc_depth = 0
 
     def _apply_unit(self, value, name):
@@ -3264,7 +3352,8 @@ class _Evaluator:
                 "body expression")
         child = _Evaluator(
             self.scope, bindings={n: element for n in names},
-            types=self.types, calcs=self.calcs, units=self.units)
+            types=self.types, calcs=self.calcs, units=self.units,
+            timeline=self.timeline)
         return child._eval_text_in_scope(expr)
 
     @staticmethod
@@ -3501,6 +3590,9 @@ class _Evaluator:
     def _invoke_calc(self, name, args):
         entry = self._lookup_calc(name)
         if entry is None:
+            temporal = _temporal_function(name)
+            if temporal is not None:
+                return self._invoke_temporal(*temporal, args=args)
             kernel = _kernel_library_function(name)
             if kernel is not None:
                 package, bare, arity, note = kernel
@@ -3521,9 +3613,11 @@ class _Evaluator:
         expr, scope, params, steps = _calc_entry(entry)
         bindings = _bind_calc_args(params, args, scope, self.types,
                                    self.calcs, self._calc_depth, name,
-                                   units=self.units)
+                                   units=self.units,
+                                   timeline=self.timeline)
         child = _Evaluator(scope, bindings=bindings, types=self.types,
-                           calcs=self.calcs, units=self.units)
+                           calcs=self.calcs, units=self.units,
+                           timeline=self.timeline)
         child._calc_depth = self._calc_depth + 1
         if child._calc_depth > _CALC_RECURSION_LIMIT:
             raise EvaluationError(
@@ -3531,6 +3625,146 @@ class _Evaluator:
                 f"exceeded evaluating '{name}'"
             )
         return child._evaluate_calc_body(expr, steps, name)
+
+    # -- temporal library functions (issues #287, #295) -------------------
+
+    def _invoke_temporal(self, package, bare, handler, arity, args):
+        """Answer a temporal kernel function from the bound ``Timeline``.
+
+        ``Clocks::TimeOf`` reads an occurrence's start instant,
+        ``Clocks::DurationOf`` its length, and
+        ``OccurrenceFunctions::isDuring`` tests containment of occurrence
+        extents (KerML 1.0 §9.4.18).  None of that is decidable from the
+        model text, so a call without a bound temporal context is a
+        missing input rather than a wrong answer (issues #287, #295).
+        """
+        # Issue #256: a call the declaration rejects is malformed whatever
+        # the data situation — a three-operand isDuring is wrong even with
+        # a timeline bound — so the arity complaint comes first, and it
+        # quotes the declared arity and the declaring package.
+        accepted = _TEMPORAL_EXTENSIONS.get(bare, ((arity,), None))
+        counts, hint = accepted[0], accepted[1]
+        if len(args) not in counts:
+            message = (
+                f"Unsupported evaluation: '{bare}' takes {arity} "
+                f"argument(s) as declared in {package}, got {len(args)}"
+            )
+            if hint is not None:
+                message += f" (sysmlpy also accepts {hint})"
+            raise UnsupportedExpressionError(message)
+        timeline = self._require_timeline(package, bare, arity)
+        if bare == "isDuring":
+            if len(args) == 2:
+                inner, outer = args
+            else:
+                # One-argument form: the subject is the performance that
+                # owns the call (``this``), so take the innermost scoped
+                # name the timeline has a recorded extent for.
+                candidates = self._context_names()
+                inner = timeline.first_known(candidates)
+                if inner is None:
+                    raise MissingTemporalContext(
+                        "'isDuring' tests the occurrence that owns the "
+                        "constraint (this) against "
+                        f"{self._occurrence_label(args[0])}, but none of "
+                        f"{candidates} has a recorded start/end time — add "
+                        "the owning occurrence to the timeline, or pass the "
+                        "subject explicitly as the first argument"
+                    )
+                outer = args[0]
+            return timeline.is_during(
+                self._temporal_target(inner, bare),
+                self._temporal_target(outer, bare),
+            )
+        target = self._temporal_target(args[0], bare)
+        clock = args[1] if len(args) == 2 else None
+        if bare == "TimeOf":
+            return timeline.time_of(target, clock=clock)
+        return timeline.duration_of(target, clock=clock)
+
+    def _require_timeline(self, package, bare, arity):
+        """The bound ``Timeline``, or why there is nothing to answer from.
+
+        Issue #256: the message names the kernel definition — the package
+        that declares it and the arity it declares — so a reader can tell a
+        call to the library function from a call to a model calc that
+        happens to share the name.
+        """
+        if self.timeline is None:
+            raise MissingTemporalContext(
+                f"'{package}::{bare}' takes {arity} argument(s) as declared "
+                f"in {package} and reads occurrence start/end times on a "
+                "clock (the kernel defaults the clock to localClock), but "
+                "no temporal context is bound for this run — pass a "
+                "sysmlpy.Timeline with the recorded occurrences to "
+                "check_constraints() or evaluate_expression()"
+            )
+        return self.timeline
+
+    def _context_names(self):
+        """Candidate occurrence names for ``this``, innermost first.
+
+        Scope nodes that no qualified name reaches (the anonymous root)
+        are dropped: the timeline cannot key them.
+        """
+        candidates = []
+        context = self._context_namespace()
+        if context is not None:
+            candidates.append(context)
+        candidates.extend(self.scope)
+        names = []
+        for candidate in candidates:
+            try:
+                name = _temporal_name(candidate)
+            except TypeError:
+                continue
+            if name not in names:
+                names.append(name)
+        return names
+
+    def _occurrence_label(self, value):
+        """A readable name for an occurrence operand, for diagnostics.
+
+        An occurrence wraps a structural node, so the label comes from
+        the node's qualified name, never from ``str(node)`` (which is
+        an object repr and tells the model author nothing).
+        """
+        if isinstance(value, _Occurrence):
+            node = value.node
+            if isinstance(node, (tuple, list)):
+                return "::".join(str(part) for part in node)
+            try:
+                return _temporal_name(node)
+            except (TypeError, TemporalError):
+                name = getattr(node, "name", None)
+                return name if isinstance(name, str) and name else "the given occurrence"
+        try:
+            return _temporal_name(value)
+        except (TypeError, TemporalError):
+            return "the given occurrence"
+
+    def _temporal_target(self, value, function="TimeOf"):
+        """The timeline key for an occurrence operand.
+
+        A model element keys the timeline by its qualified name; an
+        operand with no name at all cannot be looked up, and saying so
+        keeps the answer a missing input instead of a ``TypeError``
+        escaping to the caller (the #287/#295 rule).
+        """
+        if isinstance(value, _Occurrence):
+            return value.node
+        if isinstance(value, (str, tuple, list)):
+            return value
+        if value is not None:
+            try:
+                return _temporal_name(value)
+            except (TypeError, TemporalError):
+                pass
+        raise MissingTemporalContext(
+            f"'{function}' needs an occurrence with a qualified name, "
+            "but the argument did not resolve to one "
+            f"(got {type(value).__name__})"
+        )
 
     def _evaluate_calc_body(self, expr, steps, name):
         """Run a calc body's statements, then evaluate its result.
@@ -3646,7 +3880,7 @@ class _Evaluator:
         sub = _Evaluator(self.scope,
                          bindings={**self.bindings, **bindings},
                          types=self.types, calcs=self.calcs,
-                         units=self.units)
+                         units=self.units, timeline=self.timeline)
         sub._calc_depth = self._calc_depth
         try:
             expr_dict = _parse_expression_text("".join(skeleton))
@@ -4131,7 +4365,7 @@ def _expression_parses(text):
 
 
 def _bind_calc_args(params, args, scope, types, calcs, depth, calc_name,
-                    units=None):
+                    units=None, timeline=None):
     """Bind invocation arguments to ``in`` parameters positionally.
 
     Unbound parameters fall back to their declared default value
@@ -4155,7 +4389,7 @@ def _bind_calc_args(params, args, scope, types, calcs, depth, calc_name,
                 f"'{pname}' (and no declared default)"
             )
         tmp = _Evaluator(scope, bindings=dict(bindings), types=types,
-                         calcs=calcs, units=units)
+                         calcs=calcs, units=units, timeline=timeline)
         tmp._calc_depth = depth + 1
         bindings[pname] = tmp.evaluate(default_expr)
     return bindings
@@ -4711,7 +4945,7 @@ def _iter_namespaces(root):
             stack.append((child, qname + (child.name,)))
 
 
-def collect_values(model, bindings=None):
+def collect_values(model, bindings=None, timeline=None):
     """Evaluate every attribute default in the model.
 
     Returns a dict mapping qualified names (``"Pkg::Part::attr"``) and
@@ -4727,7 +4961,8 @@ def collect_values(model, bindings=None):
         evaluator = _Evaluator(_namespace_scope(ns), bindings=bindings,
                                types=collector.types,
                                calcs=collector.calcs,
-                               units=collector.units)
+                               units=collector.units,
+                               timeline=timeline)
         for name in ns.values:
             if name in ns.instance_refs:
                 # a re-binding (``part a : T = s1``) names a structure,
@@ -4826,7 +5061,8 @@ def _inherited_requirement_constraints(collector):
     return extra
 
 
-def evaluate_expression(expr, model=None, element=None, bindings=None):
+def evaluate_expression(expr, model=None, element=None, bindings=None,
+                        timeline=None):
     """Evaluate a standalone SysML expression against a model scope.
 
     Parameters
@@ -4853,9 +5089,10 @@ def evaluate_expression(expr, model=None, element=None, bindings=None):
         evaluator = _Evaluator(scope, bindings=bindings,
                                types=collector.types,
                                calcs=collector.calcs,
-                               units=collector.units)
+                               units=collector.units,
+                               timeline=timeline)
     else:
-        evaluator = _Evaluator([], bindings=bindings)
+        evaluator = _Evaluator([], bindings=bindings, timeline=timeline)
     expr_dict = _parse_expression_text(expr)
     return evaluator.evaluate(expr_dict)
 
@@ -4871,7 +5108,8 @@ def _calc_entry(entry):
     return expression, scope, params, steps
 
 
-def evaluate_calculation(model, calc_name, bindings=None, args=None):
+def evaluate_calculation(model, calc_name, bindings=None, args=None,
+                         timeline=None):
     """Evaluate a named ``calc def`` result expression.
 
     ``args`` binds the calc's ``in`` parameters positionally (declared
@@ -4893,16 +5131,16 @@ def evaluate_calculation(model, calc_name, bindings=None, args=None):
     expr, scope, params, steps = _calc_entry(entry)
     call_bindings = _bind_calc_args(params, args, scope, collector.types,
                                     collector.calcs, 0, calc_name,
-                                    collector.units)
+                                    collector.units, timeline=timeline)
     if bindings:
         call_bindings.update(bindings)
     evaluator = _Evaluator(scope, bindings=call_bindings,
                            types=collector.types, calcs=collector.calcs,
-                           units=collector.units)
+                           units=collector.units, timeline=timeline)
     return evaluator._evaluate_calc_body(expr, steps, calc_name)
 
 
-def check_constraints(model, bindings=None):
+def check_constraints(model, bindings=None, timeline=None):
     """Evaluate every constraint body in the model.
 
     ``model`` may be a :class:`~sysmlpy.definition.Model` returned by
@@ -4920,13 +5158,13 @@ def check_constraints(model, bindings=None):
     for qname, expr, scope, textual in entries:
         results.append(
             _constraint_result(collector, qname, expr, scope, textual,
-                               bindings)
+                               bindings, timeline)
         )
     return ConstraintReport(results=results)
 
 
 def _constraint_result(collector, qname, expr, scope, textual,
-                       bindings=None):
+                       bindings=None, timeline=None):
     """One :class:`ConstraintResult`; never raises (issue #278).
 
     The report is a sum of independent results, so the recovery path
@@ -4938,7 +5176,7 @@ def _constraint_result(collector, qname, expr, scope, textual,
     result = ConstraintResult(qualified_name=qname)
     try:
         _fill_constraint_result(result, collector, expr, scope, textual,
-                                bindings)
+                                bindings, timeline)
     except Exception as e:  # defect in evaluation or in recovery itself
         result.value = None
         result.error = f"{type(e).__name__}: {e}"
@@ -4947,7 +5185,7 @@ def _constraint_result(collector, qname, expr, scope, textual,
 
 
 def _fill_constraint_result(result, collector, expr, scope, textual,
-                            bindings=None):
+                            bindings=None, timeline=None):
     """Populate ``result`` in place; may raise (caught by the caller)."""
     # Issue #262: the constraint's own namespace joins the scope
     # chain, so locally-declared names resolve in the constraint's
@@ -4963,7 +5201,7 @@ def _fill_constraint_result(result, collector, expr, scope, textual,
     evaluator = _Evaluator(scope, bindings=bindings,
                            types=collector.types,
                            calcs=collector.calcs,
-                           units=collector.units)
+                           units=collector.units, timeline=timeline)
     if expr is None:
         if textual:
             language, text = textual[0]
@@ -4999,6 +5237,11 @@ def _fill_constraint_result(result, collector, expr, scope, textual,
     except UnsupportedExpressionError as e:
         result.error = str(e)
         result.reason = ConstraintResult.UNSUPPORTED_EVALUATION
+    except MissingTemporalContext as e:
+        # Issues #287/#295: a temporal predicate whose occurrence times
+        # were never supplied is an unknown, never a false.
+        result.error = str(e)
+        result.reason = ConstraintResult.MISSING_INPUT
     except EvaluationError as e:
         result.error = str(e)
         # Issue #251/#260: a whole-body "structure" escape over an

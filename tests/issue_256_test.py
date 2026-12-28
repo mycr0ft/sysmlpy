@@ -48,8 +48,13 @@ def test_diagnostic_names_the_kernel_function():
 
 
 def test_arity_mismatch_names_the_declared_arity():
-    for text in (MODEL.replace("isDuring(p)", "isDuring(p, p)"),
-                 QUALIFIED.replace("isDuring(p)", "isDuring(p, p)")):
+    # Three operands, not two: since v0.119.0 the two-operand isDuring(a, b)
+    # is a documented sysmlpy extension (#295), so the smallest call the
+    # declaration rejects is now three arguments. What #256 guards is
+    # unchanged: the message quotes the declared arity and names the
+    # declaring package instead of blaming an unknown function.
+    for text in (MODEL.replace("isDuring(p)", "isDuring(p, p, p)"),
+                 QUALIFIED.replace("isDuring(p)", "isDuring(p, p, p)")):
         for result in _results(text):
             assert result.error is not None
             assert "takes 1 argument(s)" in result.error

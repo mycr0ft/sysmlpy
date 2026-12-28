@@ -1,5 +1,91 @@
 # CHANGELOG
 
+## 0.119.0 (2026-12-27)
+
+**Occurrences over time: `TimeOf`, `DurationOf` and `isDuring` now answer
+from recorded start/end instants, and report `MISSING_INPUT` when the
+timeline cannot decide.** This is the temporal model that #295 (`isDuring`)
+and #287 (`Time::TimeOf`) need, built as a first-class module instead of
+per-issue special cases.
+
+- **New `sysmlpy.temporal`** (exported from `sysmlpy`): `Clock`,
+  `Instant`, `Extent`, `Timeline`, `TemporalError`,
+  `MissingTemporalContext`. `Timeline` records extents per qualified
+  occurrence name (`set_occurrence`, `end_occurrence`,
+  `remove_occurrence`, `extent`, `names`), survives a process boundary
+  (`to_dict`/`from_dict`, `save`/`load`), and holds named clocks with
+  registered conversions (`add_clock`, `add_conversion`, `convert`). A
+  reading is an `Instant(value, clock)`, so cross-clock arithmetic without
+  a conversion raises instead of returning a number in the wrong unit.
+- **`check_constraints()`, `evaluate_expression()` and `collect_values()`
+  take `timeline=`.** The evaluator threads it through
+  `_invoke_calc` → `_invoke_temporal`, which dispatches
+  `Clocks::TimeOf`, `Clocks::DurationOf`, `Time::TimeOf`, `Time::DurationOf`
+  and `OccurrenceFunctions::isDuring`. A model-declared `calc def` of the
+  same name still wins; bare names (`TimeOf`, `isDuring`) resolve as well
+  as qualified ones.
+- **`DurationOf` honours its declared `clock` input** (`Clocks.kerml:109`,
+  `Time.sysml:53`). The optional second argument was previously accepted
+  and ignored; both ends of the extent are now converted onto the
+  requested clock, so a millisecond start can no longer subtract from a
+  second end. The clock argument may be a bare name, a qualified name, a
+  `Clock`, or a model element (resolved by its trailing segment); an
+  unregistered clock or a missing conversion is `MISSING_INPUT`.
+- **Undecidable cases are never verdicts.** No timeline, an unrecorded
+  occurrence, an ambiguous name, an occurrence that is still running
+  (`DurationOf` and containment of it), mixed clocks with no conversion,
+  and an unknown clock argument all produce
+  `ConstraintResult.MISSING_INPUT` with the reason in `.error`; `value`
+  stays `None`. Diagnostics name candidate occurrences rather than
+  leaking object reprs. A short name that matches two recorded occurrences
+  is reported as a collision (`'scan' matches more than one recorded
+  occurrence (A::scan, B::scan) — use a qualified name`), never as a
+  missing record.
+- **A saved timeline refuses to reload into different answers.**
+  `to_dict()` records clock names, units, extents, and only the *names* of
+  the registered conversions, never the functions themselves.
+  `Timeline.load()` therefore raises `TemporalError` naming the pairs it
+  needs (for example `millis->seconds`) instead of quietly returning
+  unconverted numbers; the caller supplies
+  `conversions={(source, destination): function}`. Exercised end to end by
+  `scripts/check_temporal_docs.py` and
+  `test_a_saved_timeline_refuses_to_lose_its_conversions`.
+- **#256's diagnostic guarantees hold; #255's verdicts moved.** Arity is
+  checked before the timeline, because a call the kernel declaration
+  rejects is malformed whatever the data situation: `isDuring(p, p, p)`
+  reports *"isDuring" takes 1 argument(s) as declared in
+  OccurrenceFunctions*. Two operands remain accepted as the documented
+  extension, so the #256 arity probe now uses three. With no timeline
+  bound, `isDuring` reports `MISSING_INPUT` naming the kernel function
+  instead of `UNSUPPORTED_EVALUATION`: the function is implemented and only
+  its input is absent. `tests/issue_255_test.py` asserts the stronger
+  property — no value, kernel function named, no hijack by a shadowing
+  calc.
+- **One-argument `isDuring`** (the declared form) resolves the subject to
+  the innermost enclosing scope with a recorded extent, so a constraint
+  written inside `part scan { … }` is about that scan; when no enclosing
+  occurrence has an extent the message lists the candidates it tried.
+  The two-argument form `isDuring(subject, container)` is kept as an
+  extension for #295 — it is **not** kernel-conformant: the pilot
+  reference implementation (`sysml2.intercax.com`) and OpenSysML 0.12.1
+  both reject it (`Must correspond to one input parameter of the invoked
+  type` / `isDuring takes 1 argument(s), found 2`).
+- **Conformance measured, not assumed.** `scripts/crosscheck.py` was run
+  against both third-party backends on two fixtures (explicit imports and
+  bare names). Both reject bare kernel names without an import, and
+  neither diagnoses the dimensionless comparison `DurationOf(scan) > 1.0`
+  the way OpenSysML's dimension system does; `sysmlpy` has no dimension
+  system, so durations are base-unit `float`s. `docs/temporal.md` states
+  these as deviations rather than claiming conformance.
+- **Docs + verification.** New `docs/temporal.md` (added to the mkdocs
+  nav) with runnable examples; `scripts/check_temporal_docs.py` executes
+  every documented block against the real API so the page cannot drift.
+  `tests/temporal_test.py` covers extents, clocks and conversions,
+  boundary-touching containment, one- and two-argument `isDuring`,
+  `MISSING_INPUT` for each undecidable case, JSON round-trip, and the
+  evaluator forwarding a model-element clock argument (35 tests).
+
+
 ## 0.118.0 (2026-12-27)
 
 **Wave 4: the four defects from @dealmeidavf's December report — three

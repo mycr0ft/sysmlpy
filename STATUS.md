@@ -1,6 +1,24 @@
 # sysmlpy — Project Status
 
-Current version: **v0.118.0** (2026-12-27 — wave 4 of the December
+Current version: **v0.119.0** (2026-12-27 — the temporal model that #295
+(`isDuring`) and #287 (`Time::TimeOf`) need. A new `sysmlpy.temporal`
+module records when an occurrence started and ended, on named clocks with
+registered conversions, and `check_constraints()`, `evaluate_expression()`
+and `collect_values()` take `timeline=`; the evaluator dispatches
+`Clocks::TimeOf`/`DurationOf`, `Time::TimeOf`/`DurationOf` and
+`OccurrenceFunctions::isDuring` against it. Undecidable cases (no
+timeline, an unrecorded or still-running occurrence, an ambiguous name,
+mixed clocks without a conversion, an unknown clock argument) are
+`MISSING_INPUT` with the reason in `.error`, never a verdict. `DurationOf`
+now honours its declared `clock` input and converts **both** endpoints;
+the two-argument `isDuring` is kept for #295 but is documented as an
+extension because both the pilot reference implementation and OpenSysML
+0.12.1 reject it. Arity now comes before the timeline, so an over-arity call
+names the declaring package (`OccurrenceFunctions`) and its declared count
+(#256), and with no timeline bound `isDuring` reports `MISSING_INPUT` naming
+the kernel function rather than `UNSUPPORTED_EVALUATION` (#255). Ships with
+`docs/temporal.md`, a script that executes
+every documented example, and 35 tests. Previous: v0.118.0 — wave 4 of the December
 report: a calculation local now resolves through a collection-typed
 link in a feature chain instead of demanding a single occurrence
 (#306); a collection initializer is evaluated in its declaring
@@ -197,7 +215,7 @@ with a regression test per report (`tests/issue_102_114_backlog_test.py`):
 
 ## Recent Highlights (0.104.1)
 
-- **Shipped facts snapshot** (`src/sysmlpy/library_facts.json`, 564 KiB):
+- **Shipped facts snapshot** (`src/sysmlpy/library_facts.json`, 1133 KiB):
   first-run library index **276 s → 0.02 s**, validated against build id +
   library digest (stale ⇒ miss, custom roots ⇒ never used), regenerated with
   `scripts/gen_library_facts.py` and guarded by a failing test when it drifts.
