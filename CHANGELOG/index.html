@@ -819,6 +819,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01192-2026-12-28" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.119.2 (2026-12-28)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01191-2026-12-28" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1436,6 +1447,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01192-2026-12-28" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.119.2 (2026-12-28)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01191-2026-12-28" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2012,6 +2034,33 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01192-2026-12-28">0.119.2 (2026-12-28)<a class="headerlink" href="#01192-2026-12-28" title="Permanent link">&para;</a></h2>
+<p><strong>#312: <code>subparts</code>/<code>subitems</code> ignored the value binding of a composite
+feature.</strong></p>
+<ul>
+<li><strong>A composite feature bound to a collection now composes what it names.</strong>
+  <code>part m : Module[0..*] = (P::lib1, P::lib2);</code> was counted from the declared
+  multiplicity alone, which for a lower bound of zero is nothing, so
+  <code>rack.subparts-&gt;size()</code> reported <code>0</code> and a constraint over it failed. The
+  bound occurrences now decide: a collection binding contributes one
+  occurrence per bound element (<code>= (lib1, lib2, lib3)</code> → three) regardless of
+  the declared bound, including a binding that reaches into another
+  composite's collection (<code>= tray.t</code>) and one inherited from a supertype.</li>
+<li><strong>A binding that names a single occurrence contributes that occurrence.</strong>
+  <code>part m : Module[0..*] = spare;</code> composes <code>spare</code> once, the same occurrence
+  under <code>[0..1]</code> and <code>[0..*]</code>; previously the binding was unevaluable
+  (<code>'P.rack.m' is a structure, not a value</code>), a rule #294 already applies to
+  collection literals.</li>
+<li><strong>A part reached through a binding is still one part.</strong> When a binding names
+  a sibling of the same composite (<code>part m[0..*] = (a, b); part a; part b;</code>),
+  the collection reports <code>a</code> and <code>b</code> once each rather than double counting
+  them.</li>
+<li><strong>Unbound features keep the #311 rule</strong>: the declared lower bound decides,
+  so <code>Module[*]</code>, <code>Module[0..3]</code> and <code>Module[0..*] = null</code> still contribute
+  nothing and a required subpart contributes one. A binding that is not a
+  composite value at all (<code>= 3 + 4</code>, a scalar, a cycle) falls back to that
+  count rather than raising.</li>
+</ul>
 <h2 id="01191-2026-12-28">0.119.1 (2026-12-28)<a class="headerlink" href="#01191-2026-12-28" title="Permanent link">&para;</a></h2>
 <p><strong>Two evaluator defects from @dealmeidavf's second report: a type test that
 looked past the sequence lambda's parameter, and a subpart count that ignored

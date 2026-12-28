@@ -1013,10 +1013,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#sequence-lambda-type-tests-and-empty-subparts-v01191-issues" class="md-nav__link">
+  <a href="#composite-features-bound-to-a-value-v01192-issue-312" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Sequence lambda type tests and empty subparts (v0.119.1 — issues
+        Composite features bound to a value (v0.119.2 — issue #312)
       
     </span>
   </a>
@@ -1057,7 +1057,7 @@
 <blockquote>
 <p><strong>For:</strong> Future agents and team members
 <strong>Last Updated:</strong> December 28, 2026
-<strong>Current Version:</strong> v0.119.1
+<strong>Current Version:</strong> v0.119.2
 <strong>Repository:</strong> https://github.com/mycr0ft/sysmlpy
 <strong>Roadmap:</strong> the 10-goal Adoption Roadmap (docs/archive/DEVELOPMENT_PLAN.md,
 now archived) is <strong>complete</strong> as of v0.77.0 — see CHANGELOG.md</p>
@@ -1410,6 +1410,22 @@ raises a single-occurrence diagnostic while resolving a calculation
 local (#306), collected initializers are materialized in their owning
 instance's scope instead of the caller's (#307), and imported members
 are consulted before the model-wide ambiguity fallbacks (#308).</p>
+<h4 id="composite-features-bound-to-a-value-v01192-issue-312">Composite features bound to a value (v0.119.2 — issue #312)<a class="headerlink" href="#composite-features-bound-to-a-value-v01192-issue-312" title="Permanent link">&para;</a></h4>
+<p><code>subparts</code>/<code>subitems</code> were built from a composite feature's declared
+multiplicity alone, so <code>part m : Module[0..*] = (P::lib1, P::lib2)</code> composed
+nothing: the collection reported <code>0</code> where the model names two parts. The
+bound occurrences now decide the count. A collection binding contributes one
+occurrence per bound element (<code>= (lib1, lib2, lib3)</code> → three) whatever the
+declared bound says; a binding that names a single occurrence contributes that
+occurrence (<code>= spare</code> → one, the same occurrence under <code>[0..1]</code> and <code>[0..*]</code>,
+applying the structure-in-value-position rule #294 set for collection
+literals); a binding inherited from a supertype and one that reaches into
+another composite's collection (<code>= tray.t</code>) are counted too; and a part reached
+through a binding is still one part, so <code>part m[0..*] = (a, b)</code> beside
+<code>part a</code>/<code>part b</code> reports two, not four. Features with no binding keep the</p>
+<h1 id="311-rule-the-declared-lower-bound-and-a-binding-that-is-not-a-composite">311 rule, the declared lower bound, and a binding that is not a composite<a class="headerlink" href="#311-rule-the-declared-lower-bound-and-a-binding-that-is-not-a-composite" title="Permanent link">&para;</a></h1>
+<p>value (<code>= 3 + 4</code>, a scalar, a cycle) falls back to that count rather than
+raising. A locally declared feature still shadows the inherited one.</p>
 <h4 id="sequence-lambda-type-tests-and-empty-subparts-v01191-issues">Sequence lambda type tests and empty subparts (v0.119.1 — issues<a class="headerlink" href="#sequence-lambda-type-tests-and-empty-subparts-v01191-issues" title="Permanent link">&para;</a></h4>
 <h1 id="310-311">310, #311)<a class="headerlink" href="#310-311" title="Permanent link">&para;</a></h1>
 <p><code>istype</code>/<code>hastype</code> resolved the operand of a type test through the enclosing
