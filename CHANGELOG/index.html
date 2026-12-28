@@ -819,10 +819,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#unreleased" class="md-nav__link">
+  <a href="#01191-2026-12-28" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Unreleased
+        0.119.1 (2026-12-28)
       
     </span>
   </a>
@@ -1436,10 +1436,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#unreleased" class="md-nav__link">
+  <a href="#01191-2026-12-28" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Unreleased
+        0.119.1 (2026-12-28)
       
     </span>
   </a>
@@ -2012,9 +2012,34 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
-<h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
-<p><strong>Documentation: the occurrence-timing feature now has a tutorial, a
-how-to collection, and a checked reference.</strong> No code change.</p>
+<h2 id="01191-2026-12-28">0.119.1 (2026-12-28)<a class="headerlink" href="#01191-2026-12-28" title="Permanent link">&para;</a></h2>
+<p><strong>Two evaluator defects from @dealmeidavf's second report: a type test that
+looked past the sequence lambda's parameter, and a subpart count that ignored
+an empty multiplicity.</strong></p>
+<ul>
+<li><strong>#310: <code>istype</code>/<code>hastype</code> resolved the operand through the enclosing
+  scopes instead of the binding.</strong> A sequence lambda binds its parameter to
+  the current element (<code>-&gt;select { in x : Sensor; x istype Probe }</code>), but the
+  type test asked the model for a feature named <code>x</code>. With nothing of that
+  name the operand was unevaluable ("Cannot determine the declared type of
+  type-test operand 'x'"); with an unrelated <code>part x</code> in the model, <em>that</em>
+  part answered and the constraint returned a wrong verdict instead of
+  failing. A bound name now shadows the scope: the operand's declared type is
+  the element the lambda iterates over, so the reproducer counts one subpart,
+  adding an outer <code>part x</code> changes nothing, and a name the lambda does not
+  bind still reports its unknown-name diagnostic. <code>select</code>, <code>reject</code> and
+  <code>collect</code> share the binding.</li>
+<li><strong>#311: <code>subparts</code>/<code>subitems</code> counted a composite usage with lower bound
+  zero as one occurrence.</strong> <code>part modules : Module[*] default null;</code> reported
+  <code>subparts-&gt;size() == 1</code>; the count honoured a lower bound only when it
+  exceeded one, so <code>Module[*]</code> (<code>0..*</code>), <code>Module[0..3]</code> and <code>Module[0]</code> all
+  contributed one instance. The lower bound is now the count: a collection
+  that may be empty contributes nothing, a required subpart still contributes
+  one, and <code>Module[3]</code> still contributes three.</li>
+</ul>
+<p><strong>Documentation: the occurrence-timing feature now has a tutorial, a how-to
+collection, and a checked reference.</strong> No code change; the pages ship in this
+release.</p>
 <ul>
 <li><strong><code>docs/temporal-tutorial.md</code></strong>: a ten-step walkthrough that builds a
   rover mission, asks a timing question before any data exists, records
