@@ -1,0 +1,1509 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="SysML v2.0 Parser for Python">
+      
+      
+      
+      
+        <link rel="prev" href="../temporal/">
+      
+      
+        <link rel="next" href="../temporal-howto/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Tutorial - sysmlpy</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#tutorial-timing-a-rover-mission" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="sysmlpy" class="md-header__button md-logo" aria-label="sysmlpy" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            sysmlpy
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Tutorial
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/mycr0ft/sysmlpy" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mycr0ft/sysmlpy
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="sysmlpy" class="md-nav__button md-logo" aria-label="sysmlpy" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    sysmlpy
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/mycr0ft/sysmlpy" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mycr0ft/sysmlpy
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../TUTORIAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../collection-navigation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Navigating Collections of Parts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../requirement-satisfaction/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Requirement Satisfaction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Occurrences over Time
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Occurrences over Time
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../temporal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#step-1-write-the-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1. Write the model
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-2-ask-the-question-with-no-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2. Ask the question with no data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-3-record-what-happened" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3. Record what happened
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-4-ask-again-now-that-the-facts-exist" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4. Ask again, now that the facts exist
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-5-make-an-answer-come-out-false" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 5. Make an answer come out false
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-6-work-with-partial-knowledge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 6. Work with partial knowledge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-7-read-the-numbers-directly" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 7. Read the numbers directly
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-8-read-milliseconds-report-seconds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 8. Read milliseconds, report seconds
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-9-save-the-timeline-and-replay-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 9. Save the timeline and replay it
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-10-put-it-together" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 10. Put it together
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-learned-and-where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you learned, and where to go next
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../temporal-howto/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How-to Guides
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vee-link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vee Link (SysML-STEP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../jupyter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Jupyter %%sysml How-to
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sysml-magics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Jupyter %%sysml magic
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crosscheck/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cross-check vs Other Implementations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../LSP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LSP Server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../LSP_EDITORS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LSP in Neovim & VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../STATUS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Status
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../TODO/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TODO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#step-1-write-the-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1. Write the model
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-2-ask-the-question-with-no-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2. Ask the question with no data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-3-record-what-happened" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3. Record what happened
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-4-ask-again-now-that-the-facts-exist" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4. Ask again, now that the facts exist
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-5-make-an-answer-come-out-false" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 5. Make an answer come out false
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-6-work-with-partial-knowledge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 6. Work with partial knowledge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-7-read-the-numbers-directly" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 7. Read the numbers directly
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-8-read-milliseconds-report-seconds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 8. Read milliseconds, report seconds
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-9-save-the-timeline-and-replay-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 9. Save the timeline and replay it
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-10-put-it-together" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 10. Put it together
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-learned-and-where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you learned, and where to go next
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="tutorial-timing-a-rover-mission">Tutorial: timing a rover mission<a class="headerlink" href="#tutorial-timing-a-rover-mission" title="Permanent link">&para;</a></h1>
+<p>This tutorial builds a small mission model, records what happened on a
+clock, and asks three timing questions of it. By the end you will have a
+working script that answers:</p>
+<ul>
+<li>when did the scan start?</li>
+<li>how long did the rover run?</li>
+<li>did the scan happen while the rover was running?</li>
+</ul>
+<p>The point of the exercise is not the arithmetic. It is learning what
+<code>sysmlpy</code> does when the facts are missing, because that is where timing
+models usually go wrong: a checker that quietly answers <code>False</code> when it
+has no data is worse than one that refuses.</p>
+<p>You need <code>sysmlpy</code> installed (<code>pip install sysmlpy</code>, Python 3.9 or newer).
+Nothing else: no solver, no simulation engine, no clock library.</p>
+<p>Every fenced Python block below is executed by
+<code>scripts/check_temporal_docs.py</code>, top to bottom in one namespace, so the
+blocks build on each other and the <code># expect:</code> comments are checked
+claims rather than prose.</p>
+<hr />
+<h2 id="step-1-write-the-model">Step 1. Write the model<a class="headerlink" href="#step-1-write-the-model" title="Permanent link">&para;</a></h2>
+<p>Three pieces of a rover mission: a vehicle definition, a rover, and a scan.
+Each timing question is a SysML constraint written in the kernel's own
+vocabulary, <code>TimeOf</code>, <code>DurationOf</code>, and <code>isDuring</code>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">sysmlpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sp</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">MISSION</span> <span class="o">=</span> <span class="s1">'''package Rover {</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="s1">  part def Vehicle;</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="s1">  part rover : Vehicle;</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="s1">  part scan : Vehicle {</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="s1">    constraint withinRover {</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="s1">      doc /* the scan happens while the rover is running */</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="s1">      isDuring(Rover::rover)</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="s1">    }</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="s1">  }</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="s1">  constraint scanStarts {</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="s1">    TimeOf(Rover::scan) &gt; 0.0</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="s1">  }</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="s1">  constraint roverLastsAMinute {</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="s1">    DurationOf(Rover::rover) == 60.0</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="s1">  }</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="s1">  attribute scanDuration = DurationOf(Rover::scan);</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="s1">}'''</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="n">model</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">MISSION</span><span class="p">)</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="n">report</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">check_constraints</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">results</span><span class="p">)</span><span class="si">}</span><span class="s1"> constraints'</span><span class="p">)</span>
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="c1"># expect: 3 constraints</span>
+</code></pre></div>
+<p>Two things are worth noticing now, because they come back later.</p>
+<p>The <code>withinRover</code> constraint sits <em>inside</em> the <code>scan</code> part and calls
+<code>isDuring</code> with one argument. That argument is the container. The subject
+is implicit: the occurrence that owns the constraint, which here is
+<code>Rover::scan</code>. This is the kernel shape, and it is why the constraint is
+nested rather than written at package level.</p>
+<p>The functions are written bare (<code>TimeOf</code>, not <code>Clocks::TimeOf</code>). A
+conforming tool wants the qualified name or an import; <code>sysmlpy</code> resolves
+the bare name to the kernel declaration as a convenience. See
+<a href="../temporal/#conformance-notes">Conformance notes</a> for the exact
+divergence.</p>
+<hr />
+<h2 id="step-2-ask-the-question-with-no-data">Step 2. Ask the question with no data<a class="headerlink" href="#step-2-ask-the-question-with-no-data" title="Permanent link">&para;</a></h2>
+<p>Nothing has happened yet. There is no recording, no clock, no instants.
+Ask anyway:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">for</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">results</span><span class="p">:</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">qualified_name</span><span class="si">}</span><span class="s1">: value=</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">value</span><span class="si">!r}</span><span class="s1"> reason=</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">reason</span><span class="si">!r}</span><span class="s1">'</span><span class="p">)</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="c1"># expect: Rover::scan::withinRover: value=None reason='MISSING_INPUT'</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># expect: Rover::scanStarts: value=None reason='MISSING_INPUT'</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="c1"># expect: Rover::roverLastsAMinute: value=None reason='MISSING_INPUT'</span>
+</code></pre></div>
+<p>Three results, no verdicts. <code>value</code> is <code>None</code> and <code>reason</code> is
+<code>MISSING_INPUT</code>. That is the central contract of the feature: <strong>missing
+data is not a false verdict</strong>. A constraint that cannot be decided is
+reported as undecided, and <code>report.failed</code> stays <code>0</code>.</p>
+<p>The readable form of the same report spells out what is missing:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">print</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">to_text</span><span class="p">())</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="c1"># expect: Constraint check: 3 constraints, 0 passed, 0 failed, 3 errors</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="c1"># expect: 'OccurrenceFunctions::isDuring' takes 1 argument(s) as declared in OccurrenceFunctions</span>
+</code></pre></div>
+<p>Read one message in full to see how much it tells you:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nb">print</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">results</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">error</span><span class="p">)</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="c1"># expect: reads occurrence start/end times on a clock</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="c1"># expect: pass a sysmlpy.Timeline with the recorded occurrences to check_constraints() or evaluate_expression()</span>
+</code></pre></div>
+<p>The message names the kernel function that needed the clock, the
+declaration it came from, and the call you have to make to supply it. It
+does not guess a clock, and it does not treat "no data" as "did not
+happen".</p>
+<hr />
+<h2 id="step-3-record-what-happened">Step 3. Record what happened<a class="headerlink" href="#step-3-record-what-happened" title="Permanent link">&para;</a></h2>
+<p>A <code>Timeline</code> is your record of observed extents: a clock, and a start and
+end instant per occurrence. Record the two things you know:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">timeline</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">Timeline</span><span class="p">()</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">timeline</span><span class="o">.</span><span class="n">set_occurrence</span><span class="p">(</span><span class="s1">'Rover::rover'</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">,</span> <span class="mf">160.0</span><span class="p">)</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">timeline</span><span class="o">.</span><span class="n">set_occurrence</span><span class="p">(</span><span class="s1">'Rover::scan'</span><span class="p">,</span> <span class="mf">110.0</span><span class="p">,</span> <span class="mf">130.0</span><span class="p">)</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="nb">print</span><span class="p">(</span><span class="n">timeline</span><span class="o">.</span><span class="n">extent</span><span class="p">(</span><span class="s1">'Rover::rover'</span><span class="p">))</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="nb">print</span><span class="p">(</span><span class="n">timeline</span><span class="o">.</span><span class="n">extent</span><span class="p">(</span><span class="s1">'Rover::scan'</span><span class="p">))</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="c1"># expect: Extent(100..160 s)</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="c1"># expect: Extent(110..130 s)</span>
+</code></pre></div>
+<p><code>set_occurrence</code> takes a name, a start, and an optional end. Leave the end
+off and the occurrence is <em>ongoing</em>, which step 6 comes back to. Names are
+matched by unique suffix when unambiguous, so <code>timeline.extent('scan')</code>
+also works here, but prefer the full name in code that reads from a log.</p>
+<p>Numbers carry the timeline's clock, which defaults to <code>local</code> with unit
+<code>s</code>. Nothing about your clock is assumed beyond "numbers increase".</p>
+<hr />
+<h2 id="step-4-ask-again-now-that-the-facts-exist">Step 4. Ask again, now that the facts exist<a class="headerlink" href="#step-4-ask-again-now-that-the-facts-exist" title="Permanent link">&para;</a></h2>
+<p>Pass the timeline to the same call:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">answered</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">check_constraints</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">timeline</span><span class="o">=</span><span class="n">timeline</span><span class="p">)</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nb">print</span><span class="p">(</span><span class="n">answered</span><span class="o">.</span><span class="n">to_text</span><span class="p">())</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="c1"># expect: Constraint check: 3 constraints, 3 passed, 0 failed, 0 errors</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="c1"># expect: - [PASS] Rover::scan::withinRover: isDuring(Rover::rover)</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="c1"># expect: - [PASS] Rover::scanStarts: TimeOf(Rover::scan) &gt; 0.0</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="c1"># expect: - [PASS] Rover::roverLastsAMinute: DurationOf(Rover::rover) == 60.0</span>
+</code></pre></div>
+<p>Same call, one extra argument, three verdicts. A decided constraint has
+<code>reason=None</code>, <code>value</code> set to <code>True</code> or <code>False</code>, and it lands in
+<code>report.passed</code> or <code>report.failed</code> instead of <code>report.errored</code>.</p>
+<hr />
+<h2 id="step-5-make-an-answer-come-out-false">Step 5. Make an answer come out false<a class="headerlink" href="#step-5-make-an-answer-come-out-false" title="Permanent link">&para;</a></h2>
+<p>Timing verdicts are only believable if they can fail. Move the scan so it
+starts before the rover does:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">early</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">Timeline</span><span class="p">()</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">early</span><span class="o">.</span><span class="n">set_occurrence</span><span class="p">(</span><span class="s1">'Rover::rover'</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">,</span> <span class="mf">160.0</span><span class="p">)</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">early</span><span class="o">.</span><span class="n">set_occurrence</span><span class="p">(</span><span class="s1">'Rover::scan'</span><span class="p">,</span> <span class="mf">90.0</span><span class="p">,</span> <span class="mf">130.0</span><span class="p">)</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="n">wrong</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">check_constraints</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">timeline</span><span class="o">=</span><span class="n">early</span><span class="p">)</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="nb">print</span><span class="p">(</span><span class="n">wrong</span><span class="o">.</span><span class="n">to_text</span><span class="p">())</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="c1"># expect: 3 constraints, 2 passed, 1 failed, 0 errors</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="c1"># expect: - [FAIL] Rover::scan::withinRover: isDuring(Rover::rover)</span>
+</code></pre></div>
+<p>One failure, and it is the containment question, exactly as intended. The
+scan still starts after zero and the rover still runs for 60 seconds, so
+those two pass.</p>
+<p>A <code>False</code> here means "recorded, and the answer is no". Compare it with
+step 2: <code>False</code> never means "I don't know". That distinction is the whole
+reason <code>reason</code> exists, and it is the thing to assert on in tests (recipe
+<a href="../temporal-howto/#keep-ci-honest">Keep CI honest</a>).</p>
+<hr />
+<h2 id="step-6-work-with-partial-knowledge">Step 6. Work with partial knowledge<a class="headerlink" href="#step-6-work-with-partial-knowledge" title="Permanent link">&para;</a></h2>
+<p>Real logs arrive unfinished. Record a start but no end:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">partial</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">Timeline</span><span class="p">()</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">partial</span><span class="o">.</span><span class="n">set_occurrence</span><span class="p">(</span><span class="s1">'Rover::rover'</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">)</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="nb">print</span><span class="p">(</span><span class="n">partial</span><span class="o">.</span><span class="n">extent</span><span class="p">(</span><span class="s1">'Rover::rover'</span><span class="p">))</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="nb">print</span><span class="p">(</span><span class="n">partial</span><span class="o">.</span><span class="n">extent</span><span class="p">(</span><span class="s1">'Rover::rover'</span><span class="p">)</span><span class="o">.</span><span class="n">ongoing</span><span class="p">)</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="nb">print</span><span class="p">(</span><span class="n">partial</span><span class="o">.</span><span class="n">extent</span><span class="p">(</span><span class="s1">'Rover::rover'</span><span class="p">)</span><span class="o">.</span><span class="n">duration</span><span class="p">)</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="c1"># expect: Extent(100..ongoing s)</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="c1"># expect: True</span>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="c1"># expect: None</span>
+</code></pre></div>
+<p>Ask the duration question against an unfinished extent and you get a
+message, not a zero:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">unfinished</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">check_constraints</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">timeline</span><span class="o">=</span><span class="n">partial</span><span class="p">)</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="nb">print</span><span class="p">(</span><span class="n">unfinished</span><span class="o">.</span><span class="n">results</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">error</span><span class="p">)</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="c1"># expect: 'Rover::rover' is still running — its end time is not known, so its duration is unknown</span>
+</code></pre></div>
+<p>Now close the extent and re-run the same report:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">partial</span><span class="o">.</span><span class="n">end_occurrence</span><span class="p">(</span><span class="s1">'Rover::rover'</span><span class="p">,</span> <span class="mf">160.0</span><span class="p">)</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nb">print</span><span class="p">(</span><span class="n">sp</span><span class="o">.</span><span class="n">check_constraints</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">timeline</span><span class="o">=</span><span class="n">partial</span><span class="p">)</span><span class="o">.</span><span class="n">to_text</span><span class="p">())</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="c1"># expect: - [PASS] Rover::roverLastsAMinute: DurationOf(Rover::rover) == 60.0</span>
+</code></pre></div>
+<p><code>end_occurrence</code> fills in a known end. Use <code>set_occurrence</code> again with both
+arguments to correct the whole extent, and <code>remove_occurrence</code> to take a
+recorded extent back out of the timeline entirely.</p>
+<hr />
+<h2 id="step-7-read-the-numbers-directly">Step 7. Read the numbers directly<a class="headerlink" href="#step-7-read-the-numbers-directly" title="Permanent link">&para;</a></h2>
+<p>Inside a constraint you express timing in SysML. Inside Python, ask the
+timeline:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nb">print</span><span class="p">(</span><span class="n">timeline</span><span class="o">.</span><span class="n">time_of</span><span class="p">(</span><span class="s1">'Rover::scan'</span><span class="p">))</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="nb">print</span><span class="p">(</span><span class="n">timeline</span><span class="o">.</span><span class="n">duration_of</span><span class="p">(</span><span class="s1">'Rover::scan'</span><span class="p">))</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="nb">print</span><span class="p">(</span><span class="n">timeline</span><span class="o">.</span><span class="n">is_during</span><span class="p">(</span><span class="s1">'Rover::scan'</span><span class="p">,</span> <span class="s1">'Rover::rover'</span><span class="p">))</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="nb">print</span><span class="p">(</span><span class="n">timeline</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="s1">'Rover::rover'</span><span class="p">,</span> <span class="s1">'Rover::scan'</span><span class="p">))</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="c1"># expect: Instant(110 s @local)</span>
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="c1"># expect: 20.0</span>
+<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="c1"># expect: True</span>
+<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="c1"># expect: True</span>
+</code></pre></div>
+<p><code>time_of</code> returns an <code>Instant</code>, which carries its clock (and with it the
+unit) and subtracts from other instants on the same clock. <code>duration_of</code>
+returns a number of ticks. <code>is_during(a, b)</code> is the explicit two-operand
+question and <code>contains(b, a)</code> is its mirror image; both answer <code>True</code> when
+the extents touch at an endpoint and one is contained in the other.</p>
+<p><code>is_during</code> here is a <code>sysmlpy</code> extension: the kernel declares
+<code>isDuring</code> with one parameter. In model text, prefer the one-argument form
+from step 1. From Python there is no <code>this</code>, so the subject has to be
+named.</p>
+<hr />
+<h2 id="step-8-read-milliseconds-report-seconds">Step 8. Read milliseconds, report seconds<a class="headerlink" href="#step-8-read-milliseconds-report-seconds" title="Permanent link">&para;</a></h2>
+<p>Logs usually tick in milliseconds and reports want seconds. A clock
+conversion is a function you supply:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="n">clocked</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">Timeline</span><span class="p">(</span><span class="n">clock</span><span class="o">=</span><span class="n">sp</span><span class="o">.</span><span class="n">Clock</span><span class="p">(</span><span class="s1">'millis'</span><span class="p">,</span> <span class="s1">'ms'</span><span class="p">))</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="n">clocked</span><span class="o">.</span><span class="n">add_clock</span><span class="p">(</span><span class="s1">'seconds'</span><span class="p">,</span> <span class="s1">'s'</span><span class="p">)</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="n">clocked</span><span class="o">.</span><span class="n">add_conversion</span><span class="p">(</span><span class="s1">'millis'</span><span class="p">,</span> <span class="s1">'seconds'</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">ms</span><span class="p">:</span> <span class="n">ms</span> <span class="o">/</span> <span class="mf">1000.0</span><span class="p">)</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="n">clocked</span><span class="o">.</span><span class="n">set_occurrence</span><span class="p">(</span><span class="s1">'Rover::rover'</span><span class="p">,</span> <span class="mf">1000.0</span><span class="p">,</span> <span class="mf">7000.0</span><span class="p">)</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="n">clocked</span><span class="o">.</span><span class="n">set_occurrence</span><span class="p">(</span><span class="s1">'Rover::scan'</span><span class="p">,</span> <span class="mf">2000.0</span><span class="p">,</span> <span class="mf">3500.0</span><span class="p">)</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="nb">print</span><span class="p">(</span><span class="n">clocked</span><span class="o">.</span><span class="n">duration_of</span><span class="p">(</span><span class="s1">'Rover::scan'</span><span class="p">))</span>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="nb">print</span><span class="p">(</span><span class="n">clocked</span><span class="o">.</span><span class="n">duration_of</span><span class="p">(</span><span class="s1">'Rover::scan'</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="s1">'seconds'</span><span class="p">))</span>
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="nb">print</span><span class="p">(</span><span class="n">clocked</span><span class="o">.</span><span class="n">time_of</span><span class="p">(</span><span class="s1">'Rover::scan'</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="s1">'seconds'</span><span class="p">))</span>
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="c1"># expect: 1500.0</span>
+<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a><span class="c1"># expect: 1.5</span>
+<a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a><span class="c1"># expect: Instant(2 s @seconds)</span>
+</code></pre></div>
+<p>Ask for a clock you never registered and the timeline says so rather than
+returning a raw number:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="k">try</span><span class="p">:</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>    <span class="n">clocked</span><span class="o">.</span><span class="n">duration_of</span><span class="p">(</span><span class="s1">'Rover::scan'</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="s1">'weeks'</span><span class="p">)</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="k">except</span> <span class="n">sp</span><span class="o">.</span><span class="n">MissingTemporalContext</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="c1"># expect: unknown clock 'weeks' (known: ['millis', 'seconds'])</span>
+</code></pre></div>
+<p>Conversions are one-way unless you register the inverse, and both ends of
+an extent are converted, so an extent can never be half milliseconds and
+half seconds. Recording the two ends on different clocks is refused at
+record time.</p>
+<hr />
+<h2 id="step-9-save-the-timeline-and-replay-it">Step 9. Save the timeline and replay it<a class="headerlink" href="#step-9-save-the-timeline-and-replay-it" title="Permanent link">&para;</a></h2>
+<p>A recorded timeline serializes to JSON: clocks, extents, and the <em>names</em> of
+the conversions, never their code.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">())</span> <span class="o">/</span> <span class="s1">'rover-timeline.json'</span>
+<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="n">clocked</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a><span class="nb">print</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
+<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a><span class="c1"># expect: dict_keys(['clock', 'clocks', 'conversions', 'occurrences'])</span>
+<a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a><span class="nb">print</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">())[</span><span class="s1">'conversions'</span><span class="p">])</span>
+<a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a><span class="c1"># expect: [['millis', 'seconds']]</span>
+</code></pre></div>
+<p>Loading it back without the conversion functions is refused, on purpose:
+the numbers would survive but the answers would silently change.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="k">try</span><span class="p">:</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>    <span class="n">sp</span><span class="o">.</span><span class="n">Timeline</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="k">except</span> <span class="n">sp</span><span class="o">.</span><span class="n">TemporalError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="c1"># expect: this timeline was saved with clock conversions (millis-&gt;seconds)</span>
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="c1"># expect: pass conversions={(source, destination): function}</span>
+</code></pre></div>
+<p>Supply the functions and the reloaded timeline answers exactly as before:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="n">replay</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">Timeline</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">conversions</span><span class="o">=</span><span class="p">{(</span><span class="s1">'millis'</span><span class="p">,</span> <span class="s1">'seconds'</span><span class="p">):</span> <span class="k">lambda</span> <span class="n">ms</span><span class="p">:</span> <span class="n">ms</span> <span class="o">/</span> <span class="mf">1000.0</span><span class="p">})</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="nb">print</span><span class="p">(</span><span class="n">replay</span><span class="o">.</span><span class="n">duration_of</span><span class="p">(</span><span class="s1">'Rover::scan'</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="s1">'seconds'</span><span class="p">))</span>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="nb">print</span><span class="p">(</span><span class="n">replay</span><span class="o">.</span><span class="n">names</span><span class="p">())</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="c1"># expect: 1.5</span>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="c1"># expect: ['Rover::rover', 'Rover::scan']</span>
+</code></pre></div>
+<p><code>save</code>/<code>load</code> are the file form. <code>to_dict</code>/<code>from_dict</code> are the same pair
+for embedding a timeline in a fixture or an API payload, with the same
+refusal rule.</p>
+<hr />
+<h2 id="step-10-put-it-together">Step 10. Put it together<a class="headerlink" href="#step-10-put-it-together" title="Permanent link">&para;</a></h2>
+<p>One script, no interactive state, prints a four-line report:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">sysmlpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sp</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="n">MISSION</span> <span class="o">=</span> <span class="s1">'''package Rover {</span>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="s1">  part def Vehicle;</span>
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="s1">  part rover : Vehicle;</span>
+<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="s1">  part scan : Vehicle {</span>
+<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="s1">    constraint withinRover {</span>
+<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="s1">      doc /* the scan happens while the rover is running */</span>
+<a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="s1">      isDuring(Rover::rover)</span>
+<a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="s1">    }</span>
+<a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="s1">  }</span>
+<a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a><span class="s1">  constraint scanStarts {</span>
+<a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a><span class="s1">    TimeOf(Rover::scan) &gt; 0.0</span>
+<a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a><span class="s1">  }</span>
+<a id="__codelineno-16-15" name="__codelineno-16-15" href="#__codelineno-16-15"></a><span class="s1">  constraint roverLastsAMinute {</span>
+<a id="__codelineno-16-16" name="__codelineno-16-16" href="#__codelineno-16-16"></a><span class="s1">    DurationOf(Rover::rover) == 60.0</span>
+<a id="__codelineno-16-17" name="__codelineno-16-17" href="#__codelineno-16-17"></a><span class="s1">  }</span>
+<a id="__codelineno-16-18" name="__codelineno-16-18" href="#__codelineno-16-18"></a><span class="s1">}'''</span>
+<a id="__codelineno-16-19" name="__codelineno-16-19" href="#__codelineno-16-19"></a>
+<a id="__codelineno-16-20" name="__codelineno-16-20" href="#__codelineno-16-20"></a><span class="n">model</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">MISSION</span><span class="p">)</span>
+<a id="__codelineno-16-21" name="__codelineno-16-21" href="#__codelineno-16-21"></a><span class="n">run</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">Timeline</span><span class="p">()</span>
+<a id="__codelineno-16-22" name="__codelineno-16-22" href="#__codelineno-16-22"></a><span class="n">run</span><span class="o">.</span><span class="n">set_occurrence</span><span class="p">(</span><span class="s1">'Rover::rover'</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">,</span> <span class="mf">160.0</span><span class="p">)</span>
+<a id="__codelineno-16-23" name="__codelineno-16-23" href="#__codelineno-16-23"></a><span class="n">run</span><span class="o">.</span><span class="n">set_occurrence</span><span class="p">(</span><span class="s1">'Rover::scan'</span><span class="p">,</span> <span class="mf">110.0</span><span class="p">,</span> <span class="mf">130.0</span><span class="p">)</span>
+<a id="__codelineno-16-24" name="__codelineno-16-24" href="#__codelineno-16-24"></a>
+<a id="__codelineno-16-25" name="__codelineno-16-25" href="#__codelineno-16-25"></a><span class="n">report</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">check_constraints</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">timeline</span><span class="o">=</span><span class="n">run</span><span class="p">)</span>
+<a id="__codelineno-16-26" name="__codelineno-16-26" href="#__codelineno-16-26"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'constraints: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">results</span><span class="p">)</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+<a id="__codelineno-16-27" name="__codelineno-16-27" href="#__codelineno-16-27"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'passed: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">passed</span><span class="p">)</span><span class="si">}</span><span class="s1"> failed: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">failed</span><span class="p">)</span><span class="si">}</span><span class="s1"> errored: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">errored</span><span class="p">)</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+<a id="__codelineno-16-28" name="__codelineno-16-28" href="#__codelineno-16-28"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"scan lasted </span><span class="si">{</span><span class="n">run</span><span class="o">.</span><span class="n">duration_of</span><span class="p">(</span><span class="s1">'Rover::scan'</span><span class="p">)</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">run</span><span class="o">.</span><span class="n">clock</span><span class="o">.</span><span class="n">unit</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-16-29" name="__codelineno-16-29" href="#__codelineno-16-29"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'started at </span><span class="si">{</span><span class="n">run</span><span class="o">.</span><span class="n">time_of</span><span class="p">(</span><span class="s2">"Rover::scan"</span><span class="p">)</span><span class="o">.</span><span class="n">value</span><span class="si">}</span><span class="s1"> (zero is mission start)'</span><span class="p">)</span>
+<a id="__codelineno-16-30" name="__codelineno-16-30" href="#__codelineno-16-30"></a><span class="c1"># expect: constraints: 3</span>
+<a id="__codelineno-16-31" name="__codelineno-16-31" href="#__codelineno-16-31"></a><span class="c1"># expect: passed: 3 failed: 0 errored: 0</span>
+<a id="__codelineno-16-32" name="__codelineno-16-32" href="#__codelineno-16-32"></a><span class="c1"># expect: scan lasted 20.0 s</span>
+<a id="__codelineno-16-33" name="__codelineno-16-33" href="#__codelineno-16-33"></a><span class="c1"># expect: started at 110.0 (zero is mission start)</span>
+</code></pre></div>
+<p><code>report.passed</code>, <code>report.failed</code>, and <code>report.errored</code> are lists of results,
+so a script can branch on <code>errored</code> without parsing prose. (<code>to_text</code> calls
+that column "errors"; the attribute kept the longer name.)</p>
+<hr />
+<h2 id="what-you-learned-and-where-to-go-next">What you learned, and where to go next<a class="headerlink" href="#what-you-learned-and-where-to-go-next" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Missing facts produce <code>MISSING_INPUT</code>, never <code>False</code>.</li>
+<li>An extent can be open-ended; duration questions against an open extent
+  stay unanswered until the end is recorded.</li>
+<li>Numbers belong to a clock; conversions are caller-supplied functions and
+  must be re-supplied when a timeline is reloaded.</li>
+<li><code>isDuring(a, b)</code> from Python is an extension; in model text use the
+  one-argument kernel form.</li>
+</ul>
+<p>Continue with:</p>
+<ul>
+<li><a href="../temporal-howto/">How-to guides</a> for recipes: logging a run, reporting
+  seconds, keeping fixtures honest.</li>
+<li><a href="../temporal/">Reference</a> for the <code>Timeline</code> API, the JSON shape, the
+  message catalogue, and the conformance tables.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.expand", "search.highlight", "search.share", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

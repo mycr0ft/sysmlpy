@@ -14,7 +14,7 @@
         <link rel="prev" href="../requirement-satisfaction/">
       
       
-        <link rel="next" href="../ci-integration/">
+        <link rel="next" href="../temporal-tutorial/">
       
       
         
@@ -25,7 +25,7 @@
     
     
       
-        <title>Occurrences over Time - sysmlpy</title>
+        <title>Reference - sysmlpy</title>
       
     
     
@@ -112,7 +112,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Occurrences over Time
+              Reference
             
           </span>
         </div>
@@ -399,6 +399,60 @@
   
   
   
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Occurrences over Time
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Occurrences over Time
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
     <li class="md-nav__item md-nav__item--active">
       
       <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
@@ -414,7 +468,7 @@
   <span class="md-ellipsis">
     
   
-    Occurrences over Time
+    Reference
   
 
     
@@ -432,7 +486,7 @@
   <span class="md-ellipsis">
     
   
-    Occurrences over Time
+    Reference
   
 
     
@@ -469,10 +523,32 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        API
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#recording-extents" class="md-nav__link">
     <span class="md-ellipsis">
       
         Recording extents
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#saved-form" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Saved form
       
     </span>
   </a>
@@ -537,6 +613,70 @@
     </ul>
   
 </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../temporal-tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../temporal-howto/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How-to Guides
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
       
     </li>
   
@@ -850,10 +990,32 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        API
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#recording-extents" class="md-nav__link">
     <span class="md-ellipsis">
       
         Recording extents
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#saved-form" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Saved form
       
     </span>
   </a>
@@ -936,9 +1098,12 @@
 
 
 <h1 id="occurrences-over-time-timeof-durationof-isduring">Occurrences over Time (<code>TimeOf</code>, <code>DurationOf</code>, <code>isDuring</code>)<a class="headerlink" href="#occurrences-over-time-timeof-durationof-isduring" title="Permanent link">&para;</a></h1>
+<p><strong>Reference.</strong> For a guided first run see the
+<a href="../temporal-tutorial/">tutorial</a>; for task recipes see the
+<a href="../temporal-howto/">how-to guides</a>.</p>
 <p>SysML text says <em>when</em> things happen only in prose: an occurrence has a
 start and an end, but the model does not carry the numbers. The temporal
-kernel functions therefore need something the text does not contain — an
+kernel functions therefore need something the text does not contain: an
 observation of what actually started and ended, and on which clock.</p>
 <p><code>sysmlpy</code> makes that observation an explicit argument. With a <code>Timeline</code>
 bound, <code>Clocks::TimeOf</code>, <code>Clocks::DurationOf</code> and
@@ -946,7 +1111,7 @@ bound, <code>Clocks::TimeOf</code>, <code>Clocks::DurationOf</code> and
 one they report <code>MISSING_INPUT</code> and never guess. This is the same contract
 the evaluator already uses for unbound attribute values.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">sysmlpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sp</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sysmlpy</span><span class="w"> </span><span class="kn">import</span> <span class="n">Clock</span><span class="p">,</span> <span class="n">Timeline</span><span class="p">,</span> <span class="n">check_constraints</span><span class="p">,</span> <span class="n">evaluate_expression</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sysmlpy</span><span class="w"> </span><span class="kn">import</span> <span class="n">Clock</span><span class="p">,</span> <span class="n">TemporalError</span><span class="p">,</span> <span class="n">Timeline</span><span class="p">,</span> <span class="n">check_constraints</span><span class="p">,</span> <span class="n">evaluate_expression</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">model</span> <span class="o">=</span> <span class="n">sp</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="s1">'''</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="s1">package Mission {</span>
@@ -967,9 +1132,9 @@ the evaluator already uses for unbound attribute values.</p>
 <a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="n">report</span> <span class="o">=</span> <span class="n">check_constraints</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">timeline</span><span class="o">=</span><span class="n">timeline</span><span class="p">)</span>
 <a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="k">for</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">results</span><span class="p">:</span>
 <a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">qualified_name</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
-<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="c1"># Mission::roverRunning True</span>
-<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="c1"># Mission::scanStarted  True</span>
-<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="c1"># Mission::scanLong     True</span>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="c1"># expect: Mission::roverRunning True</span>
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="c1"># expect: Mission::scanStarted True</span>
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="c1"># expect: Mission::scanLong True</span>
 </code></pre></div>
 <h2 id="what-the-three-functions-mean">What the three functions mean<a class="headerlink" href="#what-the-three-functions-mean" title="Permanent link">&para;</a></h2>
 <table>
@@ -1003,18 +1168,183 @@ both spellings dispatch to the same implementation; a <code>calc def</code> of t
 same name in the model always wins.</p>
 <p><code>is_during</code> treats touching boundaries as contained (<code>[10, 20]</code> is during
 <code>[10, 20]</code>), and an open-ended outer extent swallows any closed inner one.</p>
+<h2 id="api">API<a class="headerlink" href="#api" title="Permanent link">&para;</a></h2>
+<p><code>Timeline</code> is the only object you construct. Every other name is a value
+type or an exception.</p>
+<table>
+<thead>
+<tr>
+<th><code>Timeline</code> member</th>
+<th>Signature</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>constructor</td>
+<td><code>Timeline(clock=None, occurrences=None)</code></td>
+<td><code>clock</code> accepts a <code>Clock</code> or a name (unit <code>s</code>); <code>occurrences</code> is <code>{name: (start, end_or_None)}</code></td>
+</tr>
+<tr>
+<td><code>set_occurrence</code></td>
+<td><code>(name, start, end=None)</code></td>
+<td>records or replaces the whole extent</td>
+</tr>
+<tr>
+<td><code>end_occurrence</code></td>
+<td><code>(name, end)</code></td>
+<td>closes an open extent; unknown name raises</td>
+</tr>
+<tr>
+<td><code>remove_occurrence</code></td>
+<td><code>(name)</code></td>
+<td>deletes the record</td>
+</tr>
+<tr>
+<td><code>extent</code></td>
+<td><code>(name) -&gt; Extent</code></td>
+<td><code>start</code>, <code>end</code>, <code>ongoing</code>, <code>duration</code></td>
+</tr>
+<tr>
+<td><code>names</code></td>
+<td><code>() -&gt; list[str]</code></td>
+<td>insertion order</td>
+</tr>
+<tr>
+<td><code>contains</code></td>
+<td><code>(outer, inner) -&gt; bool</code></td>
+<td>reading order of the sentence</td>
+</tr>
+<tr>
+<td><code>is_during</code></td>
+<td><code>(subject, container) -&gt; bool</code></td>
+<td><code>sysmlpy</code> extension, see below</td>
+</tr>
+<tr>
+<td><code>time_of</code></td>
+<td><code>(name, clock=None) -&gt; Instant</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>duration_of</code></td>
+<td><code>(name, clock=None) -&gt; float</code></td>
+<td>ticks on the destination clock</td>
+</tr>
+<tr>
+<td><code>first_known</code></td>
+<td><code>(names)</code></td>
+<td>first recorded extent among the candidates</td>
+</tr>
+<tr>
+<td><code>add_clock</code></td>
+<td><code>(name, unit)</code></td>
+<td>registers a second axis</td>
+</tr>
+<tr>
+<td><code>add_conversion</code></td>
+<td><code>(source, destination, function)</code></td>
+<td>one-way</td>
+</tr>
+<tr>
+<td><code>clock_named</code></td>
+<td><code>(name) -&gt; Clock</code></td>
+<td>resolves by exact name or unique suffix</td>
+</tr>
+<tr>
+<td><code>convert</code></td>
+<td><code>(instant, clock) -&gt; Instant</code></td>
+<td>uses registered conversions</td>
+</tr>
+<tr>
+<td><code>clear</code></td>
+<td><code>()</code></td>
+<td>empties in place</td>
+</tr>
+<tr>
+<td><code>save</code> / <code>load</code></td>
+<td><code>(path)</code> / <code>(path, conversions=None)</code></td>
+<td>JSON, see below</td>
+</tr>
+<tr>
+<td><code>to_dict</code> / <code>from_dict</code></td>
+<td><code>()</code> / <code>(data, conversions=None)</code></td>
+<td>same shape, no filesystem</td>
+</tr>
+<tr>
+<td><code>__len__</code>, <code>__contains__</code>, <code>__repr__</code></td>
+<td></td>
+<td><code>len(timeline)</code>, <code>'name' in timeline</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Members</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Clock(name, unit)</code></td>
+<td><code>name</code>, <code>unit</code>, <code>instant(value) -&gt; Instant</code>, <code>convert(instant) -&gt; Instant</code> (uses the conversions registered on the timeline that owns it)</td>
+</tr>
+<tr>
+<td><code>Instant(value, clock)</code></td>
+<td><code>value</code>, <code>clock</code>; <code>Instant - Instant -&gt; float</code>; prints as <code>Instant(10 s @local)</code></td>
+</tr>
+<tr>
+<td><code>Extent</code></td>
+<td><code>start</code>, <code>end</code> (an <code>Instant</code> or <code>None</code>), <code>ongoing</code>, <code>duration</code></td>
+</tr>
+<tr>
+<td><code>TemporalError</code></td>
+<td>base class for refusals at record, save or load time</td>
+</tr>
+<tr>
+<td><code>MissingTemporalContext(TemporalError)</code></td>
+<td>an answer was asked of facts that are not there</td>
+</tr>
+</tbody>
+</table>
+<p>Every reading is a <code>float</code> on some <code>Clock</code>; units are carried as strings for
+display only. There is no dimension analysis, which is why
+<code>DurationOf(scan) &gt; 1.0</code> compares without complaint (see conformance notes).</p>
 <h2 id="recording-extents">Recording extents<a class="headerlink" href="#recording-extents" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">tl</span> <span class="o">=</span> <span class="n">Timeline</span><span class="p">()</span>                                 <span class="c1"># default clock: Clock('local', 's')</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">tl</span><span class="o">.</span><span class="n">set_occurrence</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">)</span>       <span class="c1"># still running</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">tl</span><span class="o">.</span><span class="n">end_occurrence</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">,</span> <span class="mf">160.0</span><span class="p">)</span>       <span class="c1"># now 100..160</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">tl</span><span class="o">.</span><span class="n">extent</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">)</span><span class="o">.</span><span class="n">duration</span>             <span class="c1"># 60.0</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">tl</span><span class="o">.</span><span class="n">remove_occurrence</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">)</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="s1">'Mission::scan'</span> <span class="ow">in</span> <span class="n">tl</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">tl</span><span class="p">),</span> <span class="n">tl</span><span class="o">.</span><span class="n">names</span><span class="p">()</span>      <span class="c1"># membership and bookkeeping</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nb">print</span><span class="p">(</span><span class="n">tl</span><span class="o">.</span><span class="n">extent</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">)</span><span class="o">.</span><span class="n">ongoing</span><span class="p">)</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">tl</span><span class="o">.</span><span class="n">end_occurrence</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">,</span> <span class="mf">160.0</span><span class="p">)</span>       <span class="c1"># now 100..160</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="nb">print</span><span class="p">(</span><span class="n">tl</span><span class="o">.</span><span class="n">extent</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">)</span><span class="o">.</span><span class="n">duration</span><span class="p">)</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="nb">print</span><span class="p">(</span><span class="s1">'Mission::scan'</span> <span class="ow">in</span> <span class="n">tl</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">tl</span><span class="p">),</span> <span class="n">tl</span><span class="o">.</span><span class="n">names</span><span class="p">())</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="n">tl</span><span class="o">.</span><span class="n">remove_occurrence</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">)</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="nb">print</span><span class="p">(</span><span class="n">tl</span><span class="o">.</span><span class="n">names</span><span class="p">())</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="c1"># expect: True</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="c1"># expect: 60.0</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="c1"># expect: True 1 ['Mission::scan']</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="c1"># expect: []</span>
 </code></pre></div>
-<p>A timeline survives a process boundary:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">tl</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="s1">'timeline.json'</span><span class="p">)</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">Timeline</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s1">'timeline.json'</span><span class="p">)</span>                  <span class="c1"># also to_dict()/from_dict()</span>
+<p>Setting an extent twice replaces it: <code>set_occurrence('x', 0.0, 5.0)</code> after
+<code>set_occurrence('x', 0.0)</code> yields <code>0..5</code>, not an error. An end earlier than
+the start raises <code>TemporalError</code> immediately, because an inverted extent
+cannot be repaired by a later question.</p>
+<h2 id="saved-form">Saved form<a class="headerlink" href="#saved-form" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">())</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="n">tl2</span> <span class="o">=</span> <span class="n">Timeline</span><span class="p">()</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="n">tl2</span><span class="o">.</span><span class="n">set_occurrence</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">,</span> <span class="mf">160.0</span><span class="p">)</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="n">tl2</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="s1">'timeline.json'</span><span class="p">)</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="nb">print</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">((</span><span class="n">folder</span> <span class="o">/</span> <span class="s1">'timeline.json'</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">()))</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="nb">print</span><span class="p">(</span><span class="n">Timeline</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="s1">'timeline.json'</span><span class="p">)</span><span class="o">.</span><span class="n">duration_of</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">))</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="c1"># expect: {'clock': {'name': 'local', 'unit': 's'}, 'clocks': {'local': 's'}, 'conversions': [], 'occurrences': {'Mission::scan': {'clock': 'local', 'end': 160.0, 'start': 100.0}}}</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="c1"># expect: 60.0</span>
 </code></pre></div>
+<p>The file records clock names, extents, and the <em>pairs</em> of conversions that
+were registered. It never records conversion code, so a timeline that
+needed one refuses to load until you supply the functions (next section).</p>
 <h2 id="clocks">Clocks<a class="headerlink" href="#clocks" title="Permanent link">&para;</a></h2>
 <p><code>Clock(name, unit)</code> is a named axis with a unit string. Every reading is an
 <code>Instant(value, clock)</code>, so arithmetic across clocks without a conversion
@@ -1024,9 +1354,12 @@ is a <code>MissingTemporalContext</code> rather than a silent wrong number:</p>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">tl</span><span class="o">.</span><span class="n">add_conversion</span><span class="p">(</span><span class="s1">'millis'</span><span class="p">,</span> <span class="s1">'seconds'</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">value</span><span class="p">:</span> <span class="n">value</span> <span class="o">/</span> <span class="mf">1000.0</span><span class="p">)</span>
 <a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
 <a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="n">tl</span><span class="o">.</span><span class="n">set_occurrence</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">,</span> <span class="mf">1000.0</span><span class="p">,</span> <span class="mf">5000.0</span><span class="p">)</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="n">tl</span><span class="o">.</span><span class="n">duration_of</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">)</span>                      <span class="c1"># 4000.0  (ms)</span>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="n">tl</span><span class="o">.</span><span class="n">duration_of</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="s1">'seconds'</span><span class="p">)</span>     <span class="c1">#    4.0  (s)</span>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="n">tl</span><span class="o">.</span><span class="n">time_of</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="s1">'seconds'</span><span class="p">)</span><span class="o">.</span><span class="n">value</span>   <span class="c1">#    1.0  (s)</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="nb">print</span><span class="p">(</span><span class="n">tl</span><span class="o">.</span><span class="n">duration_of</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">))</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="nb">print</span><span class="p">(</span><span class="n">tl</span><span class="o">.</span><span class="n">duration_of</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="s1">'seconds'</span><span class="p">))</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="nb">print</span><span class="p">(</span><span class="n">tl</span><span class="o">.</span><span class="n">time_of</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="s1">'seconds'</span><span class="p">)</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="c1"># expect: 4000.0</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="c1"># expect: 4.0</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="c1"># expect: 1.0</span>
 </code></pre></div>
 <p>Both ends are converted, so a scale change cannot leave a millisecond start
 subtracting from a second end. A clock argument in a constraint may be a
@@ -1036,13 +1369,21 @@ unconvertible clock is <code>MISSING_INPUT</code>, not a verdict.</p>
 <p>Conversions are functions, so they do not survive a save. The saved file
 records which pairs were needed and <code>load</code> refuses rather than answering a
 cross-clock question differently than before:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">tl</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="s1">'clocked.json'</span><span class="p">)</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">Timeline</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s1">'clocked.json'</span><span class="p">)</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="c1"># TemporalError: this timeline was saved with clock conversions (millis-&gt;seconds);</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="c1"># pass conversions={(source, destination): function} ...</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">Timeline</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s1">'clocked.json'</span><span class="p">,</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>              <span class="n">conversions</span><span class="o">=</span><span class="p">{(</span><span class="s1">'millis'</span><span class="p">,</span> <span class="s1">'seconds'</span><span class="p">):</span> <span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="n">v</span> <span class="o">/</span> <span class="mf">1000.0</span><span class="p">})</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">path</span> <span class="o">=</span> <span class="n">folder</span> <span class="o">/</span> <span class="s1">'clocked.json'</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">tl</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="k">try</span><span class="p">:</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>    <span class="n">Timeline</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="k">except</span> <span class="n">TemporalError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>    <span class="nb">print</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">';'</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="n">replay</span> <span class="o">=</span> <span class="n">Timeline</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">conversions</span><span class="o">=</span><span class="p">{(</span><span class="s1">'millis'</span><span class="p">,</span> <span class="s1">'seconds'</span><span class="p">):</span> <span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="n">v</span> <span class="o">/</span> <span class="mf">1000.0</span><span class="p">})</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="nb">print</span><span class="p">(</span><span class="n">replay</span><span class="o">.</span><span class="n">duration_of</span><span class="p">(</span><span class="s1">'Mission::scan'</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="s1">'seconds'</span><span class="p">))</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="c1"># expect: this timeline was saved with clock conversions (millis-&gt;seconds)</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="c1"># expect: 4.0</span>
 </code></pre></div>
+<p><code>load</code> is <code>from_dict</code> plus a file handle; the
+keyword is <code>conversions={(source, destination): function}</code>. <code>TemporalError</code>
+is raised before any question can be asked, so a replay cannot silently
+fall back to raw ticks.</p>
 <h2 id="when-the-answer-is-unknown">When the answer is unknown<a class="headerlink" href="#when-the-answer-is-unknown" title="Permanent link">&para;</a></h2>
 <p>Every undecidable case raises <code>MissingTemporalContext</code>, which the constraint
 checker turns into <code>ConstraintResult.MISSING_INPUT</code> with the reason in
@@ -1058,8 +1399,13 @@ checker turns into <code>ConstraintResult.MISSING_INPUT</code> with the reason i
 </ul>
 <p><code>value</code> is <code>None</code> in all of these. A <code>False</code> verdict always means the
 extents really are disjoint.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">check_constraints</span><span class="p">(</span><span class="n">model</span><span class="p">)</span><span class="o">.</span><span class="n">results</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">reason</span>      <span class="c1"># 'MISSING_INPUT'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nb">print</span><span class="p">(</span><span class="n">check_constraints</span><span class="p">(</span><span class="n">model</span><span class="p">)</span><span class="o">.</span><span class="n">results</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">reason</span><span class="p">)</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nb">print</span><span class="p">(</span><span class="n">check_constraints</span><span class="p">(</span><span class="n">model</span><span class="p">)</span><span class="o">.</span><span class="n">results</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">error</span><span class="p">[:</span><span class="mi">60</span><span class="p">])</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="c1"># expect: MISSING_INPUT</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="c1"># expect: 'OccurrenceFunctions::isDuring' takes 1 argument(s)</span>
 </code></pre></div>
+<p>Messages, verbatim, with what to do about each one:
+<a href="../temporal-howto/#diagnose-a-missing_input-verdict">troubleshooting table</a>.</p>
 <h2 id="one-argument-isduring">One-argument <code>isDuring</code><a class="headerlink" href="#one-argument-isduring" title="Permanent link">&para;</a></h2>
 <p><code>isDuring(container)</code> is the declared form: the subject is the performance
 that owns the constraint. <code>sysmlpy</code> resolves that to the innermost scoped
@@ -1070,7 +1416,7 @@ the result is <code>MISSING_INPUT</code>, and the message lists the candidates i
 <code>sysmlpy</code> extension: it is not in the kernel and neither other implementation
 accepts it (see below). Because of that extension, the smallest call the
 kernel declaration rejects is three operands, and a three-operand call reports
-<em>"isDuring" takes 1 argument(s) as declared in OccurrenceFunctions</em> — the
+<em>"isDuring" takes 1 argument(s) as declared in OccurrenceFunctions</em>. The
 arity complaint comes before the missing-context one, since a malformed call
 is malformed whatever is recorded.</p>
 <h2 id="conformance-notes">Conformance notes<a class="headerlink" href="#conformance-notes" title="Permanent link">&para;</a></h2>
@@ -1109,9 +1455,13 @@ is malformed whatever is recorded.</p>
 unit mismatch to be diagnosed. The recorded numbers are base-unit floats.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>check_constraints</code> / <code>evaluate_expression</code> / <code>collect_values</code> — all three
+<li><a href="../temporal-tutorial/">Tutorial: timing a rover mission</a>: build the
+  model, record extents, watch <code>MISSING_INPUT</code> turn into verdicts.</li>
+<li><a href="../temporal-howto/">How-to guides</a>: log a run, report seconds, store a
+  timeline with a fixture, keep CI honest.</li>
+<li><code>check_constraints</code> / <code>evaluate_expression</code> / <code>collect_values</code>: all three
   take <code>timeline=</code>.</li>
-<li><code>docs/requirement-satisfaction.md</code>, <code>docs/collection-navigation.md</code> —
+<li><code>docs/requirement-satisfaction.md</code>, <code>docs/collection-navigation.md</code>:
   the same "missing input instead of a wrong verdict" contract.</li>
 </ul>
 

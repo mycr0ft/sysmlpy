@@ -393,9 +393,27 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../temporal/" class="md-nav__link">
+    
+    
+    
+    
+      
         
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
   
   
   <span class="md-ellipsis">
@@ -409,7 +427,107 @@
   
   
 
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Occurrences over Time
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../temporal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../temporal-tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../temporal-howto/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How-to Guides
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -1863,8 +1981,12 @@ inspectable argument instead of a hidden global:</p>
   argument(s), found 2</em>. Neither diagnoses the dimensionless comparison
   <code>DurationOf(scan) &gt; 1.0</code> the way OpenSysML's dimension system does;
   <code>sysmlpy</code> has no dimension system, so durations are base-unit floats.
-  <code>docs/temporal.md</code> records all of this, and
-  <code>scripts/check_temporal_docs.py</code> executes every example on that page.</li>
+  Three pages record all of this: <code>docs/temporal.md</code> (the reference and
+  conformance tables), <code>docs/temporal-tutorial.md</code> (a ten-step walkthrough
+  from an empty model to a saved, replayed timeline), and
+  <code>docs/temporal-howto.md</code> (ten task recipes). <code>scripts/check_temporal_docs.py</code>
+  executes every fenced Python block on all three pages and asserts each
+  <code># expect:</code> line against that block's output (39 blocks).</li>
 </ul>
 <h3 id="json-interchange-v0630-adoption-roadmap-goal-3">JSON Interchange (v0.63.0 — Adoption Roadmap Goal 3)<a class="headerlink" href="#json-interchange-v0630-adoption-roadmap-goal-3" title="Permanent link">&para;</a></h3>
 <p>Models exchange as JSON-LD-style partition documents in the style of the

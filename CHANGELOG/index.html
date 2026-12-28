@@ -397,9 +397,27 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../temporal/" class="md-nav__link">
+    
+    
+    
+    
+      
         
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
   
   
   <span class="md-ellipsis">
@@ -413,7 +431,107 @@
   
   
 
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Occurrences over Time
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../temporal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../temporal-tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../temporal-howto/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How-to Guides
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -699,6 +817,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unreleased
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#01190-2026-12-27" class="md-nav__link">
@@ -1307,6 +1436,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unreleased
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01190-2026-12-27" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1872,6 +2012,31 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<p><strong>Documentation: the occurrence-timing feature now has a tutorial, a
+how-to collection, and a checked reference.</strong> No code change.</p>
+<ul>
+<li><strong><code>docs/temporal-tutorial.md</code></strong>: a ten-step walkthrough that builds a
+  rover mission, asks a timing question before any data exists, records
+  extents, watches <code>MISSING_INPUT</code> become <code>PASS</code>/<code>FAIL</code>, works with an
+  open-ended extent, reads <code>Instant</code>/duration values from Python, converts
+  milliseconds to seconds, and saves/replays a timeline.</li>
+<li><strong><code>docs/temporal-howto.md</code></strong>: ten self-contained recipes (folding an
+  event log into a timeline, containment boundaries, instant arithmetic,
+  millisecond logs, <code>evaluate_expression</code>/<code>collect_values</code>, diagnosing
+  <code>MISSING_INPUT</code> from a message table, embedding a timeline in a fixture,
+  ambiguous short names, a CI helper that fails on undecided results, and
+  interactive inspection).</li>
+<li><strong><code>docs/temporal.md</code></strong> keeps the reference material (function table,
+  conformance table, <code>isDuring</code> extension caveat) and gains complete
+  <code>Timeline</code>/<code>Clock</code>/<code>Instant</code>/<code>Extent</code> API tables, the recorded JSON
+  shape, and the save/load refusal contract.</li>
+<li><strong><code>scripts/check_temporal_docs.py</code> now covers all three pages</strong> and
+  checks documented output: every <code>```python</code> block is executed in
+  document order, and each <code># expect:</code> comment must appear in that block's
+  output. 39 blocks, guarded by
+  <code>tests/temporal_test.py::test_the_documented_examples_still_run</code>.</li>
+</ul>
 <h2 id="01190-2026-12-27">0.119.0 (2026-12-27)<a class="headerlink" href="#01190-2026-12-27" title="Permanent link">&para;</a></h2>
 <p><strong>Occurrences over time: <code>TimeOf</code>, <code>DurationOf</code> and <code>isDuring</code> now answer
 from recorded start/end instants, and report <code>MISSING_INPUT</code> when the

@@ -397,9 +397,27 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../temporal/" class="md-nav__link">
+    
+    
+    
+    
+      
         
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
   
   
   <span class="md-ellipsis">
@@ -413,7 +431,107 @@
   
   
 
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Occurrences over Time
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../temporal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../temporal-tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../temporal-howto/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How-to Guides
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -754,8 +872,10 @@ extension because both the pilot reference implementation and OpenSysML
 names the declaring package (<code>OccurrenceFunctions</code>) and its declared count
 (#256), and with no timeline bound <code>isDuring</code> reports <code>MISSING_INPUT</code> naming
 the kernel function rather than <code>UNSUPPORTED_EVALUATION</code> (#255). Ships with
-<code>docs/temporal.md</code>, a script that executes
-every documented example, and 35 tests. Previous: v0.118.0 — wave 4 of the December
+<code>docs/temporal.md</code> (reference), <code>docs/temporal-tutorial.md</code>,
+<code>docs/temporal-howto.md</code>, a script that executes every documented block on
+all three pages and checks each <code># expect:</code> line against its output, and 35
+tests. Previous: v0.118.0 — wave 4 of the December
 report: a calculation local now resolves through a collection-typed
 link in a feature chain instead of demanding a single occurrence
 (#306); a collection initializer is evaluated in its declaring
