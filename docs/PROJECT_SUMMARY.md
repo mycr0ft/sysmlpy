@@ -2,7 +2,7 @@
 
 > **For:** Future agents and team members
 > **Last Updated:** December 28, 2026
-> **Current Version:** v0.119.1
+> **Current Version:** v0.119.2
 > **Repository:** https://github.com/mycr0ft/sysmlpy
 > **Roadmap:** the 10-goal Adoption Roadmap (docs/archive/DEVELOPMENT_PLAN.md,
 > now archived) is **complete** as of v0.77.0 — see CHANGELOG.md
@@ -308,6 +308,24 @@ raises a single-occurrence diagnostic while resolving a calculation
 local (#306), collected initializers are materialized in their owning
 instance's scope instead of the caller's (#307), and imported members
 are consulted before the model-wide ambiguity fallbacks (#308).
+
+#### Composite features bound to a value (v0.119.2 — issue #312)
+
+`subparts`/`subitems` were built from a composite feature's declared
+multiplicity alone, so `part m : Module[0..*] = (P::lib1, P::lib2)` composed
+nothing: the collection reported `0` where the model names two parts. The
+bound occurrences now decide the count. A collection binding contributes one
+occurrence per bound element (`= (lib1, lib2, lib3)` → three) whatever the
+declared bound says; a binding that names a single occurrence contributes that
+occurrence (`= spare` → one, the same occurrence under `[0..1]` and `[0..*]`,
+applying the structure-in-value-position rule #294 set for collection
+literals); a binding inherited from a supertype and one that reaches into
+another composite's collection (`= tray.t`) are counted too; and a part reached
+through a binding is still one part, so `part m[0..*] = (a, b)` beside
+`part a`/`part b` reports two, not four. Features with no binding keep the
+#311 rule, the declared lower bound, and a binding that is not a composite
+value (`= 3 + 4`, a scalar, a cycle) falls back to that count rather than
+raising. A locally declared feature still shadows the inherited one.
 
 #### Sequence lambda type tests and empty subparts (v0.119.1 — issues
 #310, #311)

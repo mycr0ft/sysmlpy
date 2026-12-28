@@ -2338,18 +2338,84 @@ class _Evaluator:
         if not any(seg in inherited_library_features(name)
                    for name in libs):
             return None
-        items, seen = [], set()
+        items, seen, present = [], set(), set()
         for owner in (ns,) + tuple(defs):
             for name, child in owner.children.items():
                 # a locally declared subpart shadows the inherited one
                 if name in seen or child.kind not in kinds:
                     continue
                 seen.add(name)
+                # Issue #312: a value binding fixes how many occurrences
+                # the feature contributes, so it outranks the declared
+                # lower bound (`part m : Module[0..*] = (a, b)` composes
+                # two parts, not none).
+                bound = self._bound_occurrences(owner, name)
+                if bound is not None:
+                    # ... and the parts it names are the same parts, so
+                    # one already composed stays counted once
+                    for occ in bound:
+                        if id(occ.node) in present:
+                            continue
+                        present.add(id(occ.node))
+                        items.append(occ)
+                    continue
+                if id(child) in present:
+                    # another feature's binding already composes it
+                    continue
+                present.add(id(child))
                 message = (f"'{'.'.join(str(n) for n in child.qname)}' "
                            "is a structure, not a value")
                 for _ in range(self._declared_count(child)):
                     items.append(_Occurrence(child, message))
         return items
+
+    def _bound_occurrences(self, owner, name):
+        """Occurrences named by a feature's value binding (issue #312).
+
+        Returns the bound occurrences in binding order, or None when the
+        feature carries no value binding or the binding is not a
+        sequence of occurrences (``default null``, an unsupported
+        expression), so the caller keeps the declared-count fallback.
+
+        The binding is evaluated in the scope that declares it, like any
+        other feature initializer (issue #307), so ``(a, b)`` names the
+        declaring definition's ``a`` and ``b``.
+        """
+        entry = owner.values.get(name)
+        if not isinstance(entry, tuple) or entry[0] not in ("expr", "calc"):
+            return None
+        try:
+            value = self._materialize_in(owner, entry,
+                                         owner.qname + (name,))
+        except UnknownNameError as exc:
+            # A binding that names one occurrence (`= spare`) is a
+            # structure in value position, exactly as in a collection
+            # literal (#294), so keep the occurrence it names.
+            if "is a structure, not a value" not in str(exc):
+                return None
+            node = self._occurrence_node(entry[1])
+            if node is None:
+                return None
+            return [_Occurrence(node, str(exc))]
+        except (EvaluationError, RecursionError):
+            return None
+        if isinstance(value, _Occurrence):
+            return [value]
+        if isinstance(value, _Namespace):
+            value = [value]
+        if not isinstance(value, list):
+            return None
+        bound = []
+        for item in value:
+            if isinstance(item, _Occurrence):
+                bound.append(item)
+            elif isinstance(item, _Namespace):
+                message = (f"'{'.'.join(str(n) for n in item.qname)}' "
+                           "is a structure, not a value")
+                bound.append(_Occurrence(item, message))
+            else:
+                return None
+        return bound
 
     @staticmethod
     def _declared_count(child):

@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## 0.119.2 (2026-12-28)
+
+**#312: `subparts`/`subitems` ignored the value binding of a composite
+feature.**
+
+- **A composite feature bound to a collection now composes what it names.**
+  `part m : Module[0..*] = (P::lib1, P::lib2);` was counted from the declared
+  multiplicity alone, which for a lower bound of zero is nothing, so
+  `rack.subparts->size()` reported `0` and a constraint over it failed. The
+  bound occurrences now decide: a collection binding contributes one
+  occurrence per bound element (`= (lib1, lib2, lib3)` → three) regardless of
+  the declared bound, including a binding that reaches into another
+  composite's collection (`= tray.t`) and one inherited from a supertype.
+- **A binding that names a single occurrence contributes that occurrence.**
+  `part m : Module[0..*] = spare;` composes `spare` once, the same occurrence
+  under `[0..1]` and `[0..*]`; previously the binding was unevaluable
+  (`'P.rack.m' is a structure, not a value`), a rule #294 already applies to
+  collection literals.
+- **A part reached through a binding is still one part.** When a binding names
+  a sibling of the same composite (`part m[0..*] = (a, b); part a; part b;`),
+  the collection reports `a` and `b` once each rather than double counting
+  them.
+- **Unbound features keep the #311 rule**: the declared lower bound decides,
+  so `Module[*]`, `Module[0..3]` and `Module[0..*] = null` still contribute
+  nothing and a required subpart contributes one. A binding that is not a
+  composite value at all (`= 3 + 4`, a scalar, a cycle) falls back to that
+  count rather than raising.
+
 ## 0.119.1 (2026-12-28)
 
 **Two evaluator defects from @dealmeidavf's second report: a type test that

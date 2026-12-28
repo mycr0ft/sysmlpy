@@ -1,6 +1,14 @@
 # sysmlpy — Project Status
 
-Current version: **v0.119.1** (2026-12-28 — two evaluator defects from the
+Current version: **v0.119.2** (2026-12-28 — the third defect from the second
+external report. `subparts`/`subitems` now take a composite feature's value
+binding into account: `part m : Module[0..*] = (P::lib1, P::lib2)` composes
+two parts instead of none, a binding that names a single occurrence (`= spare`)
+composes that occurrence, an inherited binding and a binding that reaches into
+another composite's collection are counted too, and a part reached through a
+binding is counted once. A feature with no binding keeps the #311 rule, the
+declared lower bound (#312). Previous:
+v0.119.1 (2026-12-28 — two evaluator defects from the
 second external report. `istype`/`hastype` now test the element a sequence
 lambda is iterating over instead of looking the parameter's name up in the
 enclosing scopes, so `rack.subparts->select { in x : Sensor; x istype Probe }`
