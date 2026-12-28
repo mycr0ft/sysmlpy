@@ -398,6 +398,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../temporal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Occurrences over Time
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../ci-integration/" class="md-nav__link">
         
   
@@ -710,7 +737,25 @@
 
 
 <h1 id="sysmlpy-project-status">sysmlpy — Project Status<a class="headerlink" href="#sysmlpy-project-status" title="Permanent link">&para;</a></h1>
-<p>Current version: <strong>v0.118.0</strong> (2026-12-27 — wave 4 of the December
+<p>Current version: <strong>v0.119.0</strong> (2026-12-27 — the temporal model that #295
+(<code>isDuring</code>) and #287 (<code>Time::TimeOf</code>) need. A new <code>sysmlpy.temporal</code>
+module records when an occurrence started and ended, on named clocks with
+registered conversions, and <code>check_constraints()</code>, <code>evaluate_expression()</code>
+and <code>collect_values()</code> take <code>timeline=</code>; the evaluator dispatches
+<code>Clocks::TimeOf</code>/<code>DurationOf</code>, <code>Time::TimeOf</code>/<code>DurationOf</code> and
+<code>OccurrenceFunctions::isDuring</code> against it. Undecidable cases (no
+timeline, an unrecorded or still-running occurrence, an ambiguous name,
+mixed clocks without a conversion, an unknown clock argument) are
+<code>MISSING_INPUT</code> with the reason in <code>.error</code>, never a verdict. <code>DurationOf</code>
+now honours its declared <code>clock</code> input and converts <strong>both</strong> endpoints;
+the two-argument <code>isDuring</code> is kept for #295 but is documented as an
+extension because both the pilot reference implementation and OpenSysML
+0.12.1 reject it. Arity now comes before the timeline, so an over-arity call
+names the declaring package (<code>OccurrenceFunctions</code>) and its declared count
+(#256), and with no timeline bound <code>isDuring</code> reports <code>MISSING_INPUT</code> naming
+the kernel function rather than <code>UNSUPPORTED_EVALUATION</code> (#255). Ships with
+<code>docs/temporal.md</code>, a script that executes
+every documented example, and 35 tests. Previous: v0.118.0 — wave 4 of the December
 report: a calculation local now resolves through a collection-typed
 link in a feature chain instead of demanding a single occurrence
 (#306); a collection initializer is evaluated in its declaring
@@ -904,7 +949,7 @@ with a regression test per report (<code>tests/issue_102_114_backlog_test.py</co
 </ul>
 <h2 id="recent-highlights-01041">Recent Highlights (0.104.1)<a class="headerlink" href="#recent-highlights-01041" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Shipped facts snapshot</strong> (<code>src/sysmlpy/library_facts.json</code>, 564 KiB):
+<li><strong>Shipped facts snapshot</strong> (<code>src/sysmlpy/library_facts.json</code>, 1133 KiB):
   first-run library index <strong>276 s → 0.02 s</strong>, validated against build id +
   library digest (stale ⇒ miss, custom roots ⇒ never used), regenerated with
   <code>scripts/gen_library_facts.py</code> and guarded by a failing test when it drifts.</li>

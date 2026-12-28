@@ -398,6 +398,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../temporal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Occurrences over Time
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../ci-integration/" class="md-nav__link">
         
   
@@ -672,6 +699,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#01190-2026-12-27" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.119.0 (2026-12-27)
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#01180-2026-12-27" class="md-nav__link">
@@ -1269,6 +1307,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01190-2026-12-27" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.119.0 (2026-12-27)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01180-2026-12-27" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1823,6 +1872,90 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01190-2026-12-27">0.119.0 (2026-12-27)<a class="headerlink" href="#01190-2026-12-27" title="Permanent link">&para;</a></h2>
+<p><strong>Occurrences over time: <code>TimeOf</code>, <code>DurationOf</code> and <code>isDuring</code> now answer
+from recorded start/end instants, and report <code>MISSING_INPUT</code> when the
+timeline cannot decide.</strong> This is the temporal model that #295 (<code>isDuring</code>)
+and #287 (<code>Time::TimeOf</code>) need, built as a first-class module instead of
+per-issue special cases.</p>
+<ul>
+<li><strong>New <code>sysmlpy.temporal</code></strong> (exported from <code>sysmlpy</code>): <code>Clock</code>,
+  <code>Instant</code>, <code>Extent</code>, <code>Timeline</code>, <code>TemporalError</code>,
+  <code>MissingTemporalContext</code>. <code>Timeline</code> records extents per qualified
+  occurrence name (<code>set_occurrence</code>, <code>end_occurrence</code>,
+  <code>remove_occurrence</code>, <code>extent</code>, <code>names</code>), survives a process boundary
+  (<code>to_dict</code>/<code>from_dict</code>, <code>save</code>/<code>load</code>), and holds named clocks with
+  registered conversions (<code>add_clock</code>, <code>add_conversion</code>, <code>convert</code>). A
+  reading is an <code>Instant(value, clock)</code>, so cross-clock arithmetic without
+  a conversion raises instead of returning a number in the wrong unit.</li>
+<li><strong><code>check_constraints()</code>, <code>evaluate_expression()</code> and <code>collect_values()</code>
+  take <code>timeline=</code>.</strong> The evaluator threads it through
+  <code>_invoke_calc</code> → <code>_invoke_temporal</code>, which dispatches
+  <code>Clocks::TimeOf</code>, <code>Clocks::DurationOf</code>, <code>Time::TimeOf</code>, <code>Time::DurationOf</code>
+  and <code>OccurrenceFunctions::isDuring</code>. A model-declared <code>calc def</code> of the
+  same name still wins; bare names (<code>TimeOf</code>, <code>isDuring</code>) resolve as well
+  as qualified ones.</li>
+<li><strong><code>DurationOf</code> honours its declared <code>clock</code> input</strong> (<code>Clocks.kerml:109</code>,
+  <code>Time.sysml:53</code>). The optional second argument was previously accepted
+  and ignored; both ends of the extent are now converted onto the
+  requested clock, so a millisecond start can no longer subtract from a
+  second end. The clock argument may be a bare name, a qualified name, a
+  <code>Clock</code>, or a model element (resolved by its trailing segment); an
+  unregistered clock or a missing conversion is <code>MISSING_INPUT</code>.</li>
+<li><strong>Undecidable cases are never verdicts.</strong> No timeline, an unrecorded
+  occurrence, an ambiguous name, an occurrence that is still running
+  (<code>DurationOf</code> and containment of it), mixed clocks with no conversion,
+  and an unknown clock argument all produce
+  <code>ConstraintResult.MISSING_INPUT</code> with the reason in <code>.error</code>; <code>value</code>
+  stays <code>None</code>. Diagnostics name candidate occurrences rather than
+  leaking object reprs. A short name that matches two recorded occurrences
+  is reported as a collision (<code>'scan' matches more than one recorded
+  occurrence (A::scan, B::scan) — use a qualified name</code>), never as a
+  missing record.</li>
+<li><strong>A saved timeline refuses to reload into different answers.</strong>
+  <code>to_dict()</code> records clock names, units, extents, and only the <em>names</em> of
+  the registered conversions, never the functions themselves.
+  <code>Timeline.load()</code> therefore raises <code>TemporalError</code> naming the pairs it
+  needs (for example <code>millis-&gt;seconds</code>) instead of quietly returning
+  unconverted numbers; the caller supplies
+  <code>conversions={(source, destination): function}</code>. Exercised end to end by
+  <code>scripts/check_temporal_docs.py</code> and
+  <code>test_a_saved_timeline_refuses_to_lose_its_conversions</code>.</li>
+<li><strong>#256's diagnostic guarantees hold; #255's verdicts moved.</strong> Arity is
+  checked before the timeline, because a call the kernel declaration
+  rejects is malformed whatever the data situation: <code>isDuring(p, p, p)</code>
+  reports <em>"isDuring" takes 1 argument(s) as declared in
+  OccurrenceFunctions</em>. Two operands remain accepted as the documented
+  extension, so the #256 arity probe now uses three. With no timeline
+  bound, <code>isDuring</code> reports <code>MISSING_INPUT</code> naming the kernel function
+  instead of <code>UNSUPPORTED_EVALUATION</code>: the function is implemented and only
+  its input is absent. <code>tests/issue_255_test.py</code> asserts the stronger
+  property — no value, kernel function named, no hijack by a shadowing
+  calc.</li>
+<li><strong>One-argument <code>isDuring</code></strong> (the declared form) resolves the subject to
+  the innermost enclosing scope with a recorded extent, so a constraint
+  written inside <code>part scan { … }</code> is about that scan; when no enclosing
+  occurrence has an extent the message lists the candidates it tried.
+  The two-argument form <code>isDuring(subject, container)</code> is kept as an
+  extension for #295 — it is <strong>not</strong> kernel-conformant: the pilot
+  reference implementation (<code>sysml2.intercax.com</code>) and OpenSysML 0.12.1
+  both reject it (<code>Must correspond to one input parameter of the invoked
+  type</code> / <code>isDuring takes 1 argument(s), found 2</code>).</li>
+<li><strong>Conformance measured, not assumed.</strong> <code>scripts/crosscheck.py</code> was run
+  against both third-party backends on two fixtures (explicit imports and
+  bare names). Both reject bare kernel names without an import, and
+  neither diagnoses the dimensionless comparison <code>DurationOf(scan) &gt; 1.0</code>
+  the way OpenSysML's dimension system does; <code>sysmlpy</code> has no dimension
+  system, so durations are base-unit <code>float</code>s. <code>docs/temporal.md</code> states
+  these as deviations rather than claiming conformance.</li>
+<li><strong>Docs + verification.</strong> New <code>docs/temporal.md</code> (added to the mkdocs
+  nav) with runnable examples; <code>scripts/check_temporal_docs.py</code> executes
+  every documented block against the real API so the page cannot drift.
+  <code>tests/temporal_test.py</code> covers extents, clocks and conversions,
+  boundary-touching containment, one- and two-argument <code>isDuring</code>,
+  <code>MISSING_INPUT</code> for each undecidable case, JSON round-trip, and the
+  evaluator forwarding a model-element clock argument (35 tests).</li>
+</ul>
 <h2 id="01180-2026-12-27">0.118.0 (2026-12-27)<a class="headerlink" href="#01180-2026-12-27" title="Permanent link">&para;</a></h2>
 <p><strong>Wave 4: the four defects from @dealmeidavf's December report — three
 evaluator/reference bugs and one new analyzer check.</strong></p>
