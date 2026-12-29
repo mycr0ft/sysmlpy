@@ -422,6 +422,18 @@ def _defines_type(name):
 _LIBRARY_COLLECTIONS = {
     "subparts": frozenset({"PartUsage"}),
     "subitems": frozenset({"PartUsage", "ItemUsage"}),
+    # Issue #326: ``Actions::Action::subactions`` is the action
+    # counterpart of ``subparts`` — the composite action usages an
+    # action owns directly, inherited by every action usage.
+    "subactions": frozenset({"ActionUsage"}),
+}
+
+# Issue #326: the semantic layer's inherited-feature table lists
+# ``Actions::Action``'s features but not the derived ``subactions``
+# collection, so an action occurrence is also admitted by its own kind
+# (or its definition's kind) instead of the library-lineage test alone.
+_COLLECTION_OWNER_KINDS = {
+    "subactions": frozenset({"ActionUsage", "ActionDefinition", "Action"}),
 }
 
 
@@ -1971,6 +1983,15 @@ class _Evaluator:
         # functions report as a missing input rather than a wrong answer.
         self.timeline = timeline
         self._calc_depth = 0
+        # Issue #322: the annotated element of the metadata application
+        # that binds this constraint's ``annotatedElement`` redefinition,
+        # or None when the metadata definition is never applied.
+        self.metadata_annotated = None
+        # Issue #322: the metadata definition that owns this scope, if any.
+        # ``annotatedElement`` is redefined only there, so the special
+        # resolution below must not capture a model feature that merely
+        # uses the same name outside a metadata definition.
+        self.metadata_definition = None
 
     def _apply_unit(self, value, name):
         """Multiply a value by a unit, model-declared symbols first.
@@ -2436,11 +2457,20 @@ class _Evaluator:
         diagnostic.
         """
         kinds = _LIBRARY_COLLECTIONS.get(seg)
-        if kinds is None or not (ns.usage or ns.definition):
+        if kinds is None:
             return None
         defs, libs = self._lineage(ns)
-        if not any(seg in inherited_library_features(name)
-                   for name in libs):
+        composite = ns.usage or ns.definition
+        if not composite and _COLLECTION_OWNER_KINDS.get(seg):
+            # Issue #326: an action usage whose kind owns ``subactions``
+            # is a composite occurrence even when the collector recorded
+            # it as a plain container (``ActionUsage`` usages such as
+            # ``action job : Job`` do not set ``usage``).
+            composite = any(node.kind in _COLLECTION_OWNER_KINDS[seg]
+                            for node in (ns,) + tuple(defs))
+        if not composite:
+            return None
+        if not self._inherits_collection(seg, ns, defs, libs):
             return None
         if _is_unbound_subject(ns):
             # Issue #318: this collection enumerates the sub-usages of
@@ -2492,6 +2522,23 @@ class _Evaluator:
                 for _ in range(self._declared_count(child)):
                     items.append(_Occurrence(child, message))
         return items
+
+    @staticmethod
+    def _inherits_collection(seg, ns, defs, libs):
+        """Whether *ns* inherits the derived collection *seg* (#290/#326).
+
+        Library lineage decides for the collections the semantic layer
+        models (``subparts``/``subitems``); a collection named in
+        :data:`_COLLECTION_OWNER_KINDS` is additionally admitted for an
+        occurrence whose own or definition's kind owns it, because the
+        library feature table does not spell those derived names out.
+        """
+        if any(seg in inherited_library_features(name) for name in libs):
+            return True
+        owners = _COLLECTION_OWNER_KINDS.get(seg)
+        if not owners:
+            return False
+        return any(node.kind in owners for node in (ns,) + tuple(defs))
 
     def _bound_occurrences(self, owner, name):
         """Occurrences named by a feature's value binding (issue #312).
@@ -3274,6 +3321,14 @@ class _Evaluator:
             return "Boolean"
         if len(s) >= 2 and s.startswith('"') and s.endswith('"'):
             return "String"
+        # Issue #322: inside a metadata definition the redefining feature
+        # ``annotatedElement`` names the element its application annotates,
+        # resolved from the application rather than from the definition's
+        # own typing (which only says ``KerML::Root::Comment``).
+        if self.metadata_definition is not None and (
+            s == "annotatedElement" or s.startswith("annotatedElement.")
+        ):
+            return self._metadata_operand_type(s)
         # Issue #310: a name that is bound is the operand.  A sequence
         # lambda parameter (``->select { in x : Sensor; x istype Probe }``)
         # stands for the current element, so the element's declared type
@@ -3341,6 +3396,36 @@ class _Evaluator:
         if isinstance(value, str):
             return "String"
         return None
+
+    def _metadata_operand_type(self, s):
+        """Type name of a metadata definition's ``annotatedElement`` (#322).
+
+        ``annotatedElement`` is the annotated element the metadata
+        application names (the ``about`` target of the comment the
+        metadata annotates); ``annotatedElement.annotatedElement`` is that
+        element's own type.  Without an application there is nothing to
+        resolve, which is a missing input (issue #323), never a ``False``.
+        """
+        annotated = self.metadata_annotated
+        if annotated is None:
+            raise UnknownNameError(
+                "'annotatedElement' is not bound here \u2014 the metadata "
+                "definition has no application in this model, so it has no "
+                "value in this context"
+            )
+        if s == "annotatedElement":
+            return "Comment"
+        if s == "annotatedElement.annotatedElement":
+            typed = annotated.type_name
+            if typed:
+                return str(typed).rpartition("::")[2]
+            kind = str(annotated.kind or "").rpartition("::")[2]
+            return kind or None
+        raise UnsupportedExpressionError(
+            f"Unsupported evaluation: metadata navigation {s!r} is outside "
+            "the supported subset (annotatedElement, "
+            "annotatedElement.annotatedElement)"
+        )
 
     def _chain_terminal_type(self, node, segs):
         """Declared type name of the terminal feature of a dotted chain.
@@ -3475,7 +3560,13 @@ class _Evaluator:
         base_text, ops = chain
         value = self._eval_sequence_base(base_text)
         for name, arg in ops:
-            handler = _SEQUENCE_OP_TABLE.get(name)
+            # Issue #327/#324: accept the library-qualified spelling
+            # (``ControlFunctions::select``) as well as the bare name;
+            # an operation qualified by any other package stays
+            # unsupported rather than being silently evaluated.
+            captured = _COLLECTION_FUNCTION_CAPTURE(name)
+            handler = (_SEQUENCE_OP_TABLE.get(captured)
+                       if captured is not None else None)
             if handler is None:
                 raise UnsupportedExpressionError(
                     f"Unsupported evaluation: sequence operation "
@@ -3619,6 +3710,19 @@ class _Evaluator:
                 "Unsupported evaluation: 'reject' requires a lambda body")
         return [it for it in self._sequence_items(value)
                 if not self._eval_lambda(arg, it)]
+
+    def _op_forAll(self, value, arg):
+        # Issue #324: ``xs->forAll { in x : T; p(x) }`` is true when the
+        # predicate holds for every element (vacuously true for an empty
+        # sequence) and false as soon as one element fails it.
+        if arg is None:
+            raise UnsupportedExpressionError(
+                "Unsupported evaluation: 'forAll' requires a lambda body")
+        for it in self._sequence_items(value):
+            outcome = self._eval_lambda(arg, it)
+            if not outcome:
+                return False
+        return True
 
     def _op_collect(self, value, arg):
         if arg is None:
@@ -4185,7 +4289,10 @@ def _split_sequence_chain(text):
         return None
     segments = []
     for seg in parts[1:]:
-        m = re.match(r"([A-Za-z_]\w*)\s*(.*)$", seg, re.S)
+        # Issue #327/#324: the operation may be written with its library
+        # package path (``ControlFunctions::select``), so consume every
+        # ``::``-joined segment of the name before the argument text.
+        m = re.match(r"([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)\s*(.*)$", seg, re.S)
         if m is None:
             return None
         name = m.group(1)
@@ -4290,6 +4397,9 @@ _SEQUENCE_OP_TABLE = {
     "contains": "_op_contains",
     "includes": "_op_contains",
     "excludes": "_op_excludes",
+    # Issue #324: ``forAll``/``exists`` style quantification over a
+    # sequence; only ``forAll`` is given value semantics.
+    "forAll": "_op_forAll",
 }
 
 # Issue #252: sequence ops in function-call spelling.  A bare name may
@@ -4297,7 +4407,13 @@ _SEQUENCE_OP_TABLE = {
 # name only when its qualifier is a real collection/sequence library
 # package, so unrelated ``P::size(...)`` calls stay name-resolution
 # failures instead of being hijacked by the last segment.
-_COLLECTION_LIBRARY_QUALIFIERS = {"SequenceFunctions", "CollectionFunctions"}
+_COLLECTION_LIBRARY_QUALIFIERS = {
+    "SequenceFunctions", "CollectionFunctions",
+    # Issue #324/#327: ``ControlFunctions`` also names the standard
+    # sequence/collection control operations (``forAll``, ``select``,
+    # ``exists``) in the Systems Library.
+    "ControlFunctions",
+}
 
 
 def _COLLECTION_FUNCTION_CAPTURE(func_name):
@@ -5159,6 +5275,79 @@ def _api_constraint_count(source):
     return count
 
 
+def _grammar_nodes(node):
+    """Every dict in a grammar tree, outermost first (issue #322)."""
+    stack = [node]
+    while stack:
+        current = stack.pop()
+        if isinstance(current, dict):
+            yield current
+            stack.extend(current.values())
+        elif isinstance(current, list):
+            stack.extend(current)
+
+
+def _grammar_first(node, kind):
+    """The first subtree of *node* whose structural name is *kind*."""
+    for child in _grammar_nodes(node):
+        if child is not node and child.get("name") == kind:
+            return child
+    return None
+
+
+def _grammar_names(node, kind):
+    """The ``::``-joined name held by a *kind* node below *node*, if any."""
+    found = _grammar_first(node, kind)
+    if found is None:
+        return None
+    for entry in _grammar_nodes(found):
+        names = entry.get("names")
+        if isinstance(names, list) and names:
+            return "::".join(str(part) for part in names if str(part))
+    return None
+
+
+def _grammar_declared_name(node):
+    """The ``declaredName`` of the identification inside *node*."""
+    for entry in _grammar_nodes(node):
+        name = entry.get("declaredName")
+        if isinstance(name, str) and name:
+            return name
+    return None
+
+
+def _scan_metadata_applications(root):
+    """Annotated-element paths per metadata definition name (issue #322).
+
+    The collector models metadata definitions but not the applications
+    that bind their ``annotatedElement`` redefinition, so the grammar
+    tree is consulted directly: a ``MetadataFeature`` usage typed by a
+    metadata definition carries an ``about`` annotation naming a comment,
+    and that comment's own annotation names the element it is about.
+    Returns ``{definition name: [element path, ...]}``.
+    """
+    comments, features = {}, []
+    for node in _grammar_nodes(root):
+        kind = node.get("name")
+        if kind == "CommentSysML":
+            name = _grammar_declared_name(node)
+            target = _grammar_names(node, "Annotation")
+            if name and target:
+                comments[name.rpartition("::")[2]] = target
+        elif kind == "MetadataFeature":
+            typed = _grammar_names(node, "OwnedFeatureTyping")
+            target = _grammar_names(node, "Annotation")
+            if typed and target:
+                features.append((typed.rpartition("::")[2],
+                                 target.rpartition("::")[2]))
+    applied = {}
+    for definition, comment in features:
+        element = comments.get(comment)
+        if element:
+            applied.setdefault(definition, []).append(element)
+    return applied
+
+
 def _collect_model(source):
     """Collect namespaces from a model, a grammar tree, or a parser dict."""
     root = _tree_root_dict(source)
@@ -5176,6 +5365,9 @@ def _collect_model(source):
     if tree_path and _api_constraint_count(source) > len(collector.constraints):
         collector = _Collector()
         collector.collect(_parse_root_dict(source))
+    # Issue #322: metadata applications live only in the grammar tree, so
+    # they are scanned once here and reused for every constraint row.
+    collector.metadata_applications = _scan_metadata_applications(root)
     return collector
 
 
@@ -5499,6 +5691,42 @@ def _constraint_result(collector, qname, expr, scope, textual,
     return result
 
 
+def _metadata_definition(scope):
+    """The metadata definition that owns a constraint's *scope*, if any."""
+    return next((ns for ns in scope if ns.kind == "MetadataDefinition"), None)
+
+
+def _metadata_annotation_for(collector, scope):
+    """The element a metadata application binds ``annotatedElement`` to.
+
+    Returns the ``_Namespace`` of the element annotated by the metadata
+    definition that owns *scope*, or ``None`` when that definition has no
+    application in the model (issue #323) or its target is not a model
+    element (issue #322).
+    """
+    definition = _metadata_definition(scope)
+    if definition is None:
+        return None
+    for text in getattr(collector, "metadata_applications", {}).get(
+            definition.name, ()):
+        segs = [part for part in text.split("::") if part]
+        # The annotation names the element from the metadata usage's own
+        # scope, so search outward from the definition's namespace: a plain
+        # leaf name is resolved inside the enclosing package, not at the
+        # root (issue #322).
+        base = definition
+        while base is not None:
+            node = base
+            for seg in segs:
+                node = node.children.get(seg) if node is not None else None
+                if node is None:
+                    break
+            if node is not None and node is not definition:
+                return node
+            base = base.parent
+    return None
+
+
 def _fill_constraint_result(result, collector, expr, scope, textual,
                             bindings=None, timeline=None):
     """Populate ``result`` in place; may raise (caught by the caller)."""
@@ -5517,6 +5745,11 @@ def _fill_constraint_result(result, collector, expr, scope, textual,
                            types=collector.types,
                            calcs=collector.calcs,
                            units=collector.units, timeline=timeline)
+    # Issue #322: a metadata definition's constraint sees the element its
+    # application annotates; issue #323: with no application there is no
+    # such binding, and the operand is reported as missing input.
+    evaluator.metadata_definition = _metadata_definition(scope)
+    evaluator.metadata_annotated = _metadata_annotation_for(collector, scope)
     if expr is None:
         if textual:
             language, text = textual[0]
