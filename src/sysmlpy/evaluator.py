@@ -365,6 +365,11 @@ class _Namespace:
         # = y``), or None.  Two names that reach the same occurrence
         # instance are the same occurrence (issue #209).
         self.alias = None
+        # Name path of the inherited feature this one redefines
+        # (``part drive : Motor :>> motor``), or ``()``.  A redefinition
+        # takes the place of the member it renames, so composite
+        # collections must count the pair once (issue #320).
+        self.redefines = ()
         # Issue #280/#289: imports declared in this namespace, each a
         # ``(kind, names, recursive)`` triple — ``kind`` is
         # ``"membership"`` (``import A::f``) or ``"namespace"``
@@ -1179,6 +1184,10 @@ class _Collector:
                     or (None if is_definition else
                         _redefinition_alias(decl, dn))
                 )
+            if not child.redefines:
+                # Issue #320: a ``:>>`` redefinition renames the member
+                # it refines instead of adding a second one.
+                child.redefines = _redefinition_target(decl) or ()
             if is_definition:
                 self.types.setdefault(dn, child)
                 if name != "Package":
@@ -1254,6 +1263,10 @@ class _Collector:
             # both re-bind the member to the occurrence ``y`` names.
             child.alias = (_declaration_value_path(decl)
                            or _redefinition_alias(decl, dn))
+        if not child.redefines:
+            # Issue #320: ``part drive : Motor :>> motor`` renames the
+            # inherited member instead of adding a second subpart.
+            child.redefines = _redefinition_target(decl) or ()
         child.usage = True
         return child
 
@@ -1856,6 +1869,37 @@ def _unbound_attribute_message(node):
             "this context")
 
 
+# Kinds that declare the case subject — the occurrence a case is run
+# against.  The visitor emits ``subject target : Box`` as a usage whose
+# meta-element is SubjectUsage, whatever the enclosing case.
+_SUBJECT_KINDS = frozenset({"SubjectUsage"})
+
+
+def _is_unbound_subject(node):
+    """Issue #318: True for a case subject declared but never bound.
+
+    A subject names the occurrence the case is invoked against.  Until a
+    binding supplies it (``subject target : Box = box``) the occurrence
+    itself is unknown, so collections derived from *its own* sub-usages
+    (``subparts``, ``subitems``) have no definite size.  Features its
+    declared type contributes stay evaluable — ``rack.sensor.reading``
+    reads a declared default (#291) — so this is deliberately narrower
+    than "unbound feature".
+    """
+    return (getattr(node, "kind", None) in _SUBJECT_KINDS
+            and node.usage and node.type_name
+            and not node.values and not node.instance_refs
+            and node.alias is None)
+
+
+def _unbound_subject_message(node):
+    """Issue #318: report the unbound subject as a missing input."""
+    name = getattr(node, "name", None) or "subject"
+    type_name = node.type_name or "feature"
+    return (f"'{name}' is an unbound subject of type {type_name} — it has "
+            "no value in this context")
+
+
 class _Evaluator:
     """Evaluate OwnedExpression dicts against a namespace scope."""
 
@@ -1967,6 +2011,17 @@ class _Evaluator:
                 # navigate the occurrence's structure through its
                 # declared type instead of materializing the initializer.
                 child = ns.children.get(first)
+                # Issue #319: a feature bound to an occurrence
+                # (``subject target : Box = box``) *is* that occurrence,
+                # so a continuing chain must navigate the bound
+                # occurrence's structure, exactly as ``_find_feature``
+                # does for a nested name.  The declared type is only the
+                # stand-in for a feature nothing binds (#240).
+                bound = ns.instance_refs.get(first)
+                if rest and bound:
+                    node = self._node_for_path(bound)
+                    if node is not None:
+                        return self._descend(node, rest, names)
                 if rest and child is not None and child.type_name:
                     return self._descend(child, rest, names)
                 return self._use_value(ns, first, rest, names)
@@ -2338,11 +2393,31 @@ class _Evaluator:
         if not any(seg in inherited_library_features(name)
                    for name in libs):
             return None
+        if _is_unbound_subject(ns):
+            # Issue #318: this collection enumerates the sub-usages of
+            # the occurrence itself, and a case subject *is* an
+            # occurrence supplied when the case runs.  Until something
+            # binds it the count is unknown — not zero — even though the
+            # declared type's features stay evaluable (#291).
+            raise EvaluationError(_unbound_subject_message(ns))
         items, seen, present = [], set(), set()
+        shadowed = set()
         for owner in (ns,) + tuple(defs):
+            # Issue #320: a ``:>>`` redefinition renames an inherited
+            # member (`part drive : Motor :>> motor`), so the replaced
+            # name belongs to the redefining feature and must not be
+            # counted a second time from the declaration it shadows.
+            for name, child in owner.children.items():
+                if child.kind not in kinds or not child.redefines:
+                    continue
+                # only the redefined member's own name is taken over
+                target = child.redefines[-1]
+                if target != name:
+                    shadowed.add(target)
             for name, child in owner.children.items():
                 # a locally declared subpart shadows the inherited one
-                if name in seen or child.kind not in kinds:
+                if name in seen or name in shadowed \
+                        or child.kind not in kinds:
                     continue
                 seen.add(name)
                 # Issue #312: a value binding fixes how many occurrences

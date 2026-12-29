@@ -4022,6 +4022,219 @@ def _argument_reference_names(expression: Any) -> list[str]:
     return names
 
 
+# --- Expression result typing (issues #313, #314) ---------------------------
+#
+# A grammar argument arrives as the whole operator-precedence ladder: every
+# argument is rooted at ``ConditionalExpression`` and bottoms out at
+# ``PrimaryExpression``.  The type an argument contributes to a parameter is
+# therefore the type of the *expression's result* -- the chain's terminal
+# feature (``sensor.ok`` is a Boolean, not a ``Sensor``) or the result of the
+# operator that dominates the ladder (``n > 0`` and ``and`` are Booleans) --
+# and never the type of some identifier the expression happens to mention.
+
+_EXPRESSION_BOOLEAN_LEVELS: frozenset[str] = frozenset({
+    "ImpliesExpression",
+    "OrExpression",
+    "XorExpression",
+    "AndExpression",
+    "EqualityExpression",
+    "ClassificationExpression",
+    "RelationalExpression",
+})
+
+_EXPRESSION_LADDER_KEYS: tuple[str, ...] = (
+    "operand",
+    "implies",
+    "or",
+    "xor",
+    "and",
+    "equality",
+    "classification",
+    "relational",
+    "range",
+    "additive",
+    "multiplicitive",
+    "exponential",
+    "unary",
+    "extent",
+    "primary",
+)
+
+_EXPRESSION_LITERAL_TYPES: dict[str, str] = {
+    "LiteralInteger": "Integer",
+    "LiteralRational": "Rational",
+    "LiteralReal": "Real",
+    "LiteralDecimal": "Real",
+    "LiteralBoolean": "Boolean",
+    "LiteralString": "String",
+}
+
+
+def _expression_child(node: Any, key: str) -> Optional[dict]:
+    """Mapping-valued child of an expression node under *key*.
+
+    The grammar carries a single operand in mapping form at most ladder
+    levels but in list form at operator-bearing ones, so both shapes are
+    accepted.
+    """
+    if not isinstance(node, dict):
+        return None
+    value = node.get(key)
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, list):
+        for item in value:
+            if isinstance(item, dict):
+                return item
+    return None
+
+
+def _expression_operator_tokens(node: Any) -> list[str]:
+    """Operator spellings an expression node writes, in written order."""
+    if not isinstance(node, dict):
+        return []
+    tokens: list[str] = []
+    for item in node.get("operator") or []:
+        if isinstance(item, str) and item.strip():
+            tokens.append(item.strip())
+        elif isinstance(item, dict):
+            text = item.get("operator") or item.get("text")
+            if isinstance(text, str) and text.strip():
+                tokens.append(text.strip())
+    for item in node.get("operation") or []:
+        if isinstance(item, dict):
+            text = item.get("operator") or item.get("text")
+            if isinstance(text, str) and text.strip():
+                tokens.append(text.strip())
+    return tokens
+
+
+def _expression_primary(node: Any) -> Optional[dict]:
+    """Deepest ``PrimaryExpression`` reachable through the operator ladder."""
+    current = node
+    for _ in range(48):
+        if not isinstance(current, dict):
+            return None
+        if current.get("name") == "PrimaryExpression":
+            return current
+        following = None
+        for key in _EXPRESSION_LADDER_KEYS:
+            following = _expression_child(current, key)
+            if following is not None:
+                break
+        if following is None:
+            return None
+        current = following
+    return None
+
+
+def _qualified_name_text(node: Any) -> Optional[str]:
+    """``A::b`` text of a ``QualifiedName`` grammar node."""
+    if not isinstance(node, dict):
+        return None
+    names = node.get("names")
+    if isinstance(names, list):
+        parts = [str(part) for part in names if isinstance(part, (str, int))]
+        if parts:
+            return "::".join(parts)
+    return None
+
+
+def _feature_reference_head(reference: Any) -> Optional[str]:
+    """Written text of a ``FeatureReferenceExpression``'s referenced name."""
+    if not isinstance(reference, dict):
+        return None
+    for member in reference.get("ownedRelationship") or []:
+        if not isinstance(member, dict):
+            continue
+        text = _qualified_name_text(member.get("memberElement"))
+        if text:
+            return text
+    return None
+
+
+def _chain_text_segments(text: Any) -> list[str]:
+    """Segments of a dotted feature-chain text."""
+    if not isinstance(text, str):
+        return []
+    return [part.strip() for part in text.split(".") if part.strip()]
+
+
+def _chain_segment_texts(primary: Any) -> list[str]:
+    """Feature-chain segments a ``PrimaryExpression`` writes after its base.
+
+    A one-hop chain stores the segment in ``FeatureChainMember.memberElement``
+    (``sensor.ok``); a longer one nests ``OwnedFeatureChain`` /
+    ``FeatureChain`` / ``OwnedFeatureChaining`` (``sensor.sub.ok``).
+    """
+    if not isinstance(primary, dict):
+        return []
+    segments: list[str] = []
+    for member in primary.get("ownedRelationship1") or []:
+        if not isinstance(member, dict):
+            continue
+        direct = _qualified_name_text(member.get("memberElement"))
+        if direct:
+            segments.extend(_chain_text_segments(direct))
+            continue
+        owned = member.get("ownedRelatedElement")
+        if owned is None:
+            continue
+        for chain in _find_named_dicts(owned, "FeatureChain"):
+            for chaining in chain.get("ownedRelationship") or []:
+                if not isinstance(chaining, dict):
+                    continue
+                text = _qualified_name_text(chaining.get("chainingFeature"))
+                if text:
+                    segments.extend(_chain_text_segments(text))
+    return segments
+
+
+def _primary_written_text(primary: Any) -> Optional[str]:
+    """Text a ``PrimaryExpression`` writes, for diagnostic naming."""
+    if not isinstance(primary, dict):
+        return None
+    base = primary.get("base")
+    reference = base.get("ownedRelationship") if isinstance(base, dict) else None
+    if not isinstance(reference, dict):
+        return None
+    kind = reference.get("name")
+    if kind == "FeatureReferenceExpression":
+        head = _feature_reference_head(reference)
+        if not head:
+            return None
+        segments = _chain_segment_texts(primary)
+        return ".".join([head] + segments) if segments else head
+    if kind == "InvocationExpression":
+        target = _invocation_target_name(reference)
+        return f"{target}(...)" if target else None
+    value = reference.get("value")
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
+def _expression_written_text(node: Any) -> str:
+    """Diagnostic name for an operator expression's result."""
+    text = _primary_written_text(_expression_primary(node))
+    return text if text else "expression"
+
+
+def _member_specialization_names(member: Any) -> list[str]:
+    """Names a grammar member specializes (its ``:>`` targets)."""
+    names: list[str] = []
+    for label in ("Subsetting", "Subsets", "Redefines", "Redefinition"):
+        for node in _find_named_dicts(member, label):
+            direct = _qualified_name_text(node)
+            if direct:
+                names.append(direct)
+            for qualified in _find_named_dicts(node, "QualifiedName"):
+                text = _qualified_name_text(qualified)
+                if text:
+                    names.append(text)
+    return names
+
+
 def _allocation_definition_ends(allocation: Any) -> list[tuple]:
     """``(end_name, end_type, is_redefinition)`` triples from an allocation
     definition's body.
@@ -6514,13 +6727,18 @@ class SemanticAnalyzer:
         references = collector.collect(model)
         issues: list[SemanticIssue] = []
         seen_elements: set[int] = set()
-        seen_invocations: set[int] = set()
         params_cache: dict[int, Optional[list[tuple[str, str, bool]]]] = {}
 
         for _ref, element, scope_path in references:
             if id(element) in seen_elements:
                 continue  # one pass per invocation body
             seen_elements.add(id(element))
+            # Grammar dicts are rebuilt by ``get_definition()`` on every call,
+            # so their ``id()``s die with the element's body.  Keeping this
+            # set beyond one body lets a later body's invitation be mistaken
+            # for one already reported (issue #317): scope it to the body
+            # whose dicts are still alive.
+            seen_invocations: set[int] = set()
             grammar = getattr(element, "grammar", None)
             if grammar is None:
                 continue
@@ -6629,13 +6847,16 @@ class SemanticAnalyzer:
         references = collector.collect(model)
         issues: list[SemanticIssue] = []
         seen_elements: set[int] = set()
-        seen_invocations: set[int] = set()
         declared_types: dict[int, dict[str, str]] = {}
 
         for _ref, element, scope_path in references:
             if id(element) in seen_elements:
                 continue  # one pass per invocation body
             seen_elements.add(id(element))
+            # Scoped to one body: its grammar dicts stay alive only for as
+            # long as this iteration, so their ``id()``s must not be trusted
+            # across bodies (issue #317).
+            seen_invocations: set[int] = set()
             grammar = getattr(element, "grammar", None)
             if grammar is None:
                 continue
@@ -6667,7 +6888,9 @@ class SemanticAnalyzer:
                         parameter_types = declared_types[id(resolved)]
                     else:
                         parameter_types = {
-                            child.name: child.typed_by_name
+                            child.name: self._follow_feature_type(
+                                child.typed_by_name, symtab, scope_path
+                            )
                             for child in getattr(resolved, "children", None) or []
                             if getattr(child, "name", None)
                             and getattr(child, "typed_by_name", None)
@@ -6722,15 +6945,173 @@ class SemanticAnalyzer:
         members: dict[str, dict],
         scope_path: list[str],
     ) -> list[tuple[str, str]]:
-        """``(written name, declared type)`` pairs for one argument."""
-        pairs: list[tuple[str, str]] = []
-        for name in _argument_reference_names(expression):
-            for pair in self._reference_types(
-                name, symtab, element, members, scope_path
-            ):
-                if pair not in pairs:
-                    pairs.append(pair)
-        return pairs
+        """``(written name, result type)`` pairs for one argument.
+
+        The type an argument contributes to a parameter is the type of the
+        expression's *result*: ``sensor.ok`` contributes ``ok``'s type, not
+        ``sensor``'s (issue #313), and a comparison or a nested calc call
+        contributes ``Boolean`` or the callee's result type rather than an
+        operand's type (issue #314).
+        """
+        return self._expression_result_pairs(
+            expression, symtab, element, members, scope_path
+        )
+
+    def _expression_result_pairs(
+        self,
+        expression: Any,
+        symtab: SymbolTable,
+        element: Any,
+        members: dict[str, dict],
+        scope_path: list[str],
+        depth: int = 0,
+    ) -> list[tuple[str, str]]:
+        """Result type of an argument expression, as ``(name, type)`` pairs.
+
+        Every grammar argument is rooted at ``ConditionalExpression`` and
+        descends the operator-precedence ladder.  The first level that
+        actually writes an operator decides the result: a boolean operator
+        makes the result ``Boolean`` whatever its operands are, and any
+        other operator (arithmetic, range, conditional, coalescing) yields
+        a result whose type the grammar does not state, so it stays silent
+        rather than guessing.
+        """
+        node = expression if isinstance(expression, dict) else None
+        for _ in range(64):
+            if not isinstance(node, dict):
+                return []
+            kind = node.get("name")
+            if kind == "PrimaryExpression":
+                return self._primary_result_pairs(
+                    node, symtab, element, members, scope_path, depth
+                )
+            if _expression_operator_tokens(node):
+                if kind in _EXPRESSION_BOOLEAN_LEVELS:
+                    return [(_expression_written_text(node), "Boolean")]
+                if kind == "UnaryExpression" and any(
+                    token.lower().startswith("not")
+                    for token in _expression_operator_tokens(node)
+                ):
+                    return [(_expression_written_text(node), "Boolean")]
+                return []
+            following = None
+            for key in _EXPRESSION_LADDER_KEYS:
+                following = _expression_child(node, key)
+                if following is not None:
+                    break
+            if following is None:
+                return []
+            node = following
+        return []
+
+    def _primary_result_pairs(
+        self,
+        primary: dict,
+        symtab: SymbolTable,
+        element: Any,
+        members: dict[str, dict],
+        scope_path: list[str],
+        depth: int = 0,
+    ) -> list[tuple[str, str]]:
+        """Result type of a ``PrimaryExpression`` (invocation, chain, literal)."""
+        base = primary.get("base")
+        reference = base.get("ownedRelationship") if isinstance(base, dict) else None
+        if not isinstance(reference, dict):
+            return []
+        kind = reference.get("name")
+        if kind == "InvocationExpression":
+            target = _invocation_target_name(reference)
+            if not target:
+                return []
+            declared = self._calc_return_type_name(
+                target, symtab, scope_path, depth
+            )
+            return [(f"{target}(...)", declared)] if declared else []
+        if kind == "FeatureReferenceExpression":
+            head = _feature_reference_head(reference)
+            if not head:
+                return []
+            return self._chain_result_pairs(
+                head,
+                _chain_segment_texts(primary),
+                symtab,
+                element,
+                members,
+                scope_path,
+                depth,
+            )
+        literal = _EXPRESSION_LITERAL_TYPES.get(kind or "")
+        if literal:
+            return [(_primary_written_text(primary) or literal, literal)]
+        return []
+
+    def _chain_result_pairs(
+        self,
+        head: str,
+        segments: list[str],
+        symtab: SymbolTable,
+        element: Any,
+        members: dict[str, dict],
+        scope_path: list[str],
+        depth: int = 0,
+    ) -> list[tuple[str, str]]:
+        """Type of the feature a primary reference and its chain name.
+
+        ``sensor.ok`` names the ``ok`` feature reached through ``sensor``, so
+        its type is ``ok``'s and not ``sensor``'s (issue #313).  A
+        parenthesised comma list (``(device, lm)``) binds several references,
+        so each element is typed on its own (issue #309).
+        """
+        if head.startswith("(") and head.endswith(")"):
+            pairs: list[tuple[str, str]] = []
+            for name in _written_reference_names(head):
+                for pair in self._reference_types(
+                    name, symtab, element, members, scope_path, depth
+                ):
+                    if pair not in pairs:
+                        pairs.append(pair)
+            return pairs
+        written = head
+        current = self._reference_type_name(
+            head, symtab, element, members, scope_path, depth
+        )
+        if current is None:
+            if not segments:
+                # A bare reference without a declared type can still bind
+                # several references: ``componentsHere = (device, lm)``
+                # contributes each element's type (issue #309).
+                return self._reference_types(
+                    head, symtab, element, members, scope_path, depth
+                )
+            # With a chain to follow, the head names the type whose features
+            # the segments navigate.
+            current = head
+        for segment in segments:
+            resolved = self._resolve_segment_through_type(
+                segment, current, symtab, scope_path
+            )
+            if resolved is None:
+                return []
+            current = resolved[1]
+            written = f"{written}.{segment}"
+            if not isinstance(current, str) or not current:
+                return []
+        return [(written, current)]
+
+    def _reference_type_name(
+        self,
+        name: str,
+        symtab: SymbolTable,
+        element: Any,
+        members: dict[str, dict],
+        scope_path: list[str],
+        depth: int = 0,
+    ) -> Optional[str]:
+        """The single declared type the reference *name* denotes, if any."""
+        pairs = self._reference_types(
+            name, symtab, element, members, scope_path, depth
+        )
+        return pairs[0][1] if len(pairs) == 1 else None
 
     def _reference_types(
         self,
@@ -6743,37 +7124,178 @@ class SemanticAnalyzer:
     ) -> list[tuple[str, str]]:
         """Types the names a written reference stands for denote.
 
-        The symbol table answers for a feature that declares a type;
-        otherwise the enclosing body's declaration of that name answers,
-        either with its written ``: T`` or, when it is a plain alias
-        (``componentsHere = (device, lm)``), with *every* typed name its
-        value mentions -- an alias binds a collection, so each element is
-        matched against the parameter separately.  ``depth`` bounds the
-        alias chain.
+        A declaration in the enclosing analysis body wins over anything the
+        symbol table offers under that name, because a body member shadows an
+        imported declaration of the same name (issue #315).  Within the body,
+        a written ``: T`` answers first; failing that, a specialization
+        (``in obj :> mass``) inherits the type of what it specializes
+        (issue #316); failing that, a plain alias
+        (``componentsHere = (device, lm)``) answers with *every* typed name
+        its value mentions -- an alias binds a collection, so each element is
+        matched against the parameter separately (issue #309).  ``depth``
+        bounds the alias and specialization chains.
         """
+        member = self._local_member_dict(element, members, name)
+        if member is not None and depth < 3:
+            written = _member_declared_type(member)
+            if written:
+                return [(name, self._follow_feature_type(written, symtab, scope_path))]
+            for target in _member_specialization_names(member):
+                inherited = self._reference_type_name(
+                    target, symtab, element, members, scope_path, depth + 1
+                )
+                if inherited:
+                    return [(name, inherited)]
+            value = _member_value_expression(member)
+            if value is None:
+                return []
+            # An alias whose value is itself an expression contributes that
+            # expression's result type: ``ok = readFlag(device)`` holds a
+            # Boolean, not a ``Sensor`` (issue #314).
+            result = self._expression_result_pairs(
+                value, symtab, element, members, scope_path, depth + 1
+            )
+            if len(result) == 1:
+                return [(name, result[0][1])]
+            pairs: list[tuple[str, str]] = []
+            for inner in _argument_reference_names(value):
+                if inner == name:
+                    continue
+                for pair in self._reference_types(
+                    inner, symtab, element, members, scope_path, depth + 1
+                ):
+                    if pair not in pairs:
+                        pairs.append(pair)
+            return pairs
         resolved = self._resolve_call_target(name, symtab, scope_path)
-        declared = getattr(resolved, "typed_by_name", None) if resolved is not None else None
+        declared = (
+            getattr(resolved, "typed_by_name", None)
+            if resolved is not None
+            else None
+        )
         if isinstance(declared, str) and declared:
-            return [(name, declared)]
+            return [(name, self._follow_feature_type(declared, symtab, scope_path))]
+        return []
+
+    def _local_member_dict(
+        self,
+        element: Any,
+        members: dict[str, dict],
+        name: str,
+    ) -> Optional[dict]:
+        """Body-local declaration of *name* visible from *element*.
+
+        The enclosing body's members come first; when the name is not there,
+        the enclosing definitions' bodies are consulted outward, so a member
+        of an enclosing analysis body is still found for a nested expression.
+        """
         member = members.get(name)
-        if member is None or depth >= 3:
-            return []
-        written = _member_declared_type(member)
-        if written:
-            return [(name, written)]
-        value = _member_value_expression(member)
-        if value is None:
-            return []
-        pairs: list[tuple[str, str]] = []
-        for inner in _argument_reference_names(value):
-            if inner == name:
+        if member is not None:
+            return member
+        node = element
+        for _ in range(12):
+            node = getattr(node, "parent", None)
+            if node is None:
+                return None
+            grammar = getattr(node, "grammar", None)
+            if grammar is None:
                 continue
-            for pair in self._reference_types(
-                inner, symtab, element, members, scope_path, depth + 1
-            ):
-                if pair not in pairs:
-                    pairs.append(pair)
-        return pairs
+            try:
+                grammar_def = grammar.get_definition()
+            except Exception:
+                continue
+            if not isinstance(grammar_def, dict):
+                continue
+            found = _declared_member_dicts(grammar_def).get(name)
+            if found is not None:
+                return found
+        return None
+
+    def _follow_feature_type(
+        self,
+        type_name: Any,
+        symtab: SymbolTable,
+        scope_path: list[str],
+    ) -> Any:
+        """The type a declared type or feature name really denotes.
+
+        A declaration may name something that is itself a typed feature
+        (``in obj :> mass``, where ``attribute mass : MassValue``), and the
+        parameter's contract is stated by the *type*, so follow the declared
+        type chain to a name that is not itself typed (issue #316).  A name
+        that does not resolve, or that resolves without a declaration, is
+        returned unchanged.
+        """
+        if not isinstance(type_name, str) or not type_name:
+            return type_name
+        current = type_name
+        seen = {current}
+        for _ in range(8):
+            resolved = self._resolve_call_target(current, symtab, scope_path)
+            if resolved is None:
+                return current
+            declared = getattr(resolved, "typed_by_name", None)
+            if not isinstance(declared, str) or not declared or declared in seen:
+                return current
+            seen.add(declared)
+            current = declared
+        return current
+
+    def _calc_return_type_name(
+        self,
+        target: str,
+        symtab: SymbolTable,
+        scope_path: list[str],
+        depth: int = 0,
+    ) -> Optional[str]:
+        """Declared result type of calc *target*, when the grammar states it.
+
+        An argument that is itself a calc invocation contributes the callee's
+        result type, not the type of an operand it mentions (issue #314).
+        """
+        if depth >= 2:
+            return None
+        # The cache belongs to one symbol table: it is dropped as soon as a
+        # different table arrives, which is what makes the identity check
+        # below safe (a stale ``id()`` can never be matched, issue #317).
+        cache = getattr(self, "_calc_return_type_cache", None)
+        if getattr(self, "_calc_return_type_cache_owner", None) is not symtab:
+            cache = {}
+            self._calc_return_type_cache = cache
+            self._calc_return_type_cache_owner = symtab
+        key = (target, tuple(scope_path))
+        if key in cache:
+            return cache[key]
+        result: Optional[str] = None
+        resolved = self._resolve_call_target(target, symtab, scope_path)
+        if resolved is not None and type(resolved).__name__ == "Calculation":
+            grammar = getattr(resolved, "grammar", None)
+            body = None
+            if grammar is not None:
+                try:
+                    body = grammar.get_definition()
+                except Exception:
+                    body = None
+            if isinstance(body, dict):
+                body_members = _declared_member_dicts(body)
+                for member in _find_named_dicts(body, "ReturnParameterMember"):
+                    written = _member_declared_type(member)
+                    if written:
+                        result = self._follow_feature_type(
+                            written, symtab, scope_path
+                        )
+                        break
+                    value = _member_value_expression(member)
+                    if value is None:
+                        continue
+                    pairs = self._expression_result_pairs(
+                        value, symtab, resolved, body_members, scope_path, depth + 1
+                    )
+                    if len(pairs) == 1:
+                        result = pairs[0][1]
+                        break
+        cache[key] = result
+        return result
 
     def _argument_type_incompatible(
         self,

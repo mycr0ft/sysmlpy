@@ -3581,8 +3581,12 @@ class WhileLoopNode(_ControlFlowNodeView):
     # WhileLoopNode :
     # 	prefix=OccurrenceUsagePrefix (WHILE condition | LOOP) body (UNTIL untilCondition)?
     # ;
+    # The ``action <name>`` header lives in the actionNodePrefix's optional
+    # ActionNodeUsageDeclaration; keep it so a named loop keeps its name
+    # through a dump/reload (issue #333).
     def __init__(self, definition):
         self.prefix = None
+        self.declaration = None
         self.keyword = None
         self.condition = None
         self.body = None
@@ -3590,6 +3594,9 @@ class WhileLoopNode(_ControlFlowNodeView):
         if valid_definition(definition, self.__class__.__name__):
             if definition.get("prefix") is not None:
                 self.prefix = OccurrenceUsagePrefix(definition["prefix"])
+            if definition.get("declaration") is not None:
+                self.declaration = ActionNodeUsageDeclaration(
+                    definition["declaration"])
             self.keyword = definition.get("keyword")
             self.condition = definition.get("condition")
             if definition.get("body") is not None:
@@ -3600,12 +3607,19 @@ class WhileLoopNode(_ControlFlowNodeView):
         output = []
         if self.prefix is not None:
             output.append(self.prefix.dump())
+        if self.declaration is not None:
+            output.append(self.declaration.dump())
         if self.keyword is not None:
             output.append(self.keyword)
         if self.condition is not None:
             output.append(self.condition)
-        if self.body is not None:
+        # The loop grammar always requires a braced body.  ActionBody.dump()
+        # renders an empty body as a bare ';', which does not parse after a
+        # WHILE condition, so spell the empty body out as '{}' (issue #332).
+        if self.body is not None and len(self.body.children) > 0:
             output.append(self.body.dump())
+        else:
+            output.append("{}")
         if self.until is not None:
             output.append("until")
             output.append(self.until)
@@ -3616,6 +3630,7 @@ class WhileLoopNode(_ControlFlowNodeView):
         output = {
             "name": self.__class__.__name__,
             "prefix": None,
+            "declaration": None,
             "keyword": None,
             "condition": None,
             "body": None,
@@ -3623,6 +3638,8 @@ class WhileLoopNode(_ControlFlowNodeView):
         }
         if self.prefix is not None:
             output["prefix"] = self.prefix.get_definition()
+        if self.declaration is not None:
+            output["declaration"] = self.declaration.get_definition()
         output["keyword"] = self.keyword
         output["condition"] = self.condition
         if self.body is not None:

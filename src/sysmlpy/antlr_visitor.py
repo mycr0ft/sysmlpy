@@ -3181,6 +3181,7 @@ def _visit_while_loop_node(ctx):
     result = {
         "name": "WhileLoopNode",
         "prefix": None,
+        "declaration": None,
         "keyword": "while",
         "condition": None,
         "body": None,
@@ -3188,7 +3189,35 @@ def _visit_while_loop_node(ctx):
     }
     
     if hasattr(ctx, 'actionNodePrefix') and ctx.actionNodePrefix():
-        result["prefix"] = _get_occurrence_usage_prefix(ctx.actionNodePrefix())
+        anp = ctx.actionNodePrefix()
+        result["prefix"] = _get_occurrence_usage_prefix(anp)
+        # A named loop carries its `action <name>` header in the optional
+        # actionNodeUsageDeclaration; keep it so the name survives a dump
+        # (issue #333).
+        if (hasattr(anp, 'actionNodeUsageDeclaration')
+                and anp.actionNodeUsageDeclaration()):
+            aud = anp.actionNodeUsageDeclaration()
+            action_node_decl = {
+                "name": "ActionNodeUsageDeclaration",
+                "declaration": None
+            }
+            if hasattr(aud, 'usageDeclaration') and aud.usageDeclaration():
+                ud = aud.usageDeclaration()
+                if ud:
+                    name, shortname = _get_usage_identification_from_ud(ud)
+                    action_node_decl["declaration"] = {
+                        "name": "UsageDeclaration",
+                        "declaration": {
+                            "name": "FeatureDeclaration",
+                            "identification": {
+                                "name": "Identification",
+                                "declaredShortName": shortname,
+                                "declaredName": name
+                            },
+                            "specialization": None
+                        }
+                    }
+            result["declaration"] = action_node_decl
     
     if hasattr(ctx, 'WHILE') and ctx.WHILE():
         result["keyword"] = "while"
