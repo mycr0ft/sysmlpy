@@ -340,6 +340,12 @@ class _Namespace:
         self.qname = qname
         self.parent = None
         self.type_name = None
+        # Full name path of the declared type (``("A", "R")`` for
+        # ``requirement a : A::R``).  ``type_name`` keeps only the last
+        # segment for evaluator lookups; the requirement-condition
+        # inheritance pass needs the path to tell same-named definitions
+        # in different packages apart (issue #328).
+        self.type_path = ()
         self.values = {}    # attr/calc name -> ("expr", dict) / ("calc", dict)
         self.value_types = {}  # attr/calc name -> bare declared type name
         self.children = {}  # sub-namespace name -> _Namespace
@@ -503,6 +509,20 @@ def _typing_name_paths(part):
                 continue
             paths.extend(_qualname_paths(rel))
     return tuple(paths)
+
+
+def _typing_name_path(decl):
+    """Full name path of a declaration's explicit type, or ``()``.
+
+    ``_specialization_type_name`` keeps only the last segment for
+    evaluator lookups; callers that must distinguish same-named types in
+    different packages (#328) keep the whole path.
+    """
+    part = _specialization_part(decl)
+    if part is None:
+        return ()
+    paths = _typing_name_paths(part)
+    return paths[0] if paths else ()
 
 
 def _specialization_type_name(decl):
@@ -766,8 +786,9 @@ def _name_path(expr):
     return None
 
 
+_OCCURRENCE_SEGMENT = r"(?:'[^']*'|\"[^\"]*\"|<[^>]*>|[A-Za-z_]\w*)"
 _OCCURRENCE_NAME_RE = re.compile(
-    r"^[A-Za-z_]\w*(?:(?:::|\.)[A-Za-z_]\w*)*$"
+    rf"^{_OCCURRENCE_SEGMENT}(?:(?:::|[.]){_OCCURRENCE_SEGMENT})*$"
 )
 
 
@@ -961,7 +982,7 @@ def _occurrence_name_path(node):
     if isinstance(text, str):
         text = text.strip()
         if _OCCURRENCE_NAME_RE.match(text):
-            return tuple(seg for seg in re.split(r"::|\.", text) if seg)
+            return tuple(re.findall(_OCCURRENCE_SEGMENT, text))
     inner = _grouped_expression(node)
     if inner is not None:
         return _occurrence_name_path(inner)
@@ -1160,6 +1181,7 @@ class _Collector:
                 child.parent = ns
                 ns.children[dn] = child
             if child.type_name is None:
+                child.type_path = _typing_name_path(decl)
                 child.type_name = (
                     _specialization_type_name(decl)
                     or self._redefined_type_name(decl, ns)
@@ -1224,6 +1246,31 @@ class _Collector:
                     self._walk(v, ns, qname, scope)
             return
 
+        # ``do action run { ... }`` (issue #330): the state/part action
+        # usage has no declaration of its own; its name lives on the
+        # performed action usage in ``pau``.  Open a namespace for the
+        # body so members are qualified through the action (``S::run``)
+        # instead of inheriting the enclosing element's path.
+        action_body = node.get("body")
+        performed = node.get("pau")
+        if isinstance(action_body, dict) and isinstance(performed, dict) \
+                and not isinstance(node.get("declaration"), dict):
+            pdecl = performed.get("declaration")
+            dn = _declared_name(pdecl) if isinstance(pdecl, dict) else None
+            if dn is not None:
+                child = ns.children.get(dn)
+                if child is None:
+                    child = _Namespace(dn, qname + (dn,))
+                    child.parent = ns
+                    ns.children[dn] = child
+                child.usage = True
+                self._walk_body(action_body, child, qname + (dn,),
+                                [child] + scope)
+                for k, v in node.items():
+                    if k not in ("body", "pau"):
+                        self._walk(v, ns, qname, scope)
+                return
+
         # generic descent (valuepart handled by _handle_usage)
         for k, v in node.items():
             if k == "valuepart":
@@ -1253,6 +1300,7 @@ class _Collector:
         if kind is not None:
             child.kind = kind
         if child.type_name is None:
+            child.type_path = _typing_name_path(decl)
             child.type_name = _specialization_type_name(decl)
         if child.multiplicity is None:
             child.multiplicity = _multiplicity_bounds(decl)
@@ -1442,6 +1490,7 @@ class _Collector:
             child = _Namespace(dn, ns.qname + (dn,))
             child.parent = ns
             child.type_name = type_name
+            child.type_path = _typing_name_path(decl)
             child.multiplicity = _multiplicity_bounds(decl)
             child.supertypes = _specialization_supertypes(decl)
             child.usage = True
@@ -3235,6 +3284,17 @@ class _Evaluator:
         if s in self.bindings:
             return self._binding_type(self.bindings[s])
         for ns in self.scope:
+            # Issue #321: a ``ref part selected : Sensor = probe`` binds
+            # the feature to another occurrence, so a type test on the
+            # name is a test of the bound occurrence's type (``Probe``),
+            # not of the declared type of the reference (``Sensor``).
+            # The binding wins over ``value_types`` for the same reason
+            # the identity comparison follows it.
+            bound = ns.instance_refs.get(s)
+            if bound:
+                target = self._node_for_path(bound)
+                if target is not None and target.type_name:
+                    return str(target.type_name).rpartition("::")[2]
             if s in ns.value_types:
                 return ns.value_types[s]
             child = ns.children.get(s)
@@ -5207,6 +5267,64 @@ def _namespace_contains(outer, inner):
     return False
 
 
+def _descend_namespace(start, path):
+    """Follow *path* through ``children`` from *start*; None if it breaks."""
+    node = start
+    for seg in path:
+        if node is None:
+            return None
+        node = node.children.get(seg)
+    return node
+
+
+def _resolve_declared_type(collector, ns):
+    """Definition namespace named by a usage's declared type (#328).
+
+    ``type_name`` alone keeps only the last segment, so ``A::R`` and
+    ``B::R`` are indistinguishable.  The full typing path is resolved
+    lexically from the usage outwards first; an explicitly qualified
+    path that is not lexically visible is matched by its full name
+    path.  Returns None when no single definition can be named.
+    """
+    if not ns.type_path:
+        return collector.types.get(ns.type_name) if ns.type_name else None
+    path = ns.type_path
+    node = ns.parent
+    while node is not None:
+        hit = _descend_namespace(node, path)
+        if hit is not None:
+            return hit
+        node = node.parent
+    matches = [other for other, _qname in _iter_namespaces(collector.root)
+               if other.qname[-len(path):] == path]
+    if len(matches) == 1:
+        return matches[0]
+    return collector.types.get(ns.type_name)
+
+
+def _inherited_supertypes(collector, definition):
+    """Requirement definitions *definition* specializes, transitively (#329)."""
+    found = []
+    seen = {id(definition)}
+    stack = [definition]
+    while stack:
+        current = stack.pop()
+        for path in current.supertypes:
+            target = None
+            node = current.parent
+            while node is not None and target is None:
+                target = _descend_namespace(node, path)
+                node = node.parent
+            if target is None:
+                continue
+            if id(target) in seen:
+                continue
+            seen.add(id(target))
+            found.append(target)
+            stack.append(target)
+    return found
+
+
 def _inherited_requirement_constraints(collector):
     """Per-usage copies of a definition's required conditions (#286).
 
@@ -5215,12 +5333,24 @@ def _inherited_requirement_constraints(collector):
     condition on each usage, evaluated with that usage's redefined
     inputs bound.  The definition-level result stays in the report (it
     is unknown while the definition's own inputs are unbound).
+
+    Usages are matched to a condition through the *definition namespace*
+    their declared type resolves to, plus the definitions that one
+    specializes transitively — not through the bare last segment of the
+    type name, which merged same-named definitions in different packages
+    (#328) and dropped usages typed by a specialization (#329).
     """
-    usages = {}
+    usages = []
     for ns, _qname in _iter_namespaces(collector.root):
         if ns.definition or not ns.type_name:
             continue
-        usages.setdefault(ns.type_name, []).append(ns)
+        definition = _resolve_declared_type(collector, ns)
+        if definition is None:
+            continue
+        definitions = {id(definition)}
+        for inherited in _inherited_supertypes(collector, definition):
+            definitions.add(id(inherited))
+        usages.append((ns, definitions))
     if not usages:
         return []
     extra = []
@@ -5236,7 +5366,9 @@ def _inherited_requirement_constraints(collector):
         # so an unbound input stays unbound instead of resolving to a
         # same-named feature elsewhere in the model.
         outer = [owner] + [ns for ns in scope if ns is not owner]
-        for usage in usages.get(owner.name, ()):
+        for usage, definitions in usages:
+            if id(owner) not in definitions:
+                continue
             if _namespace_contains(owner, usage):
                 continue
             extra.append(("::".join(usage.qname + (label,)), expr,
