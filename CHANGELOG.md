@@ -1,5 +1,62 @@
 # CHANGELOG
 
+## 0.120.0 (2026-12-28)
+
+**The 21 defects from the third external report (#313–#333), filed against
+v0.119.2.** Six clusters: while-loop emission, calculation-argument diagnostics,
+subpart collection, evaluator name resolution, requirement-constraint
+inheritance, and metadata application. Every issue carries a regression test
+(`tests/issue_<n>_test.py`, 83 new tests; suite 3571 → 3654 passed).
+
+- **A named, empty while loop now round-trips (#331–#333).** `WhileLoopNode.dump()`
+  emitted `then while true ;`, which the grammar cannot reparse, and dropped the
+  loop's own `action <name>` declaration. The visitor stores the declaration,
+  the node dumps it back, and an empty body emits `{}` (the loop body is always a
+  braced `actionBodyParameter`). `grammar/classes.py`, `antlr_visitor.py`.
+- **`CALC_INCOMPATIBLE_ARGUMENT` types the expression, not the operand written
+  first (#313–#316).** A feature chain contributes the type reached at its end
+  (`sensor.ok` → `Boolean`, not `Sensor`); operators are typed by their result;
+  a body-local member shadowing an import wins the lookup; `in obj :> mass`
+  is compared by the type it subsets, not by the name `mass`. `semantic.py`.
+- **`CALC_MISSING_ARGUMENTS` no longer flickers on a reused model (#317).** The
+  call-site dedupe set was function-scoped, and `get_definition()` rebuilds
+  grammar dicts per call, so a freed `id()` could match and suppress a site
+  (188/200 call sites seen before, 200/200 after). `semantic.py`.
+- **Subpart counts stop lying about undecidable subjects (#318–#320).** A
+  subject with a declared type but no value, instance-ref or alias binding
+  raises from enumeration and classifies `MISSING_INPUT` instead of returning a
+  definite count; a chain that continues past a feature navigates the bound
+  occurrence rather than the declared type; and a redefined member
+  (`:>> motor`) is counted once. `evaluator.py`.
+- **`istype` sees through a reference binding, and quoted name segments work
+  (#321, #325).** `_type_name_of` consults the instance-ref binding before the
+  declared type (binding wins, as in `_node_for_path`), and the occurrence name
+  grammar accepts single-quoted, double-quoted and angle-bracket segments, so
+  `'test box'` behaves exactly like `box`. `evaluator.py`.
+- **Requirement constraints are inherited per definition, per specialization,
+  and keep their enclosing do-action name (#328–#330).** Usages now carry their
+  full typing path, so `A::R` no longer inherits from `B::R`, and row order is
+  deterministic; a usage typed by a specialization walks transitive supertypes;
+  an anonymous `do action run` opens a namespace named from its declaration, so
+  `P::S::run::req::check` keeps `run`. `evaluator.py`.
+- **Qualified and imported sequence operations agree, and `forAll` is evaluated
+  (#324, #327).** The chain splitter consumed only the first identifier after
+  `->`, so `xs->ControlFunctions::select` left `::select` unconsumed; it now keeps
+  the qualified name and dispatch maps it back to the bare operation.
+  `forAll` is a boolean fold (vacuous `True` over an empty sequence, `False` at
+  the first falsy element). An unknown operation still reports
+  `UNSUPPORTED_EVALUATION`. `evaluator.py`.
+- **`subactions` joins the library collection set (#326).** `Actions::Action`
+  owns `subactions`, so `size(job.subactions)` resolves through a composite
+  action whose kind owns the collection; a name the kind does not own
+  (`job.subcomponents`) stays an evaluation error. `evaluator.py`.
+- **A metadata application binds `annotatedElement` to the element the
+  comment annotates (#322, #323).** The type test resolves the metadata
+  definition's `annotatedElement` operand outward from the definition's own
+  namespace to the annotated element's target, instead of answering with the
+  operand's declared type. A metadata definition with no application keeps its
+  row as `MISSING_INPUT` and is not counted as a violation. `evaluator.py`.
+
 ## 0.119.2 (2026-12-28)
 
 **#312: `subparts`/`subitems` ignored the value binding of a composite

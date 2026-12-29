@@ -1,6 +1,16 @@
 # sysmlpy — Project Status
 
-Current version: **v0.119.2** (2026-12-28 — the third defect from the second
+Current version: **v0.120.0** (2026-12-28 — all 21 defects from the third
+external report, #313–#333. While-loop dumps round-trip again, including an
+empty body and the loop's own `action <name>`; calculation-argument diagnostics
+type the expression rather than the operand written first and are stable across
+repeated calls; subpart enumeration refuses to answer for an unbound subject
+and counts a redefinition once; and the evaluator now resolves `istype` through
+a reference binding, quoted and angle-bracket name segments, per-package
+requirement inheritance with deterministic row order, do-action result paths,
+qualified and imported `select`/`forAll`, inherited `Actions::Action::subactions`,
+and a metadata application's `annotatedElement` target. Previous:
+v0.119.2 (2026-12-28 — the third defect from the second
 external report. `subparts`/`subitems` now take a composite feature's value
 binding into account: `part m : Module[0..*] = (P::lib1, P::lib2)` composes
 two parts instead of none, a binding that names a single occurrence (`= spare`)
