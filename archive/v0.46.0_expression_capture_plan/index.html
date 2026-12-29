@@ -1461,14 +1461,12 @@ operator terminal to the layer:</p>
 <a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="p">}</span>
 </code></pre></div></p>
 <p><strong>Critical:</strong> keep the existing nested-layer structure (the
-<code>ConditionalExpression → NullCoalescingExpression → ImpliesExpression → … →
-PrimaryExpression</code> chain) so existing grammar classes still work. The change
+<code>ConditionalExpression → NullCoalescingExpression → ImpliesExpression → … → PrimaryExpression</code> chain) so existing grammar classes still work. The change
 is that the operator/operand arrays are now <strong>populated</strong> with real data
 instead of empty.</p>
 <p><strong>Backstop:</strong> if <code>_emit_expression</code> can't recognize a shape (defensive — should
 not happen for valid SysML), fall back to the existing
-<code>_make_feature_reference_primary(text)</code> path. Print a <code>[expression] unhandled
-X</code> warning (mirrors the AGENTS.md catch-all pattern). This preserves the
+<code>_make_feature_reference_primary(text)</code> path. Print a <code>[expression] unhandled X</code> warning (mirrors the AGENTS.md catch-all pattern). This preserves the
 graceful-fallback contract.</p>
 <h3 id="phase-2-grammar-class-dump-fixes">Phase 2 — Grammar class <code>dump()</code> fixes<a class="headerlink" href="#phase-2-grammar-class-dump-fixes" title="Permanent link">&para;</a></h3>
 <p><strong>File:</strong> <code>src/sysmlpy/grammar/classes.py</code>.</p>
@@ -1657,9 +1655,7 @@ shape so a future resolver has something to walk:</p>
 <ol>
 <li><code>poetry run pytest tests/grammar_test.py --tb=short -q</code> — all grammar tests
    pass (existing 103 + new ~6).</li>
-<li><code>poetry run pytest tests/class_test.py tests/main_test.py tests/repr_test.py
-   tests/navigate_test.py tests/semantic_test.py tests/partial_test.py
-   tests/redefined_name_test.py tests/import_test.py --tb=short -q</code> — full fast
+<li><code>poetry run pytest tests/class_test.py tests/main_test.py tests/repr_test.py tests/navigate_test.py tests/semantic_test.py tests/partial_test.py tests/redefined_name_test.py tests/import_test.py --tb=short -q</code> — full fast
    suite passes (412+ existing + new).</li>
 <li><code>poetry run pytest -m conformance --tb=no -q</code> — 118/123 (same 5 pre-existing
    failures, byte-identical).</li>
@@ -1720,8 +1716,7 @@ expression is now an individually-addressable <code>FeatureReferenceExpression</
 4. Emit <code>SemanticIssue</code>s for unresolved names.</p>
 <p><strong>v0.48+ type checker:</strong> verify operand types are compatible for each binary
 operator (e.g. <code>==</code> requires matching types, <code>+</code> requires numeric types).</p>
-<p><strong>v0.49+ OCL evaluation:</strong> evaluate the expression to a value (for <code>assert
-constraint</code> verification).</p>
+<p><strong>v0.49+ OCL evaluation:</strong> evaluate the expression to a value (for <code>assert constraint</code> verification).</p>
 <p>This is what gets you from "parse-clean but not checked" to "parse-clean AND
 names checked". Type-checking / OCL evaluation remain out of scope for v0.47.</p>
 <h2 id="8-effort-estimate">8. Effort estimate<a class="headerlink" href="#8-effort-estimate" title="Permanent link">&para;</a></h2>

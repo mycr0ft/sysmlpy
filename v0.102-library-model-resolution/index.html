@@ -942,8 +942,7 @@ Three false-positive classes ride on that:</p>
 <p>Load the library <em>per failing resolution need</em>, not upfront:</p>
 <ol>
 <li><strong>Fingerprint</strong> (existing): <code>get_symbols()</code> already walks every
-   library file; extend the walk to record <code>qualified_pkg_prefix →
-   filepath</code> so any namespace need maps to its defining file(s).
+   library file; extend the walk to record <code>qualified_pkg_prefix → filepath</code> so any namespace need maps to its defining file(s).
    Implemented as a shared per-line harvester (<code>_leaves_on_line</code>, used by
    both the index walk and a <strong>lexical</strong> fallback walk) so the fingerprint
    costs 0.3 s instead of the index's .kerml parse — that is what keeps a
@@ -961,8 +960,7 @@ Three false-positive classes ride on that:</p>
    because the facade file real-parses, star-import visibility is the
    analyzer's own public/private rule, unit expressions resolve to the
    SI members the model really contains.</li>
-<li><strong>Order</strong>: <code>lookup → context → loaded-library model (NEW) →
-   scraped-index simple name → known-names constant</code>. The scraped index
+<li><strong>Order</strong>: <code>lookup → context → loaded-library model (NEW) → scraped-index simple name → known-names constant</code>. The scraped index
    stays as the last fallback (it catches .kerml-only names).</li>
 <li><strong>Honesty rule</strong> (standing): the next gate run reports the per-code
    delta with the constructs that caused it — errors legitimately drop

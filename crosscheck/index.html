@@ -1128,8 +1128,8 @@ starts complaining are both regressions, and the second is easy to miss when onl
 <p><code>tests/fixtures/reference_crosscheck/expectations.json</code> records what each backend
 said about each file, plus the versions it was recorded against. <code>--record</code>
 rewrites it:</p>
-<div class="highlight"><pre><span></span><code>scripts/crosscheck.py --record           # every case, all backends
-scripts/crosscheck.py i136 i136ctl --record
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>scripts/crosscheck.py --record           # every case, all backends
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>scripts/crosscheck.py i136 i136ctl --record
 </code></pre></div>
 <p><code>tests/reference_crosscheck_test.py</code> then enforces four things:</p>
 <ol>
@@ -1163,7 +1163,7 @@ the file exists to make visible.</p>
 <p><code>--corpus</code> runs every self-contained <code>*.sysml</code> file under
 <code>sysml/ src/training</code> and <code>sysml/src/examples</code> of the release tree (files with
 <code>import</code> are skipped because they only make sense with their package tree):</p>
-<div class="highlight"><pre><span></span><code>scripts/crosscheck.py --corpus --limit 40
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>scripts/crosscheck.py --corpus --limit 40
 </code></pre></div>
 <p>This is the broad regression net; it is not run by the test suite because it needs
 the release tree, the kernel, and minutes of wall clock. Raise <code>--limit</code> for a

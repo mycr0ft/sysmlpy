@@ -1321,10 +1321,10 @@
 <p>This guide explains sysmlpy through working examples derived from the test suite.</p>
 <h2 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h2>
 <p>::</p>
-<div class="highlight"><pre><span></span><code>pip install sysmlpy
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>pip install sysmlpy
 </code></pre></div>
 <p>Or from source::</p>
-<div class="highlight"><pre><span></span><code>pip install -e .
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>pip install -e .
 </code></pre></div>
 <h2 id="basic-workflow">Basic Workflow<a class="headerlink" href="#basic-workflow" title="Permanent link">&para;</a></h2>
 <p>sysmlpy provides two-way translation between SysML v2 text and Python objects:</p>
@@ -1333,272 +1333,272 @@
 <li><strong>Build Python object → SysML text</strong> using <code>.dump()</code></li>
 </ol>
 <p>::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import loads
-
-# Parse text to Python
-text = "package Rocket;"
-model = loads(text)
-
-# Python to text
-output = model.dump()
-# → "package Rocket;"
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>from sysmlpy import loads
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a># Parse text to Python
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>text = "package Rocket;"
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>model = loads(text)
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a># Python to text
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>output = model.dump()
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a># → "package Rocket;"
 </code></pre></div>
 <h2 id="packages">Packages<a class="headerlink" href="#packages" title="Permanent link">&para;</a></h2>
 <p>Create a package::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import Package
-
-p = Package(name="Rocket")
-print(p.dump())
-# → "package Rocket;"
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>from sysmlpy import Package
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>p = Package(name="Rocket")
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>print(p.dump())
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a># → "package Rocket;"
 </code></pre></div>
 <p>Package with body::</p>
-<div class="highlight"><pre><span></span><code>p = Package(name="Rocket")
-p.add_child(Package(name="Engine"))
-print(p.dump())
-# → package Rocket {
-#        package Engine;
-#     }
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>p = Package(name="Rocket")
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>p.add_child(Package(name="Engine"))
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>print(p.dump())
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a># → package Rocket {
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>#        package Engine;
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>#     }
 </code></pre></div>
 <p>Short names (alias IDs)::</p>
-<div class="highlight"><pre><span></span><code>p = Package(name="Rocket", shortname="'3.1'")
-print(p.dump())
-# → package &lt;'3.1'&gt; Rocket;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>p = Package(name="Rocket", shortname="'3.1'")
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>print(p.dump())
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a># → package &lt;'3.1'&gt; Rocket;
 </code></pre></div>
 <h2 id="items">Items<a class="headerlink" href="#items" title="Permanent link">&para;</a></h2>
 <p>Create an item usage::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import Item
-
-i = Item(name="Fuel")
-print(i.dump())
-# → item Fuel;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>from sysmlpy import Item
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>i = Item(name="Fuel")
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>print(i.dump())
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a># → item Fuel;
 </code></pre></div>
 <p>Item definition::</p>
-<div class="highlight"><pre><span></span><code>i = Item(definition=True, name="Fuel")
-print(i.dump())
-# → item def Fuel;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>i = Item(definition=True, name="Fuel")
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>print(i.dump())
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a># → item def Fuel;
 </code></pre></div>
 <p>Items with children::</p>
-<div class="highlight"><pre><span></span><code>i = Item(name="Fuel")
-i.add_child(Item(name="Oxidizer"))
-print(i.dump())
-# → item Fuel {
-#        item Oxidizer;
-#     }
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>i = Item(name="Fuel")
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>i.add_child(Item(name="Oxidizer"))
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>print(i.dump())
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a># → item Fuel {
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>#        item Oxidizer;
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>#     }
 </code></pre></div>
 <h2 id="parts">Parts<a class="headerlink" href="#parts" title="Permanent link">&para;</a></h2>
 <p>Parts work like items::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import Part
-
-p = Part(name="Engine")
-print(p.dump())
-# → part Engine;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>from sysmlpy import Part
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>p = Part(name="Engine")
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>print(p.dump())
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a># → part Engine;
 </code></pre></div>
 <h2 id="attributes">Attributes<a class="headerlink" href="#attributes" title="Permanent link">&para;</a></h2>
 <p>Attributes with values::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import Attribute, ureg
-
-a = Attribute(name="mass")
-a.set_value(100 * ureg.kilogram)
-print(a.dump())
-# → attribute mass = 100 [kilogram];
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>from sysmlpy import Attribute, ureg
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>a = Attribute(name="mass")
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>a.set_value(100 * ureg.kilogram)
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>print(a.dump())
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a># → attribute mass = 100 [kilogram];
 </code></pre></div>
 <p>Composite structures::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import Part, Attribute
-
-p = Part(name="Stage1")
-p.add_child(Attribute(name="mass"))
-p.add_child(Attribute(name="thrust"))
-print(p.dump())
-# → part Stage1 {
-#        attribute mass;
-#        attribute thrust;
-#     }
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>from sysmlpy import Part, Attribute
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>p = Part(name="Stage1")
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>p.add_child(Attribute(name="mass"))
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>p.add_child(Attribute(name="thrust"))
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>print(p.dump())
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a># → part Stage1 {
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a>#        attribute mass;
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a>#        attribute thrust;
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a>#     }
 </code></pre></div>
 <h2 id="actions">Actions<a class="headerlink" href="#actions" title="Permanent link">&para;</a></h2>
 <p>Actions (activities) can be defined with input and output parameters::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import Action
-
-# Action definition with typed inputs/outputs
-a = Action(definition=True, name='Focus')
-a.add_input('scene', 'Scene')
-a.add_output('image', 'Image')
-print(a.dump())
-# → action def Focus { in scene : Scene; out image : Image; }
-
-# Action usage with references
-b = Action(name='TakePicture')
-b.add_input('scene')
-b.add_output('picture')
-print(b.dump())
-# → action TakePicture { in scene; out picture; }
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>from sysmlpy import Action
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a># Action definition with typed inputs/outputs
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>a = Action(definition=True, name='Focus')
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>a.add_input('scene', 'Scene')
+<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a>a.add_output('image', 'Image')
+<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a>print(a.dump())
+<a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a># → action def Focus { in scene : Scene; out image : Image; }
+<a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a>
+<a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a># Action usage with references
+<a id="__codelineno-12-11" name="__codelineno-12-11" href="#__codelineno-12-11"></a>b = Action(name='TakePicture')
+<a id="__codelineno-12-12" name="__codelineno-12-12" href="#__codelineno-12-12"></a>b.add_input('scene')
+<a id="__codelineno-12-13" name="__codelineno-12-13" href="#__codelineno-12-13"></a>b.add_output('picture')
+<a id="__codelineno-12-14" name="__codelineno-12-14" href="#__codelineno-12-14"></a>print(b.dump())
+<a id="__codelineno-12-15" name="__codelineno-12-15" href="#__codelineno-12-15"></a># → action TakePicture { in scene; out picture; }
 </code></pre></div>
 <h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>
 <p>References can reference other elements::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import Reference, Item
-
-# Simple reference
-r = Reference(name='driver')
-print(r.dump())
-# → ref driver;
-
-# Reference with type
-person = Item(name='Person')
-r2 = Reference(name='driver')
-r2.set_type(person)
-print(r2.dump())
-# → ref driver : Person;
-
-# Reference redefinition
-r3 = Reference(name='payload', redefines=True)
-r3.set_type(person)
-print(r3.dump())
-# → ref :&gt;&gt; payload : Person;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>from sysmlpy import Reference, Item
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a># Simple reference
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>r = Reference(name='driver')
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>print(r.dump())
+<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a># → ref driver;
+<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>
+<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a># Reference with type
+<a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a>person = Item(name='Person')
+<a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a>r2 = Reference(name='driver')
+<a id="__codelineno-13-11" name="__codelineno-13-11" href="#__codelineno-13-11"></a>r2.set_type(person)
+<a id="__codelineno-13-12" name="__codelineno-13-12" href="#__codelineno-13-12"></a>print(r2.dump())
+<a id="__codelineno-13-13" name="__codelineno-13-13" href="#__codelineno-13-13"></a># → ref driver : Person;
+<a id="__codelineno-13-14" name="__codelineno-13-14" href="#__codelineno-13-14"></a>
+<a id="__codelineno-13-15" name="__codelineno-13-15" href="#__codelineno-13-15"></a># Reference redefinition
+<a id="__codelineno-13-16" name="__codelineno-13-16" href="#__codelineno-13-16"></a>r3 = Reference(name='payload', redefines=True)
+<a id="__codelineno-13-17" name="__codelineno-13-17" href="#__codelineno-13-17"></a>r3.set_type(person)
+<a id="__codelineno-13-18" name="__codelineno-13-18" href="#__codelineno-13-18"></a>print(r3.dump())
+<a id="__codelineno-13-19" name="__codelineno-13-19" href="#__codelineno-13-19"></a># → ref :&gt;&gt; payload : Person;
 </code></pre></div>
 <h2 id="typing-subclassing">Typing (Subclassing)<a class="headerlink" href="#typing-subclassing" title="Permanent link">&para;</a></h2>
 <p>An item can be typed by a definition::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import Item
-
-# Create definition
-fuel_def = Item(definition=True, name="Fuel")
-
-# Create usage typed by definition
-hydrogen = Item(name="Hydrogen")
-hydrogen.set_typed_by(fuel_def)
-print(hydrogen.dump())
-# → item Hydrogen : Fuel;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>from sysmlpy import Item
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a># Create definition
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>fuel_def = Item(definition=True, name="Fuel")
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a># Create usage typed by definition
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>hydrogen = Item(name="Hydrogen")
+<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>hydrogen.set_typed_by(fuel_def)
+<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a>print(hydrogen.dump())
+<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a># → item Hydrogen : Fuel;
 </code></pre></div>
 <h2 id="model">Model<a class="headerlink" href="#model" title="Permanent link">&para;</a></h2>
 <p>A Model contains packages::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import Model, Package
-
-m = Model()
-m.add_child(Package(name="Rocket"))
-m.add_child(Package(name="Payload"))
-print(m.dump())
-# → package Rocket;
-#     package Payload;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>from sysmlpy import Model, Package
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>m = Model()
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>m.add_child(Package(name="Rocket"))
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>m.add_child(Package(name="Payload"))
+<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>print(m.dump())
+<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a># → package Rocket;
+<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a>#     package Payload;
 </code></pre></div>
 <h2 id="loading-full-text">Loading full text<a class="headerlink" href="#loading-full-text" title="Permanent link">&para;</a></h2>
 <p>Parse complete SysML text::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import loads
-
-text = """package Rocket {
-       item def Fuel;
-       item Hydrogen : Fuel;
-    }"""
-
-model = loads(text)
-print(model.dump())
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>from sysmlpy import loads
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>text = """package Rocket {
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>       item def Fuel;
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>       item Hydrogen : Fuel;
+<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>    }"""
+<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a>
+<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a>model = loads(text)
+<a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a>print(model.dump())
 </code></pre></div>
 <h2 id="reference">Reference<a class="headerlink" href="#reference" title="Permanent link">&para;</a></h2>
 <p>For more examples, see the test files in <code>tests/class_test.py</code>.</p>
 <h2 id="python-representation">Python Representation<a class="headerlink" href="#python-representation" title="Permanent link">&para;</a></h2>
 <p>All classes have <code>__repr__</code> that returns constructor-style output::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import Package, Item, Part, Attribute, Action, Reference
-
-p = Package(name='Rocket')
-print(repr(p))
-# → Package(name='Rocket')
-
-i = Item(definition=True, name='Fuel')
-print(repr(i))
-# → Item(definition=True, name='Fuel')
-
-part = Part(name='Engine')
-print(repr(part))
-# → Part(name='Engine')
-
-attr = Attribute(name='mass')
-print(repr(attr))
-# → Attribute(name='mass')
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>from sysmlpy import Package, Item, Part, Attribute, Action, Reference
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>p = Package(name='Rocket')
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>print(repr(p))
+<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a># → Package(name='Rocket')
+<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a>
+<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a>i = Item(definition=True, name='Fuel')
+<a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a>print(repr(i))
+<a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a># → Item(definition=True, name='Fuel')
+<a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a>
+<a id="__codelineno-17-11" name="__codelineno-17-11" href="#__codelineno-17-11"></a>part = Part(name='Engine')
+<a id="__codelineno-17-12" name="__codelineno-17-12" href="#__codelineno-17-12"></a>print(repr(part))
+<a id="__codelineno-17-13" name="__codelineno-17-13" href="#__codelineno-17-13"></a># → Part(name='Engine')
+<a id="__codelineno-17-14" name="__codelineno-17-14" href="#__codelineno-17-14"></a>
+<a id="__codelineno-17-15" name="__codelineno-17-15" href="#__codelineno-17-15"></a>attr = Attribute(name='mass')
+<a id="__codelineno-17-16" name="__codelineno-17-16" href="#__codelineno-17-16"></a>print(repr(attr))
+<a id="__codelineno-17-17" name="__codelineno-17-17" href="#__codelineno-17-17"></a># → Attribute(name='mass')
 </code></pre></div>
 <p>Anonymous elements show a UUID until named::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import Package
-p = Package()
-print(repr(p))
-# → Package(name='a1b2c3d4-...')  # UUID
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>from sysmlpy import Package
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>p = Package()
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>print(repr(p))
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a># → Package(name='a1b2c3d4-...')  # UUID
 </code></pre></div>
 <h2 id="storage-backends">Storage Backends<a class="headerlink" href="#storage-backends" title="Permanent link">&para;</a></h2>
 <p>sysmlpy provides a unified storage protocol with multiple backends::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy.store import create_store
-
-# In-memory (default, zero dependencies)
-store = create_store("memory")
-
-# NetworkX graph (analysis, shortest paths, centrality)
-store = create_store("networkx")
-
-# Kuzu embedded graph DB (disk persistence, Cypher queries)
-store = create_store("kuzu", database="/tmp/model.db")
-
-# Cayley remote graph DB (HTTP API, BoltDB/LevelDB backends)
-store = create_store("cayley", host="localhost", port=64210)
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>from sysmlpy.store import create_store
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a># In-memory (default, zero dependencies)
+<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>store = create_store("memory")
+<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a>
+<a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a># NetworkX graph (analysis, shortest paths, centrality)
+<a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a>store = create_store("networkx")
+<a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a>
+<a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a># Kuzu embedded graph DB (disk persistence, Cypher queries)
+<a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a>store = create_store("kuzu", database="/tmp/model.db")
+<a id="__codelineno-19-11" name="__codelineno-19-11" href="#__codelineno-19-11"></a>
+<a id="__codelineno-19-12" name="__codelineno-19-12" href="#__codelineno-19-12"></a># Cayley remote graph DB (HTTP API, BoltDB/LevelDB backends)
+<a id="__codelineno-19-13" name="__codelineno-19-13" href="#__codelineno-19-13"></a>store = create_store("cayley", host="localhost", port=64210)
 </code></pre></div>
 <p>All backends share the same API::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy.store import new_id
-
-eid = new_id()
-store.put(eid, {"name": "Engine", "sysml_type": "part"})
-data = store.get(eid)       # → {"name": "Engine", "sysml_type": "part"}
-store.has(eid)              # → True
-store.delete(eid)           # → True
-
-# Query elements
-results = store.query(sysml_type="part")
-results = store.query(name="Engine*")  # wildcard
-
-# Graph traversal
-store.descendants(root_id)
-store.ancestors(leaf_id)
-store.path(source_id, target_id)
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>from sysmlpy.store import new_id
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>eid = new_id()
+<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a>store.put(eid, {"name": "Engine", "sysml_type": "part"})
+<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a>data = store.get(eid)       # → {"name": "Engine", "sysml_type": "part"}
+<a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a>store.has(eid)              # → True
+<a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a>store.delete(eid)           # → True
+<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a>
+<a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a># Query elements
+<a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a>results = store.query(sysml_type="part")
+<a id="__codelineno-20-11" name="__codelineno-20-11" href="#__codelineno-20-11"></a>results = store.query(name="Engine*")  # wildcard
+<a id="__codelineno-20-12" name="__codelineno-20-12" href="#__codelineno-20-12"></a>
+<a id="__codelineno-20-13" name="__codelineno-20-13" href="#__codelineno-20-13"></a># Graph traversal
+<a id="__codelineno-20-14" name="__codelineno-20-14" href="#__codelineno-20-14"></a>store.descendants(root_id)
+<a id="__codelineno-20-15" name="__codelineno-20-15" href="#__codelineno-20-15"></a>store.ancestors(leaf_id)
+<a id="__codelineno-20-16" name="__codelineno-20-16" href="#__codelineno-20-16"></a>store.path(source_id, target_id)
 </code></pre></div>
 <p>CayleyStore communicates with a running Cayley server over HTTP, storing elements as quads (subject, predicate, object, label). Run Cayley with Docker::</p>
-<div class="highlight"><pre><span></span><code># In-memory backend
-docker run -p 64210:64210 --rm cayley/cayley
-
-# Persistent BoltDB backend
-docker run -p 64210:64210 -v /data:/data --rm cayley/cayley -db boltdb -dbpath /data/cayley.db
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a># In-memory backend
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>docker run -p 64210:64210 --rm cayley/cayley
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>
+<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a># Persistent BoltDB backend
+<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a>docker run -p 64210:64210 -v /data:/data --rm cayley/cayley -db boltdb -dbpath /data/cayley.db
 </code></pre></div>
 <h2 id="multi-file-projects">Multi-File Projects<a class="headerlink" href="#multi-file-projects" title="Permanent link">&para;</a></h2>
 <p>sysmlpy supports loading multiple SysML files into a shared model with automatic
 cross-file import resolution.</p>
 <p>Load multiple files::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import load_files, analyze
-
-model = load_files([
-    'models/Shared/Types.sysml',
-    'models/SystemGateway/SystemGatewayMain.sysml',
-])
-issues = analyze(model)
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>from sysmlpy import load_files, analyze
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>
+<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>model = load_files([
+<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a>    'models/Shared/Types.sysml',
+<a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a>    'models/SystemGateway/SystemGatewayMain.sysml',
+<a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a>])
+<a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a>issues = analyze(model)
 </code></pre></div>
 <p>Packages with the same name are automatically merged::</p>
-<div class="highlight"><pre><span></span><code># types1.sysml: package Types { part def Engine; }
-# types2.sysml: package Types { part def Wheel; }
-model = load_files(['types1.sysml', 'types2.sysml'])
-# Both Engine and Wheel are in the same Types package
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a># types1.sysml: package Types { part def Engine; }
+<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a># types2.sysml: package Types { part def Wheel; }
+<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a>model = load_files(['types1.sysml', 'types2.sysml'])
+<a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a># Both Engine and Wheel are in the same Types package
 </code></pre></div>
 <p>Load an entire project directory::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import load_project
-
-# Load all .sysml and .kerml files recursively
-model = load_project('models/')
-
-# Load from an entry point (only reachable files)
-model = load_project('models/', entry='models/main.sysml')
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>from sysmlpy import load_project
+<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>
+<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a># Load all .sysml and .kerml files recursively
+<a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a>model = load_project('models/')
+<a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a>
+<a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a># Load from an entry point (only reachable files)
+<a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a>model = load_project('models/', entry='models/main.sysml')
 </code></pre></div>
 <p>Load a file with automatic dependency resolution::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import load_with_dependencies
-
-model = load_with_dependencies(
-    'models/SystemGateway/SystemGatewayMain.sysml',
-    search_paths=['models/SystemGateway', 'models/Shared'],
-)
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>from sysmlpy import load_with_dependencies
+<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>
+<a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a>model = load_with_dependencies(
+<a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a>    'models/SystemGateway/SystemGatewayMain.sysml',
+<a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a>    search_paths=['models/SystemGateway', 'models/Shared'],
+<a id="__codelineno-25-6" name="__codelineno-25-6" href="#__codelineno-25-6"></a>)
 </code></pre></div>
 <p>Standard library imports (ScalarValues, ISQ, etc.) are validated when a library
 path is provided::</p>
-<div class="highlight"><pre><span></span><code>import sysmlpy
-library_path = '/path/to/sysmlpy/library'
-model = load_files(['main.sysml'], library=library_path)
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>import sysmlpy
+<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>library_path = '/path/to/sysmlpy/library'
+<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a>model = load_files(['main.sysml'], library=library_path)
 </code></pre></div>
 <h2 id="plantuml-view-renderings">PlantUML View Renderings<a class="headerlink" href="#plantuml-view-renderings" title="Permanent link">&para;</a></h2>
 <p>sysmlpy provides <strong>17 view rendering functions</strong> for generating diagrams from
@@ -1606,72 +1606,72 @@ parsed SysML v2 models. All default to black-and-white output suitable for
 journal articles, and accept <code>focus=</code>, <code>style="color"</code>, and
 <code>custom_style=</code> parameters.</p>
 <p>Standard view functions (PlantUML output)::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy.plantuml import (
-    as_graphical_rendering,     # Elements + relationship arrows
-    as_general_view,            # GV — most general view
-    as_package_view,            # Package hierarchy
-    as_interconnection_diagram, # IV — connectors and flows
-    as_action_flow_view,        # AFV — action flows
-    as_state_transition_view,   # STV — state machines
-    as_tree_diagram,            # Nested containment tree
-    as_element_table,           # Tabular element listing
-    as_textual_notation,        # Indented text notation
-)
-
-model = sysmlpy.loads("package P { part def Engine { port intake; } }")
-
-# General View: all elements as a graph of nodes and edges
-print(as_general_view(model))
-
-# Action Flow View: actions with control/object flows
-print(as_action_flow_view(model))
-
-# State Transition View: hierarchical state machines
-print(as_state_transition_view(model))
+<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a>from sysmlpy.plantuml import (
+<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a>    as_graphical_rendering,     # Elements + relationship arrows
+<a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a>    as_general_view,            # GV — most general view
+<a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a>    as_package_view,            # Package hierarchy
+<a id="__codelineno-27-5" name="__codelineno-27-5" href="#__codelineno-27-5"></a>    as_interconnection_diagram, # IV — connectors and flows
+<a id="__codelineno-27-6" name="__codelineno-27-6" href="#__codelineno-27-6"></a>    as_action_flow_view,        # AFV — action flows
+<a id="__codelineno-27-7" name="__codelineno-27-7" href="#__codelineno-27-7"></a>    as_state_transition_view,   # STV — state machines
+<a id="__codelineno-27-8" name="__codelineno-27-8" href="#__codelineno-27-8"></a>    as_tree_diagram,            # Nested containment tree
+<a id="__codelineno-27-9" name="__codelineno-27-9" href="#__codelineno-27-9"></a>    as_element_table,           # Tabular element listing
+<a id="__codelineno-27-10" name="__codelineno-27-10" href="#__codelineno-27-10"></a>    as_textual_notation,        # Indented text notation
+<a id="__codelineno-27-11" name="__codelineno-27-11" href="#__codelineno-27-11"></a>)
+<a id="__codelineno-27-12" name="__codelineno-27-12" href="#__codelineno-27-12"></a>
+<a id="__codelineno-27-13" name="__codelineno-27-13" href="#__codelineno-27-13"></a>model = sysmlpy.loads("package P { part def Engine { port intake; } }")
+<a id="__codelineno-27-14" name="__codelineno-27-14" href="#__codelineno-27-14"></a>
+<a id="__codelineno-27-15" name="__codelineno-27-15" href="#__codelineno-27-15"></a># General View: all elements as a graph of nodes and edges
+<a id="__codelineno-27-16" name="__codelineno-27-16" href="#__codelineno-27-16"></a>print(as_general_view(model))
+<a id="__codelineno-27-17" name="__codelineno-27-17" href="#__codelineno-27-17"></a>
+<a id="__codelineno-27-18" name="__codelineno-27-18" href="#__codelineno-27-18"></a># Action Flow View: actions with control/object flows
+<a id="__codelineno-27-19" name="__codelineno-27-19" href="#__codelineno-27-19"></a>print(as_action_flow_view(model))
+<a id="__codelineno-27-20" name="__codelineno-27-20" href="#__codelineno-27-20"></a>
+<a id="__codelineno-27-21" name="__codelineno-27-21" href="#__codelineno-27-21"></a># State Transition View: hierarchical state machines
+<a id="__codelineno-27-22" name="__codelineno-27-22" href="#__codelineno-27-22"></a>print(as_state_transition_view(model))
 </code></pre></div>
 <p>GridView specializations (PlantUML / Markdown / HTML output)::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy.plantuml import (
-    as_tabular_view,                # Configurable columns
-    as_data_value_tabular_view,     # Attribute values + units
-    as_relationship_matrix_view,    # Pairwise relationship matrix
-)
-
-# Markdown table for docs
-print(as_tabular_view(model, output_format="markdown"))
-
-# HTML table with CSS classes
-print(as_data_value_tabular_view(model, output_format="html"))
-
-# Relationship matrix with type filtering
-print(as_relationship_matrix_view(model, row_type="part",
-                                  output_format="markdown"))
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>from sysmlpy.plantuml import (
+<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>    as_tabular_view,                # Configurable columns
+<a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a>    as_data_value_tabular_view,     # Attribute values + units
+<a id="__codelineno-28-4" name="__codelineno-28-4" href="#__codelineno-28-4"></a>    as_relationship_matrix_view,    # Pairwise relationship matrix
+<a id="__codelineno-28-5" name="__codelineno-28-5" href="#__codelineno-28-5"></a>)
+<a id="__codelineno-28-6" name="__codelineno-28-6" href="#__codelineno-28-6"></a>
+<a id="__codelineno-28-7" name="__codelineno-28-7" href="#__codelineno-28-7"></a># Markdown table for docs
+<a id="__codelineno-28-8" name="__codelineno-28-8" href="#__codelineno-28-8"></a>print(as_tabular_view(model, output_format="markdown"))
+<a id="__codelineno-28-9" name="__codelineno-28-9" href="#__codelineno-28-9"></a>
+<a id="__codelineno-28-10" name="__codelineno-28-10" href="#__codelineno-28-10"></a># HTML table with CSS classes
+<a id="__codelineno-28-11" name="__codelineno-28-11" href="#__codelineno-28-11"></a>print(as_data_value_tabular_view(model, output_format="html"))
+<a id="__codelineno-28-12" name="__codelineno-28-12" href="#__codelineno-28-12"></a>
+<a id="__codelineno-28-13" name="__codelineno-28-13" href="#__codelineno-28-13"></a># Relationship matrix with type filtering
+<a id="__codelineno-28-14" name="__codelineno-28-14" href="#__codelineno-28-14"></a>print(as_relationship_matrix_view(model, row_type="part",
+<a id="__codelineno-28-15" name="__codelineno-28-15" href="#__codelineno-28-15"></a>                                  output_format="markdown"))
 </code></pre></div>
 <p>All rendering functions accept <code>style="color"</code> for colored output and
 <code>custom_style</code> for user-defined PlantUML style overrides::</p>
-<div class="highlight"><pre><span></span><code>puml = as_tree_diagram(model, custom_style=[
-    'skinparam defaultFontSize 14',
-    'skinparam rectangle { LineThickness 2.5 }',
-])
+<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>puml = as_tree_diagram(model, custom_style=[
+<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>    'skinparam defaultFontSize 14',
+<a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a>    'skinparam rectangle { LineThickness 2.5 }',
+<a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a>])
 </code></pre></div>
 <p>See the README for rendered examples of all 16 view types:
 <code>docs/plantuml-examples/</code>.</p>
 <h2 id="stylistic-checks">Stylistic Checks<a class="headerlink" href="#stylistic-checks" title="Permanent link">&para;</a></h2>
 <p>The <code>analyze()</code> function now includes stylistic checks that warn about
 naming convention violations and file-package mismatches::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import loads, analyze
-
-model = loads("package mypkg { part def engine; }")
-
-# Default: stylistic checks enabled
-issues = analyze(model)
-# → NAMING_CONVENTION warnings for 'mypkg', 'engine'
-
-# With filename check
-issues = analyze(model, filename="Engine.sysml")
-# → FILE_PACKAGE_MISMATCH warning for 'mypkg' vs 'Engine'
-
-# Disable stylistic checks
-issues = analyze(model, style_checks=False)
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>from sysmlpy import loads, analyze
+<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>
+<a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a>model = loads("package mypkg { part def engine; }")
+<a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a>
+<a id="__codelineno-30-5" name="__codelineno-30-5" href="#__codelineno-30-5"></a># Default: stylistic checks enabled
+<a id="__codelineno-30-6" name="__codelineno-30-6" href="#__codelineno-30-6"></a>issues = analyze(model)
+<a id="__codelineno-30-7" name="__codelineno-30-7" href="#__codelineno-30-7"></a># → NAMING_CONVENTION warnings for 'mypkg', 'engine'
+<a id="__codelineno-30-8" name="__codelineno-30-8" href="#__codelineno-30-8"></a>
+<a id="__codelineno-30-9" name="__codelineno-30-9" href="#__codelineno-30-9"></a># With filename check
+<a id="__codelineno-30-10" name="__codelineno-30-10" href="#__codelineno-30-10"></a>issues = analyze(model, filename="Engine.sysml")
+<a id="__codelineno-30-11" name="__codelineno-30-11" href="#__codelineno-30-11"></a># → FILE_PACKAGE_MISMATCH warning for 'mypkg' vs 'Engine'
+<a id="__codelineno-30-12" name="__codelineno-30-12" href="#__codelineno-30-12"></a>
+<a id="__codelineno-30-13" name="__codelineno-30-13" href="#__codelineno-30-13"></a># Disable stylistic checks
+<a id="__codelineno-30-14" name="__codelineno-30-14" href="#__codelineno-30-14"></a>issues = analyze(model, style_checks=False)
 </code></pre></div>
 <p>Naming conventions enforced:</p>
 <ul>
@@ -1687,48 +1687,48 @@ Specialization Keywords on Usages (v0.40.0+)</p>
 <hr />
 <p>All four SysML v2 specialization kinds round-trip on any usage — attributes,
 parts, actions, requirements, and more::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import loads
-
-model = loads("""package P {
-    action a1 :&gt; BaseType;
-    action a2 ::&gt; RefType;
-    action a3 references OtherType;   # keyword form
-    action a4 :&gt;&gt; RedefType;
-}""")
-
-print(model.dump())
-# action a1:&gt;BaseType ;
-# action a2::&gt; R ;
-# ... (keyword form canonicalizes to the operator form)
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>from sysmlpy import loads
+<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a>
+<a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a>model = loads("""package P {
+<a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a>    action a1 :&gt; BaseType;
+<a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a>    action a2 ::&gt; RefType;
+<a id="__codelineno-31-6" name="__codelineno-31-6" href="#__codelineno-31-6"></a>    action a3 references OtherType;   # keyword form
+<a id="__codelineno-31-7" name="__codelineno-31-7" href="#__codelineno-31-7"></a>    action a4 :&gt;&gt; RedefType;
+<a id="__codelineno-31-8" name="__codelineno-31-8" href="#__codelineno-31-8"></a>}""")
+<a id="__codelineno-31-9" name="__codelineno-31-9" href="#__codelineno-31-9"></a>
+<a id="__codelineno-31-10" name="__codelineno-31-10" href="#__codelineno-31-10"></a>print(model.dump())
+<a id="__codelineno-31-11" name="__codelineno-31-11" href="#__codelineno-31-11"></a># action a1:&gt;BaseType ;
+<a id="__codelineno-31-12" name="__codelineno-31-12" href="#__codelineno-31-12"></a># action a2::&gt; R ;
+<a id="__codelineno-31-13" name="__codelineno-31-13" href="#__codelineno-31-13"></a># ... (keyword form canonicalizes to the operator form)
 </code></pre></div>
 <h2 id="redeclared-feature-names-v0390">Redeclared Feature Names (v0.39.0+)<a class="headerlink" href="#redeclared-feature-names-v0390" title="Permanent link">&para;</a></h2>
 <p>When a usage re-declares a feature without its own identification, the
 user-visible name lives in the specialization chain. Two helpers surface it::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import loads
-
-model = loads("""package P {
-    view def V :&gt; Base {
-        attribute :&gt;&gt; exampleAttribute = "Example Value";
-    }
-}""")
-attr = model.get_child("P.V").attributes[0]
-
-print(attr.redefined_name)   # → exampleAttribute
-print(attr.display_name)     # → exampleAttribute (UUID-aware)
-print(attr.get_value())      # → Example Value
+<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a>from sysmlpy import loads
+<a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a>
+<a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a>model = loads("""package P {
+<a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a>    view def V :&gt; Base {
+<a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a>        attribute :&gt;&gt; exampleAttribute = "Example Value";
+<a id="__codelineno-32-6" name="__codelineno-32-6" href="#__codelineno-32-6"></a>    }
+<a id="__codelineno-32-7" name="__codelineno-32-7" href="#__codelineno-32-7"></a>}""")
+<a id="__codelineno-32-8" name="__codelineno-32-8" href="#__codelineno-32-8"></a>attr = model.get_child("P.V").attributes[0]
+<a id="__codelineno-32-9" name="__codelineno-32-9" href="#__codelineno-32-9"></a>
+<a id="__codelineno-32-10" name="__codelineno-32-10" href="#__codelineno-32-10"></a>print(attr.redefined_name)   # → exampleAttribute
+<a id="__codelineno-32-11" name="__codelineno-32-11" href="#__codelineno-32-11"></a>print(attr.display_name)     # → exampleAttribute (UUID-aware)
+<a id="__codelineno-32-12" name="__codelineno-32-12" href="#__codelineno-32-12"></a>print(attr.get_value())      # → Example Value
 </code></pre></div>
 <p><code>self.name</code> stays the auto-generated UUID sentinel for backward
 compatibility; <code>display_name</code> suppresses it for UI / log output.</p>
 <h2 id="partial-parse-recovery-v0380">Partial Parse Recovery (v0.38.0+)<a class="headerlink" href="#partial-parse-recovery-v0380" title="Permanent link">&para;</a></h2>
 <p>Keep whatever <em>did</em> parse when the input has syntax errors::</p>
-<div class="highlight"><pre><span></span><code>from sysmlpy import load_partial, PartialParseError
-from sysmlpy.formatting import classtree
-
-try:
-    model = load_partial(text)
-except PartialParseError as e:
-    print(e.errors)              # collected ANTLR errors
-    print(classtree(e.partial).dump())  # valid part of the input
+<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>from sysmlpy import load_partial, PartialParseError
+<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a>from sysmlpy.formatting import classtree
+<a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a>
+<a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a>try:
+<a id="__codelineno-33-5" name="__codelineno-33-5" href="#__codelineno-33-5"></a>    model = load_partial(text)
+<a id="__codelineno-33-6" name="__codelineno-33-6" href="#__codelineno-33-6"></a>except PartialParseError as e:
+<a id="__codelineno-33-7" name="__codelineno-33-7" href="#__codelineno-33-7"></a>    print(e.errors)              # collected ANTLR errors
+<a id="__codelineno-33-8" name="__codelineno-33-8" href="#__codelineno-33-8"></a>    print(classtree(e.partial).dump())  # valid part of the input
 </code></pre></div>
 <p>The strict <code>loads</code> / <code>load</code> are unchanged.</p>
 

@@ -1142,8 +1142,7 @@ accepts.</p>
 <li><code>--semantic advisory</code> (<strong>default</strong>) — findings are printed and
   labeled, but never fail the check. Parse failures still block.</li>
 <li><code>--semantic strict</code> — semantic <strong>errors</strong> fail the check (exit 1).
-  Warnings still don't block, mirroring <code>sysmlpy analyze --fail-on
-  error</code>.</li>
+  Warnings still don't block, mirroring <code>sysmlpy analyze --fail-on error</code>.</li>
 </ul>
 <p>Why advisory is the default — known analyzer limitations. The analyzer
 is correct on the ~200 assertions pinned in <code>tests/semantic_test.py</code>,

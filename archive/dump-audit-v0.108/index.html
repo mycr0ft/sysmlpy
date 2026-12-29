@@ -1155,8 +1155,7 @@ corpus file with leading <code>then</code> successions).</p>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>}
 </code></pre></div></p>
 <h3 id="r3-empty-body-usage-members-collapse-brace-form-on-rebuild-form-drift-4-files">R3 — empty-body usage members collapse brace form (<code>{…}</code> → <code>;</code>) on rebuild (form drift, 4 files)<a class="headerlink" href="#r3-empty-body-usage-members-collapse-brace-form-on-rebuild-form-drift-4-files" title="Permanent link">&para;</a></h3>
-<p><code>part flashlight.onOffCmdPort {
-}</code> → <code>part flashlight.onOffCmdPort;</code> on first
+<p><code>part flashlight.onOffCmdPort { }</code> → <code>part flashlight.onOffCmdPort;</code> on first
 re-dump (<code>Flashlight Example.sysml</code>; also <code>2a-Parts Interconnection</code>,
 <code>SysML v2 Spec Annex A SimpleVehicleModel</code>, <code>AHFSequences</code> — empty body braces dropped,
 <code>}</code>-balance shifted). Parse-equivalent but <strong>not byte-stable</strong>, and it moves the divergence

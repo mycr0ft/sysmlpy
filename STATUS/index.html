@@ -855,7 +855,17 @@
 
 
 <h1 id="sysmlpy-project-status">sysmlpy — Project Status<a class="headerlink" href="#sysmlpy-project-status" title="Permanent link">&para;</a></h1>
-<p>Current version: <strong>v0.119.2</strong> (2026-12-28 — the third defect from the second
+<p>Current version: <strong>v0.120.0</strong> (2026-12-28 — all 21 defects from the third
+external report, #313–#333. While-loop dumps round-trip again, including an
+empty body and the loop's own <code>action &lt;name&gt;</code>; calculation-argument diagnostics
+type the expression rather than the operand written first and are stable across
+repeated calls; subpart enumeration refuses to answer for an unbound subject
+and counts a redefinition once; and the evaluator now resolves <code>istype</code> through
+a reference binding, quoted and angle-bracket name segments, per-package
+requirement inheritance with deterministic row order, do-action result paths,
+qualified and imported <code>select</code>/<code>forAll</code>, inherited <code>Actions::Action::subactions</code>,
+and a metadata application's <code>annotatedElement</code> target. Previous:
+v0.119.2 (2026-12-28 — the third defect from the second
 external report. <code>subparts</code>/<code>subitems</code> now take a composite feature's value
 binding into account: <code>part m : Module[0..*] = (P::lib1, P::lib2)</code> composes
 two parts instead of none, a binding that names a single occurrence (<code>= spare</code>)
@@ -905,8 +915,7 @@ undeterminable (#309). Previous: v0.117.0 — two enhancements from the
 December report: a feature chain that meets a collection now applies
 the rest of the chain to every element and collects the results in
 declaration order (KerML 1.0 §7.4.9.3), so <code>size(rack.sensors.reading)</code>,
-<code>rack.sensors.reading-&gt;sum()</code> and <code>...#(2)</code> evaluate over <code>ref part
-sensors[2] = (a, b)</code>, over composite <code>subparts</code> collections and over
+<code>rack.sensors.reading-&gt;sum()</code> and <code>...#(2)</code> evaluate over <code>ref part sensors[2] = (a, b)</code>, over composite <code>subparts</code> collections and over
 nested collections (#294); and a <code>require constraint</code> declared in a
 requirement definition is now reported for every usage of that
 definition with the usage's redefined inputs bound (SysML 2.0 §7.21),
@@ -1001,8 +1010,7 @@ with a regression test per report (<code>tests/issue_102_114_backlog_test.py</co
 <h2 id="recent-highlights-010613">Recent Highlights (0.106.13)<a class="headerlink" href="#recent-highlights-010613" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong><code>render</code> members of a view body (#81).</strong>  The explicit form
-  <code>render rendering tableX : GridX :&gt;&gt; Views::View::viewRendering { view
-  panelX : ColumnX { ... } }</code> was dropped whole on load: the member, its
+  <code>render rendering tableX : GridX :&gt;&gt; Views::View::viewRendering { view panelX : ColumnX { ... } }</code> was dropped whole on load: the member, its
   name and its nested view never reached the model, so the view body came
   back as <code>render;</code>.  <code>RenderMember</code> now models the member and the body
   loader unwraps the wrapper chain the explicit form does not have; the
@@ -1045,8 +1053,7 @@ with a regression test per report (<code>tests/issue_102_114_backlog_test.py</co
 <ul>
 <li><strong>Interface end paths are validated (#67 follow-up).</strong>  A <code>connection</code> end that
   names a missing feature was reported; the same path forms on an <code>interface</code>
-  (<code>interface leftX.zzz to rightX.bX;</code>, <code>interface linkX connect nosuchX.aX to
-  ...;</code>, <code>end pX ::&gt; leftX.bX;</code>) resolved silently.  The new
+  (<code>interface leftX.zzz to rightX.bX;</code>, <code>interface linkX connect nosuchX.aX to ...;</code>, <code>end pX ::&gt; leftX.bX;</code>) resolved silently.  The new
   <code>UNRESOLVED_INTERFACE_END</code> (error, CI-blocking) covers all three declaration
   forms, distinguishes an undeclared part from a missing member and from a
   member belonging to another part, and follows nested paths through part and
@@ -1059,8 +1066,7 @@ with a regression test per report (<code>tests/issue_102_114_backlog_test.py</co
   endpoints are diagnosed (<code>ALLOCATION_ENDPOINT_UNRESOLVED</code> for every form:
   binary/n-ary/chained/qualified/imported) and resolve through
   <code>source_elements</code>/<code>target_elements</code>; allocation-definition ends are typed
-  (<code>ALLOCATION_END_TYPE_UNRESOLVED</code>) and a nested <code>allocate source to
-  target;</code> resolves through them.  Concrete interfaces with fewer than two
+  (<code>ALLOCATION_END_TYPE_UNRESOLVED</code>) and a nested <code>allocate source to target;</code> resolves through them.  Concrete interfaces with fewer than two
   related elements are errors, message verbatim from OpenSysML's w10b pass
   (<code>Must have at least two related elements</code>), so cross-tool runs diff
   cleanly.  Portability pins: <code>tests/portability_test.py</code> runs the four
@@ -1251,8 +1257,7 @@ with a regression test per report (<code>tests/issue_102_114_backlog_test.py</co
   <code>allocate p to q { attribute note : String; }</code> built the element with zero
   children (consumer-visible data loss); the visitor hardcoded an empty body
   and all three loaders bypassed <code>load_from_grammar</code>. Parsed allocations keep
-  their parsed body authoritative on dump so redefined ends (<code>end :&gt;&gt; source :
-  Wheel;</code>) and inner <code>allocate</code> statements survive. Pins:
+  their parsed body authoritative on dump so redefined ends (<code>end :&gt;&gt; source : Wheel;</code>) and inner <code>allocate</code> statements survive. Pins:
   <code>tests/issue30_test.py</code> (6). Gate unchanged (3369/2961, PASS); full suite
   1808 passed / 79 skipped.</li>
 <li>LSP subprocess test budget 120 s → 300 s with the cold-cost cause documented
@@ -1638,8 +1643,7 @@ with a regression test per report (<code>tests/issue_102_114_backlog_test.py</co
   with what-if bindings; <code>sysmlpy eval</code> CLI (v0.64.0).</li>
 <li><strong>LSP server</strong> — <code>sysmlpy.lsp</code>: dependency-free LSP 3.17 subset
   (diagnostics, documentSymbol, hover, definition, completion; FULL
-  text sync) over stdio; <code>sysmlpy-lsp</code> console script + <code>python -m
-  sysmlpy.lsp</code>; VS Code extension scaffold in <code>editors/vscode/</code>;
+  text sync) over stdio; <code>sysmlpy-lsp</code> console script + <code>python -m sysmlpy.lsp</code>; VS Code extension scaffold in <code>editors/vscode/</code>;
   Neovim recipes in <code>docs/LSP.md</code> (v0.65.0).</li>
 <li><strong>Spreadsheet bridge</strong> — <code>sysmlpy.spreadsheet</code>: CSV export of the
   tabular views (<code>--format csv</code>), XLSX workbook export (<code>sysmlpy xlsx</code>,
@@ -2382,8 +2386,7 @@ graceful handling. The parser no longer crashes on any edge-case input.</p>
   calculation, connection, flow, satisfy, dependency now populate
   typing names (post-pass over <code>Package.load_from_grammar</code>
   children; extraction made idempotent).</li>
-<li><strong><code>ConnectionUsage.dump()</code> canonicalization</strong> — bare <code>connect a to
-  b;</code> no longer renders <code>connection  connect\n…</code>; typed-nameless
+<li><strong><code>ConnectionUsage.dump()</code> canonicalization</strong> — bare <code>connect a to b;</code> no longer renders <code>connection  connect\n…</code>; typed-nameless
   connections keep the <code>connection</code> keyword + typing.</li>
 <li><strong><code>RootNamespace</code></strong> — KerML roots load members; root-level
   <code>ElementFilterMember</code> warns + skips (no <code>UnboundLocalError</code>).</li>

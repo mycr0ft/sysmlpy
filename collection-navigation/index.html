@@ -1039,8 +1039,7 @@ order. sysmlpy implements that rule in the expression evaluator, so a
 constraint like</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>assert constraint { SequenceFunctions::size(rack.sensors.reading) == 2 }
 </code></pre></div>
-<p>now evaluates instead of failing with <code>Cannot chain into value
-'sensors'</code>.</p>
+<p>now evaluates instead of failing with <code>Cannot chain into value 'sensors'</code>.</p>
 <h2 id="why-it-matters">Why it matters<a class="headerlink" href="#why-it-matters" title="Permanent link">&para;</a></h2>
 <p>Architecture models constantly ask aggregate questions: total mass of
 these parts, the worst-case latency of those stages, whether any sensor

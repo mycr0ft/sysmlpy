@@ -1057,7 +1057,7 @@
 <blockquote>
 <p><strong>For:</strong> Future agents and team members
 <strong>Last Updated:</strong> December 28, 2026
-<strong>Current Version:</strong> v0.119.2
+<strong>Current Version:</strong> v0.120.0
 <strong>Repository:</strong> https://github.com/mycr0ft/sysmlpy
 <strong>Roadmap:</strong> the 10-goal Adoption Roadmap (docs/archive/DEVELOPMENT_PLAN.md,
 now archived) is <strong>complete</strong> as of v0.77.0 — see CHANGELOG.md</p>
@@ -1322,8 +1322,7 @@ completion for SysML v2 files in VS Code / Neovim / any LSP client.</p>
 <ul>
 <li>VS Code: ready-to-package extension at
   <code>editors/vscode/sysmlpy-lsp/</code> (see its README for npm/vsce steps).</li>
-<li>Neovim 0.11+: <code>vim.lsp.config("sysmlpy", { cmd = { "sysmlpy-lsp" },
-  filetypes = { "sysml" } })</code> + <code>vim.lsp.enable("sysmlpy")</code>.</li>
+<li>Neovim 0.11+: <code>vim.lsp.config("sysmlpy", { cmd = { "sysmlpy-lsp" }, filetypes = { "sysml" } })</code> + <code>vim.lsp.enable("sysmlpy")</code>.</li>
 <li>Details &amp; capability table: <a href="../LSP/"><code>docs/LSP.md</code></a>.</li>
 </ul>
 <h3 id="expression-evaluation-v0640-adoption-roadmap-goal-4">Expression Evaluation (v0.64.0 — Adoption Roadmap Goal 4)<a class="headerlink" href="#expression-evaluation-v0640-adoption-roadmap-goal-4" title="Permanent link">&para;</a></h3>
@@ -1355,8 +1354,7 @@ fallback.</p>
 <ul>
 <li>Measured 9.1x / 17.1x / 15.0x faster at 3.4 KB / 20.5 KB / 61.6 KB
   synthetic models (worst of four runs; the legacy leg's 2.2 s varies
-  5-10%), verdicts identical (<code>poetry run python
-  scripts/bench_constraints.py --gate</code>).</li>
+  5-10%), verdicts identical (<code>poetry run python scripts/bench_constraints.py --gate</code>).</li>
 <li>A <code>dump()</code> the grammar cannot re-parse (a state body that loses
   <code>accept X then y</code>) used to raise <code>SysMLSyntaxError</code> from
   <code>check_constraints()</code> even though the source parsed; reading the tree
@@ -1393,8 +1391,7 @@ invocation against the corresponding <code>in</code> parameter's declared type
 </code></pre></div>
 <ul>
 <li>The message names the argument, its type, the parameter and the
-  calc: <code>Argument 'lm' of type 'Lamp' is incompatible with parameter
-  'devices' of calc 'CountDevices' (expected 'Device').</code></li>
+  calc: <code>Argument 'lm' of type 'Lamp' is incompatible with parameter 'devices' of calc 'CountDevices' (expected 'Device').</code></li>
 <li>A collection literal is checked element by element, so
   <code>CountDevices((device, lm))</code> reports the offending element only.</li>
 <li>Compatibility follows specialization in both directions (a
@@ -1576,8 +1573,7 @@ parses or tools:</p>
   re-exports adopt ids from the previous export file — name-matched
   elements keep ids even when ancestor renames re-mint derived ids
   (L3 identity).  <code>to_interchange(reconcile_with="model.json")</code>,
-  <code>reconcile_ids(doc, registry)</code>, CLI <code>sysmlpy export
-  --reconcile-with model.json -o model.json</code> (idempotent fixed point).
+  <code>reconcile_ids(doc, registry)</code>, CLI <code>sysmlpy export --reconcile-with model.json -o model.json</code> (idempotent fixed point).
   See <a href="../stable-identities/">Stable Element Identities</a>.</li>
 </ul>
 <h3 id="requirement-traceability-v0620-adoption-roadmap-goal-2">Requirement Traceability (v0.62.0 — Adoption Roadmap Goal 2)<a class="headerlink" href="#requirement-traceability-v0620-adoption-roadmap-goal-2" title="Permanent link">&para;</a></h3>

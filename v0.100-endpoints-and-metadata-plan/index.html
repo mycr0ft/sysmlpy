@@ -1214,8 +1214,7 @@ than copy it). Populate <code>subject</code> (currently always None) from <code>
    (<code>RequirementVerificationMember → VerifyRequirementUsage</code>); the requirement
    <em>body</em> walk that would reach it does not exist for verification cases.
    Add a <code>Verify</code> element (sysml_type <code>verify</code>) built from
-   <code>VerifyRequirementUsage</code>, and make <code>RequirementBodyItem →
-   RequirementVerificationMember</code> reachable from the body dispatch used by
+   <code>VerifyRequirementUsage</code>, and make <code>RequirementBodyItem → RequirementVerificationMember</code> reachable from the body dispatch used by
    definitions.
 2. <strong>Expose it on the case.</strong> <code>VerificationCase.verified_requirements</code>
    (names) from its own grammar body, so a consumer does not have to walk to

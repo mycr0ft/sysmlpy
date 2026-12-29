@@ -819,6 +819,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01200-2026-12-28" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.120.0 (2026-12-28)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01192-2026-12-28" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1447,6 +1458,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01200-2026-12-28" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.120.0 (2026-12-28)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01192-2026-12-28" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2034,6 +2056,62 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01200-2026-12-28">0.120.0 (2026-12-28)<a class="headerlink" href="#01200-2026-12-28" title="Permanent link">&para;</a></h2>
+<p><strong>The 21 defects from the third external report (#313–#333), filed against
+v0.119.2.</strong> Six clusters: while-loop emission, calculation-argument diagnostics,
+subpart collection, evaluator name resolution, requirement-constraint
+inheritance, and metadata application. Every issue carries a regression test
+(<code>tests/issue_&lt;n&gt;_test.py</code>, 83 new tests; suite 3571 → 3654 passed).</p>
+<ul>
+<li><strong>A named, empty while loop now round-trips (#331–#333).</strong> <code>WhileLoopNode.dump()</code>
+  emitted <code>then while true ;</code>, which the grammar cannot reparse, and dropped the
+  loop's own <code>action &lt;name&gt;</code> declaration. The visitor stores the declaration,
+  the node dumps it back, and an empty body emits <code>{}</code> (the loop body is always a
+  braced <code>actionBodyParameter</code>). <code>grammar/classes.py</code>, <code>antlr_visitor.py</code>.</li>
+<li><strong><code>CALC_INCOMPATIBLE_ARGUMENT</code> types the expression, not the operand written
+  first (#313–#316).</strong> A feature chain contributes the type reached at its end
+  (<code>sensor.ok</code> → <code>Boolean</code>, not <code>Sensor</code>); operators are typed by their result;
+  a body-local member shadowing an import wins the lookup; <code>in obj :&gt; mass</code>
+  is compared by the type it subsets, not by the name <code>mass</code>. <code>semantic.py</code>.</li>
+<li><strong><code>CALC_MISSING_ARGUMENTS</code> no longer flickers on a reused model (#317).</strong> The
+  call-site dedupe set was function-scoped, and <code>get_definition()</code> rebuilds
+  grammar dicts per call, so a freed <code>id()</code> could match and suppress a site
+  (188/200 call sites seen before, 200/200 after). <code>semantic.py</code>.</li>
+<li><strong>Subpart counts stop lying about undecidable subjects (#318–#320).</strong> A
+  subject with a declared type but no value, instance-ref or alias binding
+  raises from enumeration and classifies <code>MISSING_INPUT</code> instead of returning a
+  definite count; a chain that continues past a feature navigates the bound
+  occurrence rather than the declared type; and a redefined member
+  (<code>:&gt;&gt; motor</code>) is counted once. <code>evaluator.py</code>.</li>
+<li><strong><code>istype</code> sees through a reference binding, and quoted name segments work
+  (#321, #325).</strong> <code>_type_name_of</code> consults the instance-ref binding before the
+  declared type (binding wins, as in <code>_node_for_path</code>), and the occurrence name
+  grammar accepts single-quoted, double-quoted and angle-bracket segments, so
+  <code>'test box'</code> behaves exactly like <code>box</code>. <code>evaluator.py</code>.</li>
+<li><strong>Requirement constraints are inherited per definition, per specialization,
+  and keep their enclosing do-action name (#328–#330).</strong> Usages now carry their
+  full typing path, so <code>A::R</code> no longer inherits from <code>B::R</code>, and row order is
+  deterministic; a usage typed by a specialization walks transitive supertypes;
+  an anonymous <code>do action run</code> opens a namespace named from its declaration, so
+  <code>P::S::run::req::check</code> keeps <code>run</code>. <code>evaluator.py</code>.</li>
+<li><strong>Qualified and imported sequence operations agree, and <code>forAll</code> is evaluated
+  (#324, #327).</strong> The chain splitter consumed only the first identifier after
+  <code>-&gt;</code>, so <code>xs-&gt;ControlFunctions::select</code> left <code>::select</code> unconsumed; it now keeps
+  the qualified name and dispatch maps it back to the bare operation.
+  <code>forAll</code> is a boolean fold (vacuous <code>True</code> over an empty sequence, <code>False</code> at
+  the first falsy element). An unknown operation still reports
+  <code>UNSUPPORTED_EVALUATION</code>. <code>evaluator.py</code>.</li>
+<li><strong><code>subactions</code> joins the library collection set (#326).</strong> <code>Actions::Action</code>
+  owns <code>subactions</code>, so <code>size(job.subactions)</code> resolves through a composite
+  action whose kind owns the collection; a name the kind does not own
+  (<code>job.subcomponents</code>) stays an evaluation error. <code>evaluator.py</code>.</li>
+<li><strong>A metadata application binds <code>annotatedElement</code> to the element the
+  comment annotates (#322, #323).</strong> The type test resolves the metadata
+  definition's <code>annotatedElement</code> operand outward from the definition's own
+  namespace to the annotated element's target, instead of answering with the
+  operand's declared type. A metadata definition with no application keeps its
+  row as <code>MISSING_INPUT</code> and is not counted as a violation. <code>evaluator.py</code>.</li>
+</ul>
 <h2 id="01192-2026-12-28">0.119.2 (2026-12-28)<a class="headerlink" href="#01192-2026-12-28" title="Permanent link">&para;</a></h2>
 <p><strong>#312: <code>subparts</code>/<code>subitems</code> ignored the value binding of a composite
 feature.</strong></p>
@@ -2148,8 +2226,7 @@ per-issue special cases.</p>
   <code>ConstraintResult.MISSING_INPUT</code> with the reason in <code>.error</code>; <code>value</code>
   stays <code>None</code>. Diagnostics name candidate occurrences rather than
   leaking object reprs. A short name that matches two recorded occurrences
-  is reported as a collision (<code>'scan' matches more than one recorded
-  occurrence (A::scan, B::scan) — use a qualified name</code>), never as a
+  is reported as a collision (<code>'scan' matches more than one recorded occurrence (A::scan, B::scan) — use a qualified name</code>), never as a
   missing record.</li>
 <li><strong>A saved timeline refuses to reload into different answers.</strong>
   <code>to_dict()</code> records clock names, units, extents, and only the <em>names</em> of
@@ -2178,8 +2255,7 @@ per-issue special cases.</p>
   The two-argument form <code>isDuring(subject, container)</code> is kept as an
   extension for #295 — it is <strong>not</strong> kernel-conformant: the pilot
   reference implementation (<code>sysml2.intercax.com</code>) and OpenSysML 0.12.1
-  both reject it (<code>Must correspond to one input parameter of the invoked
-  type</code> / <code>isDuring takes 1 argument(s), found 2</code>).</li>
+  both reject it (<code>Must correspond to one input parameter of the invoked type</code> / <code>isDuring takes 1 argument(s), found 2</code>).</li>
 <li><strong>Conformance measured, not assumed.</strong> <code>scripts/crosscheck.py</code> was run
   against both third-party backends on two fixtures (explicit imports and
   bare names). Both reject bare kernel names without an import, and
@@ -2202,8 +2278,7 @@ evaluator/reference bugs and one new analyzer check.</strong></p>
 <li><strong>#306: a calculation local ignored the bound argument in a feature
   chain.</strong> Identity resolution asks whether a path denotes a <em>single
   occurrence</em>; it was reusing value selection, so a
-  collection-typed link such as <code>x.sensors.level</code> over <code>ref part
-  sensors[2]</code> raised "Feature 'sensors' has multiplicity [2..2] —
+  collection-typed link such as <code>x.sensors.level</code> over <code>ref part sensors[2]</code> raised "Feature 'sensors' has multiplicity [2..2] —
   cannot select a single value" instead of reporting "no single node".
   <code>attribute levels : Integer[2] = x.sensors.level;</code> in a calculation
   body now initializes from the chain, and <code>sum(levels)</code> returns the
@@ -2215,8 +2290,7 @@ evaluator/reference bugs and one new analyzer check.</strong></p>
   so <code>_materialize_in()</code> skipped the scope substitution and evaluated
   every initializer in the <em>caller's</em> scope. A collection literal
   <code>(a, b)</code> declared in one definition then resolved against same-named
-  parts visible at the call site — reporting <code>Ambiguous name 'a' —
-  defined in ['Demo::Other::a', 'Demo::Rack::a']</code>. Every collected
+  parts visible at the call site — reporting <code>Ambiguous name 'a' — defined in ['Demo::Other::a', 'Demo::Rack::a']</code>. Every collected
   entry is now materialized under its owning instance's scope, with
   the memo key including the owner; already-materialized
   <code>("value", v)</code> entries are untouched.</li>
@@ -2246,8 +2320,7 @@ and a runnable example pair.</strong></p>
 <li><strong>#294: a feature chain stopped at a collection.</strong> A chain whose head
   evaluates to a collection of occurrences now applies the remaining
   segments to every element and collects the results in declaration
-  order (KerML 1.0 §7.4.9.3). <code>SequenceFunctions::size(rack.sensors
-  .reading)</code>, <code>rack.sensors.reading-&gt;sum()</code>, <code>...#(2)</code> and
+  order (KerML 1.0 §7.4.9.3). <code>SequenceFunctions::size(rack.sensors .reading)</code>, <code>rack.sensors.reading-&gt;sum()</code>, <code>...#(2)</code> and
   <code>-&gt;contains(...)</code> all work over <code>ref part sensors[2] = (a, b)</code>, over
   composite <code>subparts</code> collections, and over nested collections, which
   flatten one link at a time. Collection literals accept occurrence
@@ -2386,8 +2459,7 @@ here.</p>
   <code>get_definition()</code> wrote transition members into fixed slots by
   <em>position</em>: a trigger and a <code>then</code> target landed in slots 1 and 2, the
   second of which is the guard slot, so the emitted text either described
-  a different transition or did not parse at all (<code>mismatched input ';'
-  expecting {'do', 'if', 'then'}</code>; 4 of 211 conformance files affected).
+  a different transition or did not parse at all (<code>mismatched input ';' expecting {'do', 'if', 'then'}</code>; 4 of 211 conformance files affected).
   Members are now keyed by class and an unrecognised member warns instead
   of vanishing. Only the four-member form round-tripped before.</li>
 <li><strong>#297 — one element yielded both <code>__anon1::X</code> and <code>__anon2::X</code>.</strong>
@@ -2432,8 +2504,7 @@ here.</p>
   the feature's own empty or type-only namespace.</li>
 <li><strong>#288 — <code>istype</code> tests conformance, not equality.</strong> The operand's type
   is closed over model supertypes, the implied library base and the
-  library's own specialization chain, so <code>c istype
-  KerML::Root::AnnotatingElement</code> holds for a <code>Comment</code>, <code>b istype A</code>
+  library's own specialization chain, so <code>c istype KerML::Root::AnnotatingElement</code> holds for a <code>Comment</code>, <code>b istype A</code>
   holds when <code>part def B :&gt; A</code>, and an unrelated type is still <code>False</code>.</li>
 <li><strong>#293 — redefinition conjoins typings.</strong> <code>ys : B :&gt;&gt; xs</code> over <code>xs : A</code>
   carries the effective typing of <code>ys : A, B :&gt;&gt; xs</code>, so only a
@@ -2502,8 +2573,7 @@ unknown function.</strong> <code>isDuring</code> (and the rest of the kernel
 <code>Unknown function 'isDuring'</code> error, contradicting semantic analysis,
 which resolves the declaration in the bundled kernel library:</p>
 <ul>
-<li>Both spellings — <code>isDuring(p)</code> after <code>private import
-  OccurrenceFunctions::*</code> and <code>OccurrenceFunctions::isDuring(p)</code> — now
+<li>Both spellings — <code>isDuring(p)</code> after <code>private import OccurrenceFunctions::*</code> and <code>OccurrenceFunctions::isDuring(p)</code> — now
   reach one verdict, with a diagnostic that names the containing package.
   A qualified name from any other package (<code>Other::isDuring(...)</code>)
   keeps its name-resolution failure instead of being hijacked (#252
@@ -2512,8 +2582,7 @@ which resolves the declaration in the bundled kernel library:</p>
   semantics need occurrence start/end times, which constraint evaluation
   does not carry, so the message says so rather than implying a missing
   feature.</li>
-<li>Arity is checked against the declaration (<code>isDuring</code> takes one <code>in
-  occ: Occurrence[1]</code>), so <code>isDuring(p, p)</code> reports the declared arity
+<li>Arity is checked against the declaration (<code>isDuring</code> takes one <code>in occ: Occurrence[1]</code>), so <code>isDuring(p, p)</code> reports the declared arity
   instead of silently evaluating.</li>
 <li>A visible model <code>calc def</code> of the same name still shadows the kernel
   function on both spellings (#275 rule).</li>
@@ -2656,8 +2725,7 @@ library-facts snapshot for the shipped wheel (#272).</strong></p>
 <li>
 <p><strong>#271 package-level action bindings and defaults survive load/dump.</strong>
   Action usages declared directly in a package lost their value clauses on
-  the first load: <code>action y = x;</code> dumped as <code>action y;</code> and <code>action z
-  default x;</code> dumped as <code>action z;</code>. The package-level <code>actionUsage</code> arm of
+  the first load: <code>action y = x;</code> dumped as <code>action y;</code> and <code>action z default x;</code> dumped as <code>action z;</code>. The package-level <code>actionUsage</code> arm of
   <code>_visit_usage_element_dict_impl()</code> hardcoded <code>"valuepart": None</code> while the
   ANTLR tree carries the <code>valuePart?</code> half of
   <code>actionUsageDeclaration : usageDeclaration? valuePart?</code>. The arm now uses
@@ -2726,8 +2794,7 @@ catalog and declared-view rendering (#265-#269).</strong></p>
   filter-preserve path no longer duplicates a modeled filter.</p>
 </li>
 <li>
-<p><strong>#269 declared-view rendering.</strong> <code>as_declared_view_boxes(model,
-  view_name)</code> resolves the view usage through its typing to the view
+<p><strong>#269 declared-view rendering.</strong> <code>as_declared_view_boxes(model, view_name)</code> resolves the view usage through its typing to the view
   def (supertype chain included, so inherited exposes count),
   projects the exposure set (membership expose adds the resolved
   element, <code>P::*</code> all members, <code>P::**</code> transitively), applies filter
@@ -2822,8 +2889,7 @@ fixed (#238–#244), each with a regression test and its negative control
 (<code>3503f03</code>, <code>209e6c4</code>).</strong></p>
 <ul>
 <li><strong>#238 false <code>IMPLICIT_LIBRARY_IMPORT</code> through a local subtype.</strong>
-  <code>3503f03</code>. <code>attribute u : LocalUnit { attribute :&gt;&gt; unitConversion {
-  … } }</code> with <code>LocalUnit :&gt; MeasurementReferences::DimensionOneUnit</code>
+  <code>3503f03</code>. <code>attribute u : LocalUnit { attribute :&gt;&gt; unitConversion { … } }</code> with <code>LocalUnit :&gt; MeasurementReferences::DimensionOneUnit</code>
   warned <code>('IMPLICIT_LIBRARY_IMPORT', 'conversionFactor')</code>: the #225
   redefinition chase stopped at the first parent without a same-name
   definition, so the supertype's <code>conversionFactor</code> was invisible
@@ -2831,8 +2897,7 @@ fixed (#238–#244), each with a regression test and its negative control
   library canonical supertypes (<code>_library_canonical_supertypes</code>) with a
   bounded hop budget. Pinned in <code>tests/issue_238_test.py</code> (reported
   case + #241 conversion body control).</li>
-<li><strong>#242 offset-unit comparisons raise TypeError.</strong> <code>209e6c4</code>. <code>value *
-  degree_Celsius</code> (and other offset units: <code>K</code>, <code>dB</code>) died in
+<li><strong>#242 offset-unit comparisons raise TypeError.</strong> <code>209e6c4</code>. <code>value * degree_Celsius</code> (and other offset units: <code>K</code>, <code>dB</code>) died in
   <code>_apply_unit</code> because multiplicative ureg combination of an offset
   unit is invalid; <code>_apply_unit</code> now falls back to
   <code>ureg.Quantity(value, unit)</code> for real scalars (bool excluded). All
@@ -2853,8 +2918,7 @@ fixed (#238–#244), each with a regression test and its negative control
   New <code>_conversion_member_records(usage_node)</code> walks both shapes;
   <code>attribute pt[2.0 m] { }</code> and the plain form now agree (<code>2.0 meter</code>).
   Pinned in <code>tests/issue_241_test.py</code>.</li>
-<li><strong>#240 bound occurrence chains.</strong> <code>209e6c4</code>. <code>ref part x : Cell =
-  b.c</code> bound <code>x</code> to the occurrence, but <code>x.n</code> died "Cannot chain into
+<li><strong>#240 bound occurrence chains.</strong> <code>209e6c4</code>. <code>ref part x : Cell = b.c</code> bound <code>x</code> to the occurrence, but <code>x.n</code> died "Cannot chain into
   value 'x'". The resolve first-segment branch now follows bindings and
   ns.values bound references, descending the occurrence structure
   through its declared type exactly like the direct chain <code>b.c.n</code>.
@@ -2870,8 +2934,7 @@ fixed (#238–#244), each with a regression test and its negative control
   "undecidable"). Binding controls (<code>bindings={'n': 1}</code>) pass. Pinned
   in <code>tests/issue_243_test.py</code>; <code>tests/issue_232_test.py</code> one-sided
   wording follows #243.</li>
-<li><strong>#244 calc occurrence arguments.</strong> <code>209e6c4</code>. <code>calc def readN { in
-  d : Device; return y = d.n; }</code> with <code>readN(x)</code> materialized the part
+<li><strong>#244 calc occurrence arguments.</strong> <code>209e6c4</code>. <code>calc def readN { in d : Device; return y = d.n; }</code> with <code>readN(x)</code> materialized the part
   argument as a value and failed "'x' is a structure, not a value";
   occurrence-typed <code>in</code> parameters now receive the instance (<code>_Occurrence</code>)
   and the body navigates <code>d.n</code> through it. Pinned in
@@ -2890,8 +2953,7 @@ resolution.</strong></p>
 <li><strong>#236 — mid-chain body scope loses the declared type.</strong> <code>8620798</code>.
   <code>_is_resolved</code>'s dotted-chain descent stamped only the FIRST segment's
   scope with the usage's declared type (the #213(c) arm), so an
-  intermediate usage with its own body (<code>part assembly : Assembly { part
-  display; }</code>) returned that body scope from <code>_scope_for_member</code> — it
+  intermediate usage with its own body (<code>part assembly : Assembly { part display; }</code>) returned that body scope from <code>_scope_for_member</code> — it
   holds <code>display</code> but not <code>Assembly</code>'s <code>sensor</code> and carried no
   <code>_scope_source_type</code> — and <code>satisfy r by device.assembly.sensor</code> died
   at the <code>sensor</code> hop with UNRESOLVED_SATISFY_PART (bodyless control
@@ -3108,8 +3170,7 @@ expressions, duplicate-package guard, idempotency). Suite 2848 passed /
 <h2 id="010631-2026-12-22">0.106.31 (2026-12-22)<a class="headerlink" href="#010631-2026-12-22" title="Permanent link">&para;</a></h2>
 <p><strong>SysML v2 REST API client (PLAN-gaps phase 3a, gap 3).</strong> Canonical OMG
 Systems Modeling API &amp; Services v1.0 surface, stdlib-only
-(<code>src/sysmlpy/api.py</code>): nested <code>/projects/{p}/{branches,tags,commits,
-queries}</code> topology, commit-scoped elements/roots/relationships/
+(<code>src/sysmlpy/api.py</code>): nested <code>/projects/{p}/{branches,tags,commits, queries}</code> topology, commit-scoped elements/roots/relationships/
 projectUsage with <code>DataVersion</code> changes, POST query-results with criteria,
 bearer auth from <code>SYSML_API_TOKEN</code>, typed errors, env-var configuration.
 Canonical EJSON to interchange bridge (<code>elements_to_interchange</code>) so
@@ -3250,8 +3311,7 @@ were commented on their issues; summaries here:</p>
   branches appended without rewriting <code>parent</code>; merged packages and moved
   members now point at the merged model/package.</li>
 <li><strong>#163, #188–#190, #194: body-member loading gap fixed end-to-end.</strong>
-  <code>view v;</code> in action/state/verification/calc definition bodies, <code>action
-  run : Test;</code> in verification definitions, <code>attribute x;</code> in state/calc
+  <code>view v;</code> in action/state/verification/calc definition bodies, <code>action run : Test;</code> in verification definitions, <code>attribute x;</code> in state/calc
   definitions, and calc usages in action/part bodies now all land in
   <code>children</code> with parents set. Ordered-annotation machinery keeps
   annotations after view-body rebuilds.</li>
@@ -3359,8 +3419,7 @@ that are library namespaces in <code>library_facts</code> (namespace entries car
 them the same way. Regression: <code>tests/issue_147_test.py</code>.</p>
 <h2 id="010624-2026-12-20">0.106.24 (2026-12-20)<a class="headerlink" href="#010624-2026-12-20" title="Permanent link">&para;</a></h2>
 <p><strong>#139/#140 (same defect, reported twice): redefinition of a member shadowed
-by a same-named package-level definition.</strong>  In <code>connection def B :&gt; A {
-flow :&gt;&gt; f { ... } }</code> with <code>private import P::*</code>, name lookup for the
+by a same-named package-level definition.</strong>  In <code>connection def B :&gt; A { flow :&gt;&gt; f { ... } }</code> with <code>private import P::*</code>, name lookup for the
 redefinition target <code>f</code> hit the imported package-level <code>flow f</code> instead of
 <code>A::f</code>, so <code>end x :&gt;&gt; baseSrc</code> inside the body reported
 <code>UNDEFINED_SYMBOL baseSrc</code> (false positive) while <code>otherDst</code> from the wrong
@@ -3425,15 +3484,13 @@ and the reference implementation.</strong></p>
   loaded with an empty <code>children</code> list, so the member was unreachable and
   <code>dump()</code> dropped it.  The loader now populates <code>children</code> <em>and</em>
   <code>req_attributes</code>, and <code>dump()</code> prefers <code>children</code> so the member appears once.</li>
-<li><strong>#131 — short package names resolved to the wrong definition.</strong>  <code>package &lt;A&gt;
-  Alpha</code> declares <code>A::Box</code>, but a written <code>A::Box</code> fell through to a leaf-name
+<li><strong>#131 — short package names resolved to the wrong definition.</strong>  <code>package &lt;A&gt; Alpha</code> declares <code>A::Box</code>, but a written <code>A::Box</code> fell through to a leaf-name
   match and picked whichever <code>Box</code> was registered first.  Five coordinated
   changes: a namespace short-name map, a writer in <code>_register_element_scope</code>,
   <code>_resolve_namespace_alias()</code>, a qualified-first branch in
   <code>_lookup_type_definition</code>, and <code>resolve_definition_key()</code> applied to the
   current type before the leaf fallback.</li>
-<li><strong>#133 — calculation <code>return</code> evaluated as a member.</strong>  <code>calc def C { attribute
-  x = 1; return y = 2; }</code> evaluated to <code>1</code>: the <code>ReturnParameterMember</code> grammar
+<li><strong>#133 — calculation <code>return</code> evaluated as a member.</strong>  <code>calc def C { attribute x = 1; return y = 2; }</code> evaluated to <code>1</code>: the <code>ReturnParameterMember</code> grammar
   form was dropped, so the evaluator fell back to the last member expression.
   The evaluator now keeps the return member (<code>_return_reference_name()</code>), and
   the calculation evaluates to <code>2</code> with the <code>return</code> written first or last.</li>
@@ -3454,8 +3511,7 @@ and the reference implementation.</strong></p>
   collapsed them, so <code>dump()</code> emitted the member without <code>:&gt;&gt;</code>.  Both are kept
   (<code>_redefined_by_name</code> / <code>_typed_by_name</code>), and <code>Reference.dump()</code> serializes
   from the grammar when one is present.</li>
-<li><strong>#137 — member access on a library type unresolved.</strong>  <code>in n : KerML::Root::Namespace;
-  n.owner</code> reported an unresolved identifier because the standard library's
+<li><strong>#137 — member access on a library type unresolved.</strong>  <code>in n : KerML::Root::Namespace; n.owner</code> reported an unresolved identifier because the standard library's
   members are not model elements.  Library member/supertype tables now answer
   for them, a local definition still shadows the library one, and typos are
   still reported.</li>
@@ -3551,8 +3607,7 @@ and the reference implementation.</strong></p>
   the name — a stakeholder-bearing body would have raised <code>NameError</code> rather
   than dropping the member.  Both classes now exist and mirror the actor
   pair.</li>
-<li><code>usage.Stakeholder</code> is the public model element (<code>sysml_type =
-  'stakeholder'</code>), the counterpart of <code>Actor</code>; it keeps the
+<li><code>usage.Stakeholder</code> is the public model element (<code>sysml_type = 'stakeholder'</code>), the counterpart of <code>Actor</code>; it keeps the
   <code>StakeholderUsage</code> wrapper in <code>self.grammar</code> so <code>dump()</code> re-emits the
   <code>stakeholder</code> keyword.  Both <code>Requirement.load_from_grammar()</code> and the
   shared <code>_load_body_members()</code> dispatch now build it.</li>
@@ -3647,8 +3702,7 @@ regression test in <code>tests/issue_102_114_backlog_test.py</code>.</p>
   short name cannot shadow the alias.</p>
 </li>
 <li>
-<p><strong>Qualified supertypes are not self-cycles (#109).</strong> <code>view def &lt;gv&gt; V :&gt;
-  StandardViewDefinitions::gv</code> reported <code>CYCLIC_SPECIALIZATION</code>. The short-name
+<p><strong>Qualified supertypes are not self-cycles (#109).</strong> <code>view def &lt;gv&gt; V :&gt; StandardViewDefinitions::gv</code> reported <code>CYCLIC_SPECIALIZATION</code>. The short-name
   scan ran on the last segment of a <em>qualified</em> reference and matched the
   view's own alias. Qualified references now only match index keys spelling the
   same path; the alias scan applies to bare names. Real cycles (<code>A :&gt; B</code>,
@@ -3796,8 +3850,7 @@ three reported <code>UNDEFINED_SYMBOL</code> for members that the model does dec
   (<code>part :&gt;&gt; shelves;</code>) no longer hides the typed declaration in the supertype.</p>
 </li>
 <li>
-<p><strong>Short name of a view definition (#85).</strong> <code>view def Display :&gt; bv { part :&gt;&gt;
-  panel; }</code> reported <code>UNDEFINED_SYMBOL panel</code>. The alias <code>bv</code> is registered in
+<p><strong>Short name of a view definition (#85).</strong> <code>view def Display :&gt; bv { part :&gt;&gt; panel; }</code> reported <code>UNDEFINED_SYMBOL panel</code>. The alias <code>bv</code> is registered in
   the package scope, below the point where the specialization lookup starts, so
   the reference did not resolve and the redefined <code>panel</code> was treated as an
   unrelated name. Resolution now finds the alias in the child scopes and maps
@@ -3867,8 +3920,7 @@ Valmor F. de Almeida).</strong></p>
   payload shape and unwraps the wrapper chain before dispatch, and both the
   view definition and view usage body loaders accept the node.</p>
 <p>Two serializer defects came with it: a rendering usage that already ends
-  its own declaration was followed by a second <code>;</code> (<code>rendering tableX : GridX
-  { ... };</code>), and the reference form glued an empty usage body on as
+  its own declaration was followed by a second <code>;</code> (<code>rendering tableX : GridX { ... };</code>), and the reference form glued an empty usage body on as
   <code>render gridX ;</code>.  Both are fixed; the reference form dumps as
   <code>render gridX;</code>.</p>
 <p>Verified over the eight placements the reporter described: the member name
@@ -3954,8 +4006,7 @@ Valmor F. de Almeida).</strong></p>
 <li><strong>Multiple typing no longer drops every type but the first (#70).</strong> The
   grammar is <code>Typings = TypedBy (',' TypedBy)*</code>, so only the first type is
   wrapped in <code>TypedBy</code>; the rest arrive as bare <code>FeatureTypingContext</code>
-  siblings, and <code>Typings.typedBy()</code> returns just that first one. <code>view testX :
-  LeftX, RightX</code>, <code>part testX : LeftX, RightX</code> and the chained
+  siblings, and <code>Typings.typedBy()</code> returns just that first one. <code>view testX : LeftX, RightX</code>, <code>part testX : LeftX, RightX</code> and the chained
   <code>part testX : LeftX : RightX</code> (two separate <code>Typings</code> relationships) kept
   only <code>LeftX</code>. The <code>Typings</code> branch now walks <code>TypingsContext.children</code>, and
   <code>Typings.dump()</code> joins with <code>", "</code> instead of gluing the names together.
@@ -4003,8 +4054,7 @@ Almeida).</strong></p>
 <li>
 <p><strong>An interface end that names a feature its part does not have is now an
   error.</strong> The connector check resolved only <code>connection</code> ends, so
-  <code>interface leftX.zzz to rightX.bX</code>, <code>interface linkX connect nosuchX.aX to
-  rightX.bX</code> and <code>end pX ::&gt; leftX.bX;</code> all loaded silently. The new
+  <code>interface leftX.zzz to rightX.bX</code>, <code>interface linkX connect nosuchX.aX to rightX.bX</code> and <code>end pX ::&gt; leftX.bX;</code> all loaded silently. The new
   <code>UNRESOLVED_INTERFACE_END</code> (error, CI-blocking) covers the three
   declaration forms (anonymous <code>to</code>, named <code>connect</code>, body <code>end ::&gt;</code>), reports
   which of the three failures it is, and follows nested paths
@@ -4016,8 +4066,7 @@ Almeida).</strong></p>
 <li><code>'nosuchX' is not declared in the enclosing scope</code></li>
 <li><code>'bX' is not accessible through 'leftX'; it is a feature of 'RightX'</code></li>
 </ul>
-<p>Messages name the interface itself when it has one, <code>Interface 'linkX' end
-  'leftX.zzz': ...</code>, and fall back to <code>Interface end 'leftX.zzz': ...</code> for the
+<p>Messages name the interface itself when it has one, <code>Interface 'linkX' end 'leftX.zzz': ...</code>, and fall back to <code>Interface end 'leftX.zzz': ...</code> for the
   anonymous form. <code>_interface_usage_name()</code> follows the <code>usage</code>/<code>declaration</code>
   spine, because an <code>InterfaceUsage</code> hides its <code>declaredName</code> one level deeper
   than a <code>ConnectionUsage</code> and the shared bounded search never reached it.
@@ -4058,14 +4107,12 @@ Valmor F. de Almeida).</strong></p>
   <code>_extract_features()</code> and <code>_extract_supertypes()</code> go through the new
   <code>_definition_declaration()</code> / <code>_definition_body()</code> helpers, and
   <code>_get_element_type()</code> / <code>_get_element_type_from_grammar()</code> go through
-  <code>_usage_declaration()</code>, so <code>view def Derived :&gt; Base { attribute :&gt;&gt;
-  visible default false; }</code> resolves <code>visible</code> and a <code>view panel : Layout</code>
+  <code>_usage_declaration()</code>, so <code>view def Derived :&gt; Base { attribute :&gt;&gt; visible default false; }</code> resolves <code>visible</code> and a <code>view panel : Layout</code>
   usage resolves its type for feature-chain resolution.</li>
 <li><strong>#54 — a part usage's type is resolved in the usage's own scope.</strong> The
   check took the last segment of the reference and searched the whole model
   for a definition with that name, so the verdict depended on package order:
-  with <code>package A { requirement def TokenX; }</code> loaded before <code>package B {
-  part def TokenX; part localX : TokenX; }</code>, <code>localX</code> was reported as
+  with <code>package A { requirement def TokenX; }</code> loaded before <code>package B { part def TokenX; part localX : TokenX; }</code>, <code>localX</code> was reported as
   <code>INCOMPATIBLE_PART_DEFINITION</code> against A's requirement. The reference is now
   resolved from the scope enclosing the usage (climbing to the nearest
   namespace that owns a table), honoring imports and qualification, and the
@@ -4142,8 +4189,7 @@ from the same reports).</strong></p>
   verbatim, which can never resolve; candidate qualified/dotted references are
   now extracted (keyword- and string-filtered) and offered instead, so
   <code>ATypeX.metadata</code> resolves while <code>MissingX.metadata</code> stays unresolved.</li>
-<li><strong>#59 — a requirement body is materialized.</strong> <code>requirement def BoundX {
-  attribute lowX : Real; require constraint { lowX &lt;= highX } }</code> dumped as a
+<li><strong>#59 — a requirement body is materialized.</strong> <code>requirement def BoundX { attribute lowX : Real; require constraint { lowX &lt;= highX } }</code> dumped as a
   bare <code>requirement def BoundX;</code> because body items arrive wrapped in
   <code>NonOccurrenceUsageMember</code>/<code>DefinitionBodyItem</code> and were only searched for
   nested requirements and docs, never dispatched to <code>_load_body_members()</code>.
@@ -4213,9 +4259,7 @@ from the same reports).</strong></p>
   that fallback, so flow ends reparse.</li>
 <li><strong>#47 — same-named definitions in different packages are distinct.</strong> Two
   packages declaring <code>part def A</code> both wrote the simple key <code>A</code> (last write
-  won) and supertypes kept only their last path segment, so <code>part def A :&gt;
-  Base::A;</code> looked like a self-specialization (<code>Cyclic specialization: A -&gt;
-  A</code>) and <code>:&gt;&gt; f</code> failed with <code>UNDEFINED_SYMBOL</code>.  Definitions are now indexed
+  won) and supertypes kept only their last path segment, so <code>part def A :&gt; Base::A;</code> looked like a self-specialization (<code>Cyclic specialization: A -&gt; A</code>) and <code>:&gt;&gt; f</code> failed with <code>UNDEFINED_SYMBOL</code>.  Definitions are now indexed
   under their qualified path (<code>Base::A</code>) as well, supertypes keep the full
   path, and the specialization walkers resolve references through a new
   <code>SymbolTable.resolve_definition_key()</code>.</li>
@@ -4414,8 +4458,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
   <code>UNRESOLVED_EXPRESSION_IDENTIFIER</code> findings before the ordering was fixed.</li>
 <li><strong>Advisory gate: 2794 findings (1116 errors / 1678 warnings) from 2853
   (1146/1707)</strong> — every class improved and none moved up:
-  <code>IMPLICIT_LIBRARY_IMPORT 1343 → 1314</code>, <code>UNRESOLVED_EXPRESSION_IDENTIFIER
-  967 → 946</code>, <code>UNRESOLVED_IMPORT 17 → 12</code>, <code>UNDEFINED_SYMBOL 46 → 42</code>.
+  <code>IMPLICIT_LIBRARY_IMPORT 1343 → 1314</code>, <code>UNRESOLVED_EXPRESSION_IDENTIFIER 967 → 946</code>, <code>UNRESOLVED_IMPORT 17 → 12</code>, <code>UNDEFINED_SYMBOL 46 → 42</code>.
   0 parse failures, PASS.</li>
 <li><strong>Benchmarks</strong> (<code>benchmarks/bench.py</code>, <code>docs/benchmarks.md</code>, see 0.103.4):
   <code>library.index</code> 29.62 s → 0.021 s; <code>library.exists</code> (8 lookups) 16 ms.</li>
@@ -4449,8 +4492,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
   survived by accident.</li>
 </ul>
 <p>A succession is now a first-class element, modelled the way <code>Binding</code> already
-  is (a non-occurrence usage kept in the tree, <code>DefinitionBodyItem →
-  NonOccurrenceUsageMember → NonOccurrenceUsageElement</code> on the way back), with
+  is (a non-occurrence usage kept in the tree, <code>DefinitionBodyItem → NonOccurrenceUsageMember → NonOccurrenceUsageElement</code> on the way back), with
   <code>source</code> / <code>target</code> / <code>ends</code> readable from the connector ends:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">p</span><span class="o">.</span><span class="n">children</span>                     <span class="c1"># [Attribute('x'), Succession(None)]</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">p</span><span class="o">.</span><span class="n">children</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="o">.</span><span class="n">target</span>  <span class="c1"># ('a', 'b')   — chains too: ('a.b', 'c.d')</span>
@@ -4498,8 +4540,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
      (<code>AnalysisCases.sysml</code>, <code>Cases.sysml</code>). <code>Package.load_from_grammar</code> had no
      <code>CaseUsage</code>/<code>AnalysisCaseUsage</code> branch ("Unknown class … skipping"), and the
      case-family declaration (name + typing) lives in a
-     <code>constraintUsageDeclaration</code> that the name helper never read — <code>case c1 :
-     CD;</code> came out as <code>case;</code>. Both now load with their names.</p>
+     <code>constraintUsageDeclaration</code> that the name helper never read — <code>case c1 : CD;</code> came out as <code>case;</code>. Both now load with their names.</p>
 </li>
 <li>
 <p>Pins: <code>tests/issue40_test.py</code> (9), including the whole-library sweep as the
@@ -4681,8 +4722,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
      matched no emitter branch, so the <em>whole</em> expression collapsed to one
      FeatureReference name. Groups are now unwrapped
      (<code>_paren_inner_context</code>, which follows the
-     <code>ownedExpression → primaryExpression → baseExpression → '('
-     sequenceExpressionList ')'</code> wrappers). A group keeps its parens whenever
+     <code>ownedExpression → primaryExpression → baseExpression → '(' sequenceExpressionList ')'</code> wrappers). A group keeps its parens whenever
      its loosest operator binds <strong>no tighter</strong> than the enclosing operator —
      at equal precedence the parens still decide the grouping
      (<code>tp / (tm * v)</code> must not become <code>tp / tm * v</code>, <code>-(2 - 5)</code> must not become
@@ -4727,11 +4767,9 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
     <code>private import VectorFunctions::*</code> imports real members; the scraped index
     stays only as the callers' last fallback.</li>
 <li><code>exists_in_loaded_model</code> consults the KerML table for fingerprinted
-    <code>.kerml</code> sources (nested members included), so <code>exists_in_loaded_model(
-    "VectorOf")</code> is True instead of False-with-a-scraped-fallback.</li>
+    <code>.kerml</code> sources (nested members included), so <code>exists_in_loaded_model( "VectorOf")</code> is True instead of False-with-a-scraped-fallback.</li>
 <li>The <strong>leaf fingerprint now harvests <code>.kerml</code> declarations lexically</strong>
-    (<code>_KERML_DECL_RE</code>, leading modifiers included: <code>abstract datatype
-    VectorValue</code>, <code>in feature v</code>), so the step-7 path works in a cold process
+    (<code>_KERML_DECL_RE</code>, leading modifiers included: <code>abstract datatype VectorValue</code>, <code>in feature v</code>), so the step-7 path works in a cold process
     that has not built the full symbol index. Before this the kerml leaves
     existed only as a side effect of the index walk, and a step-7 lookup in a
     fresh process silently found no candidates.</li>
@@ -4805,8 +4843,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
 <li>The rebuild that serializes an interface body
     (<code>Usage._ensure_body</code>) emits each end through one shared builder
     (<code>_interface_end_body_item</code>) in the visitor's own shape
-    (<code>InterfaceBodyItem → InterfaceOccurrenceUsageMember →
-    InterfaceOccurrenceUsageElement → DefaultInterfaceEnd → Usage</code>), with
+    (<code>InterfaceBodyItem → InterfaceOccurrenceUsageMember → InterfaceOccurrenceUsageElement → DefaultInterfaceEnd → Usage</code>), with
     the Typings and <code>::&gt;</code> chain specializations and a rebuilt
     <code>MultiplicityPart</code> — so the body no longer degrades on every dump and
     <code>dump → parse → dump</code> is a fixed point. Children take precedence; the
@@ -4815,8 +4852,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
     its <code>connect</code> keyword, so <code>interface ib connect a to b;</code> came out as
     <code>connect\\n a to b;</code>.</li>
 <li>Fixed en route (pre-existing, proved on 0.102.3): a <strong>programmatically
-    built</strong> <code>Interface</code> raised <code>AttributeError: 'NoneType' object has no
-    attribute 'get_definition'</code> from <code>Model.dump()</code> because
+    built</strong> <code>Interface</code> raised <code>AttributeError: 'NoneType' object has no attribute 'get_definition'</code> from <code>Model.dump()</code> because
     <code>Interface.grammar</code> stayed <code>None</code>; <code>Interface._get_definition</code> now
     synthesizes a body-less grammar object.</li>
 <li>Pins: <code>tests/issue29_test.py</code> (7 — reporter model, typing in the dump,
@@ -4847,8 +4883,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
 <li>Measured (fresh processes, bundled library): <code>LibrarySymbolIndex.get_symbols</code>
     51 s → 26 s; the analysis that follows a warm index 59 s → 1.7 s;
     <code>Occurrences.kerml</code> 13.7 s → 3.3 s; full test suite 34m44s → 23m04s.</li>
-<li><code>dfa_cache</code> API: <code>cache_key/cache_file/load_dfa_cache/save_dfa_cache/
-    maybe_load/maybe_save/stats</code> take an optional <code>target</code> (<code>"sysml"</code> default,
+<li><code>dfa_cache</code> API: <code>cache_key/cache_file/load_dfa_cache/save_dfa_cache/ maybe_load/maybe_save/stats</code> take an optional <code>target</code> (<code>"sysml"</code> default,
     so every existing call and cache stays valid); <code>targets()</code> lists the
     families. Cache problems still never break a parse (<code>maybe_*</code> swallow).</li>
 <li>Fixed en route: the generated parsers define <code>serializedATN()</code> at MODULE
@@ -4867,8 +4902,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
 <h2 id="01022-2026-11-01">0.102.2 (2026-11-01)<a class="headerlink" href="#01022-2026-11-01" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Issue #30 (reported downstream by the CARTA team): allocation usages and
-  definitions keep their body members.</strong> <code>allocate p to q { attribute note :
-  String; }</code> built the <code>Allocation</code> element with <strong>zero children</strong> — the body
+  definitions keep their body members.</strong> <code>allocate p to q { attribute note : String; }</code> built the <code>Allocation</code> element with <strong>zero children</strong> — the body
   member was absent from the model, and the dump kept it only by re-serializing
   the parsed grammar — so a consumer reading allocations (their <code>repro_01</code>) saw
   nothing inside them. No exception, no visitor warning.</li>
@@ -5002,8 +5036,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
 <ul>
 <li><strong>Issue #25 emission gaps, all fixed</strong> (downstream report):</li>
 <li>Keyword-less variant members (<code>variant automatic;</code>,
-     <code>variant 'six cyl' { … }</code> — grammar <code>VariantUsageElement →
-     VariantReference</code>) dropped from the model. They now build <code>Reference</code>
+     <code>variant 'six cyl' { … }</code> — grammar <code>VariantUsageElement → VariantReference</code>) dropped from the model. They now build <code>Reference</code>
      children of the variation with <code>is_variant</code> set and the referenced
      chain on <code>variant_reference</code> (naming follows the bare-reference
      convention: the chain makes the member addressable, exactly how the
@@ -5067,8 +5100,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
     classes), attached like <code>@</code>, and re-emitted as <code>#M</code> on dump.</li>
 <li>Serializer: <code>@M { w = 1; }</code> dumped as <code>@ : M {w=1;};</code> (not re-parseable
     inside a definition body — the <code>:</code> belongs between a declared name and
-    its type, and a braced metadata body carries no terminator); <code>metadata
-    m : M about X;</code> dumped with a double terminator; <code>#M part def Y;</code> lost
+    its type, and a braced metadata body carries no terminator); <code>metadata m : M about X;</code> dumped with a double terminator; <code>#M part def Y;</code> lost
     the prefix. All three fixed; annotations survive dump → parse → dump.</li>
 <li><code>diff</code> signatures and <code>traceability</code> unaffected except where noted in
     0.99.7.</li>
@@ -5090,8 +5122,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
   CARTA team). A package-level <code>flow x from p to q;</code> never became an element:
   <code>Package.load_from_grammar</code>'s body navigation only unwrapped a <em>wrapped</em>
   usage member (<code>PackageMember → UsageElement → …</code>), while a flow member
-  arrives bare (<code>UsageElement → OccurrenceUsageElement → StructureUsageElement
-  → FlowConnectionUsage</code>), so it fell through to <code>continue</code>. Three more
+  arrives bare (<code>UsageElement → OccurrenceUsageElement → StructureUsageElement → FlowConnectionUsage</code>), so it fell through to <code>continue</code>. Three more
   defects came out with it:</li>
 <li><code>FlowEndSubsetting.dump</code> appended a literal <code>.</code> to the end's qualified
      name, gluing <code>flow x from p. to q.;</code> (unparseable); the separator now
@@ -5161,10 +5192,8 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
 <h2 id="0995-2026-10-30">0.99.5 (2026-10-30)<a class="headerlink" href="#0995-2026-10-30" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Connection-usage members no longer drop from the model</strong> (issue #21,
-  Shamal Faily). <code>connection aConnection subsets connectors : Connection {
-  :&gt;&gt; description = "…"; ref template = sharedTemplate; }</code> dumped as bare
-  <code>connection aConnection : Connection;</code>, and <code>connection connectors :
-  Connector [1..*]</code> lost its multiplicity. Three independent visitor gaps:</li>
+  Shamal Faily). <code>connection aConnection subsets connectors : Connection { :&gt;&gt; description = "…"; ref template = sharedTemplate; }</code> dumped as bare
+  <code>connection aConnection : Connection;</code>, and <code>connection connectors : Connector [1..*]</code> lost its multiplicity. Three independent visitor gaps:</li>
 <li><code>_make_nested_connection_usage_dict</code> used <code>_build_specialization_from_fsp</code>,
      a duplicate partial builder that understood typings only and hardcoded
      <code>multiplicity: None</code>. Both connection builders now use the shared
@@ -5177,8 +5206,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
      <code>_get_usage_body_items</code> never reaches; <code>_connection_usage_body_items</code>
      now flattens it.</li>
 <li><code>_make_reference_usage_dict</code> read <code>usage.valuePart()</code> although the value
-     part rides on <code>usage.usageCompletion()</code> — <code>ref template =
-     sharedTemplate;</code> lost its value everywhere, not just in connections.
+     part rides on <code>usage.usageCompletion()</code> — <code>ref template = sharedTemplate;</code> lost its value everywhere, not just in connections.
   Semantic layer: a connection usage's body items were also dropped from the
   public tree (<code>UsageBody</code> nests its items one level down in <code>body.body</code>, and
   a usage-shaped member with no <code>children</code> was skipped by the body dispatch).
@@ -5195,8 +5223,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
   <code>IMPLICIT_LIBRARY_IMPORT</code> warnings.</li>
 <li><strong>Semantic feature harvesting walks the wrapper chain</strong> instead of a fixed
   three-level descent, and understands usage-shaped members that carry their
-  own <code>declaration</code> (<code>ConnectionUsage</code>, <code>InterfaceUsage</code>, …) — <code>connection
-  connectors : Connector;</code> never entered <code>Composite</code>'s feature set, so a
+  own <code>declaration</code> (<code>ConnectionUsage</code>, <code>InterfaceUsage</code>, …) — <code>connection connectors : Connector;</code> never entered <code>Composite</code>'s feature set, so a
   legitimate <code>subsets connectors</code> reference reported UNDEFINED_SYMBOL once
   the visitor stopped hiding it.</li>
 <li><strong>A context-type member beats the library simple-name fallback</strong>: a user
@@ -5250,8 +5277,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
      body-less usages (<code>interface I : X</code> unparseable on reparse).</li>
 <li><code>InterfaceEnd.dump</code> emitted connector-end cross multiplicities
      AFTER the feature chain; the grammar
-     (<code>connectorEnd : (ownedCrossMultiplicityMember)? (name (::&gt;)?
-     ownedReferenceSubsetting)</code>) requires them FIRST — now
+     (<code>connectorEnd : (ownedCrossMultiplicityMember)? (name (::&gt;)? ownedReferenceSubsetting)</code>) requires them FIRST — now
      <code>[1] lugNutCompositePort ::&gt; wheel1.lugNutCompositePort</code>.
   Result: the complete Annex A model parses (no recovery warnings),
   its dump reparses cleanly, and 7 regression tests pin every form
@@ -5277,8 +5303,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
   (<code>chamfer=</code> octagons, <code>action_start()</code> solid diamonds) need
   diagramboxes &gt;= 0.15.1; the <code>boxes</code> extra used to be
   unconstrained, so stale environments surfaced 23 raw
-  <code>TypeError: Diagram.add_node() got an unexpected keyword
-  argument 'chamfer'</code> failures. <code>as_action_flow_view_boxes</code> now
+  <code>TypeError: Diagram.add_node() got an unexpected keyword argument 'chamfer'</code> failures. <code>as_action_flow_view_boxes</code> now
   capability-checks <code>Diagram.add_node</code> and raises an ImportError
   with the upgrade line; the extra is pinned
   <code>diagramboxes (&gt;=0.15.1)</code>. Tests:
@@ -5305,8 +5330,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
 <li><strong>Helper functions</strong>: <code>Usage.variants()</code> — the variant members
   of a variation; <code>Usage.variant_types()</code> — the types referenced
   by <code>variant part x : T</code> members, resolved against the model tree
-  (mirrors the corpus' <code>variant part
-  transmissionAutomatic:TransmissionAutomatic</code>).</li>
+  (mirrors the corpus' <code>variant part transmissionAutomatic:TransmissionAutomatic</code>).</li>
 <li>Known pre-existing (unchanged): the Annex A full-dump reparse
   still fails at 0.98.0 — value parts concatenate
   (<code>massActualdefault 0[kg]</code>) and bind connectors serialize as
@@ -5335,9 +5359,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
   (<code>typePrefix INTERACTION classifierDeclaration typeBody</code>) rejected
   every <code>interaction def X { ... }</code> form (and even a bare
   <code>interaction T;</code>) - the rule now follows the part/occurrence shape:
-  <code>interactionDefinition : occurrenceDefinitionPrefix INTERACTION DEF
-  definition</code> + <code>interactionUsage : occurrenceUsagePrefix INTERACTION
-  usage</code>, dispatched in <code>definitionElement</code>/<code>structureUsageElement</code>;
+  <code>interactionDefinition : occurrenceDefinitionPrefix INTERACTION DEF definition</code> + <code>interactionUsage : occurrenceUsagePrefix INTERACTION usage</code>, dispatched in <code>definitionElement</code>/<code>structureUsageElement</code>;
   the parser regenerated with the bundled 4.13.2 jar.</li>
 </ul>
 <h2 id="0971-2026-10-16">0.97.1 (2026-10-16)<a class="headerlink" href="#0971-2026-10-16" title="Permanent link">&para;</a></h2>
@@ -5390,8 +5412,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
     with DFA-cache restore for fast re-runs; also dogfoods on this
     repo's pushes/PRs (gating the bundled library + showcase fixtures).</li>
 <li><strong>GitLab template</strong> <code>.gitlab/sysml-check.gitlab-ci.yml</code>
-    (<code>include: project: mycr0ft/sysmlpy, file:
-    .gitlab/sysml-check.gitlab-ci.yml</code>, extend <code>.sysml-check</code>).</li>
+    (<code>include: project: mycr0ft/sysmlpy, file: .gitlab/sysml-check.gitlab-ci.yml</code>, extend <code>.sysml-check</code>).</li>
 <li><strong>pre-commit hooks</strong> <code>.pre-commit-hooks.yaml</code> (<code>sysmlpy-ci</code>,
     <code>sysmlpy-parse</code>) — commit-time checks on changed files.</li>
 <li>Docs: <code>docs/ci-integration.md</code> (full options + promote-to-strict
@@ -5436,8 +5457,7 @@ sysmlpy 0.105.0 / OpenSysML kernel 0.63.1 / SysON v2026.9.0.</p>
 <h2 id="v0963-2026-09-28">v0.96.3 (2026-09-28)<a class="headerlink" href="#v0963-2026-09-28" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Stable element identities across edits (L2 + L3 idempotency).</strong></li>
-<li><code>to_interchange(stable_ids=True)</code> / CLI <code>sysmlpy export
-    --stable-ids</code>: content-addressed <code>@id</code>s — named elements hash
+<li><code>to_interchange(stable_ids=True)</code> / CLI <code>sysmlpy export --stable-ids</code>: content-addressed <code>@id</code>s — named elements hash
     their declared qualified-name path + metaclass type, unnamed
     elements hash the nearest named anchor + structural path.
     Inserting/reordering unrelated elements elsewhere leaves
@@ -5647,8 +5667,7 @@ already had. See <code>docs/COMPARISON.md</code> for the three-way contrast
   the semantics <code>ipython_magic.py</code> has carried since v0.64.0, now
   shared). Multi-line submissions continue on <code>...&gt;</code> while brackets
   stay open; a non-declaration line falls back to expression
-  evaluation. 19 <code>%commands</code>: <code>%list/%show/%dump</code>, <code>%eval/%set/
-  %bindings/%calc/%check/%values</code> (evaluator, pint-aware),
+  evaluation. 19 <code>%commands</code>: <code>%list/%show/%dump</code>, <code>%eval/%set/ %bindings/%calc/%check/%values</code> (evaluator, pint-aware),
   <code>%sim/%send/%step/%state</code> (simulator session), <code>%view</code> (all 8
   views), <code>%load/%save/%reset/%quit</code>, <code>%help</code>; readline completion
   over commands and element names; UUID names filtered from
@@ -5666,8 +5685,7 @@ already had. See <code>docs/COMPARISON.md</code> for the three-way contrast
   (no dispatch arm in the Usage body walk) and <strong><code>perform action m : M</code>
   no longer dropped</strong> (no <code>_load_behavior_child</code> branch;
   PerformActionUsageDeclaration keeps name/typing in <code>.children</code>,
-  now extracted — <code>perform action mission : LunarMission { in budget =
-  Flight::budget; }</code> round-trips and surfaces as an Action child).</li>
+  now extracted — <code>perform action mission : LunarMission { in budget = Flight::budget; }</code> round-trips and surfaces as an Action child).</li>
 <li><strong>Evaluator: KerML math built-ins</strong> <code>ln</code>, <code>exp</code>, <code>log</code>, <code>log2</code>,
   <code>log10</code> added (pint-aware, dimensionless results) — motivated by the
   showcase's rocket equation; positional calc-arg binding unchanged.</li>

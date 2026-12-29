@@ -1260,8 +1260,7 @@ are complete.  Follow-up work is organized under the
     start (cold 8–10 s → ~2.9 s on the 27 KB benchmark model, 3.7x;
     identity rebinds for <code>PredictionContext.EMPTY</code> /
     <code>SemanticContext.NONE</code> copies on load; cache failures fall back to
-    normal parsing).  Visitor profiling harness (<code>benchmarks/
-    profile_parse.py</code>) shows the ANTLR parse dominates ~80 % with no
+    normal parsing).  Visitor profiling harness (<code>benchmarks/ profile_parse.py</code>) shows the ANTLR parse dominates ~80 % with no
     single visitor hotspot — micro-optimisation not pursued.</li>
 <li>[x] <strong>Batch 6 — interchange/evaluator (v0.85.0)</strong>: spec-normative
     JSON-LD context mapping (<code>build_jsonld_context</code>, configurable
@@ -1280,8 +1279,7 @@ conformance 123/123).</p>
   class as v0.79.1 <code>ref</code> / v0.87.0 filter-expose).  <code>_visit_payload_feature</code>
   (antlr_visitor.py) hardcodes <code>identification</code>/<code>pfsp</code> to None and only
   handles the <code>ownedFeatureTyping</code> alternative, but
-  <code>payloadFeature : identification payloadFeatureSpecializationPart
-  valuePart? | identification valuePart | ownedFeatureTyping …</code> —
+  <code>payloadFeature : identification payloadFeatureSpecializationPart valuePart? | identification valuePart | ownedFeatureTyping …</code> —
   <code>accept msg : M</code> parses via the first alternative.  Add a
   <code>_build_pfsp_from_ctx</code> helper (PayloadFeatureSpecializationPart dict:
   ownedRelationship/ownedRelationship2/mp, reusing the per-spec
@@ -1333,9 +1331,7 @@ against the v0.86.0 tree on 2026-09-06 (fast suite 1472 passed,
 <li>[x] Visitor: emit <code>ElementFilterMember</code> dicts in
         <code>_visit_view_definition_body_dict</code> (antlr_visitor.py:9110) and
         <code>_visit_view_body_dict</code> (:9149), and <code>Expose</code> dicts (:9151);
-        grammar rules <code>elementFilterMember : memberPrefix FILTER
-        ownedExpression SEMI</code> and <code>expose : EXPOSE (membershipExpose |
-        namespaceExpose) relationshipBody</code></li>
+        grammar rules <code>elementFilterMember : memberPrefix FILTER ownedExpression SEMI</code> and <code>expose : EXPOSE (membershipExpose | namespaceExpose) relationshipBody</code></li>
 <li>[x] Grammar: implement <code>ElementFilterMember</code> and <code>Expose</code>
         (classes.py:9762/:9777 are empty stubs, <code>dump()</code> returns <code>""</code>)</li>
 <li>[x] <code>ViewDefinitionBody</code> gains the missing <code>"Expose"</code> dispatch
@@ -1549,8 +1545,7 @@ before scheduling.</p>
 <li>[x] <strong>F12 — mid-chain body scope loses declared type (#236)</strong> —
   <em>(fixed 2026-12-23)</em>: <code>_is_resolved</code>'s dotted-chain descent stamped only
   the FIRST segment's scope with the usage's declared type (#213(c));
-  an intermediate usage with its own body (<code>part assembly : Assembly {
-  part display; }</code>) returned that body scope from
+  an intermediate usage with its own body (<code>part assembly : Assembly { part display; }</code>) returned that body scope from
   <code>_scope_for_member</code>, which holds <code>display</code> but not <code>Assembly</code>'s
   <code>sensor</code> and carried no <code>_scope_source_type</code> — so
   <code>satisfy r by device.assembly.sensor</code> died at the <code>sensor</code> hop with
