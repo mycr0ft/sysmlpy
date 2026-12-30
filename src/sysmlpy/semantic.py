@@ -3942,6 +3942,39 @@ def _declared_member_dicts(node: Any) -> dict[str, dict]:
     return found
 
 
+def _direct_member_dicts(definition: Any) -> dict[str, dict]:
+    """Grammar member dicts declared *directly* in a definition's body.
+
+    ``_declared_member_dicts`` walks every descendant, so a member of a
+    definition that is merely nested inside the body answers for a name
+    written in an enclosing scope.  Lexical lookup must not see those: a
+    ``part def Rack { part sample : ...; }`` nested in some package is not
+    in scope for an expression in another package, and letting it answer
+    shadows what imports make visible (issues #334, #338).  The walk stops
+    at every node that declares a name of its own, which also keeps the
+    contents of a member's value expression out of the enclosing scope.
+    """
+    found: dict[str, dict] = {}
+
+    def walk(current: Any, depth: int) -> None:
+        if depth > 24:
+            return
+        if isinstance(current, dict):
+            name = _member_declared_name(current)
+            if name:
+                found.setdefault(name, current)
+                return
+            for value in current.values():
+                walk(value, depth + 1)
+        elif isinstance(current, list):
+            for value in current:
+                walk(value, depth + 1)
+
+    body = definition.get("body") if isinstance(definition, dict) else None
+    walk(body, 0)
+    return found
+
+
 def _invocation_positional_arguments(invocation: dict) -> list[dict]:
     """Positional argument expressions of an invocation, in call order.
 
@@ -4020,6 +4053,84 @@ def _argument_reference_names(expression: Any) -> list[str]:
                         names.append(name)
             break
     return names
+
+
+def _sequence_element_expressions(sequence: Any) -> list[Any]:
+    """Expression nodes a ``SequenceExpression`` binds, in written order.
+
+    ``(lm)`` parses as a ``PrimaryExpression`` whose base relation is a
+    ``SequenceExpression`` holding one ``OwnedExpression`` per element, each
+    wrapping the element's own operator ladder (issue #309).  The ``operand``
+    list form is accepted as well, because the grammar emits elements there
+    once the sequence is long enough to be built as an operator-bearing node.
+    """
+    if not isinstance(sequence, dict):
+        return []
+    elements: list[Any] = []
+    owned = sequence.get("ownedRelationship")
+    for item in owned if isinstance(owned, list) else [owned]:
+        node = item
+        if isinstance(node, dict) and node.get("name") == "OwnedExpression":
+            node = node.get("expression")
+        if isinstance(node, dict):
+            elements.append(node)
+        elif isinstance(node, list):
+            elements.extend(value for value in node if isinstance(value, dict))
+    for extra in sequence.get("operand") or []:
+        if isinstance(extra, dict) and extra not in elements:
+            elements.append(extra)
+    return elements
+
+
+def _expression_bare_reference_text(expression: Any) -> Optional[str]:
+    """Written text of a value that is nothing but a reference, else ``None``.
+
+    A value such as ``y = s.x`` (or ``components = (device, lm)``) *is* the
+    referenced feature, so the feature's type is the value's type.  An
+    operator expression (``s.x + s.x``) or an invocation (``measure(s)``)
+    merely mentions its operands or arguments, and their types say nothing
+    about the value's type (issues #335, #337).
+    """
+    node = expression if isinstance(expression, dict) else None
+    for _ in range(64):
+        if not isinstance(node, dict):
+            return None
+        if node.get("name") == "PrimaryExpression":
+            base = node.get("base")
+            reference = (
+                base.get("ownedRelationship") if isinstance(base, dict) else None
+            )
+            if isinstance(reference, dict) and (
+                reference.get("name") == "SequenceExpression"
+            ):
+                # ``(lm)`` / ``(device, lm)`` binds features rather than
+                # operating on them, so the value *is* those features -- but
+                # only when every element is itself a bare reference
+                # (issues #309, #335).
+                texts: list[str] = []
+                for element in _sequence_element_expressions(reference):
+                    text = _expression_bare_reference_text(element)
+                    if text is None:
+                        return None
+                    texts.append(text)
+                return "(" + ", ".join(texts) + ")" if texts else None
+            if not (
+                isinstance(reference, dict)
+                and reference.get("name") == "FeatureReferenceExpression"
+            ):
+                return None
+            return _primary_written_text(node)
+        if _expression_operator_tokens(node):
+            return None
+        following = None
+        for key in _EXPRESSION_LADDER_KEYS:
+            following = _expression_child(node, key)
+            if following is not None:
+                break
+        if following is None:
+            return None
+        node = following
+    return None
 
 
 # --- Expression result typing (issues #313, #314) ---------------------------
@@ -4208,6 +4319,12 @@ def _primary_written_text(primary: Any) -> Optional[str]:
     if kind == "InvocationExpression":
         target = _invocation_target_name(reference)
         return f"{target}(...)" if target else None
+    if kind == "SequenceExpression":
+        texts = [
+            _expression_written_text(element)
+            for element in _sequence_element_expressions(reference)
+        ]
+        return "(" + ", ".join(texts) + ")" if texts else None
     value = reference.get("value")
     if isinstance(value, str) and value.strip():
         return value.strip()
@@ -4221,9 +4338,22 @@ def _expression_written_text(node: Any) -> str:
 
 
 def _member_specialization_names(member: Any) -> list[str]:
-    """Names a grammar member specializes (its ``:>`` targets)."""
+    """Names a grammar member specializes (its ``:>`` targets).
+
+    A ``:>`` arm parses as a ``Subsettings`` node whose ``ownedRelationship``
+    holds an ``OwnedSubsetting`` per target, each naming its target under
+    ``subsettedFeature``.  The plural label is the one the grammar actually
+    emits (issue #337 probing); ``Subsetting``/``Subsets`` are kept for the
+    spellings used by single-target helpers elsewhere.
+    """
     names: list[str] = []
-    for label in ("Subsetting", "Subsets", "Redefines", "Redefinition"):
+    for label in (
+        "Subsettings",
+        "Subsetting",
+        "Subsets",
+        "Redefines",
+        "Redefinition",
+    ):
         for node in _find_named_dicts(member, label):
             direct = _qualified_name_text(node)
             if direct:
@@ -7157,6 +7287,19 @@ class SemanticAnalyzer:
             )
             if len(result) == 1:
                 return [(name, result[0][1])]
+            # Only a bare reference -- or a parenthesised list of references,
+            # which is how a value binds several features at once (issue #309)
+            # -- says that *name*'s value *is* the referenced feature, so only
+            # then may the referenced feature's type stand for the value's.
+            # In ``y = s.x + s.x`` the names are operands of an addition whose
+            # result type the grammar does not state: reporting the operand's
+            # ``Sensor`` as ``y``'s type is a false positive (issue #335).
+            # A *chained* reference is likewise not its head: ``y = s.x`` was
+            # already typed by walking the chain, and when the tail has no
+            # type the value has none either (issue #336 control).
+            bare_reference = _expression_bare_reference_text(value)
+            if bare_reference is None or "." in bare_reference:
+                return []
             pairs: list[tuple[str, str]] = []
             for inner in _argument_reference_names(value):
                 if inner == name:
@@ -7186,8 +7329,17 @@ class SemanticAnalyzer:
         """Body-local declaration of *name* visible from *element*.
 
         The enclosing body's members come first; when the name is not there,
-        the enclosing definitions' bodies are consulted outward, so a member
-        of an enclosing analysis body is still found for a nested expression.
+        the bodies of the namespaces that lexically enclose *element* are
+        consulted outward, so a member of an enclosing analysis body is still
+        found for a nested expression.
+
+        Only a namespace's *direct* members answer (issues #334, #338): a
+        member of some definition that merely happens to be nested inside an
+        enclosing body is not in the lexical scope of *element*, and letting
+        it answer shadows both a sibling declaration and a visible import --
+        and made the answer depend on whether the enclosing grammar had been
+        materialised yet, so a second ``analyze()`` call disagreed with the
+        first.  A miss returns ``None`` so the symbol table decides.
         """
         member = members.get(name)
         if member is not None:
@@ -7206,7 +7358,7 @@ class SemanticAnalyzer:
                 continue
             if not isinstance(grammar_def, dict):
                 continue
-            found = _declared_member_dicts(grammar_def).get(name)
+            found = _direct_member_dicts(grammar_def).get(name)
             if found is not None:
                 return found
         return None
@@ -7284,6 +7436,25 @@ class SemanticAnalyzer:
                         result = self._follow_feature_type(
                             written, symtab, scope_path
                         )
+                        break
+                    # ``return :> values = s.x`` writes no type either: the
+                    # return takes the type of the feature it subsets, and
+                    # only then falls back to its value's result (issue #337).
+                    for target_name in _member_specialization_names(member):
+                        resolved_target = self._resolve_call_target(
+                            target_name, symtab, scope_path
+                        )
+                        inherited = (
+                            getattr(resolved_target, "typed_by_name", None)
+                            if resolved_target is not None
+                            else None
+                        )
+                        if isinstance(inherited, str) and inherited:
+                            result = self._follow_feature_type(
+                                inherited, symtab, scope_path
+                            )
+                            break
+                    if result:
                         break
                     value = _member_value_expression(member)
                     if value is None:
@@ -8430,6 +8601,36 @@ class SemanticAnalyzer:
         qualified = f"{namespace}::{name}"
         return qualified if facts.exists(qualified) else None
 
+    def _inherited_feature_type(
+        self,
+        element: Any,
+        symtab: SymbolTable,
+        scope_path: Sequence[str] = (),
+    ) -> Optional[str]:
+        """Type a feature inherits by subtyping (``:>`` / ``:>>``).
+
+        A feature that writes no ``: Type`` takes the type of the feature it
+        specializes, so ``attribute x :> values`` (with ``values : Real``) is
+        a ``Real`` and not an instance of its owner (issue #336).  Returns
+        ``None`` when the subsetted feature names no type, so callers keep
+        looking instead of guessing.
+        """
+        path = list(scope_path)
+        for target in getattr(element, "_specializes_names", ()) or ():
+            if not isinstance(target, str) or not target:
+                continue
+            resolved = self._resolve_call_target(target, symtab, path)
+            declared = (
+                getattr(resolved, "typed_by_name", None)
+                if resolved is not None
+                else None
+            )
+            if isinstance(declared, str) and declared:
+                followed = self._follow_feature_type(declared, symtab, path)
+                if isinstance(followed, str) and followed:
+                    return followed
+        return None
+
     def _resolve_segment_through_type(
         self,
         segment: str,
@@ -8511,6 +8712,14 @@ class SemanticAnalyzer:
             if defining_info is not None:
                 member_element = self._find_member(
                     defining_info["element"], segment
+                )
+
+            if feature_type is None and member_element is not None:
+                # ``attribute x :> values`` writes no type of its own: its
+                # contract is the type of what it subsets, so the chain must
+                # not fall back to the owner type (issue #336).
+                feature_type = self._inherited_feature_type(
+                    member_element, symtab, scope_path
                 )
 
             return member_element, feature_type

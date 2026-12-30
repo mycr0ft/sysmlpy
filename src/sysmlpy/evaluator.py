@@ -649,6 +649,26 @@ def _multiplicity_bounds(decl):
     )
 
 
+def _subsetting_paths(decl):
+    """Name paths a ``:> x`` declaration subsets (issue #342).
+
+    ``:>`` is recorded as ``Subsettings`` → ``OwnedSubsetting`` →
+    ``subsettedFeature``, which is a different node from the
+    ``SubclassificationPart`` of a definition's ``specializes``.
+    """
+    paths = []
+    for item in _iter_nodes(decl):
+        if item.get("name") != "OwnedSubsetting":
+            continue
+        for node in _iter_nodes(item):
+            if node.get("name") != "QualifiedName":
+                continue
+            names = node.get("names")
+            if isinstance(names, list) and names:
+                paths.append(tuple(str(n) for n in names))
+    return tuple(paths)
+
+
 def _specialization_supertypes(decl):
     """Name paths declared as supertypes with ``:>`` (empty if none)."""
     node = decl
@@ -679,11 +699,55 @@ def _redefinition_target(decl):
     for item in _iter_nodes(part):
         if item.get("name") != "Redefinitions":
             continue
-        qn = _find_first(item, "QualifiedName")
-        if qn is not None:
-            names = qn.get("names")
-            if isinstance(names, list) and names:
-                return tuple(str(n) for n in names)
+        names = _redefinition_parts(item)
+        if names:
+            return names
+    return None
+
+
+def _redefinition_parts(member):
+    """Flatten one ``Redefinitions`` member to its full name path.
+
+    The grammar splits a dotted target: ``:>> rack.sensor`` keeps
+    ``rack`` in ``OwnedRedefinition.redefinedFeature`` and puts the
+    remaining segments beside it as an owned feature chain.  Reading
+    only the first ``QualifiedName`` recorded the alias
+    ``("rack",)``, so ``probe == rack.sensor`` compared against the
+    wrong feature (issue #341).
+    """
+    names = []
+    for node in _iter_nodes(member):
+        if node.get("name") != "OwnedRedefinition":
+            continue
+        for item in _iter_nodes(node):
+            if item.get("name") != "QualifiedName":
+                continue
+            parts = item.get("names")
+            if isinstance(parts, list):
+                names.extend(str(n) for n in parts)
+    return tuple(names) or None
+
+
+def _connector_end_path(member):
+    """Full name path of one ``ConnectorEnd`` (issue #340).
+
+    A plain end keeps its target in ``OwnedReferenceSubsetting`` →
+    ``referencedFeature``; a dotted end (``bind y = rack.sensor``)
+    leaves ``referencedFeature`` empty and spells the path as an owned
+    feature chain, so every ``QualifiedName`` is collected in document
+    order and flattened.
+    """
+    for node in _iter_nodes(member):
+        if node.get("name") != "ConnectorEnd":
+            continue
+        names = []
+        for item in _iter_nodes(node):
+            if item.get("name") != "QualifiedName":
+                continue
+            parts = item.get("names")
+            if isinstance(parts, list):
+                names.extend(str(n) for n in parts)
+        return tuple(names) or None
     return None
 
 
@@ -1197,6 +1261,7 @@ class _Collector:
                 child.type_name = (
                     _specialization_type_name(decl)
                     or self._redefined_type_name(decl, ns)
+                    or self._subsetting_type_name(decl, ns)
                 )
             if child.kind is None:
                 # The wrapper (``PartDefinition``) names the element
@@ -1222,6 +1287,7 @@ class _Collector:
                 # Issue #320: a ``:>>`` redefinition renames the member
                 # it refines instead of adding a second one.
                 child.redefines = _redefinition_target(decl) or ()
+            self._declaration_default_value(decl, ns, child, dn)
             if is_definition:
                 self.types.setdefault(dn, child)
                 if name != "Package":
@@ -1283,6 +1349,12 @@ class _Collector:
                         self._walk(v, ns, qname, scope)
                 return
 
+        # binding connector: ``bind y = x;`` aliases the two ends so
+        # the unvalued end inherits the other's value (issue #340).
+        if name == "BindingConnector":
+            self._handle_binding(node, ns)
+            return
+
         # generic descent (valuepart handled by _handle_usage)
         for k, v in node.items():
             if k == "valuepart":
@@ -1313,7 +1385,11 @@ class _Collector:
             child.kind = kind
         if child.type_name is None:
             child.type_path = _typing_name_path(decl)
-            child.type_name = _specialization_type_name(decl)
+            child.type_name = (
+                _specialization_type_name(decl)
+                or self._redefined_type_name(decl, ns)
+                or self._subsetting_type_name(decl, ns)
+            )
         if child.multiplicity is None:
             child.multiplicity = _multiplicity_bounds(decl)
         if not child.supertypes:
@@ -1335,6 +1411,132 @@ class _Collector:
             if k == "name":
                 continue
             self._walk(v, ns, qname, scope)
+
+    def _declaration_default_value(self, decl, ns, child, dn):
+        """Register a named container's declaration default (issue #339).
+
+        ``ref action steps [2] ordered : Step default (a, b)`` carries
+        the default in the *declaration*
+        (``ActionUsageDeclaration.valuepart``), not on the node's
+        completion, so a usage that is also a named container never
+        reached :meth:`_handle_usage` and ``steps`` stayed unbound:
+        ``size(steps)`` then counted the feature's own occurrence — one
+        item — while the identical ``part`` case, whose wrapper *is* a
+        ``Usage``, registered ``(a, b)`` and answered 2.  The expression
+        is registered here exactly as that path registers a value part,
+        so the ordered collection yields both members.
+        """
+        if dn in ns.values:
+            return
+        valuepart = decl.get("valuepart")
+        if not isinstance(valuepart, dict):
+            return
+        expr = _find_first(valuepart, "OwnedExpression")
+        if expr is None:
+            return
+        ns.values[dn] = ("expr", expr)
+        ns.value_types.setdefault(dn, _specialization_type_name(decl))
+        # ``default (a, b)`` names a sequence of occurrences, so the
+        # collection keeps that shape for chains and identity tests.
+        path = _occurrence_name_path(expr)
+        if path is not None:
+            ns.instance_refs.setdefault(dn, path)
+
+    def _subsetting_type_name(self, decl, ns):
+        """Type inherited from a ``:>`` subsetting target (issue #342).
+
+        ``attribute n [1] :> readings;`` writes no type of its own, so
+        it keeps the type of the feature it subsets, exactly as a
+        ``:>>`` redefinition keeps its target's type (issue #283).  The
+        target may live in an enclosing namespace, so the search walks
+        outwards from the declaring namespace.
+        """
+        paths = _subsetting_paths(decl)
+        if not paths:
+            return None
+        seen = set()
+        scope = ns
+        while scope is not None and id(scope) not in seen:
+            seen.add(id(scope))
+            for path in paths:
+                found = self._namespace_type_name(scope, path[-1], set())
+                if found is not None:
+                    return found
+            scope = scope.parent
+        return None
+
+    def _binding_ends(self, node):
+        """Name paths of a ``BindingConnector``'s two ends (issue #340)."""
+        ends = []
+        for member in node.get("ownedRelationship") or []:
+            if not isinstance(member, dict):
+                continue
+            if member.get("name") != "ConnectorEndMember":
+                continue
+            path = _connector_end_path(member)
+            if path:
+                ends.append(path)
+        return ends
+
+    def _binding_scope(self, ns, name):
+        """Namespace holding *name*, searched outwards (issue #340)."""
+        seen = set()
+        while ns is not None and id(ns) not in seen:
+            seen.add(id(ns))
+            if name in ns.values or name in ns.children \
+                    or name in ns.instance_refs:
+                return ns
+            ns = ns.parent
+        return None
+
+    def _handle_binding(self, node, ns):
+        """Propagate values across a ``bind`` connector (issue #340).
+
+        ``bind y = x;`` states that both ends denote one value, so the
+        end that has a value lends it to the end that has none —
+        whichever side is written first, because a connector is a
+        connection and not an assignment (``bind x = y;`` must behave
+        the same way).  Only a genuinely unvalued end is re-bound, so a
+        feature keeps its own initializer and no alias cycle can form.
+        The initializer entry is copied verbatim, so the bound end
+        evaluates it in its own scope exactly as ``= x`` would
+        (issues #209 and #312 keep their own behaviour).
+        """
+        ends = self._binding_ends(node)
+        if len(ends) != 2:
+            return
+        for target, source in ((ends[0], ends[1]), (ends[1], ends[0])):
+            self._bind_feature(ns, target, source)
+
+    def _bind_feature(self, ns, target, source):
+        """Give the unvalued *target* end the value of *source* (#340)."""
+        if len(target) != 1:
+            return
+        name = target[0]
+        target_ns = self._binding_scope(ns, name)
+        if target_ns is None:
+            return
+        if name in target_ns.values or name in target_ns.instance_refs:
+            return
+        source_ns = self._binding_scope(ns, source[0])
+        if source_ns is None:
+            return
+        entry = source_ns.values.get(source[0])
+        if entry is not None and len(source) == 1:
+            target_ns.values[name] = entry
+            if source[0] in source_ns.value_types:
+                target_ns.value_types.setdefault(
+                    name, source_ns.value_types[source[0]])
+            return
+        path = source_ns.instance_refs.get(source[0])
+        if path is not None and len(source) == 1:
+            target_ns.instance_refs[name] = path
+            return
+        child = target_ns.children.get(name)
+        if child is not None and child.alias is None:
+            # ``bind sensor = rack.sensor``: the end names a feature
+            # chain, so the bound end aliases the whole path.
+            child.alias = source
 
     # -- carriers --------------------------------------------------------
 
@@ -1498,6 +1700,8 @@ class _Collector:
         type_name = _specialization_type_name(decl)
         if type_name is None:
             type_name = self._redefined_type_name(decl, ns)
+        if type_name is None:
+            type_name = self._subsetting_type_name(decl, ns)
         if type_name is not None and dn not in ns.children:
             child = _Namespace(dn, ns.qname + (dn,))
             child.parent = ns

@@ -1,6 +1,14 @@
 # sysmlpy — Project Status
 
-Current version: **v0.120.0** (2026-12-28 — all 21 defects from the third
+Current version: **v0.121.0** (2026-12-29 — all nine defects from the fourth
+external report, #334–#342. A definition body no longer sees a sibling's
+members, so an imported name wins and `analyze()` returns the same diagnostics
+on every pass; an arithmetic expression is no longer typed as its first
+operand; features and calc returns typed by `:>` inherit the subsetted type; a
+dotted `:>> rack.sensor` target keeps every segment; `bind y = x` carries a
+value; a collection default on an action is collected; and `:> readings`
+gives a feature a type instead of making it a structure. Previous:
+v0.120.0 (2026-12-28 — all 21 defects from the third
 external report, #313–#333. While-loop dumps round-trip again, including an
 empty body and the loop's own `action <name>`; calculation-argument diagnostics
 type the expression rather than the operand written first and are stable across

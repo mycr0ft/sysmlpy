@@ -1,5 +1,55 @@
 # CHANGELOG
 
+## 0.121.0 (2026-12-29)
+
+**The nine defects from the fourth external report (#334–#342), filed against
+v0.120.0.** Two clusters, one per source file: name resolution and result typing
+in `semantic.py`, and value/type collection in `evaluator.py`. Every issue
+carries a regression test (`tests/issue_<n>_test.py`, 32 new tests; suite
+3654 → 3686 passed).
+
+- **A definition body no longer sees its siblings' members (#334, #338).**
+  `_local_member_dict` walked enclosing definition bodies and returned the first
+  declaration carrying the written name, so `Other::x` answered for a name
+  written in `P` and `Q::Rack::sample` shadowed an imported `Lib::sample`.
+  Resolution now walks direct members only along the real lexical chain and
+  returns `None` on a miss, so the symbol table and imports decide. `semantic.py`.
+- **`analyze()` is idempotent again (#334).** The first pass silently accepted
+  the ambiguous `x` and the second reported it, because the checks materialise
+  grammar from the model and the wider member table then answered differently.
+  With direct-member resolution both passes agree, on `load_files` and `loads`.
+  `semantic.py`.
+- **An arithmetic result is no longer typed as its operand (#335).** The alias
+  fallback harvested reference names from the value expression, so
+  `y = s.x + s.x` reported `s` of type `Sensor`. The fallback now applies to a
+  bare reference only; an operator expression contributes no type. A
+  parenthesised list (`componentsHere = (lm)`) parses as a `SequenceExpression`
+  and still counts as bare when every element is bare, so the existing
+  calculation-argument diagnostic (#309) is unaffected. `semantic.py`.
+- **A feature typed by subsetting is typed by what it subsets (#336, #337).**
+  `attribute x :> values` and a calc `return :> values` inherited the owner
+  type; `:>` targets are now followed to their type (falling back to the value
+  expression), in the member path, the chain segment path and the return path.
+  `_member_specialization_names` also matches the grammar's `Subsettings` node,
+  which it previously never did. `semantic.py`.
+- **A dotted redefinition target keeps every segment (#341).** `:>> rack.sensor`
+  recorded the alias `('rack',)` because only the first `QualifiedName` was
+  read; every `QualifiedName` under `OwnedRedefinition` is now flattened, and
+  the `=` spelling keeps working. `evaluator.py`.
+- **A binding connector carries a value (#340).** `bind y = x` was collected as
+  nothing, so `y` stayed unbound; a connector pass now gives the unvalued end
+  the other end's value, in either order, without touching `:>=` binding or
+  collection binding. `evaluator.py`.
+- **A collection-valued default on an action is collected (#339).**
+  `ref action steps [2] : Step default (a, b)` stored its default in the action
+  declaration, not the completion, so `steps` re-resolved to one occurrence;
+  the named-container branch now registers that default. `evaluator.py`.
+- **A feature typed by `:>` is no longer "a structure, not a value" (#342).**
+  `attribute n [1] :> readings` had no `type_name`, so `box.n` was taken for a
+  structure; `_subsetting_type_name` joins the `_specialization_type_name` →
+  `_redefined_type_name` chain at all three sites, using the existing namespace
+  walk. `evaluator.py`.
+
 ## 0.120.0 (2026-12-28)
 
 **The 21 defects from the third external report (#313–#333), filed against
