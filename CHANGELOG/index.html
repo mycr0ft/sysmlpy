@@ -819,6 +819,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01210-2026-12-29" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.121.0 (2026-12-29)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01200-2026-12-28" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1458,6 +1469,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01210-2026-12-29" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.121.0 (2026-12-29)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01200-2026-12-28" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2056,6 +2078,55 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01210-2026-12-29">0.121.0 (2026-12-29)<a class="headerlink" href="#01210-2026-12-29" title="Permanent link">&para;</a></h2>
+<p><strong>The nine defects from the fourth external report (#334–#342), filed against
+v0.120.0.</strong> Two clusters, one per source file: name resolution and result typing
+in <code>semantic.py</code>, and value/type collection in <code>evaluator.py</code>. Every issue
+carries a regression test (<code>tests/issue_&lt;n&gt;_test.py</code>, 32 new tests; suite
+3654 → 3686 passed).</p>
+<ul>
+<li><strong>A definition body no longer sees its siblings' members (#334, #338).</strong>
+  <code>_local_member_dict</code> walked enclosing definition bodies and returned the first
+  declaration carrying the written name, so <code>Other::x</code> answered for a name
+  written in <code>P</code> and <code>Q::Rack::sample</code> shadowed an imported <code>Lib::sample</code>.
+  Resolution now walks direct members only along the real lexical chain and
+  returns <code>None</code> on a miss, so the symbol table and imports decide. <code>semantic.py</code>.</li>
+<li><strong><code>analyze()</code> is idempotent again (#334).</strong> The first pass silently accepted
+  the ambiguous <code>x</code> and the second reported it, because the checks materialise
+  grammar from the model and the wider member table then answered differently.
+  With direct-member resolution both passes agree, on <code>load_files</code> and <code>loads</code>.
+  <code>semantic.py</code>.</li>
+<li><strong>An arithmetic result is no longer typed as its operand (#335).</strong> The alias
+  fallback harvested reference names from the value expression, so
+  <code>y = s.x + s.x</code> reported <code>s</code> of type <code>Sensor</code>. The fallback now applies to a
+  bare reference only; an operator expression contributes no type. A
+  parenthesised list (<code>componentsHere = (lm)</code>) parses as a <code>SequenceExpression</code>
+  and still counts as bare when every element is bare, so the existing
+  calculation-argument diagnostic (#309) is unaffected. <code>semantic.py</code>.</li>
+<li><strong>A feature typed by subsetting is typed by what it subsets (#336, #337).</strong>
+  <code>attribute x :&gt; values</code> and a calc <code>return :&gt; values</code> inherited the owner
+  type; <code>:&gt;</code> targets are now followed to their type (falling back to the value
+  expression), in the member path, the chain segment path and the return path.
+  <code>_member_specialization_names</code> also matches the grammar's <code>Subsettings</code> node,
+  which it previously never did. <code>semantic.py</code>.</li>
+<li><strong>A dotted redefinition target keeps every segment (#341).</strong> <code>:&gt;&gt; rack.sensor</code>
+  recorded the alias <code>('rack',)</code> because only the first <code>QualifiedName</code> was
+  read; every <code>QualifiedName</code> under <code>OwnedRedefinition</code> is now flattened, and
+  the <code>=</code> spelling keeps working. <code>evaluator.py</code>.</li>
+<li><strong>A binding connector carries a value (#340).</strong> <code>bind y = x</code> was collected as
+  nothing, so <code>y</code> stayed unbound; a connector pass now gives the unvalued end
+  the other end's value, in either order, without touching <code>:&gt;=</code> binding or
+  collection binding. <code>evaluator.py</code>.</li>
+<li><strong>A collection-valued default on an action is collected (#339).</strong>
+  <code>ref action steps [2] : Step default (a, b)</code> stored its default in the action
+  declaration, not the completion, so <code>steps</code> re-resolved to one occurrence;
+  the named-container branch now registers that default. <code>evaluator.py</code>.</li>
+<li><strong>A feature typed by <code>:&gt;</code> is no longer "a structure, not a value" (#342).</strong>
+  <code>attribute n [1] :&gt; readings</code> had no <code>type_name</code>, so <code>box.n</code> was taken for a
+  structure; <code>_subsetting_type_name</code> joins the <code>_specialization_type_name</code> →
+  <code>_redefined_type_name</code> chain at all three sites, using the existing namespace
+  walk. <code>evaluator.py</code>.</li>
+</ul>
 <h2 id="01200-2026-12-28">0.120.0 (2026-12-28)<a class="headerlink" href="#01200-2026-12-28" title="Permanent link">&para;</a></h2>
 <p><strong>The 21 defects from the third external report (#313–#333), filed against
 v0.119.2.</strong> Six clusters: while-loop emission, calculation-argument diagnostics,

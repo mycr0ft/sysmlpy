@@ -855,7 +855,15 @@
 
 
 <h1 id="sysmlpy-project-status">sysmlpy — Project Status<a class="headerlink" href="#sysmlpy-project-status" title="Permanent link">&para;</a></h1>
-<p>Current version: <strong>v0.120.0</strong> (2026-12-28 — all 21 defects from the third
+<p>Current version: <strong>v0.121.0</strong> (2026-12-29 — all nine defects from the fourth
+external report, #334–#342. A definition body no longer sees a sibling's
+members, so an imported name wins and <code>analyze()</code> returns the same diagnostics
+on every pass; an arithmetic expression is no longer typed as its first
+operand; features and calc returns typed by <code>:&gt;</code> inherit the subsetted type; a
+dotted <code>:&gt;&gt; rack.sensor</code> target keeps every segment; <code>bind y = x</code> carries a
+value; a collection default on an action is collected; and <code>:&gt; readings</code>
+gives a feature a type instead of making it a structure. Previous:
+v0.120.0 (2026-12-28 — all 21 defects from the third
 external report, #313–#333. While-loop dumps round-trip again, including an
 empty body and the loop's own <code>action &lt;name&gt;</code>; calculation-argument diagnostics
 type the expression rather than the operand written first and are stable across
