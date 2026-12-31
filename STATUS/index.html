@@ -855,7 +855,15 @@
 
 
 <h1 id="sysmlpy-project-status">sysmlpy — Project Status<a class="headerlink" href="#sysmlpy-project-status" title="Permanent link">&para;</a></h1>
-<p>Current version: <strong>v0.123.0</strong> (2026-12-31 — all fourteen defects from the sixth
+<p>Current version: <strong>v0.124.0</strong> (2026-12-31 — all five defects from the seventh
+external report, #364–#368. A positional redefinition of an untyped parameter
+is compared against the direction it inherits; a redefined parameter's old name
+leaves the redefining body's scope while the <code>:&gt;&gt;</code> target still resolves; both
+ends of a <code>bind</code> are references, and a dotted endpoint resolves segment by
+segment; a case body that declares input parameters must declare its subject
+first; and every directed parameter, bare or <code>item</code>- or <code>attribute</code>-typed,
+reaches <code>action_parameters</code> in declaration order. Previous:
+v0.123.0 (2026-12-31 — all fourteen defects from the sixth
 external report, #350–#363. Prefix metadata is emitted after <code>ref</code>, so a dump
 re-parses; a package-level perform action survives <code>loads()</code>; a named accept
 payload resolves in its transition guard; anonymous interface endpoints no

@@ -819,6 +819,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01240-2026-12-31" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.124.0 (2026-12-31)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01230-2026-12-31" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -891,6 +902,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01240-2026-12-31" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.124.0 (2026-12-31)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01230-2026-12-31" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -922,6 +944,70 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01240-2026-12-31">0.124.0 (2026-12-31)<a class="headerlink" href="#01240-2026-12-31" title="Permanent link">&para;</a></h2>
+<p><strong>The five defects from the seventh external report (#364–#368), filed against
+v0.123.0.</strong> Two root causes dominate: a parameter that declares no type of its
+own was invisible to the conformance and resolution layers (#364, #365), and
+two checks read a value off the child tree where it lives on a prefix chain or
+a feature chain (#366, #367). Every issue carries a regression test
+(<code>tests/issue_&lt;n&gt;_test.py</code>, 25 new tests); each was replayed against a read-only
+worktree at the v0.123.0 tag, where 12 of the 25 fail.</p>
+<ul>
+<li><strong>A positional redefinition keeps its inherited direction (#364).</strong>
+  <code>_check_redefinition_conformance()</code> compared declared types and returned
+  early for a parameter with no type, so <code>in request :&gt;&gt; request;</code> was never
+  compared at all. The new <code>_check_parameter_direction_conformance()</code> builds a
+  table of action definitions from <code>_walk_usages()</code> → <code>action_parameters</code>,
+  resolves the inherited parameter at the same position through
+  <code>_typed_by_names</code> (leaf-name match, qualified names included), and raises
+  <code>REDEFINITION_DIRECTION_CONFLICT</code> on a redefining parameter whose direction
+  differs — the analogue of the Pilot's
+  <code>validateRedefinitionDirectionConformance</code>. The reporter's three bodies give
+  0, 1 and 2 diagnostics.</li>
+<li><strong>A redefined parameter's inherited name leaves the body's scope (#365).</strong>
+  The positional veto in <code>_resolve_through_context()</code> was handed the type
+  <em>name</em> where it expected the type element, so
+  <code>getattr(context_type, "action_parameters")</code> was always <code>None</code> and it
+  returned <code>False</code>; the single-segment fallback through
+  <code>_context_feature_members()</code> had no veto at all. <code>_parameter_redefined_by_position()</code>
+  now takes the symbol table, resolves the definition element through
+  <code>_definition_element_for()</code>, and walks to the nearest enclosing scope
+  actually typed by that type. The redefinition target itself stays exempt via
+  <code>_redefined_refs</code>, so <code>in item msg :&gt;&gt; request;</code> loads while a body reference
+  to <code>request</code> reports <code>UNRESOLVED_EXPRESSION_IDENTIFIER</code>.</li>
+<li><strong>Both ends of a binding are references, and each must resolve (#366).</strong> A
+  multi-segment endpoint is an <code>OwnedReferenceSubsetting</code> whose
+  <code>OwnedFeatureChain</code> hangs under <code>elements</code>, with the segments below
+  <code>OwnedFeatureChain.feature</code>; <code>_binding_endpoint_names()</code> never descended
+  there and came back with the bare head <code>sub</code>, which resolves. The harvest now
+  descends <code>feature</code> (depth 8 → 10), a dotted endpoint must resolve segment by
+  segment through <code>_is_resolved()</code>, and the deliberately lenient
+  <code>_expression_reference_resolves()</code> fallback is kept only for single-segment
+  ends. <code>bind src = sub.missing;</code> reports <code>UNRESOLVED_CONNECTOR_END</code> with
+  <code>sub.missing</code> as its reference.</li>
+<li><strong>A case body declares its subject before its input parameters (#367).</strong>
+  <code>_check_case_subject_position()</code> classified the body items correctly but
+  asked each for its own <code>direction</code>, which lives in the prefix chain
+  (<code>AttributeUsage → UsagePrefix → BasicUsagePrefix → RefPrefix.direction</code>) and
+  is not part of the child tree, so no item ever looked like an input.
+  <code>_case_body_direction()</code> follows <code>prefix</code> and <code>child</code> as well as
+  <code>children</code>/<code>elements</code>; <code>in attribute count;</code> now raises
+  <code>CASE_SUBJECT_PARAMETER_POSITION</code>, while a subject-first body and an empty
+  body stay clean.</li>
+<li><strong>Every directed parameter reaches <code>action_parameters</code> (#368).</strong>
+  <code>Action._load_body_members()</code> routed <code>in request;</code> through the parameter
+  extractor because it arrives as a <code>NonOccurrenceUsageMember</code>; the typed forms
+  arrive as an <code>OccurrenceUsageMember</code> (<code>in item request;</code>) or a
+  <code>StructureUsageElement</code> (<code>in attribute request;</code>), and those arms only looked
+  for nested actions and items, so the direction was discarded even though
+  <code>dump()</code> kept it. <code>_unwrap_member_usage()</code> peels the member wrapper,
+  <code>_usage_direction()</code> reads the <code>FeatureDirection</code> from the prefix chain
+  (deliberately prefix-only, so a nested direction cannot be mistaken for the
+  parameter's own), and <code>_record_parameter_usage()</code> classifies once for all
+  three forms. Bare, <code>item</code> and <code>attribute</code> kinds now all yield
+  <code>('in','request'), ('out','reply')</code> in declaration order; <code>inout</code> is
+  unchanged since #193.</li>
+</ul>
 <h2 id="01230-2026-12-31">0.123.0 (2026-12-31)<a class="headerlink" href="#01230-2026-12-31" title="Permanent link">&para;</a></h2>
 <p><strong>The fourteen defects from the sixth external report (#350–#363), filed against
 v0.122.0.</strong> Five root causes dominate: prefix and body rendering in
