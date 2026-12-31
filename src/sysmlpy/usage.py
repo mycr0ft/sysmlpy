@@ -3313,6 +3313,20 @@ class Binding:
 
     def _get_definition(self, child=None):
         """Serialize the binding back into a definition-body member."""
+        if child == "PackageBody":
+            # OVERLAY (#347): a package member needs the PackageMember shape
+            # (_ensure_body -> _package_member_def expects it).
+            return {
+                "name": "PackageMember",
+                "prefix": None,
+                "ownedRelatedElement": {
+                    "name": "UsageElement",
+                    "ownedRelatedElement": {
+                        "name": "NonOccurrenceUsageElement",
+                        "ownedRelatedElement": self.grammar.get_definition(),
+                    },
+                },
+            }
         return {
             "name": "DefinitionBodyItem",
             "ownedRelationship": [{
@@ -3372,6 +3386,19 @@ class Succession:
 
     def _get_definition(self, child=None):
         """Serialize the succession back into a definition-body member."""
+        if child == "PackageBody":
+            # OVERLAY (#348): same PackageMember shape as Binding.
+            return {
+                "name": "PackageMember",
+                "prefix": None,
+                "ownedRelatedElement": {
+                    "name": "UsageElement",
+                    "ownedRelatedElement": {
+                        "name": "NonOccurrenceUsageElement",
+                        "ownedRelatedElement": self.grammar.get_definition(),
+                    },
+                },
+            }
         return {
             "name": "DefinitionBodyItem",
             "ownedRelationship": [{

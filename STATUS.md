@@ -1,6 +1,15 @@
 # sysmlpy — Project Status
 
-Current version: **v0.121.0** (2026-12-29 — all nine defects from the fourth
+Current version: **v0.122.0** (2026-12-30 — all seven defects from the fifth
+external report, #343–#349. A derived collection such as `subactions` resolves
+bare and not only behind `this.`, and `analyze()` now agrees with the evaluator
+on the `this.`-qualified spelling; a renamed redefinition reports the redefining
+attribute's own missing input instead of complaining that the alias is a
+structure; the declared type path, and an explicit `import B::R` or `B::*`,
+decides which definition answers, so load order no longer changes a verdict;
+`bind a = b` and `first a then b` written directly in a package survive
+`dump()`, and so do root-level comments before and after a package. Previous:
+v0.121.0 (2026-12-29 — all nine defects from the fourth
 external report, #334–#342. A definition body no longer sees a sibling's
 members, so an imported name wins and `analyze()` returns the same diagnostics
 on every pass; an arithmetic expression is no longer typed as its first

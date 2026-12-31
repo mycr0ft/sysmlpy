@@ -16,6 +16,7 @@ from sysmlpy.formatting import classtree
 from sysmlpy.antlr_parser import SysMLSyntaxError
 from sysmlpy.navigate import Searchable, check_traverse_callback
 from sysmlpy.grammar.classes import (
+    AnnotatingElement,
     Identification,
     PackageMember,
     PackageBody,
@@ -24,7 +25,7 @@ from sysmlpy.grammar.classes import (
 from sysmlpy.grammar.classes import Package as PackageGrammar
 
 from sysmlpy import Part, Item, Port, Requirement, UseCase, Attribute, Action, Case, AnalysisCase, VerificationCase, Interface, Message, Dependency, Occurrence
-from sysmlpy.usage import (
+from sysmlpy.usage import (Binding, Succession,
     State, Constraint, Connection, Flow, Calculation, Enumeration,
     Allocation, Metadata, Rendering, Individual, FlowDef,
     View, Viewpoint, Concern, Reference, Interaction, Verify,
@@ -71,6 +72,13 @@ class Model(Searchable):
         self.typedby = None
         self.grammar = None
         self.parent = None
+        # Issue #349: ordered root-level doc/comment annotations —
+        # (position, grammar object) where position counts the model children
+        # (packages) loaded before it, so dump() re-emits every root comment
+        # in place.  Mirrors ``Package._body_annotations`` (issues
+        # #177-#183); the annotations are deliberately not `children`, which
+        # stay packages-only (issue #125).
+        self._body_annotations = []
         # Issue #304: revision of the object tree the grammar body was last
         # built from; the evaluator re-parses when an edit moved it on.
         self._synced_revision = _revision.current()
@@ -185,7 +193,8 @@ class Model(Searchable):
             elem_type = member["ownedRelatedElement"]["name"]
             if elem_type == "DefinitionElement":
                 de = member["ownedRelatedElement"]
-                if de["ownedRelatedElement"]["name"] == "Package":
+                elem_class = de["ownedRelatedElement"]["name"]
+                if elem_class == "Package":
                     found_package = True
                     p = Package().load_from_grammar(
                         PackageGrammar(de["ownedRelatedElement"])
@@ -193,6 +202,18 @@ class Model(Searchable):
                     p.parent = self
                     self.children.append(p)
                     member_grammar.append(p._get_definition(child="PackageBody"))
+                elif elem_class == "AnnotatingElement" \
+                        and self._remember_annotation(de["ownedRelatedElement"]):
+                    # Issue #349: a root-level ``comment``/``doc`` annotates
+                    # the model, not a package.  A leading one used to be
+                    # skipped outright by the ``found_package`` guard below,
+                    # and a trailing one was appended to the *last package's*
+                    # body grammar, where ``_ensure_body``'s member template
+                    # dropped it — dump() lost both.  Record it at its source
+                    # position instead (``_remember_annotation`` returns
+                    # False for an annotating element it cannot re-emit, which
+                    # falls through to the historical handling).
+                    member_grammar.append(member)
                 elif found_package:
                     member_grammar.append(member)
                     p.grammar.body.children.append(PackageMember(member))
@@ -250,6 +271,37 @@ class Model(Searchable):
 
         return self
 
+    def _remember_annotation(self, annotating_definition):
+        """Record a root-level doc/comment at its source position (#349).
+
+        ``position`` counts the model children (packages) loaded before the
+        annotation, plus the annotations already recorded, so a root comment
+        keeps its place relative to its sibling packages.  ``_ensure_body``
+        re-emits every recorded annotation through the same
+        ``_package_annotation_member`` helper a package body uses.
+
+        Parameters
+        ----------
+        annotating_definition : dict
+            ``AnnotatingElement`` grammar dict taken from a root member.
+
+        Returns
+        -------
+        bool
+            True when the annotation was recorded.  False for an annotating
+            element the root cannot re-emit (e.g. a ``MetadataFeature``
+            annotation, which the model root has no object-tree slot for);
+            the caller then keeps the historical handling.
+        """
+        annotating = AnnotatingElement(annotating_definition)
+        inner = getattr(annotating, 'children', None)
+        if inner is None or inner.__class__.__name__ not in (
+                "CommentSysML", "Documentation", "TextualRepresentation"):
+            return False
+        self._body_annotations.append(
+            (len(self.children) + len(self._body_annotations), inner))
+        return True
+
     def _ensure_body(self):
         """Rebuild the grammar body from current children and imports.
 
@@ -278,6 +330,16 @@ class Model(Searchable):
                     child_defs.append(_package_member_def(subchild, mp))
             else:
                 child_defs.append(_package_member_def(v, mp))
+
+        # Issue #349: root-level ``comment``/``doc`` members recorded at load
+        # time merge into child_defs at their source positions — the same
+        # mechanism a package body uses (issues #177-#183).  Without this the
+        # import/member template below runs out of members at a trailing root
+        # comment and drops it.
+        for pos, annotating in getattr(self, '_body_annotations', None) or []:
+            child_defs.insert(
+                min(pos, len(child_defs)),
+                _package_annotation_member(annotating))
 
         existing = getattr(getattr(self, 'grammar', None), 'children', None)
 
@@ -1260,7 +1322,13 @@ class Package(Searchable):
                     inner = occ.children
                     # Check if it's StructureUsageElement or BehaviorUsageElement
                     if hasattr(inner, 'children'):
-                        inner_element = inner.children
+                        # OVERLAY (#347/#348): a connector's ``children`` are its
+                        # ends, not a wrapped usage element - dispatch on the
+                        # connector itself instead of descending into the ends.
+                        if inner.__class__.__name__ in ('BindingConnector', 'Succession'):
+                            inner_element = inner
+                        else:
+                            inner_element = inner.children
                     else:
                         inner_element = inner
                 # Check if it's NonOccurrenceUsageElement
@@ -1843,6 +1911,14 @@ class Package(Searchable):
                 ]
                 d.parent = self
                 self.children.append(d)
+            elif inner_class in ("BindingConnector", "Succession"):
+                # OVERLAY (#347/#348): the package-level member reaches the
+                # grammar dict now; give it a public child so _ensure_body's
+                # member template keeps its slot instead of breaking.
+                c = Binding() if inner_class == "BindingConnector" else Succession()
+                c.load_from_grammar(inner_element)
+                c.parent = self
+                self.children.append(c)
             else:
                 print(f"[Package.load_from_grammar] Unknown class: {inner_class} - skipping")  # pragma: no cover
 

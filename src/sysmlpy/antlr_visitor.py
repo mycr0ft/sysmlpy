@@ -15564,6 +15564,43 @@ def _visit_usage_element_dict_impl(usage_elem_ctx, prefix=None):
                     },
                 }
 
+        if hasattr(non_occ, 'bindingConnectorAsUsage') and non_occ.bindingConnectorAsUsage():
+            # Issue #347: `bind a = b;` declared directly in a package had no
+            # branch here and fell through to None, so the PackageMember never
+            # reached the grammar dict and dump() dropped the binding (the
+            # named `binding eq bind a = b;` spelling included). The
+            # nested-body dispatcher already routes bindingConnectorAsUsage
+            # through _make_binding_connector_dict; mirror it here with the
+            # same wrapper shape the attribute branch uses.
+            ctx = non_occ.bindingConnectorAsUsage()
+            inner = _make_binding_connector_dict(ctx)
+            if inner:
+                return {
+                    "name": "PackageMember",
+                    "prefix": prefix,
+                    "ownedRelatedElement": {
+                        "name": "UsageElement",
+                        "ownedRelatedElement": inner,
+                    },
+                }
+
+        if hasattr(non_occ, 'successionAsUsage') and non_occ.successionAsUsage():
+            # Issue #348: `first a then b;` declared directly in a package was
+            # dropped the same way (named `succession first a then b;`
+            # included), losing the explicit ordering. Reuse the nested-body
+            # factory _make_succession_as_usage_dict.
+            ctx = non_occ.successionAsUsage()
+            inner = _make_succession_as_usage_dict(ctx)
+            if inner:
+                return {
+                    "name": "PackageMember",
+                    "prefix": prefix,
+                    "ownedRelatedElement": {
+                        "name": "UsageElement",
+                        "ownedRelatedElement": inner,
+                    },
+                }
+
         if hasattr(non_occ, 'attributeUsage') and non_occ.attributeUsage():
             ctx = non_occ.attributeUsage()
             name, shortname = _get_usage_identification(ctx)

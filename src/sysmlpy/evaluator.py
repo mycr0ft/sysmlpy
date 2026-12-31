@@ -2114,6 +2114,12 @@ class _Occurrence:
         return f"<occurrence {self.node.qname}>"
 
 
+def _is_typed_valueless(node):
+    """True for a typed usage that has no value and no instance binding."""
+    return bool(getattr(node, "usage", False) and node.type_name
+                and not node.values and not node.instance_refs)
+
+
 def _is_unbound_attribute(node):
     """Issue #232/#243: True for a typed feature with no value.
 
@@ -2121,9 +2127,7 @@ def _is_unbound_attribute(node):
     type, no collected values and no instance reference; it is a name
     whose value is missing, not a structure.
     """
-    return (getattr(node, "usage", False) and node.type_name
-            and not node.values and not node.instance_refs
-            and node.alias is None)
+    return _is_typed_valueless(node) and node.alias is None
 
 
 def _unbound_attribute_message(node):
@@ -2301,6 +2305,16 @@ class _Evaluator:
                 return self._use_value(ns, first, rest, names)
             if first in ns.children:
                 return self._descend(ns.children[first], rest, names)
+            # Issue #343: a derived collection (``subactions``,
+            # ``subparts``, ``subitems``) is declared by no namespace in
+            # the model — it belongs to the occurrence the constraint is
+            # evaluated on (``this``), so the member sweep above can
+            # never see it.  Resolve the bare spelling through that same
+            # occurrence's feature set, exactly as ``this.subactions``.
+            if not rest:
+                collection = self._composite_collection(ns, first)
+                if collection is not None:
+                    return collection
         # Issue #308: an imported name is visible exactly like a local
         # member, so it must be consulted before the "defined somewhere
         # in the model" fallbacks below.  Otherwise an unrelated
@@ -2595,7 +2609,11 @@ class _Evaluator:
             self._check_multiplicity(child, seg, full_names, owner=ns)
             return ("child", child, ns)
         if ns.type_name:
-            tdef = self.types.get(ns.type_name)
+            # Issue #345: ``part box : B::Box`` names its definition
+            # outright, so the bare-name table (first registration wins)
+            # must not decide which ``Box`` the feature set comes from.
+            tdef = (self.types.get(ns.type_name) if len(ns.type_path) < 2
+                    else _declared_type_namespace(ns, self.types))
             if tdef is not None and tdef is not ns:
                 hit = self._find_inherited(tdef, seg, full_names, set())
                 if hit is not None:
@@ -3163,10 +3181,14 @@ class _Evaluator:
             if operator not in _IDENTITY_OPS:
                 # Issue #243: for a real non-identity operator an
                 # unbound feature has nothing to compare — name the
-                # missing value instead of the structure.
-                if operator is not None and _is_unbound_attribute(node):
-                    raise EvaluationError(
-                        _unbound_attribute_message(node)) from exc
+                # missing value instead of the structure.  Issue #344:
+                # the unbound feature may be the redefinition itself,
+                # which the alias chase replaced with its untyped base.
+                if operator is not None:
+                    missing = self._unbound_declaration(expr, node)
+                    if missing is not None:
+                        raise EvaluationError(
+                            _unbound_attribute_message(missing)) from exc
                 raise
             occ = _Occurrence(node, str(exc))
             if _is_unbound_attribute(node):
@@ -3203,6 +3225,30 @@ class _Evaluator:
             self._check_multiplicity(node, names[-1], names,
                                      owner=getattr(node, "parent", None))
         return node
+
+    def _unbound_declaration(self, expr, node):
+        """The feature that names a missing value, or ``None`` (#344).
+
+        ``attribute reading : Integer :>> raw`` declares its type on the
+        redefinition but carries no value, so the alias chase in
+        :meth:`_occurrence_node` lands on the untyped base ``raw`` — a
+        node with neither type nor value, which is not an unbound
+        attribute and therefore reads as a structure.  The declaration
+        is the typed feature whose value is missing, so the diagnostic
+        names that one; identity comparisons keep the chased node
+        (issue #276), only the message is reattributed.
+        """
+        if _is_unbound_attribute(node):
+            return node
+        names = _occurrence_name_path(expr)
+        if not names:
+            return None
+        declaration = self._node_for_path(names)
+        if declaration is None or declaration is node:
+            return None
+        if _is_typed_valueless(declaration) and declaration.redefines:
+            return declaration
+        return None
 
     def _eval_primary(self, node):
         base = node.get("base")
@@ -5673,6 +5719,89 @@ def _descend_namespace(start, path):
     return node
 
 
+def _namespace_root(ns):
+    """Uppermost ancestor of *ns* — the model root."""
+    node = ns
+    while node.parent is not None:
+        node = node.parent
+    return node
+
+
+def _imported_type_namespace(ns, name, root):
+    """Definition an explicit import visible from *ns* brings in, or None.
+
+    Issue #346: ``private import B::R;`` is a membership import that puts
+    ``R`` in scope and ``private import B::*;`` puts every member of
+    ``B`` there, so a usage typed ``: R`` means the imported definition
+    — the import must be honoured before any model-wide short-name
+    search.  Imports of enclosing namespaces are visible too, so the
+    chain is walked outwards; membership imports are consulted first
+    because they name the member outright.
+    """
+    if not name:
+        return None
+    chain = []
+    node = ns
+    while node is not None:
+        chain.append(node)
+        node = node.parent
+    by_qname = None
+    for kind in ("membership", "namespace"):
+        for owner in chain:
+            for import_kind, names, _recursive in owner.imports:
+                if import_kind != kind or not names:
+                    continue
+                if kind == "membership" and names[-1] != name:
+                    continue
+                if by_qname is None:
+                    by_qname = {tuple(other.qname): other
+                                for other, _qname in _iter_namespaces(root)}
+                if kind == "membership":
+                    target = by_qname.get(tuple(names[:-1]))
+                else:
+                    target = by_qname.get(tuple(names))
+                    if target is None:
+                        # A relative import (``import B::*`` inside
+                        # ``A``) resolves from the importing namespace.
+                        target = _descend_namespace(owner, names)
+                if target is not None and name in target.children:
+                    return target.children[name]
+    return None
+
+
+def _declared_type_namespace(ns, types):
+    """Definition namespace named by a usage's declared type (#328/#345/#346).
+
+    ``type_name`` alone keeps only the last segment, so ``A::R`` and
+    ``B::R`` are indistinguishable and the collector's ``setdefault``
+    table answers with whichever definition it saw first — a verdict
+    that depends on file order (#345, #346).  The full typing path is
+    resolved lexically from the usage outwards first; then an explicit
+    import visible from the usage is honoured; an explicitly qualified
+    path that survives both is matched by its full name path; only then
+    does the bare name fall back to the model-wide table.
+    """
+    name = ns.type_name
+    path = ns.type_path
+    node = ns.parent
+    while node is not None:
+        if path:
+            hit = _descend_namespace(node, path)
+            if hit is not None:
+                return hit
+        node = node.parent
+    if name and len(path) < 2:
+        imported = _imported_type_namespace(ns, name, _namespace_root(ns))
+        if imported is not None:
+            return imported
+    if path:
+        matches = [other for other, _qname in _iter_namespaces(_namespace_root(ns))
+                   if other.qname[-len(path):] == path]
+        if len(matches) == 1:
+            return matches[0]
+    return types.get(name) if name else None
+
+
 def _resolve_declared_type(collector, ns):
     """Definition namespace named by a usage's declared type (#328).
 
@@ -5682,20 +5811,7 @@ def _resolve_declared_type(collector, ns):
     path that is not lexically visible is matched by its full name
     path.  Returns None when no single definition can be named.
     """
-    if not ns.type_path:
-        return collector.types.get(ns.type_name) if ns.type_name else None
-    path = ns.type_path
-    node = ns.parent
-    while node is not None:
-        hit = _descend_namespace(node, path)
-        if hit is not None:
-            return hit
-        node = node.parent
-    matches = [other for other, _qname in _iter_namespaces(collector.root)
-               if other.qname[-len(path):] == path]
-    if len(matches) == 1:
-        return matches[0]
-    return collector.types.get(ns.type_name)
+    return _declared_type_namespace(ns, collector.types)
 
 
 def _inherited_supertypes(collector, definition):
@@ -6059,6 +6175,16 @@ def _unbound_body_reference(evaluator, expr, name):
             occurrence = None
         if occurrence is not None and getattr(occurrence, "name", None) == name:
             return occurrence
+        if occurrence is not None:
+            # Issue #344: a redefinition (``reading : Integer :>> raw``)
+            # names its missing value on the declaration, while the
+            # resolution above chases the alias to the base feature, so
+            # the cited name belongs to the declaration rather than to
+            # the resolved occurrence.
+            declaration = evaluator._unbound_declaration(node, occurrence)
+            if declaration is not None and \
+                    getattr(declaration, "name", None) == name:
+                return declaration
         for value in node.values():
             if isinstance(value, dict):
                 stack.append(value)

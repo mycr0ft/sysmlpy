@@ -1,5 +1,63 @@
 # CHANGELOG
 
+## 0.122.0 (2026-12-30)
+
+**The seven defects from the fifth external report (#343–#349), filed against
+v0.121.0.** Three root causes across five files: derived collections and
+declared-type lookup in `evaluator.py` (#343–#346), `this.` in the analyzer
+(`semantic.py`, #343's control half), the package-level usage visitor
+(`antlr_visitor.py` + the loader arms in `definition.py`/`usage.py`, #347–#348),
+and root-level comment retention (`definition.py`, #349). Every issue carries a
+regression test (`tests/issue_<n>_test.py`, 61 new tests).
+
+- **A derived collection resolves bare, not only through `this.` (#343).**
+  `subactions`, `subparts` and `subitems` are derived by no namespace, so the
+  member sweep never saw them and `SequenceFunctions::size(subactions)` failed
+  with `Unknown name 'subactions'`. `_Evaluator.resolve` now falls back to the
+  occurrence's own composite collection, so the bare and `this.`-qualified
+  spellings give the same answer.
+- **`analyze()` accepts `this.<member>` (#343, analyzer half).**
+  `_expression_reference_resolves` had no route for a `this` head, so it
+  reported `UNRESOLVED_EXPRESSION_IDENTIFIER` for an expression the evaluator
+  resolved. It now finds the owning occurrence (skipping constraint wrappers and
+  namespaces) and resolves the tail there; `this.nosuchfeature`, a bare `this`,
+  and a package-level `this.` are still reported.
+- **A renamed redefinition reports the redefining type (#344).** `:>> reading :
+  Integer` over an untyped `attribute raw` chased the alias to the untyped base,
+  so the operand read as a structure and the verdict was `EVALUATION_ERROR`.
+  The diagnostic now falls through to the redefining declaration, giving
+  `MISSING_INPUT "'reading' is an unbound Integer — it has no value in this
+  context"`. A valued redefinition still evaluates, and still fails.
+- **The declared type path decides which definition answers (#345, #346).**
+  `type_name` kept only the last segment, so lookup fell into a first-definition-
+  wins table and file order changed verdicts (`part box : B::Box` was `True` with
+  `A.sysml` loaded first) and an explicit `private import B::R` was ignored.
+  `_declared_type_namespace` now resolves the declared path lexically outwards,
+  then through visible imports (membership and namespace, absolute or relative),
+  then the uniquified full name, then the bare-name table. Both package orders
+  give `False` for #345 and `C::r::right` for #346.
+- **`bind a = b` and `first a then b` survive `dump()` in a package (#347,
+  #348).** The package-level usage visitor had no case for the connector
+  productions, and `Package.load_from_grammar` had no arm for the connector
+  classes, so a top-level binding or succession was silently dropped. Both now
+  reuse the factories the nested-body path already used, and the loader
+  dispatches on the connector instead of descending into its ends.
+- **Root-level comments survive `dump()` (#349).** A comment before a package
+  was discarded before `Model.grammar` existed, and one after a package was
+  stuffed into that package's body grammar, where `_ensure_body` ran out of
+  children and broke out. `Model` now mirrors `Package`'s annotation mechanism:
+  root comments are recorded with their position and re-emitted in source order.
+
+### Known limitations (unchanged)
+
+- An unqualified, unimported short type name still resolves through the
+  model-wide first-definition table; existing models depend on that.
+- Root definitions written after a package are still dropped by `dump()` (the
+  same `_ensure_body` break that cost #349 its trailing comment, different
+  member kind); `perform`/`include` written directly in a package are still
+  dropped, as are `perform action : A;` usages.
+
+
 ## 0.121.0 (2026-12-29)
 
 **The nine defects from the fourth external report (#334–#342), filed against

@@ -1239,6 +1239,20 @@ _IMPLIED_LIBRARY_BASE = {
 }
 
 
+#: Element kinds that do not own an occurrence for `this` to name: a
+#: package/model is a namespace, and a constraint or assertion is the
+#: expression carrier rather than the feature that holds it (issue #343).
+_THIS_CONTEXT_SKIPPED_KINDS = frozenset({
+    "Constraint",
+    "AssertConstraintUsage",
+    "AssertionConstraint",
+    "Package",
+    "LibraryPackage",
+    "Model",
+    "Namespace",
+})
+
+
 def _library_element_names(type_name: str) -> list:
     """Loaded library models whose qualified name ends with *type_name*."""
     leaf = type_name.rpartition("::")[2].strip()
@@ -6812,6 +6826,11 @@ class SemanticAnalyzer:
         for spelling, plain in spellings:
             if self._is_resolved(plain, symtab, scope_path, lib_roots):
                 return True
+            # `this.<name>` names a member of the occurrence that owns the
+            # expression, which is neither the enclosing namespace nor a
+            # declared type of it (issue #343).
+            if self._resolve_this_reference(plain, symtab, scope_path, element):
+                return True
             # Dotted feature chains (`wheel1.mass`): resolve the head, then
             # each successive step as a member of the previous step's
             # element.
@@ -8533,6 +8552,72 @@ class SemanticAnalyzer:
             ):
                 return True
         return False
+
+    def _resolve_this_reference(
+        self,
+        plain: str,
+        symtab: SymbolTable,
+        scope_path: Sequence[str] = (),
+        element: Any = None,
+    ) -> bool:
+        """Whether ``this.<name>`` names a member of the owning occurrence.
+
+        Inside a feature body ``this`` is the occurrence that owns the
+        expression: the innermost enclosing usage, or the enclosing
+        definition when the constraint sits directly in a definition body.
+        That is the rule ``_Evaluator._context_namespace`` applies, and it
+        is why ``SequenceFunctions::size(this.subactions)`` evaluates while
+        this check reported the very same spelling as unresolved
+        (issue #343).
+
+        The remaining segments are resolved against that occurrence only —
+        declared in its body, inherited from a model supertype, or supplied
+        by the standard-library lineage of its kind
+        (``Actions::Action::subactions``).  Nothing else is consulted, so a
+        misspelled member, a ``this`` with no owning occurrence (package
+        level), and an occurrence whose kind carries no such feature all
+        stay unresolved and are still reported.
+        """
+        head, _, tail = plain.partition(".")
+        if head != "this" or not tail:
+            return False
+        context = self._this_context_element(element)
+        if context is None:
+            return False
+        current_type = self._get_element_type(context)
+        if current_type is None:
+            # A usage written without a type still carries the library
+            # lineage of its kind: `action other;` is an Actions::Action.
+            kind = type(context).__name__
+            current_type = (
+                implied_library_base(f"{kind}Definition")
+                or implied_library_base(kind)
+            )
+        segments = [
+            segment.strip() for segment in tail.split(".") if segment.strip()
+        ]
+        return self._walk_chain_segments(
+            segments, context, current_type, symtab, scope_path
+        )
+
+    def _this_context_element(self, element: Any) -> Optional[Any]:
+        """Element ``this`` names inside *element*, or None when there is none.
+
+        The owning occurrence is the innermost enclosing usage or
+        definition.  A constraint (or assertion) wrapper is the expression
+        carrier, not the occurrence, and a package or model is a namespace,
+        so both are skipped the way the evaluator skips them; a ``this``
+        that only ever sees those has no occurrence to name.
+        """
+        node = element
+        while node is not None:
+            kind = type(node).__name__
+            if kind == "Model":
+                return None
+            if kind not in _THIS_CONTEXT_SKIPPED_KINDS:
+                return node
+            node = getattr(node, "parent", None)
+        return None
 
     def _qualify_type_name(
         self,
