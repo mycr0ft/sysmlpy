@@ -819,6 +819,34 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01220-2026-12-30" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.122.0 (2026-12-30)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.122.0 (2026-12-30)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#known-limitations-unchanged" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Known limitations (unchanged)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01210-2026-12-29" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1469,6 +1497,34 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#01220-2026-12-30" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.122.0 (2026-12-30)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="0.122.0 (2026-12-30)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#known-limitations-unchanged" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Known limitations (unchanged)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01210-2026-12-29" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2078,6 +2134,60 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="01220-2026-12-30">0.122.0 (2026-12-30)<a class="headerlink" href="#01220-2026-12-30" title="Permanent link">&para;</a></h2>
+<p><strong>The seven defects from the fifth external report (#343–#349), filed against
+v0.121.0.</strong> Three root causes across five files: derived collections and
+declared-type lookup in <code>evaluator.py</code> (#343–#346), <code>this.</code> in the analyzer
+(<code>semantic.py</code>, #343's control half), the package-level usage visitor
+(<code>antlr_visitor.py</code> + the loader arms in <code>definition.py</code>/<code>usage.py</code>, #347–#348),
+and root-level comment retention (<code>definition.py</code>, #349). Every issue carries a
+regression test (<code>tests/issue_&lt;n&gt;_test.py</code>, 61 new tests).</p>
+<ul>
+<li><strong>A derived collection resolves bare, not only through <code>this.</code> (#343).</strong>
+  <code>subactions</code>, <code>subparts</code> and <code>subitems</code> are derived by no namespace, so the
+  member sweep never saw them and <code>SequenceFunctions::size(subactions)</code> failed
+  with <code>Unknown name 'subactions'</code>. <code>_Evaluator.resolve</code> now falls back to the
+  occurrence's own composite collection, so the bare and <code>this.</code>-qualified
+  spellings give the same answer.</li>
+<li><strong><code>analyze()</code> accepts <code>this.&lt;member&gt;</code> (#343, analyzer half).</strong>
+  <code>_expression_reference_resolves</code> had no route for a <code>this</code> head, so it
+  reported <code>UNRESOLVED_EXPRESSION_IDENTIFIER</code> for an expression the evaluator
+  resolved. It now finds the owning occurrence (skipping constraint wrappers and
+  namespaces) and resolves the tail there; <code>this.nosuchfeature</code>, a bare <code>this</code>,
+  and a package-level <code>this.</code> are still reported.</li>
+<li><strong>A renamed redefinition reports the redefining type (#344).</strong> <code>:&gt;&gt; reading : Integer</code> over an untyped <code>attribute raw</code> chased the alias to the untyped base,
+  so the operand read as a structure and the verdict was <code>EVALUATION_ERROR</code>.
+  The diagnostic now falls through to the redefining declaration, giving
+  <code>MISSING_INPUT "'reading' is an unbound Integer — it has no value in this context"</code>. A valued redefinition still evaluates, and still fails.</li>
+<li><strong>The declared type path decides which definition answers (#345, #346).</strong>
+  <code>type_name</code> kept only the last segment, so lookup fell into a first-definition-
+  wins table and file order changed verdicts (<code>part box : B::Box</code> was <code>True</code> with
+  <code>A.sysml</code> loaded first) and an explicit <code>private import B::R</code> was ignored.
+  <code>_declared_type_namespace</code> now resolves the declared path lexically outwards,
+  then through visible imports (membership and namespace, absolute or relative),
+  then the uniquified full name, then the bare-name table. Both package orders
+  give <code>False</code> for #345 and <code>C::r::right</code> for #346.</li>
+<li><strong><code>bind a = b</code> and <code>first a then b</code> survive <code>dump()</code> in a package (#347,
+  #348).</strong> The package-level usage visitor had no case for the connector
+  productions, and <code>Package.load_from_grammar</code> had no arm for the connector
+  classes, so a top-level binding or succession was silently dropped. Both now
+  reuse the factories the nested-body path already used, and the loader
+  dispatches on the connector instead of descending into its ends.</li>
+<li><strong>Root-level comments survive <code>dump()</code> (#349).</strong> A comment before a package
+  was discarded before <code>Model.grammar</code> existed, and one after a package was
+  stuffed into that package's body grammar, where <code>_ensure_body</code> ran out of
+  children and broke out. <code>Model</code> now mirrors <code>Package</code>'s annotation mechanism:
+  root comments are recorded with their position and re-emitted in source order.</li>
+</ul>
+<h3 id="known-limitations-unchanged">Known limitations (unchanged)<a class="headerlink" href="#known-limitations-unchanged" title="Permanent link">&para;</a></h3>
+<ul>
+<li>An unqualified, unimported short type name still resolves through the
+  model-wide first-definition table; existing models depend on that.</li>
+<li>Root definitions written after a package are still dropped by <code>dump()</code> (the
+  same <code>_ensure_body</code> break that cost #349 its trailing comment, different
+  member kind); <code>perform</code>/<code>include</code> written directly in a package are still
+  dropped, as are <code>perform action : A;</code> usages.</li>
+</ul>
 <h2 id="01210-2026-12-29">0.121.0 (2026-12-29)<a class="headerlink" href="#01210-2026-12-29" title="Permanent link">&para;</a></h2>
 <p><strong>The nine defects from the fourth external report (#334–#342), filed against
 v0.120.0.</strong> Two clusters, one per source file: name resolution and result typing
