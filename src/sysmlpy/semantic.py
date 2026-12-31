@@ -6324,6 +6324,11 @@ class SemanticAnalyzer:
         issues.extend(self._check_port_definition_compatible(model))
         issues.extend(self._check_feature_chaining_compatible(model, symtab))
         issues.extend(self._check_connector_ends_compatible(model))
+        # Seventh external report: redefinition conformance, binding
+        # endpoints and case-body subject position (#364-#367).
+        issues.extend(self._check_parameter_direction_conformance(model))
+        issues.extend(self._check_binding_endpoints(model, symtab, lib_roots))
+        issues.extend(self._check_case_subject_position(model))
         issues.extend(self._check_multiplicity_bounds_valid(model))
         issues.extend(self._check_state_machines(model))
         issues.extend(self._check_trigger_payloads(model, symtab, lib_roots))
@@ -8825,6 +8830,13 @@ class SemanticAnalyzer:
                 continue
             current_element, current_type = resolved
             if len(segments) == 1:
+                # Issue #365: a positional parameter redefinition replaces
+                # the inherited parameter, so the type's parameter name is no
+                # longer a feature of the usage.
+                if self._parameter_redefined_by_position(
+                    element, head, context_type, symtab
+                ):
+                    continue
                 return True
             if self._walk_chain_segments(
                 segments[1:], current_element, current_type, symtab
@@ -11968,6 +11980,358 @@ class SemanticAnalyzer:
                                         element=element,
                                         reference=type_name,
                                     ))
+
+    # ------------------------------------------------------------------
+    # Seventh external report: parameter redefinitions, binding endpoints
+    # and case-body subject position (#364, #365, #366, #367).
+    # ------------------------------------------------------------------
+
+    def _iter_children(self, node: Any) -> list[Any]:
+        """Grammar children of *node* from either traversal attribute."""
+        children: list[Any] = []
+        for attribute in ("children", "elements"):
+            value = getattr(node, attribute, None)
+            if isinstance(value, (list, tuple)):
+                children.extend(value)
+            elif value is not None:
+                children.append(value)
+        return children
+
+    def _enclosing_scope_path(self, element: Any) -> list[str]:
+        """Names of the namespaces enclosing *element*, outermost first."""
+        path: list[str] = []
+        node = getattr(element, "parent", None)
+        while node is not None:
+            name = getattr(node, "name", None)
+            if name is not None and type(node).__name__ != "Model":
+                path.append(name)
+            node = getattr(node, "parent", None)
+        path.reverse()
+        return path
+
+    def _action_parameter_table(self, model: Any) -> dict[str, list[Any]]:
+        """Map each action-definition name to its declared parameters."""
+        table: dict[str, list[Any]] = {}
+        for element, _scope in self._walk_usages(model):
+            if not getattr(element, "is_definition", False):
+                continue
+            name = getattr(element, "name", None)
+            if not name:
+                continue
+            parameters = list(getattr(element, "action_parameters", None) or [])
+            if parameters:
+                table.setdefault(name, parameters)
+        return table
+
+    def _check_parameter_direction_conformance(
+        self, model: Any
+    ) -> list[SemanticIssue]:
+        """A positional parameter redefinition may not change its direction.
+
+        SysML v2 redefines action parameters implicitly by position: the
+        ``k``-th parameter of an action usage redefines the ``k``-th parameter
+        of the action's type.  ``validateRedefinitionDirectionConformance``
+        requires the redefinition to keep the direction, so
+        ``action work : Job { in item msg; out item reply; }`` against
+        ``action def Job { in item request; in item reply; }`` is an error
+        (issue #364).
+        """
+        issues: list[SemanticIssue] = []
+        definitions = self._action_parameter_table(model)
+        if not definitions:
+            return issues
+        for element, _scope in self._walk_usages(model):
+            if getattr(element, "is_definition", False):
+                continue
+            own = list(getattr(element, "action_parameters", None) or [])
+            if not own:
+                continue
+            inherited: list[Any] = []
+            for type_name in getattr(element, "_typed_by_names", None) or []:
+                inherited = definitions.get(str(type_name).split("::")[-1], [])
+                if inherited:
+                    break
+            if not inherited:
+                continue
+            for position, parameter in enumerate(own[: len(inherited)]):
+                base = inherited[position]
+                direction = getattr(parameter, "direction", None)
+                base_direction = getattr(base, "direction", None)
+                if not direction or not base_direction:
+                    continue
+                if direction == base_direction:
+                    continue
+                issues.append(
+                    SemanticIssue(
+                        severity="error",
+                        code="REDEFINITION_DIRECTION_CONFLICT",
+                        message=(
+                            f"Parameter '{parameter.name}' redefines "
+                            f"'{base.name}' of '{element.name}' by position "
+                            f"with direction '{direction}', but a positional "
+                            f"redefinition may not change the direction "
+                            f"('{base_direction}') "
+                            f"(validateRedefinitionDirectionConformance)."
+                        ),
+                        element=element,
+                        reference=str(getattr(parameter, "name", "")),
+                    )
+                )
+        return issues
+
+    def _parameter_redefined_by_position(
+        self,
+        element: Any,
+        name: str,
+        context_type: Any,
+        symtab: Optional[SymbolTable] = None,
+    ) -> bool:
+        """Does the enclosing action redefine *name* by position?
+
+        The inherited parameter name stops being a feature of the usage: the
+        usage's own parameter at the same position redefines it, so a
+        reference to the old name is unresolved (issue #365).
+
+        *context_type* is the feature-scope name the reference resolved
+        through (a string, not an element), so the definition it names is
+        looked up in the symbol table before its parameter list is read.
+        """
+        if element is None or context_type is None:
+            return False
+        # The redefinition target itself names the inherited parameter; only
+        # references made inside the body lose that name (issue #365).
+        own_targets = {
+            str(target).split("::")[-1]
+            for target in (getattr(element, "_redefined_refs", None) or [])
+        }
+        if name in own_targets:
+            return False
+        type_element = self._definition_element_for(context_type, symtab)
+        type_parameters = list(
+            getattr(type_element, "action_parameters", None) or []
+        )
+        if not type_parameters:
+            return False
+        position = next(
+            (
+                index
+                for index, parameter in enumerate(type_parameters)
+                if getattr(parameter, "name", None) == name
+            ),
+            None,
+        )
+        if position is None:
+            return False
+        # Only the usage typed by that very type redefines its parameters by
+        # position; an unrelated nested action that happens to declare its
+        # own parameters does not.
+        wanted = str(context_type).split("::")[-1]
+        node = getattr(element, "parent", None)
+        while node is not None and type(node).__name__ != "Model":
+            declared = {
+                str(typed).split("::")[-1]
+                for typed in (getattr(node, "_typed_by_names", None) or [])
+            }
+            if wanted in declared:
+                own = list(getattr(node, "action_parameters", None) or [])
+                return len(own) > position
+            node = getattr(node, "parent", None)
+        return False
+
+    def _definition_element_for(
+        self, name: Any, symtab: Optional[SymbolTable]
+    ) -> Any:
+        """The definition element *name* denotes, or ``None``.
+
+        Mirrors the lookup ``_resolve_segment_through_type`` performs: the
+        name as written, its alias-resolved key, then the leaf name.
+        """
+        if not name or symtab is None:
+            return None
+        simple = str(name).split("::")[-1]
+        candidates = [str(name), simple]
+        aliased = symtab.resolve_definition_key(str(name))
+        if aliased:
+            candidates.append(aliased)
+        for candidate in candidates:
+            info = symtab._definition_features.get(candidate)
+            if info is not None:
+                return info.get("element")
+        return None
+
+    def _binding_endpoint_names(self, conn_end: Any) -> list[str]:
+        """The feature names spelled by one end of a binding."""
+        names: list[str] = []
+
+        def harvest(node: Any, depth: int = 0) -> None:
+            if node is None or depth > 10:
+                return
+            for attribute in ("referencedFeature", "chainingFeature"):
+                qualified = getattr(node, attribute, None)
+                if qualified is None:
+                    continue
+                names.extend(
+                    str(segment)
+                    for segment in (getattr(qualified, "names", None) or [])
+                )
+            # A multi-segment endpoint (`sub.msg`) is an OwnedFeatureChain
+            # whose segments sit under `feature`, not under `children`
+            # (issue #366).
+            harvest(getattr(node, "feature", None), depth + 1)
+            for child in self._iter_children(node):
+                harvest(child, depth + 1)
+
+        harvest(conn_end)
+        return names
+
+    def _check_binding_endpoints(
+        self,
+        model: Any,
+        symtab: SymbolTable,
+        lib_roots: list[Path] | None = None,
+    ) -> list[SemanticIssue]:
+        """Every end of a ``bind`` must name a resolvable feature.
+
+        ``validateBindingConnectorEnds``: ``bind src = sub.msg;`` is legal only
+        when both ``src`` and ``sub.msg`` resolve from the binding's scope, so
+        a typo or a missing source must produce an unresolved-feature report
+        (issue #366).
+        """
+        issues: list[SemanticIssue] = []
+        for element, _scope in self._walk_usages(model):
+            for child in getattr(element, "children", None) or []:
+                if type(child).__name__ != "Binding":
+                    continue
+                grammar = getattr(child, "grammar", None)
+                ends = list(getattr(grammar, "children", None) or [])
+                if len(ends) != 2:
+                    continue
+                scope_path = self._enclosing_scope_path(child)
+                for end in ends:
+                    names = self._binding_endpoint_names(end)
+                    if not names:
+                        continue
+                    reference = ".".join(names)
+                    resolved = self._is_resolved(
+                        reference, symtab, scope_path, lib_roots, child
+                    )
+                    # A multi-segment endpoint (`sub.missing`) must resolve
+                    # segment by segment; the expression fallbacks accept a
+                    # chain whose head only resembles a feature, which is not
+                    # enough for a binding end (issue #366).
+                    if not resolved and len(names) == 1:
+                        resolved = self._expression_reference_resolves(
+                            reference,
+                            names[0],
+                            symtab,
+                            scope_path,
+                            lib_roots,
+                            child,
+                        )
+                    if resolved:
+                        continue
+                    issues.append(
+                        SemanticIssue(
+                            severity="error",
+                            code="UNRESOLVED_CONNECTOR_END",
+                            message=(
+                                f"Binding endpoint '{reference}' does not "
+                                f"resolve to a feature in scope "
+                                f"(validateBindingConnectorEnds)."
+                            ),
+                            element=child,
+                            reference=reference,
+                        )
+                    )
+        return issues
+
+    def _case_body_direction(self, node: Any) -> str | None:
+        """The ``in``/``out``/``inout`` direction a case-body item declares."""
+        found: list[str] = []
+
+        def scan(current: Any, depth: int = 0) -> None:
+            if current is None or depth > 12 or found:
+                return
+            direction = getattr(current, "direction", None)
+            if direction is not None:
+                for attribute, label in (
+                    ("isInOut", "inout"),
+                    ("isIn", "in"),
+                    ("isOut", "out"),
+                ):
+                    if getattr(direction, attribute, False):
+                        found.append(label)
+                        return
+            # A usage's direction is a feature of its prefix chain
+            # (`AttributeUsage -> UsagePrefix -> BasicUsagePrefix ->
+            # RefPrefix.direction`), which is not part of the child tree
+            # (issue #367).
+            scan(getattr(current, "prefix", None), depth + 1)
+            scan(getattr(current, "child", None), depth + 1)
+            for child in self._iter_children(current):
+                scan(child, depth + 1)
+
+        scan(node)
+        return found[0] if found else None
+
+    def _check_case_subject_position(self, model: Any) -> list[SemanticIssue]:
+        """The subject of a case must be its first input parameter.
+
+        ``validateCaseUsageSubjectPosition``: the subject comes first in a case
+        body, so ``analysis Trial { subject target; in attribute count; }`` is
+        legal while a parameter declared before (or instead of) the subject is
+        not (issue #367).
+        """
+        issues: list[SemanticIssue] = []
+        for element, _scope in self._walk_usages(model):
+            body = getattr(getattr(element, "grammar", None), "body", None)
+            if type(body).__name__ != "CaseBody":
+                continue
+            items = list(getattr(body, "items", None) or [])
+            if not items:
+                continue
+
+            def child_of(index: int) -> Any:
+                return getattr(items[index], "child", None)
+
+            subject_index = next(
+                (
+                    index
+                    for index in range(len(items))
+                    if "Subject" in type(child_of(index)).__name__
+                ),
+                None,
+            )
+            input_index = next(
+                (
+                    index
+                    for index in range(len(items))
+                    if self._case_body_direction(child_of(index)) == "in"
+                ),
+                None,
+            )
+            if input_index is None:
+                continue
+            if subject_index is not None and subject_index < input_index:
+                continue
+            if subject_index is None:
+                detail = "declares input parameters but no subject"
+            else:
+                detail = "declares a parameter before its subject"
+            issues.append(
+                SemanticIssue(
+                    severity="error",
+                    code="CASE_SUBJECT_PARAMETER_POSITION",
+                    message=(
+                        f"Case '{element.name}' {detail}; the subject must be "
+                        f"its first input parameter "
+                        f"(validateCaseUsageSubjectPosition)."
+                    ),
+                    element=element,
+                    reference="subject",
+                )
+            )
+        return issues
 
     def _check_connector_ends_compatible(self, model: Any) -> list[SemanticIssue]:
         """Connector.ends_compatible: Connected ends must have compatible types."""

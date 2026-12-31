@@ -4228,6 +4228,11 @@ class Action(Usage):
                             # NonOccurrenceUsageMember, so both flow kinds were
                             # skipped: the grammar kept them (dump was right)
                             # but Action.children never saw them.
+                            # Issue #368: `in item request;` is an
+                            # OccurrenceUsageMember too, so the parameter
+                            # extractor has to run here as well; it records
+                            # nothing for undirected occurrences and flows.
+                            self._extract_parameter_from_non_occurrence(child)
                             self._extract_occurrence_member(child)
                         elif child_name == "BehaviorUsageMember":
                             self._extract_behavior_usage(child)
@@ -4336,8 +4341,9 @@ class Action(Usage):
             if feat_decl is None:
                 continue
             # Directed members (in/out/inout) are parameters, not attributes.
-            prefix = getattr(feat_decl, 'prefix', None)
-            if prefix is not None and getattr(prefix, 'direction', None) is not None:
+            # Issue #368: the direction rides the usage prefix chain, not the
+            # FeatureDeclaration, so read it the shared way.
+            if self._usage_direction(usage) is not None:
                 continue
             ident = getattr(feat_decl, 'identification', None)
             name = getattr(ident, 'declaredName', None) if ident else None
@@ -4375,72 +4381,127 @@ class Action(Usage):
                 continue
             self._load_body_members([usage])
 
+    #: Usage-element wrappers that only forward to a single child usage.
+    _MEMBER_USAGE_WRAPPERS = (
+        "NonOccurrenceUsageElement",
+        "OccurrenceUsageElement",
+        "StructureUsageElement",
+    )
+
+    def _unwrap_member_usage(self, element):
+        """Return the usage grammar node nested in a usage-element wrapper.
+
+        ``NonOccurrenceUsageMember``/``OccurrenceUsageMember`` children are
+        wrapper nodes that hold the real usage one or two levels down, and
+        the depth differs per kind: ``in request;`` reaches a
+        ``DefaultReferenceUsage`` in one step while ``in item request;``
+        passes through ``OccurrenceUsageElement`` -> ``StructureUsageElement``
+        -> ``ItemUsage`` (issue #368).
+        """
+        guard = 0
+        while element is not None and guard < 5:
+            if type(element).__name__ not in self._MEMBER_USAGE_WRAPPERS:
+                break
+            nested = getattr(element, "children", None)
+            if isinstance(nested, list):
+                element = nested[0] if nested else None
+            else:
+                element = nested
+            guard += 1
+        return element
+
+    def _usage_direction(self, usage):
+        """Direction declared on a usage, read through its prefix chain (#368).
+
+        The direction sits on a ``RefPrefix`` that is the prefix itself for
+        ``DefaultReferenceUsage`` but is nested two levels deep for
+        ``ItemUsage`` (``OccurrenceUsagePrefix`` -> ``BasicUsagePrefix`` ->
+        ``RefPrefix``) and for ``AttributeUsage`` (``UsagePrefix`` ->
+        ``BasicUsagePrefix`` -> ``RefPrefix``).
+        """
+        prefix = getattr(usage, "prefix", None)
+        guard = 0
+        while prefix is not None and guard < 6:
+            direction = getattr(prefix, "direction", None)
+            if direction is not None:
+                if getattr(direction, "isInOut", False):
+                    return "inout"
+                if getattr(direction, "isIn", False):
+                    return "in"
+                if getattr(direction, "isOut", False):
+                    return "out"
+                return None
+            prefix = getattr(prefix, "prefix", None)
+            guard += 1
+        return None
+
+    def _usage_feature_declaration(self, usage):
+        """The ``FeatureDeclaration`` of a parameter usage (#368).
+
+        ``DefaultReferenceUsage`` owns ``declaration`` directly, while
+        ``ItemUsage`` and ``AttributeUsage`` wrap a ``Usage`` that does.
+        """
+        for holder in (usage, getattr(usage, "usage", None)):
+            if holder is None:
+                continue
+            decl = getattr(holder, "declaration", None)
+            if decl is None:
+                continue
+            feature = getattr(decl, "declaration", None)
+            if feature is not None:
+                return feature
+        return None
+
+    def _record_parameter_usage(self, usage):
+        """Record one directed parameter from its grammar node (#368).
+
+        Returns ``True`` when the usage carried a direction and a name, so
+        callers can tell a parameter from an undirected occurrence.
+        """
+        direction = self._usage_direction(usage)
+        if direction is None:
+            return False
+        feat_decl = self._usage_feature_declaration(usage)
+        if feat_decl is None:
+            return False
+        ident = getattr(feat_decl, "identification", None)
+        name = getattr(ident, "declaredName", None) if ident else None
+        if not name:
+            return False
+        type_name = None
+        if getattr(feat_decl, "specialization", None):
+            for spec in feat_decl.specialization.specializations:
+                rel = getattr(spec, "relationship", None)
+                if rel is not None:
+                    type_name = self._extract_type_from_typings(rel)
+        if direction == "in":
+            self.action_inputs.append((name, type_name))
+        elif direction == "out":
+            self.action_outputs.append((name, type_name))
+        else:
+            # Issue #193: an inout parameter is both an input and an output.
+            self.action_inputs.append((name, type_name))
+            self.action_outputs.append((name, type_name))
+        self._action_parameters.append(ActionParameter(name, type_name, direction))
+        return True
+
     def _extract_parameter_from_non_occurrence(self, non_occ_member):
-        """Extract in/out parameter from NonOccurrenceUsageMember -> NonOccurrenceUsageElement -> DefaultReferenceUsage."""
-        if hasattr(non_occ_member, 'children'):
-            children = non_occ_member.children
-            if not isinstance(children, list):
-                children = [children]
-            for elem in children:
-                # elem is NonOccurrenceUsageElement
-                if hasattr(elem, 'children'):
-                    # elem.children is DefaultReferenceUsage (not a list)
-                    usage = elem.children
-                    if isinstance(usage, list):
-                        usage = usage[0] if usage else None
-                    if usage and hasattr(usage, 'declaration') and usage.declaration:
-                        # UsageDeclaration has a 'declaration' attribute which is FeatureDeclaration
-                        usage_decl = usage.declaration
-                        if hasattr(usage_decl, 'declaration') and usage_decl.declaration:
-                            feat_decl = usage_decl.declaration
-                            if hasattr(feat_decl, 'identification') and feat_decl.identification:
-                                name = feat_decl.identification.declaredName
-                                # Extract direction from prefix (RefPrefix has direction directly)
-                                direction = None
-                                if hasattr(usage, 'prefix') and usage.prefix:
-                                    prefix = usage.prefix
-                                    # RefPrefix has direction directly
-                                    if hasattr(prefix, 'direction') and prefix.direction:
-                                        dir_obj = prefix.direction
-                                        if hasattr(dir_obj, 'isInOut') and dir_obj.isInOut:
-                                            direction = 'inout'
-                                        elif hasattr(dir_obj, 'isIn') and dir_obj.isIn:
-                                            direction = 'in'
-                                        elif hasattr(dir_obj, 'isOut') and dir_obj.isOut:
-                                            direction = 'out'
-                                    # OccurrenceUsagePrefix has nested prefix
-                                    elif hasattr(prefix, 'prefix') and prefix.prefix:
-                                        inner_prefix = prefix.prefix
-                                        if hasattr(inner_prefix, 'direction') and inner_prefix.direction:
-                                            dir_obj = inner_prefix.direction
-                                            if hasattr(dir_obj, 'isInOut') and dir_obj.isInOut:
-                                                direction = 'inout'
-                                            elif hasattr(dir_obj, 'isIn') and dir_obj.isIn:
-                                                direction = 'in'
-                                            elif hasattr(dir_obj, 'isOut') and dir_obj.isOut:
-                                                direction = 'out'
-                                # Extract type from specialization
-                                type_name = None
-                                if hasattr(feat_decl, 'specialization') and feat_decl.specialization:
-                                    for spec in feat_decl.specialization.specializations:
-                                        if hasattr(spec, 'relationship') and spec.relationship:
-                                            rel = spec.relationship
-                                            type_name = self._extract_type_from_typings(rel)
-                                if direction == 'in' and name:
-                                    self.action_inputs.append((name, type_name))
-                                elif direction == 'out' and name:
-                                    self.action_outputs.append((name, type_name))
-                                elif direction == 'inout' and name:
-                                    # Issue #193: an inout parameter matched
-                                    # neither list above and silently vanished
-                                    # (only the grammar dump kept it).  It is
-                                    # both an input and an output, so it joins
-                                    # both — an intentional behavior change.
-                                    self.action_inputs.append((name, type_name))
-                                    self.action_outputs.append((name, type_name))
-                                if direction and name:
-                                    self._action_parameters.append(
-                                        ActionParameter(name, type_name, direction))
+        """Record directed parameters from an action-body member (#193, #368).
+
+        The member may be a ``NonOccurrenceUsageMember`` (``in request;``,
+        ``in attribute count;``) or an ``OccurrenceUsageMember``
+        (``in item request;``); the usage nested inside carries the
+        direction, name and type.  Undirected members carry no direction and
+        are ignored here.
+        """
+        elements = getattr(non_occ_member, "children", None)
+        if not isinstance(elements, list):
+            elements = [elements] if elements is not None else []
+        for element in elements:
+            usage = self._unwrap_member_usage(element)
+            if usage is None:
+                continue
+            self._record_parameter_usage(usage)
     
     def _extract_type_from_typings(self, rel):
         """Extract type name from a Typings relationship."""

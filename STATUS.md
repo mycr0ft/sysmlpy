@@ -1,6 +1,14 @@
 # sysmlpy — Project Status
 
-Current version: **v0.123.0** (2026-12-31 — all fourteen defects from the sixth
+Current version: **v0.124.0** (2026-12-31 — all five defects from the seventh
+external report, #364–#368. A positional redefinition of an untyped parameter
+is compared against the direction it inherits; a redefined parameter's old name
+leaves the redefining body's scope while the `:>>` target still resolves; both
+ends of a `bind` are references, and a dotted endpoint resolves segment by
+segment; a case body that declares input parameters must declare its subject
+first; and every directed parameter, bare or `item`- or `attribute`-typed,
+reaches `action_parameters` in declaration order. Previous:
+v0.123.0 (2026-12-31 — all fourteen defects from the sixth
 external report, #350–#363. Prefix metadata is emitted after `ref`, so a dump
 re-parses; a package-level perform action survives `loads()`; a named accept
 payload resolves in its transition guard; anonymous interface endpoints no

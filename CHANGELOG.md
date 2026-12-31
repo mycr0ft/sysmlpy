@@ -1,5 +1,70 @@
 # CHANGELOG
 
+## 0.124.0 (2026-12-31)
+
+**The five defects from the seventh external report (#364–#368), filed against
+v0.123.0.** Two root causes dominate: a parameter that declares no type of its
+own was invisible to the conformance and resolution layers (#364, #365), and
+two checks read a value off the child tree where it lives on a prefix chain or
+a feature chain (#366, #367). Every issue carries a regression test
+(`tests/issue_<n>_test.py`, 25 new tests); each was replayed against a read-only
+worktree at the v0.123.0 tag, where 12 of the 25 fail.
+
+- **A positional redefinition keeps its inherited direction (#364).**
+  `_check_redefinition_conformance()` compared declared types and returned
+  early for a parameter with no type, so `in request :>> request;` was never
+  compared at all. The new `_check_parameter_direction_conformance()` builds a
+  table of action definitions from `_walk_usages()` → `action_parameters`,
+  resolves the inherited parameter at the same position through
+  `_typed_by_names` (leaf-name match, qualified names included), and raises
+  `REDEFINITION_DIRECTION_CONFLICT` on a redefining parameter whose direction
+  differs — the analogue of the Pilot's
+  `validateRedefinitionDirectionConformance`. The reporter's three bodies give
+  0, 1 and 2 diagnostics.
+- **A redefined parameter's inherited name leaves the body's scope (#365).**
+  The positional veto in `_resolve_through_context()` was handed the type
+  *name* where it expected the type element, so
+  `getattr(context_type, "action_parameters")` was always `None` and it
+  returned `False`; the single-segment fallback through
+  `_context_feature_members()` had no veto at all. `_parameter_redefined_by_position()`
+  now takes the symbol table, resolves the definition element through
+  `_definition_element_for()`, and walks to the nearest enclosing scope
+  actually typed by that type. The redefinition target itself stays exempt via
+  `_redefined_refs`, so `in item msg :>> request;` loads while a body reference
+  to `request` reports `UNRESOLVED_EXPRESSION_IDENTIFIER`.
+- **Both ends of a binding are references, and each must resolve (#366).** A
+  multi-segment endpoint is an `OwnedReferenceSubsetting` whose
+  `OwnedFeatureChain` hangs under `elements`, with the segments below
+  `OwnedFeatureChain.feature`; `_binding_endpoint_names()` never descended
+  there and came back with the bare head `sub`, which resolves. The harvest now
+  descends `feature` (depth 8 → 10), a dotted endpoint must resolve segment by
+  segment through `_is_resolved()`, and the deliberately lenient
+  `_expression_reference_resolves()` fallback is kept only for single-segment
+  ends. `bind src = sub.missing;` reports `UNRESOLVED_CONNECTOR_END` with
+  `sub.missing` as its reference.
+- **A case body declares its subject before its input parameters (#367).**
+  `_check_case_subject_position()` classified the body items correctly but
+  asked each for its own `direction`, which lives in the prefix chain
+  (`AttributeUsage → UsagePrefix → BasicUsagePrefix → RefPrefix.direction`) and
+  is not part of the child tree, so no item ever looked like an input.
+  `_case_body_direction()` follows `prefix` and `child` as well as
+  `children`/`elements`; `in attribute count;` now raises
+  `CASE_SUBJECT_PARAMETER_POSITION`, while a subject-first body and an empty
+  body stay clean.
+- **Every directed parameter reaches `action_parameters` (#368).**
+  `Action._load_body_members()` routed `in request;` through the parameter
+  extractor because it arrives as a `NonOccurrenceUsageMember`; the typed forms
+  arrive as an `OccurrenceUsageMember` (`in item request;`) or a
+  `StructureUsageElement` (`in attribute request;`), and those arms only looked
+  for nested actions and items, so the direction was discarded even though
+  `dump()` kept it. `_unwrap_member_usage()` peels the member wrapper,
+  `_usage_direction()` reads the `FeatureDirection` from the prefix chain
+  (deliberately prefix-only, so a nested direction cannot be mistaken for the
+  parameter's own), and `_record_parameter_usage()` classifies once for all
+  three forms. Bare, `item` and `attribute` kinds now all yield
+  `('in','request'), ('out','reply')` in declaration order; `inout` is
+  unchanged since #193.
+
 ## 0.123.0 (2026-12-31)
 
 **The fourteen defects from the sixth external report (#350–#363), filed against
