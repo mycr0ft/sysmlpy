@@ -855,7 +855,19 @@
 
 
 <h1 id="sysmlpy-project-status">sysmlpy — Project Status<a class="headerlink" href="#sysmlpy-project-status" title="Permanent link">&para;</a></h1>
-<p>Current version: <strong>v0.122.0</strong> (2026-12-30 — all seven defects from the fifth
+<p>Current version: <strong>v0.123.0</strong> (2026-12-31 — all fourteen defects from the sixth
+external report, #350–#363. Prefix metadata is emitted after <code>ref</code>, so a dump
+re-parses; a package-level perform action survives <code>loads()</code>; a named accept
+payload resolves in its transition guard; anonymous interface endpoints no
+longer depend on package order; a shorthand performed action gets its implicit
+name from the reference's last segment; a qualified include enters the included
+case's scope; a use case subject loads without a stray actor, and subject and
+actor bodies survive the load; specialization resolves an inherited actor; a
+performed action can redefine an inherited output through reference subsetting,
+and a feature chain through it resolves; one undefined identifier yields one
+diagnostic; and a shorthand include keeps its <code>:&gt;&gt;</code> redefinition. State bodies
+also dump without a space before the semicolon. Previous:
+v0.122.0 (2026-12-30 — all seven defects from the fifth
 external report, #343–#349. A derived collection such as <code>subactions</code> resolves
 bare and not only behind <code>this.</code>, and <code>analyze()</code> now agrees with the evaluator
 on the <code>this.</code>-qualified spelling; a renamed redefinition reports the redefining
