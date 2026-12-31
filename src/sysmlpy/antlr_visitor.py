@@ -1910,8 +1910,43 @@ def _make_include_use_case_usage_dict(ctx, prefix=None):
             "declaredName": None,
         })
         if reference_name and not ident.get("declaredName"):
-            ident["declaredName"] = reference_name.strip()
+            if include_kind == "ref":
+                # Issue #356: the shorthand ``include Cases::scan;`` names the
+                # usage after the referenced case's last segment (§8.3.17.14).
+                # Keeping the qualified text as the declared name made the new
+                # usage unreachable as ``scan``, so ``scan.specimen`` inside the
+                # including case failed to resolve.
+                ident["declaredName"] = _implicit_name_from_reference(
+                    reference_name)
+                # the qualified target still has to be dumped verbatim
+                usage["reference"] = reference_name.strip()
+                # Issue #363: the shorthand puts its ``:>> baseCase`` on the
+                # includeUseCaseUsage rule itself, not inside the (absent)
+                # usageDeclaration, so the redefinition never reached the
+                # specialization. Rebuild it from the rule's own
+                # featureSpecializationPart.
+                if not feat.get("specialization") and hasattr(
+                        ctx, "featureSpecializationPart"):
+                    fsp = ctx.featureSpecializationPart()
+                    if fsp:
+                        feat["specialization"] = _build_full_specialization_from_fsp(
+                            fsp)
+            else:
+                ident["declaredName"] = reference_name.strip()
     return result
+
+
+def _implicit_name_from_reference(reference):
+    """Last segment of a qualified reference, used as an implicit name.
+
+    A reference subsetting shorthand names the new feature after the
+    referenced feature's last segment (SysML 2.0 §8.3.17.14). The one
+    implementation lives in :mod:`sysmlpy.usage`; it is imported lazily
+    because ``usage`` pulls in the parser, which imports this module.
+    """
+    from sysmlpy.usage import _implicit_name_from_reference as _last_segment
+
+    return _last_segment(reference)
 
 
 def _make_message_dict(ctx, prefix=None):
@@ -10849,12 +10884,22 @@ def _visit_usage_for_subject(usage_ctx):
     # Extract valuePart directly from actual_ctx (which is a UsageContext)
     # UsageContext has usageCompletion() which has valuePart()
     valuepart = None
+    body_items: list = []
     if hasattr(actual_ctx, 'usageCompletion') and actual_ctx.usageCompletion():
         uc = actual_ctx.usageCompletion()
         if hasattr(uc, 'valuePart') and uc.valuePart():
             vp_ctx = uc.valuePart()
             valuepart = _visit_value_part(vp_ctx)
-    
+        # Issue #359: this path always emitted an empty DefinitionBody, so
+        # `subject device { attribute sampleLimit; }` and
+        # `actor technician { perform action assessUnit { out item sample; } }`
+        # lost their members and `assessUnit.sample` could not resolve.  Visit
+        # the body the same way every other usage arm does.
+        if hasattr(uc, 'usageBody') and uc.usageBody():
+            ub = uc.usageBody()
+            if hasattr(ub, 'definitionBody') and ub.definitionBody():
+                body_items = _visit_definition_body_dict(ub.definitionBody())
+
     return {
         "name": "Usage",
         "declaration": {
@@ -10876,7 +10921,7 @@ def _visit_usage_for_subject(usage_ctx):
                 "name": "UsageBody",
                 "body": {
                     "name": "DefinitionBody",
-                    "ownedRelatedElement": []
+                    "ownedRelatedElement": body_items
                 }
             }
         }

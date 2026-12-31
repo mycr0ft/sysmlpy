@@ -2852,6 +2852,16 @@ class ReferenceCollector:
         # generic walk that recovers these kinds' declared type.
         start = len(results)
         self._extract_from_grammar_decl(grammar, element, results, scope_path)
+
+        # Issue #360: `p references q` states its subsetting through an
+        # OwnedReferenceSubsetting, which the fixed drill above never visits
+        # (it reads only ``specialization.specializations``), so an unknown
+        # target was accepted silently while the `:> q` spelling reported it.
+        # The loader records those targets verbatim in ``_referenced_refs``.
+        for ref in getattr(element, "_referenced_refs", None) or ():
+            if ref and all(ref != prior[0] for prior in results[start:]):
+                results.append((ref, element, scope_path, "subsetting"))
+
         if len(results) != start:
             return
         usage = getattr(grammar, "usage", None)
@@ -4716,6 +4726,73 @@ def _payload_reference(payload: Any) -> str | None:
     return None
 
 
+def _payload_bindings(grammar: Any) -> dict[str, str | None]:
+    """``name -> declared type`` for every ``accept <name> : <Type>`` payload.
+
+    A transition is not a model element: the loader keeps ``transition …
+    accept msg : Signal`` inside the enclosing state's grammar, so the guard
+    ``if msg.reading > 0`` is harvested with the state as owner and ``msg``
+    never becomes a scope symbol (issue #353).  The payload's declared type
+    comes from its ``FeatureTyping`` QualifiedName; an untyped payload maps
+    to ``None``.
+    """
+    if grammar is None:
+        return {}
+    node = grammar
+    if not isinstance(node, dict):
+        try:
+            node = grammar.get_definition()
+        except Exception:
+            return {}
+    out: dict[str, str | None] = {}
+    for payload in _find_payload_parameters(node):
+        feature = payload.get("feature") or {}
+        ident = feature.get("identification") or {}
+        name = ident.get("declaredName") if isinstance(ident, dict) else None
+        if not name:
+            continue
+        type_name: str | None = None
+        for rel in _find_named_dicts(payload, "OwnedFeatureTyping"):
+            ft = rel.get("type") or {}
+            qn = ft.get("type") if isinstance(ft, dict) else None
+            if isinstance(qn, dict):
+                names = qn.get("names")
+                if isinstance(names, list) and names:
+                    type_name = "::".join(str(n) for n in names)
+                    break
+        out[str(name)] = type_name
+    return out
+
+
+def _unresolved_expression_message(plain_ref: str, element: Any) -> str:
+    """Diagnostic text for an identifier that resolves nowhere."""
+    return (
+        f"Unresolved identifier '{plain_ref}' in expression of "
+        f"{type(element).__name__} "
+        f"'{getattr(element, 'name', None) or '<anonymous>'}'"
+    )
+
+
+def _is_element_ancestor(ancestor: Any, element: Any, limit: int = 200) -> bool:
+    """Whether *ancestor* owns *element* in the model tree.
+
+    Used to tell a genuine second finding (two sibling owners reporting the
+    same identifier) from one expression seen twice through an ownership
+    chain, where the enclosing element harvests the expression its child
+    element owns (issue #362).
+    """
+    if ancestor is None or element is None or ancestor is element:
+        return False
+    node = getattr(element, "parent", None)
+    hops = 0
+    while node is not None and hops < limit:
+        if node is ancestor:
+            return True
+        node = getattr(node, "parent", None)
+        hops += 1
+    return False
+
+
 def _owned_child_names(element: Any) -> frozenset:
     """Names of the child elements declared in an element's own body."""
     return frozenset(
@@ -6461,6 +6538,78 @@ class SemanticAnalyzer:
             scope._scope_source_type = type_name
         return scope
 
+    def _include_reference_target(
+        self, element: Any, table: SymbolTable
+    ) -> Optional[Any]:
+        """The element named by an ``include <ref>;`` shorthand (issue #356).
+
+        The shorthand declares a feature whose reference subsetting points at
+        the referenced case, so member navigation through the shorthand has to
+        continue on the referenced case.  Returns ``None`` for anything that is
+        not an include written in reference form.
+        """
+        if getattr(element, "include_kind", None) != "ref":
+            return None
+        for ref in getattr(element, "_referenced_refs", None) or ():
+            target = table._resolve_qualified_name(str(ref), table)
+            if target is not None and target is not element:
+                return target
+        return None
+
+    def _specialized_member_scope(
+        self, element: Any, seg: str, symtab: SymbolTable,
+        table: Optional["SymbolTable"] = None,
+    ) -> Optional["SymbolTable"]:
+        """Child scope of *seg* reached through *element*'s supertypes (#358).
+
+        A use case that specializes another one (``use case testCase :>
+        baseCase``) inherits its members, so ``testCase.technician`` names the
+        actor declared on ``baseCase``.  The body scope built from the
+        specializing case's own children holds only ``specimen``/``observer``
+        and carries no declared type, so neither the scope-local lookup nor the
+        typed-element rescue can find the inherited actor.
+
+        Issue #361: reference subsetting is inheritance too.  A performed
+        action written as ``perform action runJob references collect;`` names
+        ``collect`` (an ``action collect : Job``) instead of stating a type,
+        so ``runJob.reading`` has to reach ``reading`` through ``collect``'s
+        declared type, not only through ``collect``'s own (empty) body.
+        """
+        base_table = table if table is not None else symtab
+        names: list[str] = []
+        for attr in ("_specializes_names", "_referenced_refs"):
+            for name in getattr(element, attr, None) or ():
+                text = str(name)
+                if text not in names:
+                    names.append(text)
+        for name in names:
+            # Resolve the supertype relative to the scope that owns *element*:
+            # from the root table a package-local supertype name is invisible.
+            target = base_table._resolve_qualified_name(name, base_table)
+            if target is None or target is element:
+                continue
+            scopes: list[SymbolTable] = []
+            scope = symtab._element_scopes.get(id(target))
+            if scope is None:
+                owner_name = getattr(target, "name", None)
+                if isinstance(owner_name, str) and owner_name:
+                    scope = symtab._scope_for_member(owner_name, target)
+            if scope is not None:
+                scopes.append(scope)
+            typed_scope = self._scope_for_typed_element(target, symtab)
+            if typed_scope is not None and all(
+                    typed_scope is not s for s in scopes):
+                scopes.append(typed_scope)
+            for scope in scopes:
+                found = scope._symbols.get(seg)
+                if found is None:
+                    continue
+                nxt = scope._scope_for_member(seg, found)
+                if nxt is None:
+                    nxt = self._scope_for_typed_element(found, symtab)
+                return nxt if nxt is not None else SymbolTable()
+        return None
+
     def _is_resolved(
         self,
         ref_str: str,
@@ -6510,7 +6659,19 @@ class SemanticAnalyzer:
             if len(segs) > 1:
                 base = current.lookup(segs[0])
                 if base is not None:
-                    scope = current._scope_for_member(segs[0], base)
+                    # Issue #356: ``include Cases::scan;`` declares a feature
+                    # that subsets the referenced case, so ``scan.specimen``
+                    # navigates the *referenced* case's members, not the empty
+                    # body of the inclusion.
+                    include_target = self._include_reference_target(
+                        base, current)
+                    if include_target is not None and include_target is not base:
+                        base = include_target
+                        scope = symtab._element_scopes.get(id(base))
+                        if scope is None:
+                            scope = self._scope_for_typed_element(base, symtab)
+                    else:
+                        scope = current._scope_for_member(segs[0], base)
                     # Issue #213(c): a usage with its own body
                     # (`part unit : Device { part display; }`) exposes that
                     # body as its scope, which holds `display` but not
@@ -6530,6 +6691,7 @@ class SemanticAnalyzer:
                     # (do not let lookup() walk up to the enclosing package,
                     # which would accept a same-named package member — a
                     # typo like `t.typo` against a package-level `typo`).
+                    prev_el = base
                     for seg in segs[1:]:
                         if scope is None:
                             break
@@ -6575,6 +6737,18 @@ class SemanticAnalyzer:
                             scope = nxt
                             continue
                         if found_seg is None:
+                            # Issue #358: a use case specializing another one
+                            # inherits its members, so ``testCase.technician``
+                            # names the actor declared on ``baseCase``.  The
+                            # body scope holds only the case's own children and
+                            # carries no declared type, so neither rescue above
+                            # can reach the inherited member.
+                            nxt = self._specialized_member_scope(
+                                prev_el, seg, symtab, current)
+                            if nxt is not None:
+                                scope = nxt
+                                prev_el = None
+                                continue
                             break
                         nxt = scope._scope_for_member(seg, found_seg)
                         # Issue #236: when the segment is a usage with its
@@ -6592,6 +6766,7 @@ class SemanticAnalyzer:
                         if nxt is None:
                             nxt = self._scope_for_typed_element(found_seg, symtab)
                         scope = nxt
+                        prev_el = found_seg
                     else:
                         return True
         if "::" in ref_str:
@@ -6779,6 +6954,12 @@ class SemanticAnalyzer:
         references = collector.collect(model)
         issues: list[SemanticIssue] = []
         seen: set[tuple[str, int]] = set()  # (ref, id(element)) dedupe
+        # Findings already raised for a (identifier, scope) pair.  Deduping on
+        # the element id alone is not enough: an unnamed member carries no
+        # name for the issue #60/#130 skip in `_find_owned_expressions`, so
+        # the enclosing element harvests the very expression its child
+        # element owns and the same identifier is reported twice (issue #362).
+        reported: dict[tuple[str, tuple], tuple[Any, SemanticIssue]] = {}
 
         for ref_str, element, scope_path in references:
             key = (ref_str, id(element))
@@ -6791,15 +6972,33 @@ class SemanticAnalyzer:
                 ref_str, plain_ref, symtab, scope_path, lib_roots, element
             ):
                 continue
-            issues.append(SemanticIssue(
+            scope_key = (plain_ref, tuple(scope_path or ()))
+            prior = reported.get(scope_key)
+            if prior is not None:
+                prior_el, prior_issue = prior
+                if _is_element_ancestor(element, prior_el):
+                    # Already reported against the element that owns the
+                    # expression, which this one merely contains.
+                    continue
+                if _is_element_ancestor(prior_el, element):
+                    # Same expression seen through the enclosing element
+                    # first: keep one finding, on the element that actually
+                    # owns the expression (issue #362).
+                    prior_issue.element = element
+                    prior_issue.message = _unresolved_expression_message(
+                        plain_ref, element
+                    )
+                    reported[scope_key] = (element, prior_issue)
+                    continue
+            issue = SemanticIssue(
                 severity="error",
                 code="UNRESOLVED_EXPRESSION_IDENTIFIER",
-                message=f"Unresolved identifier '{plain_ref}' in expression of "
-                        f"{type(element).__name__} "
-                        f"'{getattr(element, 'name', None) or '<anonymous>'}',",
+                message=_unresolved_expression_message(plain_ref, element),
                 element=element,
                 reference=plain_ref,
-            ))
+            )
+            issues.append(issue)
+            reported[scope_key] = (element, issue)
         return issues
 
     def _expression_reference_resolves(
@@ -6843,7 +7042,50 @@ class SemanticAnalyzer:
             # declared type (v0.60.0).
             if self._resolve_through_context(plain, symtab, element):
                 return True
+            # Issue #353: a transition guard may name the payload bound by
+            # its own `accept msg : Signal` trigger.
+            if self._resolve_accept_payload(
+                plain, symtab, scope_path, lib_roots, element
+            ):
+                return True
         return False
+
+    def _resolve_accept_payload(
+        self,
+        ref_str: str,
+        symtab: SymbolTable,
+        scope_path: Any,
+        lib_roots: list[Path] | None,
+        element: Any,
+    ) -> bool:
+        """Resolve a name bound by an ``accept <name> : <Type>`` trigger.
+
+        The payload parameter is a member of the transition, and transitions
+        are not model elements, so it is absent from every symbol table.
+        The accepted payload's name is nevertheless in scope for the guard
+        expression itself (SysML 2.0 §7.18): ``accept msg : Signal if
+        msg.reading > 0`` sees ``msg`` typed ``Signal``.  Bindings are read
+        from the owning element's grammar, and a chain continues in the
+        scope of the payload's declared type (issue #353).
+        """
+        if element is None:
+            return False
+        head, _, rest = ref_str.partition(".")
+        bindings = _payload_bindings(getattr(element, "grammar", None))
+        if head not in bindings:
+            return False
+        if not rest:
+            return True
+        type_name = bindings[head]
+        if not type_name:
+            return False
+        if self._is_resolved(f"{type_name}.{rest}", symtab, scope_path, lib_roots):
+            return True
+        # The declared type may itself need the enclosing scopes to resolve
+        # (`Signal` in the same package as the state definition).
+        return self._resolve_feature_chain(
+            f"{type_name}.{rest}", symtab, scope_path, lib_roots, element=element
+        )
 
     # -- calc argument-count checking (v0.111.0, issue #254) ----------------
 
@@ -7662,9 +7904,22 @@ class SemanticAnalyzer:
 
             # 2) Type-definition navigation (v0.60.0): look `segment` up as
             #    a feature of the current element's declared type.
-            resolved = self._resolve_segment_through_type(
-                segment, current_type, symtab, scope_path
+            types = (
+                [current_type]
+                if current_type is not None
+                else self._feature_scope_types(current_element, symtab, set())
             )
+            # Issue #361: a usage without a declaration of its own
+            # (`perform action runJob references collect;`) inherits the
+            # members of its subsetting target's type, so the navigation
+            # type is whichever of those feature scopes declares *segment*.
+            resolved = None
+            for type_name in types:
+                resolved = self._resolve_segment_through_type(
+                    segment, type_name, symtab, scope_path
+                )
+                if resolved is not None:
+                    break
             if resolved is None:
                 return False
             current_element, current_type = resolved
@@ -7738,7 +7993,10 @@ class SemanticAnalyzer:
         if symtab is None:
             return []
         targets: list[str] = []
-        for attr in ("_specializes_names", "_redefined_refs"):
+        # Issue #360: reference subsetting is inheritance as well, so a
+        # performed action written `references collect` inherits the features
+        # of collect's type exactly as `:> collect` would.
+        for attr in ("_specializes_names", "_redefined_refs", "_referenced_refs"):
             for name in getattr(usage, attr, None) or []:
                 resolved: list[str] = []
                 target = None
@@ -8107,7 +8365,7 @@ class SemanticAnalyzer:
             hops += 1
         if table is None:
             table = symtab
-        resolved = symtab._resolve_qualified_name(name, table)
+        resolved = self._resolve_dotted_reference(name, table, symtab)
         if resolved is None:
             # Inherited features are not in any symbol table: ``DepotX :>
             # StoreX`` makes StoreX's ``shelvesX`` visible inside DepotX, but
@@ -8126,6 +8384,38 @@ class SemanticAnalyzer:
                 element, str(name).split("::")[-1], symtab
             )
         return resolved
+
+    def _resolve_dotted_reference(
+        self, name: str, table: Optional[SymbolTable], symtab: SymbolTable
+    ) -> Optional[Any]:
+        """Resolve a dotted feature chain such as ``scan.technician``.
+
+        ``_resolve_qualified_name`` only walks ``::`` namespace parts, so a
+        subsetting target written as a feature chain (``part worker :>
+        scan.technician``) never resolved to the usage it names and the
+        members of that usage's body stayed invisible to the subsetting part
+        (issue #359).  Every segment resolves in the scope opened by the
+        previous one: the element's registered element scope when it has one,
+        else the member scope of the parent table.
+        """
+        if table is None:
+            return None
+        segments = [seg for seg in str(name or "").split(".") if seg]
+        if len(segments) < 2:
+            return symtab._resolve_qualified_name(str(name), table)
+        current = table
+        found = None
+        for index, seg in enumerate(segments):
+            found = symtab._resolve_qualified_name(seg, current)
+            if found is None:
+                return None
+            scope = symtab._element_scopes.get(id(found))
+            if scope is None:
+                scope = current._scope_for_member(seg, found)
+            if scope is None:
+                return found if index == len(segments) - 1 else None
+            current = scope
+        return found
 
     def _resolve_in_redefined_body(
         self, element: Any, name: str, symtab: Optional[SymbolTable]
@@ -8400,7 +8690,9 @@ class SemanticAnalyzer:
             return []
         visited.add(id(usage))
         targets: list[Any] = []
-        for attr in ("_specializes_names", "_redefined_refs"):
+        # Issue #360: the member-level twin of `_feature_scope_types`, so
+        # reference subsetting passes the same inherited members through.
+        for attr in ("_specializes_names", "_redefined_refs", "_referenced_refs"):
             for name in getattr(usage, attr, None) or []:
                 target = self._resolve_feature_by_name(usage, str(name), symtab)
                 if attr == "_redefined_refs":
@@ -10432,6 +10724,17 @@ class SemanticAnalyzer:
         connections: list = []   # (name, scope_stack, [chain, ...])
         interfaces: list = []    # (name, scope_stack, [chain, ...])
 
+        def _record_member(frame, member, typed):
+            """Record a member's typed-by name under both its frame keys.
+
+            Issue #354: the path-unique key keeps two same-named containers
+            in different packages apart; the plain container name is still
+            written because type-name descent (``member_typing[(cur, seg)]``)
+            looks members up by type name, not by lexical frame.
+            """
+            member_typing[(frame[0], member)] = typed
+            member_typing[(frame[1], member)] = typed
+
         def walk2(node, scope_stack):
             if isinstance(node, dict):
                 nm = node.get("name")
@@ -10448,7 +10751,15 @@ class SemanticAnalyzer:
                         nm.endswith("Usage") or nm.endswith("Definition")
                         or nm == "Package"):
                     if nm != "PortUsage":
-                        new_stack = scope_stack + [declared]
+                        # Issue #354: each frame carries a path-unique key
+                        # beside the plain name.  Two packages may both
+                        # declare a part named ``assembly``; keyed by the bare
+                        # name their members collided in ``member_typing``, so
+                        # which ``device`` an interface end saw depended on
+                        # the order the packages appeared in the model.
+                        parent_key = scope_stack[-1][0] if scope_stack else ()
+                        new_stack = scope_stack + [
+                            (parent_key + (declared,), declared)]
                     if nm == "Package":
                         # Issue #67: a connection declared at package level
                         # looks its ends up in the package scope, so the
@@ -10484,13 +10795,13 @@ class SemanticAnalyzer:
                             # drives end resolution, None direction
                             # just skips the direction check
                             scope_ports.setdefault(
-                                scope_stack[-1], {})[declared] = d
+                                scope_stack[-1][1], {})[declared] = d
                         t = _usage_typed_by(node)
                         if t:
                             part_typing[declared] = t
                             if scope_stack:
-                                member_typing[(scope_stack[-1],
-                                               declared)] = t
+                                _record_member(
+                                    scope_stack[-1], declared, t)
                     elif nm == "ConnectionUsage":
                         chains = []
                         part = node.get("part") or {}
@@ -10515,8 +10826,8 @@ class SemanticAnalyzer:
                         if t:
                             part_typing[declared] = t
                             if scope_stack:
-                                member_typing[(scope_stack[-1],
-                                               declared)] = t
+                                _record_member(
+                                    scope_stack[-1], declared, t)
                 for k, v in node.items():
                     if isinstance(v, (dict, list)):
                         walk2(v, new_stack)
@@ -10540,7 +10851,7 @@ class SemanticAnalyzer:
             if len(chain) == 1:
                 port_name = chain[0]
                 for scope in reversed(scope_stack):
-                    ports = scope_ports.get(scope)
+                    ports = scope_ports.get(scope[1])
                     if ports is not None and port_name in ports:
                         return ports[port_name], True
                     # Issue #67: a binary connection may name any feature
@@ -10549,9 +10860,9 @@ class SemanticAnalyzer:
                     # declares it (member_typing); the flat part_typing map is
                     # name-keyed across the whole model, so it would resolve
                     # features that are out of scope (a sibling part's member).
-                    if (scope, port_name) in member_typing:
+                    if (scope[0], port_name) in member_typing:
                         return ports.get(port_name) if ports else None, True
-                    t = part_typing.get(scope)
+                    t = part_typing.get(scope[1])
                     if t:
                         ports = scope_ports.get(t)
                         if ports is not None and port_name in ports:
@@ -10565,7 +10876,7 @@ class SemanticAnalyzer:
             cur = part_typing.get(first)
             if cur is None:
                 for scope in reversed(scope_stack):
-                    t = member_typing.get((scope, first))
+                    t = member_typing.get((scope[0], first))
                     if t:
                         cur = t
                         break
@@ -10597,7 +10908,7 @@ class SemanticAnalyzer:
             if len(chain) == 1:
                 name = chain[0]
                 for scope in reversed(scope_stack):
-                    t = member_typing.get((scope, name))
+                    t = member_typing.get((scope[0], name))
                     if t:
                         return t
                 return part_typing.get(name)
@@ -10605,7 +10916,7 @@ class SemanticAnalyzer:
             cur = part_typing.get(first)
             if cur is None:
                 for scope in reversed(scope_stack):
-                    t = member_typing.get((scope, first))
+                    t = member_typing.get((scope[0], first))
                     if t:
                         cur = t
                         break
@@ -10708,11 +11019,11 @@ class SemanticAnalyzer:
             cur = None
             found = False
             for scope in reversed(scope_stack):
-                ports = scope_ports.get(scope)
+                ports = scope_ports.get(scope[1])
                 if ports is not None and head in ports:
                     found = True
                     break
-                t = member_typing.get((scope, head))
+                t = member_typing.get((scope[0], head))
                 if t:
                     cur, found = t, True
                     break
@@ -10724,7 +11035,8 @@ class SemanticAnalyzer:
                 return ("missing-part", head, None, None)
             if len(chain) == 1:
                 return None
-            member_scopes = {s for (s, _m) in member_typing}
+            member_scopes = {s for (s, _m) in member_typing
+                             if isinstance(s, str)}
             prev = chain[0]
             for idx in range(1, len(chain)):
                 seg = chain[idx]

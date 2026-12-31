@@ -632,6 +632,23 @@ def _metadata_from_feature(mf):
     return md
 
 
+def _implicit_name_from_reference(reference):
+    """Last segment of a qualified reference, used as an implicit name.
+
+    SysML 2.0 §8.3.17.14: a reference-subsetting shorthand such as
+    ``perform Jobs::inspect;`` or ``include Cases::scan;`` names the new
+    feature after the referenced feature's last segment.  Keeping the
+    qualified text as the name instead makes the feature unnameable from
+    the enclosing scope (issues #355, #356).
+    """
+    text = str(reference).strip()
+    if not text:
+        return None
+    segment = text.split("::")[-1]
+    segment = segment.split(".")[-1]
+    return segment or None
+
+
 def _resolve_name_from_specialization(specialization):
     """Find the most user-visible identifier in a ``FeatureSpecializationPart``.
 
@@ -1822,6 +1839,17 @@ class Usage(Searchable):
             # (RequirementBody, CaseBody) are left untouched here.
             children = []
             body = getattr(grammar, 'body', None)
+            if body is None:
+                # Issue #359: a bare ``Usage`` grammar (the payload of
+                # ``SubjectUsage`` / ``ActorUsage``) carries its body under
+                # ``completion.body``, not ``body``.  Reading only
+                # ``grammar.body`` left ``actor technician { perform action
+                # assessUnit { out item sample; } }`` with no model children,
+                # so a later ``assessUnit.sample`` could not resolve even
+                # though the dump (grammar-driven) kept the member.
+                completion = getattr(grammar, 'completion', None)
+                if completion is not None:
+                    body = getattr(completion, 'body', None)
             # ``UsageBody`` nests its item list one level down (``body.body``
             # is the DefinitionBody that owns ``children``); reading
             # ``body.children`` alone left every connectionUsage body empty in
@@ -1972,6 +2000,7 @@ class Usage(Searchable):
             elif child.__class__.__name__ in (
                 "CalculationDefinition", "ConstraintDefinition",
                 "StateDefinition", "ActorMember", "StakeholderMember",
+                "SubjectMember",
                 "BindingConnector",
             ):
                 # v0.64.0 (Goal 4): definitions without a .definition
@@ -2112,6 +2141,14 @@ class Usage(Searchable):
                 # `dump()` showed the actor.  ActorUsage wraps a plain Usage,
                 # so load that and keep the wrapper for the keyword.
                 c = Actor().load_from_grammar(sc)
+                c.parent = self
+                self.children.append(c)
+            elif class_name == "SubjectMember":
+                # Issue #357: the subject of a use case / case body was parsed
+                # and dumped but produced no element, so the case owned no
+                # namespace and `x :> case.subject;` reported UNDEFINED_SYMBOL.
+                # Mirrors the ActorMember arm below.
+                c = Subject().load_from_grammar(sc)
                 c.parent = self
                 self.children.append(c)
             elif class_name == "StakeholderMember":
@@ -2468,17 +2505,26 @@ class Usage(Searchable):
                         target.append('::'.join(qn.names))
                         continue
                     elements = getattr(child, 'elements', None) or []
-                    seg_names = []
+                    # Issue #351: a qualified name (`:> Catalog::original`)
+                    # and a feature chain (`:> holder.original`) both arrive
+                    # here, but only the chain is joined with '.'. Joining
+                    # everything with '.' turned `Catalog::original` into
+                    # `Catalog.original`, which resolves to nothing and made
+                    # the analyzer report the inherited attribute as an
+                    # undefined symbol.
+                    seg_names = ""
                     for el in elements:
                         if hasattr(el, 'names') and el.names:
-                            seg_names.extend(el.names)
+                            piece = '::'.join(el.names)
+                            seg_names = f"{seg_names}.{piece}" if seg_names else piece
                         elif hasattr(el, 'feature'):
                             for seg in getattr(el.feature, 'children', []) or []:
                                 cf = getattr(seg, 'chainingFeature', None)
                                 if cf is not None and getattr(cf, 'names', None):
-                                    seg_names.extend(cf.names)
+                                    piece = '::'.join(cf.names)
+                                    seg_names = f"{seg_names}.{piece}" if seg_names else piece
                     if seg_names:
-                        target.append('.'.join(seg_names))
+                        target.append(seg_names)
 
         if all_typing_names:
             # Issue #70: `view testX : LeftX, RightX` and `part testX :
@@ -2646,6 +2692,19 @@ def _load_behavior_child(parent, inner, inner_name):
                     c._extract_specialization_info(
                         type("_SpecHost", (), {"grammar": None, "fsp": spec})()
                     )
+            elif cn == "OwnedReferenceSubsetting":
+                # Issue #355: the shorthand ``perform Jobs::inspect;`` has no
+                # identification — the referenced action carries both the
+                # reference subsetting target and, implicitly, the name.  The
+                # name is the last segment of the reference (SysML 2.0
+                # §8.3.17.14), so ``station.inspect`` resolves exactly as it
+                # does for ``perform action inspect references Jobs::inspect``.
+                ref = ch.dump().strip()
+                if ref:
+                    if not c.name:
+                        c.name = _implicit_name_from_reference(ref)
+                    if ref not in c._referenced_refs:
+                        c._referenced_refs.append(ref)
             elif cn == "FeatureSpecializationPart":
                 c._extract_specialization_info(
                     type("_SpecHost", (), {"grammar": None, "fsp": ch})()
@@ -2704,6 +2763,12 @@ def _load_behavior_child(parent, inner, inner_name):
         c.name = _name_from_declaration(inner)
         c._extract_specialization_info(inner)
         c.include_kind = getattr(inner, "include", None)
+        # Issue #356: ``include Cases::scan;`` is a reference subsetting of
+        # the target case, so the inclusion has to carry that reference;
+        # otherwise ``scan.specimen`` cannot see the referenced case's subject.
+        reference = getattr(inner, "reference", None)
+        if reference and reference not in c._referenced_refs:
+            c._referenced_refs.append(reference)
         return c
     if inner_name == "AllocationUsage":
         # issue #30: the shared loader flattens the body members
@@ -7081,6 +7146,33 @@ class Allocation(Usage):
     @property
     def target_elements(self):
         return _resolve_names_to_elements(self, self.target)
+
+
+class Subject(Usage):
+    """Subject usage — ``subject device;`` in a case or requirement body.
+
+    Issue #357: a use case body's ``subject`` member was parsed and dumped but
+    never turned into a model child, so the use case owned no namespace at all
+    and ``selected :> testCase.specimen;`` reported ``UNDEFINED_SYMBOL``.  The
+    requirement side had ``_extract_subject_member``, the case body had
+    nothing.  ``self.grammar`` keeps the ``SubjectUsage`` wrapper so ``dump()``
+    re-emits the ``subject`` keyword.
+    """
+
+    sysml_type = 'subject'
+
+    def load_from_grammar(self, grammar):
+        """Load the wrapped ``Usage`` grammar, keeping the subject wrapper."""
+        if type(grammar).__name__ == "SubjectMember":
+            grammar = getattr(grammar, "child", None) or grammar
+        inner = getattr(grammar, "child", None)
+        if inner is not None and type(inner).__name__ == "Usage":
+            super().load_from_grammar(inner)
+            self.grammar = grammar
+        else:
+            super().load_from_grammar(grammar)
+            self.keyword = "subject"
+        return self
 
 
 class Actor(Usage):

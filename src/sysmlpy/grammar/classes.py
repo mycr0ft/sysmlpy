@@ -440,9 +440,14 @@ class UseCaseUsage:
         self.prefix = None
         self.keyword = "use case"
         self.include = None
+        # issue #356: the qualified target of an ``include someRef;``
+        # shorthand, kept so dump() can reproduce the source spelling after
+        # the declared name was reduced to the implicit last segment.
+        self.reference = None
         if definition is not None:
             if valid_definition(definition, self.__class__.__name__):
                 self.include = definition.get("include")
+                self.reference = definition.get("reference")
                 if definition["prefix"] is not None:
                     self.prefix = OccurrenceUsagePrefix(definition["prefix"])
                 self.declaration = CalculationUsageDeclaration(definition["declaration"])
@@ -459,7 +464,21 @@ class UseCaseUsage:
             output.append("include")
         if self.include != "ref":
             output.append(self.keyword)
-        output.append(self.declaration.dump())
+        declaration_text = self.declaration.dump()
+        if self.include == "ref" and self.reference:
+            # issue #356: ``include Cases::scan;`` — the reference is the
+            # spelling; only the specialization suffix (if any) is additional.
+            # issue #363: that suffix carries the shorthand redefinition.
+            name = self._declared_name()
+            suffix = declaration_text
+            if name and suffix.startswith(name):
+                suffix = suffix[len(name):].lstrip()
+            entry = self.reference
+            if suffix.strip():
+                entry = entry + " " + suffix
+            output.append(entry)
+        else:
+            output.append(declaration_text)
         body_text = self.body.dump()
         # an empty body's ';' terminator glues to the statement
         if body_text.strip() == ";":
@@ -467,6 +486,12 @@ class UseCaseUsage:
         output.append(body_text)
         # skip empty slots so the keyword is not followed by a doubled space
         return " ".join(x for x in output if x.strip())
+
+    def _declared_name(self):
+        feat = getattr(getattr(self.declaration, "declaration", None),
+                       "declaration", None)
+        ident = getattr(feat, "identification", None)
+        return getattr(ident, "declaredName", None) if ident is not None else None
 
     def get_definition(self):
         output = {
@@ -478,6 +503,10 @@ class UseCaseUsage:
         # `use case X;` usage and the `include` keyword is lost.
         if self.include is not None:
             output["include"] = self.include
+        # issue #356: keep the shorthand's qualified reference so dump and
+        # reload agree on the source spelling.
+        if self.reference is not None:
+            output["reference"] = self.reference
         if self.prefix is not None:
             output["prefix"] = self.prefix.get_definition()
         output["declaration"] = self.declaration.get_definition()
@@ -1544,8 +1573,12 @@ class EntryActionMember:
             output.append(self.prefix.dump())
 
         if self.children is not None:
+            child_text = self.children.dump()
             output.append(self.keyword)
-            output.append(self.children.dump())
+            # a bare StateActionUsage is just its ';' terminator: glue it
+            if child_text.lstrip().startswith(";"):
+                return " ".join(output) + child_text.lstrip()
+            output.append(child_text)
         return " ".join(output)
 
     def get_definition(self):
@@ -2244,8 +2277,8 @@ class EntryTransitionMember:
         if self.children.__class__.__name__ == "TransitionSuccession":
             output.append("then")
         output.append(self.children.dump())
-        output.append(self.body)
-        return " ".join(output)
+        # the trailing ';' terminator of the member glues to the succession
+        return " ".join(output) + self.body
 
     def get_definition(self):
         output = {
@@ -4391,12 +4424,13 @@ class PerformActionUsage:
             output.append(self.prefix.dump())
         output.append(self.keyword)
         output.append(self.declaration.dump())
+        head = " ".join(x for x in output if x.strip())
         body_text = self.body.dump()
-        # an empty body's ';' terminator glues to the statement
+        # An empty body's ';' terminator glues to the statement; a braced body
+        # already carries the space that sets it off from the head.
         if body_text.strip() == ";":
-            return " ".join(x for x in output if x.strip()) + ";"
-        output.append(body_text)
-        return " ".join(output)
+            return head + ";"
+        return head + body_text
 
     def get_definition(self):
         output = {
@@ -4438,11 +4472,12 @@ class CalculationUsage:
         else:
             output.append(self.declaration.dump())
         body_text = self.body.dump()
-        # an empty body's ';' terminator glues to the statement
+        # An empty body's ';' terminator glues to the statement; a braced body
+        # already carries the space that sets it off from the head.
+        head = " ".join(x for x in output if x.strip())
         if body_text.strip() == ";":
-            return " ".join(x for x in output if x.strip()) + ";"
-        output.append(body_text)
-        return " ".join(output)
+            return head + ";"
+        return head + body_text
 
     def get_definition(self):
         output = {"name": self.__class__.__name__, "prefix": None}
@@ -9147,18 +9182,20 @@ class OccurrenceUsagePrefix:
     def dump(self):
         output = []
         # Issue #97: an `end` belongs to the whole occurrence usage, so it is
-        # written before the prefix metadata (`end #M requirement r;`), not
-        # after it where the basic prefix chain sits.
+        # written before the basic prefix chain (`end ref ...`), not after it.
+        # Issue #350: the prefix metadata follows the basic usage prefix
+        # (`ref #M part x;`) because that is the order the parser reads;
+        # emitting `#M ref ...` produces text that does not re-parse.
         chain = self.prefix
         is_end = bool(getattr(getattr(chain, "prefix", None), "isEnd", False))
         if is_end:
             output.append("end")
+        output.append(chain.dump(include_end=not is_end))
         for pm in getattr(self, "prefixMetadata", None) or []:
             # the prefix form serializes `#<name>`, not the `@`-form
             nm = _prefix_metadata_name(pm)
             if nm:
                 output.append("#" + nm)
-        output.append(chain.dump(include_end=not is_end))
         if self.isIndividual:
             output.append("individual")
 

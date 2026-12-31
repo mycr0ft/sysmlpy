@@ -33,6 +33,7 @@ from sysmlpy.usage import (Binding, Succession,
 )
 from sysmlpy.usage import _comment_body_to_text as _comment_body_to_text_package
 from sysmlpy.usage import _metadata_from_feature
+from sysmlpy.usage import _load_behavior_child
 
 ModelType = TypeVar("Model", bound="Model")
 
@@ -1444,6 +1445,18 @@ class Package(Searchable):
                 child = Action(grammar=inner_element).load_from_grammar(inner_element)
                 child.parent = self
                 self.children.append(child)
+            elif inner_class == "PerformActionUsage":
+                # Issue #352: a package-level ``perform action takeSample {
+                # out item reading; }`` had no branch in this loader, so the
+                # member was skipped (with a printed warning) and the following
+                # ``item savedReading = takeSample.reading;`` reported an
+                # undefined reference while dump() lost the perform entirely.
+                # Share the definition-body path so the declared name, the
+                # reference subsetting and the action body all survive.
+                child = _load_behavior_child(self, inner_element, inner_class)
+                if child is not None:
+                    child.parent = self
+                    self.children.append(child)
             elif inner_class == "RequirementUsage":
                 child = Requirement().load_from_grammar(inner_element)
                 child.parent = self

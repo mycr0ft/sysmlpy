@@ -1,5 +1,95 @@
 # CHANGELOG
 
+## 0.123.0 (2026-12-31)
+
+**The fourteen defects from the sixth external report (#350–#363), filed against
+v0.122.0.** Five root causes dominate: prefix and body rendering in
+`grammar/classes.py` (#350, #355, #356, #363), the use case/subject/actor load
+path across `antlr_visitor.py` + `usage.py` + `definition.py` (#352, #357, #358,
+#359), reference harvesting for performed actions (#351, #360, #361), the
+transition payload scope (#353), anonymous interface endpoint scoping (#354),
+and duplicate expression diagnostics (#362). Every issue carries a regression
+test (`tests/issue_<n>_test.py`, 48 new tests); each was replayed against a
+read-only worktree at the v0.122.0 tag, where 19 of the 48 fail.
+
+- **Prefix metadata stays after `ref` (#350).** `OccurrenceUsagePrefix.dump()`
+  emitted `#M ref part x;`, which the grammar cannot re-parse
+  (`mismatched input 'ref' expecting {'default', ':=', ';', '=', '{'}`). The
+  prefix is now emitted after the basic usage prefix, so the dump reloads.
+- **A qualified subsetting still sees inherited members (#351).**
+  `part replica :> Catalog::original` resolved the supertype but kept the raw
+  `Catalog::original` text in the specialization name list, so the descent into
+  the supertype's features never happened and `attribute :>> sampleCount` was a
+  false `UNDEFINED_SYMBOL`. `_extract_specialization_info` now splits qualified
+  names into segments.
+- **A package-level perform action survives `loads()` (#352).** The loader had
+  no `PerformActionUsage` arm, so `perform action takeSample { … }` in a package
+  vanished and `takeSample.reading` dangled. `_load_behavior_child` is reused
+  from `definition.py`.
+- **A named accept payload resolves in its guard (#353).** Transitions are not
+  model elements, so `accept msg : Signal` never registered a binding and
+  `msg.reading` was unresolved. `_payload_bindings()` reads the payload from
+  the owning element's grammar; `msg.nosuch` and a foreign payload are still
+  reported.
+- **Interface endpoint resolution no longer depends on file order (#354).** An
+  anonymous `InterfaceUsage` was keyed by the bare container name, so two
+  anonymous interfaces in different packages collided and `device.signalPort`
+  resolved or not depending on which package registered last (`A+B` failed,
+  `B+A` passed). Scope frames carry a path-unique key alongside the container
+  name; `device.noSuchPort` still reports `UNRESOLVED_INTERFACE_END`.
+- **A shorthand performed action gets its implicit name (#355).** `perform
+  Jobs::inspect;` has no `UsageDeclaration` identification, so `station.inspect`
+  could not be allocated. The name is the reference's last segment (SysML v2
+  §8.3.17.14), which the explicit `references` form already produced.
+- **A qualified include enters the included case's scope (#356).** `include
+  Cases::scan;` kept the reference but never descended into the target, so
+  `scan.specimen` and `scan.technician` were unresolved until an unrelated
+  import was added. The include factory records the referenced names and the
+  resolver enters the referenced case.
+- **A use case subject loads without a stray actor (#357).** The visitor walked
+  the usage body but not
+  `usageCompletion().usageBody().definitionBody()`, so `subject device;` never
+  reached the model and `testCase.specimen` dangled; adding an actor fixed it by
+  accident because the body was then walked. `subject` is now a real child
+  (`Subject(Usage)` unwrapping `SubjectMember`, wrapper kept in `self.grammar`
+  so dumps stay byte-identical), with a `SubjectMember` arm in
+  `_load_body_members`.
+- **Use case specialization resolves an inherited actor (#358).** `testCase :>
+  baseCase` resolved the supertype against the root symbol table, where
+  `baseCase` does not live, so `testCase.technician` was unresolved. The descent
+  now walks the table in hand.
+- **Subject and actor bodies survive the load (#359).** `actor technician {
+  perform action assessUnit { out item sample; } }` lost its body, and
+  `assessUnit.sample` was also missing a dotted feature-chain descent. The
+  visitor harvests bodies, the loader falls back to
+  `grammar.completion.body`, and `_resolve_dotted_reference` walks the chain.
+- **A performed action can redefine an inherited output (#360).** `perform
+  action runJob references collect { out item :>> reading; }` states its
+  subsetting through an `OwnedReferenceSubsetting` that neither target collector
+  visited, and the `references` clause sat behind an early return. Both
+  collectors read `_referenced_refs` and the harvest runs unconditionally;
+  `:>> notAnOutput` and an unknown target still report.
+- **A feature chain through a performed action resolves (#361).**
+  `station.runJob.reading` walks a part to a performed action to an output it
+  only inherits. Reference subsetting is now treated as inheritance inside
+  `_specialized_member_scope`, falling back through `_feature_scope_types` when
+  the performer declares no type.
+- **One undefined identifier, one diagnostic (#362).** `out item : Sample =
+  missingSample;` reached the collector twice, once for the `Action` and once
+  for the unnamed `Item` nested under it, and both findings shared a scope. The
+  reporting layer dedupes by identifier and scope and re-attributes the finding
+  to the deepest owner; an unrelated identifier, two independent identifiers and
+  a resolved default all behave as before.
+- **A shorthand include keeps its redefinition (#363).** `include nextCase :>>
+  baseCase;` carries the redefinition in the include's own prefix, which the
+  shorthand dropped, so the dump silently re-included the base case. Both the
+  shorthand and the long form keep the `:>>` clause.
+- **State bodies dump without a space before the semicolon.** The #353 dump
+  exposed `entry ;` and `then idle ;`: `EntryActionMember` joined a bare `;`
+  child with a space and `EntryTransitionMember` joined its terminator the same
+  way, so the emitted text no longer parsed. Both glue the terminator now, and
+  `tests/issue_353_test.py` asserts the dump re-loads.
+
 ## 0.122.0 (2026-12-30)
 
 **The seven defects from the fifth external report (#343–#349), filed against
