@@ -90,12 +90,29 @@ SysML text
 Measured rules; full tables and protocol in `docs/concurrency.md`.
 
 - **Many independent files -> process pool.** `parallel.parse_files(paths,
-  workers=...)`; 7.5x at 8 workers, 9.0x at 12 on a 12c/24t host, flat memory
-  (forked children share the DFA tables copy-on-write). 12 is the plateau.
+  workers=...)`; 6.46x at 8 workers, 7.74x at 12, 7.89x at 16, 7.46x at 24 on a
+  12c/24t host, flat memory (forked children share the DFA tables copy-on-write).
+  12-16 is the plateau; 24 regresses (`_MAX_WORKERS = 12`). Discard one cold
+  serial run before timing or every worker count looks ~1.5x better than it is.
 - **Threads only when workers must share one in-memory `Model`**, and only on a
-  free-threaded build (`sys._is_gil_enabled() is False`). 5.3x at 8 workers,
+  free-threaded build (`sys._is_gil_enabled() is False`). 5.34x at 8 workers,
   ~4.5 GB RSS, ~1.3 s per worker of table construction. On a GIL build threads
   are a 0.87x regression.
+- **Never fork a threaded parent.** `parallel._pool_context()` returns a `fork`
+  context only while `threading.active_count() == 1` and an explicit `spawn`
+  context otherwise, because 3.14's POSIX default is `forkserver`, which starts
+  by forking the caller and can deadlock on a lock another thread holds (the
+  import lock), hanging `map()` with no error. `spawn` children load the DFA
+  cache through the pool initializer instead of inheriting it.
+- **Supported versions are 3.9+ and none of this needs more.** Explicit
+  `mp.get_context(...)`, `ProcessPoolExecutor(mp_context=...)` (3.7+) and
+  `concurrent.futures` cover every supported interpreter; `_pool_context()`
+  degrades to the interpreter default only if `spawn` is unavailable, and
+  `recognizers.thread_classes()` is safe on a GIL build too (it just stops
+  paying). Nothing detects free-threading at runtime, so the choice shown in
+  `docs/concurrency.md` is the caller's: check `sys._is_gil_enabled()` there.
+  CI enforces the floor with `vermin -t=3.9- --violations --eval-annotations
+  src/sysmlpy`, because the pytest matrix does not run 3.9.
 - **Never share `decisionsToDFA` or `sharedContextCache` between threads.**
   Adaptive prediction mutates them in place; sharing is a data race that
   corrupts prediction. Share only the immutable `atn`, and let
