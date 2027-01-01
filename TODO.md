@@ -1,6 +1,6 @@
 # sysmlpy — TODO & Action Items
 
-See the comprehensive [Master Development Plan](docs/archive/DEVELOPMENT_PLAN.md) for architectural roadmap, active development phases, and planned milestones.
+See the comprehensive [Master Development Plan](archive/DEVELOPMENT_PLAN.md) for architectural roadmap, active development phases, and planned milestones.
 
 See [STATUS.md](STATUS.md) and [CHANGELOG.md](CHANGELOG.md) for the current project status and release history.
 
@@ -8,9 +8,9 @@ See [STATUS.md](STATUS.md) and [CHANGELOG.md](CHANGELOG.md) for the current proj
 
 ## Active Tasks (Post-Phase-D candidates)
 
-Phases A–D from the [Master Development Plan](docs/archive/DEVELOPMENT_PLAN.md)
+Phases A–D from the [Master Development Plan](archive/DEVELOPMENT_PLAN.md)
 are complete.  Follow-up work is organized under the
-[Adoption Roadmap](docs/archive/DEVELOPMENT_PLAN.md#6-adoption-roadmap-v061--making-sysmlpy-useful-to-systems-engineers)
+[Adoption Roadmap](archive/DEVELOPMENT_PLAN.md#6-adoption-roadmap-v061--making-sysmlpy-useful-to-systems-engineers)
 (§6 of the plan) — goals to make sysmlpy useful to systems engineers:
 
 - [x] **Goal 1 — CLI: `analyze` + `view` commands with exit codes** *(v0.61.0: `sysmlpy analyze FILE... [--format json] [--fail-on ...]`, `sysmlpy view FILE --view NAME [--focus ...] [-o ...]`, `parse`/`format` subcommands, documented 0/1/2 exit codes, legacy flat form preserved; 39 tests in `tests/cli_test.py`)*
@@ -640,4 +640,4 @@ Legacy candidate follow-up work:
 
 ## Upcoming Milestones
 
-- (none — Phase D is the final planned phase; see docs/archive/DEVELOPMENT_PLAN.md)
+- (none — Phase D is the final planned phase; see archive/DEVELOPMENT_PLAN.md)

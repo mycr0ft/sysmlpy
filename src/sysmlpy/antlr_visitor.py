@@ -6,6 +6,7 @@ This module converts the ANTLR4 parse tree to a dictionary format
 for use with the sysmlpy class hierarchy.
 """
 import re
+import threading
 import uuid
 
 # Issue #264: the ANTLR lexer's REAL-rule pattern. Full-match text is
@@ -592,13 +593,15 @@ def parse_to_dict(source, library=None, rescue_language="English"):
     """
     from sysmlpy import antlr_parser
 
-    _PARSE_SOURCE[0] = source if isinstance(source, str) else ""
+    previous = _set_parse_source(source)
     try:
         tree = antlr_parser.parse(source, library=library,
                             rescue_language=rescue_language)
         return _visit_root_namespace_dict(tree)
     finally:
-        _PARSE_SOURCE[0] = ""
+        # Restore, don't clear: a nested visit (or a second parse on this
+        # thread) must not blank the outer one's source.
+        _set_parse_source(previous)
 
 
 def _visit_root_namespace_dict(tree):
@@ -14309,14 +14312,34 @@ _UNARY_LAYER_PATH = [
 # glues a multi-token expression into something that does not re-parse
 # (``(a or b) and c`` -> ``(aorb)andc``), so text-preserving fallbacks slice
 # the original source instead (issue #31).
-_PARSE_SOURCE = [""]
+#
+# THREAD-LOCAL, not a module-level cell.  Two threads visiting two parses
+# used to write and then clear one shared slot, so a thread still mid-visit
+# could read either the other thread's source (wrong text sliced out of
+# someone else's model) or "" (every text-preserving fallback degrades to
+# ``ctx.getText()``).  That is what made ``loads()`` + ``dump()` output
+# differ between runs of the same input on a thread pool -- same parse tree,
+# different dicts.
+_PARSE_SOURCE = threading.local()
+
+
+def _set_parse_source(source):
+    """Set the source text this thread's visit slices from."""
+    previous = getattr(_PARSE_SOURCE, "value", "")
+    _PARSE_SOURCE.value = source if isinstance(source, str) else ""
+    return previous
+
+
+def _get_parse_source():
+    """Source text of the parse this thread is currently visiting."""
+    return getattr(_PARSE_SOURCE, "value", "")
 
 
 def _verbatim_text(ctx):
     """Original SOURCE text of a parse-tree context, whitespace-normalised."""
     if ctx is None:
         return ""
-    source = _PARSE_SOURCE[0]
+    source = _get_parse_source()
     start = getattr(ctx, "start", None)
     stop = getattr(ctx, "stop", None)
     if source and start is not None and stop is not None:

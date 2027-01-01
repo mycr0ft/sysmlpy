@@ -681,13 +681,13 @@ examples.
 
 | Topic | Document |
 |-------|----------|
-| Full feature walkthrough | [Quick Start](docs/quickstart.md) |
-| Architecture & capabilities | [Project Summary](docs/PROJECT_SUMMARY.md) |
+| Full feature walkthrough | [Quick Start](quickstart.md) |
+| Architecture & capabilities | [Project Summary](PROJECT_SUMMARY.md) |
 | Analyzer rule codes & conformance | [STATUS.md](STATUS.md) |
-| State-machine simulation | [docs/sim.md](docs/sim.md) |
-| Guard conditions (`if` vs `guard`) | [docs/GUARDS.md](docs/GUARDS.md) |
-| Boxes visualizer (Java-free rendering) | [docs/boxes_view.md](docs/boxes_view.md) |
-| Language server setup | [docs/LSP.md](docs/LSP.md), [docs/LSP_EDITORS.md](docs/LSP_EDITORS.md) |
+| State-machine simulation | [sim.md](sim.md) |
+| Guard conditions (`if` vs `guard`) | [GUARDS.md](GUARDS.md) |
+| Boxes visualizer (Java-free rendering) | [boxes_view.md](boxes_view.md) |
+| Language server setup | [docs/LSP.md](LSP.md), [docs/LSP_EDITORS.md](LSP_EDITORS.md) |
 | Release history | [CHANGELOG.md](CHANGELOG.md) |
 
 ## Conformance

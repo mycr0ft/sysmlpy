@@ -40,12 +40,21 @@ class ANTLRErrorListener(ErrorListener):
 
 
 def _make_parser(content):
-    """Build a lexer/parser pair (with our error listener attached)."""
+    """Build a lexer/parser pair (with our error listener attached).
+
+    The recognizer classes come from :mod:`sysmlpy.recognizers`, which hands
+    each thread its own ``decisionsToDFA`` + ``sharedContextCache`` (the ATN
+    is shared read-only).  Adaptive prediction mutates those tables in
+    place, so parsing from several threads on the shared class tables
+    silently corrupts prediction -- see that module's docstring.
+    """
+    from sysmlpy.recognizers import thread_classes
+    lexer_class, parser_class = thread_classes("sysml")
     input_stream = InputStream(content)
-    lexer = SysMLv2Lexer(input_stream)
+    lexer = lexer_class(input_stream)
     lexer.removeErrorListeners()
     token_stream = CommonTokenStream(lexer)
-    parser = SysMLv2Parser(token_stream)
+    parser = parser_class(token_stream)
     parser.removeErrorListeners()
     return lexer, token_stream, parser
 
@@ -221,7 +230,9 @@ def _rescue_constraint_bodies(content, language="English"):
     """
     spans = []
     try:
-        lexer = SysMLv2Lexer(InputStream(content))
+        from sysmlpy.recognizers import thread_classes
+        lexer_class, _parser_class = thread_classes("sysml")
+        lexer = lexer_class(InputStream(content))
         lexer.removeErrorListeners()
         tokens = CommonTokenStream(lexer)
         tokens.fill()

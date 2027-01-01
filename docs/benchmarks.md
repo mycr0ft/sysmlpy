@@ -3,6 +3,10 @@
 Performance numbers for sysmlpy, per phase, on real corpora — the answer to
 "is Python fast enough to run this?" needs measurements, not assurances.
 
+These are all single-process, serial numbers. For thread-vs-process scaling,
+worker counts and the parallel protocol, see
+[Concurrency and Parallel Parsing](concurrency.md).
+
 ## Running
 
 ```bash

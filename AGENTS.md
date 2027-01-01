@@ -73,6 +73,8 @@ SysML text
 | `src/sysmlpy/plantuml.py` | All `as_*_view()` functions and `PlantUMLGenerator` |
 | `src/sysmlpy/mdtables.py` | Markdown table column-alignment (`pretty_markdown_tables`, `format_table`) |
 | `src/sysmlpy/semantic.py` | `analyze()`, `SemanticAnalyzer`, `SymbolTable`, `LibrarySymbolIndex` |
+| `src/sysmlpy/recognizers.py` | Per-thread recognizer classes: shared read-only `atn`, private `decisionsToDFA` + `PredictionContextCache` |
+| `src/sysmlpy/parallel.py` | `parse_files()`, `dump_hashes()` — process-pool batch parsing |
 | `src/sysmlpy/project.py` | `load_files()`, `load_project()`, `load_with_dependencies()` |
 | `src/sysmlpy/store.py` | Storage backends |
 | `src/sysmlpy/diff.py` | Semantic model diff (`diff_models`, `diff_files`, `ModelDiff`) |
@@ -82,6 +84,31 @@ SysML text
 | `pyproject.toml` | Version is in `[project].version` (PEP 621) |
 
 ---
+
+## Concurrency and Parallelism
+
+Measured rules; full tables and protocol in `docs/concurrency.md`.
+
+- **Many independent files -> process pool.** `parallel.parse_files(paths,
+  workers=...)`; 7.5x at 8 workers, 9.0x at 12 on a 12c/24t host, flat memory
+  (forked children share the DFA tables copy-on-write). 12 is the plateau.
+- **Threads only when workers must share one in-memory `Model`**, and only on a
+  free-threaded build (`sys._is_gil_enabled() is False`). 5.3x at 8 workers,
+  ~4.5 GB RSS, ~1.3 s per worker of table construction. On a GIL build threads
+  are a 0.87x regression.
+- **Never share `decisionsToDFA` or `sharedContextCache` between threads.**
+  Adaptive prediction mutates them in place; sharing is a data race that
+  corrupts prediction. Share only the immutable `atn`, and let
+  `recognizers.thread_classes(target)` build the private tables (it already
+  carries the matching ATN — `ATNConfig` equality is ATN-state identity).
+- **Any module-level mutable state on the parse path must be `threading.local()`.**
+  `antlr_visitor._PARSE_SOURCE` was a module global and produced silently
+  different `dump()` text under threads; `parse_to_dict()` now saves and
+  restores it per thread.
+- **Determinism is a test, not a hope.** `parallel.dump_hashes(paths)` must
+  match the serial map exactly; `tests/concurrency_test.py` covers threaded
+  dump stability, table isolation, load-flag ordering, and pool-vs-serial
+  equality. Threaded batches in a CI gate are only trustworthy behind it.
 
 ## Conventions
 
@@ -280,6 +307,10 @@ All accept: `focus`, `elements`, `style` (`"bw"` or `"color"`), `direction`,
    v0.58.0–v0.64.0 were back-tagged on 2026-09-03 after 0.57.0–0.64.0
    went out untagged.)
 7. Update `CHANGELOG.md`, `STATUS.md`, and `docs/PROJECT_SUMMARY.md`.
+8. If you touched `recognizers.py`, `parallel.py`, `dfa_cache.py`, or the
+   visitor's shared state, run
+   `poetry run pytest tests/concurrency_test.py tests/dfa_cache_test.py --tb=short -q`
+   (~3 min) — these are the only tests that catch silent cross-call races.
 
 ---
 

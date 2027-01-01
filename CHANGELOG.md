@@ -1,5 +1,47 @@
 # CHANGELOG
 
+## Unreleased
+
+**Safe and faster parallel parsing.** Parse work can now run on more than one
+core without corrupting prediction state. Three separate races were removed:
+the ANTLR runtime's class-level `decisionsToDFA`/`sharedContextCache` (mutated
+in place by adaptive prediction), a DFA-cache "loaded" flag published before the
+payload was installed, and `antlr_visitor._PARSE_SOURCE`, a module global that
+made threaded `dump()` silently non-deterministic. Measurements, protocol and
+sizing guidance: [docs/concurrency.md](concurrency.md).
+
+- **Per-thread prediction tables (`src/sysmlpy/recognizers.py`, new).** Each
+  thread gets its own `decisionsToDFA` and `PredictionContextCache`; only the
+  immutable `atn` is shared, and it travels *with* the tables because
+  `ATNConfig` equality is ATN-state identity. Memoized in `threading.local()`
+  and reached from `_make_parser()` for both SysML and KerML, so no call site
+  changed. `dfa_cache._install()` invalidates the memo; `SYSMLPY_THREAD_DFA_COLD=1`
+  forces the cold path.
+- **`dump()` is deterministic under threads.** `_PARSE_SOURCE` became a
+  `threading.local()` and `parse_to_dict()` restores the previous value instead
+  of clearing it. Before: 25 threaded runs on one file gave 7 distinct
+  `parse_to_dict` hashes and 8 distinct `dump()` hashes (diverging on
+  `(a, b)` vs `(a,b)` in a rescued quantity expression). After: 32/32 identical,
+  matching the serial signature.
+- **The DFA cache no longer publishes `load_attempted` before installing**, so a
+  second thread can no longer parse against empty tables. `save_dfa_cache()`
+  takes exactly one snapshot.
+- **`src/sysmlpy/parallel.py` (new).** `parse_files(paths, workers=..., result=...)`
+  and `dump_hashes(paths)` over a process pool: warm the parent's DFA cache,
+  then fork so children share it copy-on-write instead of each unpickling
+  81.6 MB. On the 58-file library, 12-core/24-thread host: 7.7x at 12 workers
+  (6.5x at 8, 7.9x at 16, 7.5x at 24), 692 MB total at every worker count,
+  per-file errors returned rather than raised. `default_workers()` caps at 12
+  (where throughput stops paying; the physical core count).
+- **`tests/concurrency_test.py` (new, 10 tests).** Threaded `dump()` equals
+  serial, threaded visitor dict equals serial, `_PARSE_SOURCE` isolation and
+  restore, per-thread table identity, secondary threads never touching class
+  tables, install invalidation, load-flag publication order, pool equals serial,
+  per-file error reporting.
+- Threads remain a **0.87x regression** on a GIL build; use the process pool
+  there. Free-threaded 3.14t threads reach 5.3x at 8 workers but cost ~4.5 GB
+  and ~1.3 s per worker of table construction.
+
 ## 0.124.0 (2026-12-31)
 
 **The five defects from the seventh external report (#364–#368), filed against
@@ -1823,7 +1865,7 @@ and the reference implementation.**
   absent. Two divergences are recorded: an action typed by a use case is accepted
   here and rejected by both others (`i129ctl`, a sysmlpy gap), and `return z` over an
   attribute `z` draws a duplicate-member warning from the reference alone (`i133b`).
-  See [docs/crosscheck.md](docs/crosscheck.md).
+  See [docs/crosscheck.md](crosscheck.md).
 - **Regressions caught before release.**  Three behaviours broke under the new
   reference and library code and are fixed here: `Reference.dump()` no longer
   assumes a grammar (a reference built in code has none), a bare `:>> X`

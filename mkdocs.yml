@@ -39,6 +39,8 @@ nav:
       - Tutorial: temporal-tutorial.md
       - How-to Guides: temporal-howto.md
   - CI Integration: ci-integration.md
+  - Concurrency and Parallelism: concurrency.md
+  - Benchmarks: benchmarks.md
   - Vee Link (SysML-STEP): vee-link.md
   - Jupyter %%sysml How-to: jupyter.md
   - Jupyter %%sysml magic: sysml-magics.md

@@ -4,7 +4,7 @@ A pure Python implementation for parsing, analyzing, and rendering
 SysML v2.0 models. Uses the ANTLR4 parser for full SysML v2 grammar
 support.
 
-**Current release:** v0.77.0 — see [CHANGELOG](CHANGELOG.md).
+**Current release:** v0.124.0 — see [CHANGELOG](CHANGELOG.md).
 
 ## Highlights
 
@@ -47,6 +47,10 @@ support.
 ### Tooling
 - [LSP](LSP.md) — language server for editors
 - [LSP Editor Setup](LSP_EDITORS.md) — per-editor integration guides
+- [Concurrency and Parallel Parsing](concurrency.md) — measured thread vs
+  process scaling over the 58-file library, the per-thread DFA tables, and
+  how many workers to use
+- [Benchmarks](benchmarks.md) — per-case phase timings and release deltas
 - [Cross-check vs Other Implementations](crosscheck.md) — sysmlpy vs OpenSysML and the OMG reference kernel, pinned
 - [PlantUML Examples](plantuml-examples/) — rendered view gallery
 - [Stable Element Identities](stable-identities.md) — scoping for

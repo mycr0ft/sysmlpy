@@ -74,9 +74,12 @@ class _ErrorListener(ErrorListener):
 
 
 def _make_parser(content):
-    lexer = KerMLLexer(InputStream(content))
+    """Lexer/parser pair bound to this thread's KerML prediction tables."""
+    from sysmlpy.recognizers import thread_classes
+    lexer_class, parser_class = thread_classes("kerml")
+    lexer = lexer_class(InputStream(content))
     stream = CommonTokenStream(lexer)
-    return KerMLParser(stream)
+    return parser_class(stream)
 
 
 def parse(source, prediction_mode="sll"):

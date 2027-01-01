@@ -76,7 +76,7 @@ editor (VS Code / Neovim)                 stdio JSON-RPC (Content-Length framing
 ### VS Code
 
 A ready-to-package extension lives in
-[`editors/vscode/sysmlpy-lsp/`](../editors/vscode/sysmlpy-lsp/README.md)
+[`editors/vscode/sysmlpy-lsp/`](https://github.com/mycr0ft/sysmlpy/tree/main/editors/vscode/sysmlpy-lsp)
 (plain JS, no build step):
 
 ```bash
@@ -142,6 +142,20 @@ The batch-4 suite adds incremental-sync edits (UTF-16 positions,
 clamping, mixed full+range changes), source-order diagnostic pairing,
 workspace scans, and `.`-member completion over transiently broken
 documents.
+
+## Scaling the workspace scan
+
+The root scan parses every document in the workspace, and that is the part that
+has to scale. `sysmlpy.parallel.parse_files(paths, workers=...)` gives a
+warmed-parent-then-fork process pool with a determinism check
+(`dump_hashes()`), and is the right tool for indexing N independent files:
+measured 6.5x at 8 workers and 7.7-7.9x at 12-16 workers on 58 library files,
+holding ~692 MB however many workers you ask for. Threads do **not** do this
+job better: on a free-threaded build they hold 640 MB of private DFA tables at
+8 workers and plateau near 5.3x; on a GIL build they are slower than serial
+(0.87x).
+Reasoning, limits, and reproduction commands are in
+[Concurrency and parallel parsing](concurrency.md).
 
 ## Follow-ups (tracked in TODO.md)
 

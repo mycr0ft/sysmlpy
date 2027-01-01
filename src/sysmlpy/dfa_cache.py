@@ -266,10 +266,56 @@ def _classes() -> Tuple[type, type]:
 
 
 def _payload(target: str = "sysml") -> Tuple[Any, ...]:
-    """The pickled state: parser + lexer ATN/DFA/context-cache attrs."""
+    """The pickled state: parser + lexer ATN/DFA/context-cache attrs.
+
+    Prefers the calling thread's own tables (see :mod:`sysmlpy.recognizers`).
+    The class attributes are only ever the *adopting* thread's working set;
+    pickling them from any other thread would capture a snapshot mid-mutation.
+    """
     P, L = _target_classes(target)
-    return (P.atn, P.decisionsToDFA, P.sharedContextCache,
-            L.atn, L.decisionsToDFA)
+    from sysmlpy import recognizers as _recognizers
+    tables = _recognizers.current_payload(target)
+    if tables is None:
+        return (P.atn, P.decisionsToDFA, P.sharedContextCache,
+                L.atn, L.decisionsToDFA)
+    dfa_p, ctx_p, dfa_l = tables
+    return (P.atn, dfa_p, ctx_p, L.atn, dfa_l)
+
+
+def private_tables(target: str = "sysml") -> Optional[Tuple[Any, ...]]:
+    """A fresh cache payload ``(P_atn, P_dfa, P_ctx, L_atn, L_dfa)``, or ``None``.
+
+    Used by :mod:`sysmlpy.recognizers` to give each thread prediction
+    tables of its own: the ATN is read-only after generation, but adaptive
+    prediction mutates DFA states in place, so a thread that is not the
+    adopting one must work on a copy.  Unpickling the warm cache file is
+    far cheaper than rebuilding the tables cold, so copy from there when one
+    is installed; ``None`` means "nothing to copy, build from the ATN".
+
+    The ATNs travel with the tables on purpose.  A DFA state's configs point
+    at the ATN states of *its own* deserialization, and ATN state identity
+    is what ``ATNConfig`` equality uses, so a private copy must be bound to
+    the ATN from the same payload rather than to whatever the class
+    attribute happens to hold now.
+    """
+    if not is_enabled():
+        return None
+    with _lock:
+        if not _tstate(target)["loaded"]:
+            return None
+    try:
+        path = cache_file(target)
+        if not os.path.isfile(path):
+            return None
+        if os.path.getsize(path) > _MAX_CACHE_BYTES:
+            return None
+        with open(path, "rb") as f:
+            payload = pickle.load(f)
+        if not isinstance(payload, tuple) or len(payload) != 5:
+            return None
+        return _rebind_empty_contexts(payload)
+    except Exception:
+        return None
 
 
 def _rebind_empty_contexts(payload: Tuple[Any, ...]) -> Tuple[Any, ...]:
@@ -373,6 +419,10 @@ def _install(payload: Tuple[Any, ...], target: str = "sysml") -> None:
     P.sharedContextCache = P_ctx
     L.atn = L_atn
     L.decisionsToDFA = L_dfa
+    # Parsers already bound to the superseded tables must rebuild: their ATN
+    # object is no longer the installed one, so their DFAs are stale.
+    from sysmlpy import recognizers as _recognizers
+    _recognizers.invalidate(target)
 
 
 def load_dfa_cache(path: Optional[str] = None,
@@ -382,36 +432,47 @@ def load_dfa_cache(path: Optional[str] = None,
     Safe to call repeatedly (loads at most once per process per target)
     and never raises: any problem falls back to the normal uncached path
     with a one-time warning.
+
+    The whole load runs under ``_lock``.  It has to: ``load_attempted`` is
+    the flag that tells other threads "the tables are ready or there are
+    none", so setting it before the unpickle finishes would let a second
+    thread start parsing against half-installed class tables (17k states
+    landing one by one).  Waiting ~2 s for a cold-start install is the
+    cheap side of that trade.
     """
     state = _tstate(target)
     with _lock:
         if state["load_attempted"]:
             return state["loaded"]
-        state["load_attempted"] = True
-    if not is_enabled():
-        return False
-    try:
-        path = path or cache_file(target)
-        if not os.path.isfile(path):
+        if not is_enabled():
+            state["load_attempted"] = True
             return False
-        if os.path.getsize(path) > _MAX_CACHE_BYTES:
-            raise ValueError("cache file exceeds size guard")
-        with open(path, "rb") as f:
-            payload = pickle.load(f)
-        if not isinstance(payload, tuple) or len(payload) != 5:
-            raise ValueError("unexpected cache payload shape")
-        file_states = sum(len(dfa.states) for dfa in payload[1])
-        file_states += sum(len(dfa.states) for dfa in payload[4])
-        with _lock:
+        try:
+            path = path or cache_file(target)
+            if not os.path.isfile(path):
+                state["load_attempted"] = True
+                return False
+            if os.path.getsize(path) > _MAX_CACHE_BYTES:
+                raise ValueError("cache file exceeds size guard")
+            with open(path, "rb") as f:
+                payload = pickle.load(f)
+            if not isinstance(payload, tuple) or len(payload) != 5:
+                raise ValueError("unexpected cache payload shape")
+            file_states = sum(len(dfa.states) for dfa in payload[1])
+            file_states += sum(len(dfa.states) for dfa in payload[4])
             _install(payload, target)
             state["loaded"] = True
             state["file_states"] = file_states
-        return True
-    except Exception as exc:
-        warnings.warn(
-            f"DFA cache load failed ({type(exc).__name__}: {exc}); "
-            f"parsing continues without it", stacklevel=3)
-        return False
+            # Publish last: readers keying on load_attempted must never see
+            # True while the tables are still being installed.
+            state["load_attempted"] = True
+            return True
+        except Exception as exc:
+            state["load_attempted"] = True
+            warnings.warn(
+                f"DFA cache load failed ({type(exc).__name__}: {exc}); "
+                f"parsing continues without it", stacklevel=3)
+            return False
 
 
 def save_dfa_cache(path: Optional[str] = None,
@@ -433,8 +494,12 @@ def save_dfa_cache(path: Optional[str] = None,
         return False
     try:
         path = path or cache_file(target)
-        warm_states = sum(len(dfa.states) for dfa in _payload(target)[1])
-        warm_states += sum(len(dfa.states) for dfa in _payload(target)[4])
+        # One snapshot for both the counts and the blob: _payload() prefers
+        # this thread's own tables, and taking it twice could straddle a
+        # concurrent install.
+        payload = _payload(target)
+        warm_states = sum(len(dfa.states) for dfa in payload[1])
+        warm_states += sum(len(dfa.states) for dfa in payload[4])
         with _lock:
             file_states = state["file_states"]
         if os.path.isfile(path) and warm_states <= file_states:
@@ -445,7 +510,6 @@ def save_dfa_cache(path: Optional[str] = None,
         # Fresh write, or a strictly warmer in-process cache: supersede
         # the file so DFA states learned since its last write (e.g. new
         # grammar paths like the short-name `<...>` forms) persist.
-        payload = _payload(target)
         blob = pickle.dumps(payload, protocol=_CACHE_PROTOCOL)
         states = sum(len(dfa.states) for dfa in payload[1])
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -532,6 +596,8 @@ def reset_for_tests() -> None:
         _state["targets"] = {}
         if isinstance(_state.get("used"), set):
             _state["used"].clear()
+    from sysmlpy import recognizers as _recognizers
+    _recognizers.reset()
 
 
 def stats(target: Optional[str] = None) -> Dict[str, Any]:
