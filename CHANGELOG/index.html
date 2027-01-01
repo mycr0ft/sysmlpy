@@ -570,6 +570,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../concurrency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concurrency and Parallelism
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmarks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../vee-link/" class="md-nav__link">
         
   
@@ -819,6 +873,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unreleased
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01240-2026-12-31" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -902,6 +967,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unreleased
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01240-2026-12-31" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -944,6 +1020,47 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<p><strong>Safe and faster parallel parsing.</strong> Parse work can now run on more than one
+core without corrupting prediction state. Three separate races were removed:
+the ANTLR runtime's class-level <code>decisionsToDFA</code>/<code>sharedContextCache</code> (mutated
+in place by adaptive prediction), a DFA-cache "loaded" flag published before the
+payload was installed, and <code>antlr_visitor._PARSE_SOURCE</code>, a module global that
+made threaded <code>dump()</code> silently non-deterministic. Measurements, protocol and
+sizing guidance: <a href="../concurrency/">docs/concurrency.md</a>.</p>
+<ul>
+<li><strong>Per-thread prediction tables (<code>src/sysmlpy/recognizers.py</code>, new).</strong> Each
+  thread gets its own <code>decisionsToDFA</code> and <code>PredictionContextCache</code>; only the
+  immutable <code>atn</code> is shared, and it travels <em>with</em> the tables because
+  <code>ATNConfig</code> equality is ATN-state identity. Memoized in <code>threading.local()</code>
+  and reached from <code>_make_parser()</code> for both SysML and KerML, so no call site
+  changed. <code>dfa_cache._install()</code> invalidates the memo; <code>SYSMLPY_THREAD_DFA_COLD=1</code>
+  forces the cold path.</li>
+<li><strong><code>dump()</code> is deterministic under threads.</strong> <code>_PARSE_SOURCE</code> became a
+  <code>threading.local()</code> and <code>parse_to_dict()</code> restores the previous value instead
+  of clearing it. Before: 25 threaded runs on one file gave 7 distinct
+  <code>parse_to_dict</code> hashes and 8 distinct <code>dump()</code> hashes (diverging on
+  <code>(a, b)</code> vs <code>(a,b)</code> in a rescued quantity expression). After: 32/32 identical,
+  matching the serial signature.</li>
+<li><strong>The DFA cache no longer publishes <code>load_attempted</code> before installing</strong>, so a
+  second thread can no longer parse against empty tables. <code>save_dfa_cache()</code>
+  takes exactly one snapshot.</li>
+<li><strong><code>src/sysmlpy/parallel.py</code> (new).</strong> <code>parse_files(paths, workers=..., result=...)</code>
+  and <code>dump_hashes(paths)</code> over a process pool: warm the parent's DFA cache,
+  then fork so children share it copy-on-write instead of each unpickling
+  81.6 MB. On the 58-file library, 12-core/24-thread host: 7.7x at 12 workers
+  (6.5x at 8, 7.9x at 16, 7.5x at 24), 692 MB total at every worker count,
+  per-file errors returned rather than raised. <code>default_workers()</code> caps at 12
+  (where throughput stops paying; the physical core count).</li>
+<li><strong><code>tests/concurrency_test.py</code> (new, 10 tests).</strong> Threaded <code>dump()</code> equals
+  serial, threaded visitor dict equals serial, <code>_PARSE_SOURCE</code> isolation and
+  restore, per-thread table identity, secondary threads never touching class
+  tables, install invalidation, load-flag publication order, pool equals serial,
+  per-file error reporting.</li>
+<li>Threads remain a <strong>0.87x regression</strong> on a GIL build; use the process pool
+  there. Free-threaded 3.14t threads reach 5.3x at 8 workers but cost ~4.5 GB
+  and ~1.3 s per worker of table construction.</li>
+</ul>
 <h2 id="01240-2026-12-31">0.124.0 (2026-12-31)<a class="headerlink" href="#01240-2026-12-31" title="Permanent link">&para;</a></h2>
 <p><strong>The five defects from the seventh external report (#364–#368), filed against
 v0.123.0.</strong> Two root causes dominate: a parameter that declares no type of its
@@ -2675,7 +2792,7 @@ and the reference implementation.</strong></p>
   absent. Two divergences are recorded: an action typed by a use case is accepted
   here and rejected by both others (<code>i129ctl</code>, a sysmlpy gap), and <code>return z</code> over an
   attribute <code>z</code> draws a duplicate-member warning from the reference alone (<code>i133b</code>).
-  See <a href="docs/crosscheck.md">docs/crosscheck.md</a>.</li>
+  See <a href="../crosscheck/">docs/crosscheck.md</a>.</li>
 <li><strong>Regressions caught before release.</strong>  Three behaviours broke under the new
   reference and library code and are fixed here: <code>Reference.dump()</code> no longer
   assumes a grammar (a reference built in code has none), a bare <code>:&gt;&gt; X</code>

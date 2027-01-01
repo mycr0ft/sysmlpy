@@ -570,6 +570,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../concurrency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concurrency and Parallelism
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmarks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../vee-link/" class="md-nav__link">
         
   
@@ -849,6 +903,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#scaling-the-workspace-scan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scaling the workspace scan
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#follow-ups-tracked-in-todomd" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1113,6 +1178,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#scaling-the-workspace-scan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scaling the workspace scan
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#follow-ups-tracked-in-todomd" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1238,7 +1314,7 @@ any LSP-capable editor — VS Code, Neovim, Emacs, Sublime, …</p>
 <h2 id="editor-setup">Editor setup<a class="headerlink" href="#editor-setup" title="Permanent link">&para;</a></h2>
 <h3 id="vs-code">VS Code<a class="headerlink" href="#vs-code" title="Permanent link">&para;</a></h3>
 <p>A ready-to-package extension lives in
-<a href="../editors/vscode/sysmlpy-lsp/README.md"><code>editors/vscode/sysmlpy-lsp/</code></a>
+<a href="https://github.com/mycr0ft/sysmlpy/tree/main/editors/vscode/sysmlpy-lsp"><code>editors/vscode/sysmlpy-lsp/</code></a>
 (plain JS, no build step):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">cd</span><span class="w"> </span>editors/vscode/sysmlpy-lsp<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>npm<span class="w"> </span>install<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>code<span class="w"> </span>.<span class="w">   </span><span class="c1"># F5 → dev host</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="c1"># or</span>
@@ -1287,6 +1363,18 @@ The batch-4 suite adds incremental-sync edits (UTF-16 positions,
 clamping, mixed full+range changes), source-order diagnostic pairing,
 workspace scans, and <code>.</code>-member completion over transiently broken
 documents.</p>
+<h2 id="scaling-the-workspace-scan">Scaling the workspace scan<a class="headerlink" href="#scaling-the-workspace-scan" title="Permanent link">&para;</a></h2>
+<p>The root scan parses every document in the workspace, and that is the part that
+has to scale. <code>sysmlpy.parallel.parse_files(paths, workers=...)</code> gives a
+warmed-parent-then-fork process pool with a determinism check
+(<code>dump_hashes()</code>), and is the right tool for indexing N independent files:
+measured 6.5x at 8 workers and 7.7-7.9x at 12-16 workers on 58 library files,
+holding ~692 MB however many workers you ask for. Threads do <strong>not</strong> do this
+job better: on a free-threaded build they hold 640 MB of private DFA tables at
+8 workers and plateau near 5.3x; on a GIL build they are slower than serial
+(0.87x).
+Reasoning, limits, and reproduction commands are in
+<a href="../concurrency/">Concurrency and parallel parsing</a>.</p>
 <h2 id="follow-ups-tracked-in-todomd">Follow-ups (tracked in TODO.md)<a class="headerlink" href="#follow-ups-tracked-in-todomd" title="Permanent link">&para;</a></h2>
 <ul>
 <li>~~Incremental text sync~~ <em>(shipped v0.83.0)</em></li>
