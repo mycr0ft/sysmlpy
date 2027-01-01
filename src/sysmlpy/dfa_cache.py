@@ -57,11 +57,11 @@ _MAX_CACHE_BYTES = 256 * 1024 * 1024  # refuse absurd cache files on load
 #  ``RecursionError`` and the cache silently never persists.  3.13+ happens to
 #  survive it, which is why the failure only showed up once CI ran the floor.
 #  Dumping on a thread with a large C stack lets the limit be raised without
-#  risking a C-stack overflow.
-_DUMP_LIMIT = 20_000
-_DUMP_STACK_MB = 64
-_DUMP_LIMIT_MAX = 100_000
-_DUMP_STACK_MB_MAX = 256
+#  risking a C-stack overflow.  The ladder is walked until the dump succeeds
+#  because the depth that matters is the *payload's*, not a constant: tests and
+#  callers raise the interpreter limit too (evaluator.py does), and a caller
+#  that leaves it at 5000 doubles the frame cost of the same graph.
+_DUMP_LADDER = ((64, 50_000), (128, 200_000), (256, 800_000))
 
 #: Grammar families with their own parser/lexer pair and cache file.
 #  Each target is keyed by its own serialized ATNs, so a SysML grammar
@@ -554,20 +554,22 @@ def _dumps_on_big_stack(
 def _dump_payload(payload: Any, protocol: int = _CACHE_PROTOCOL) -> bytes:
     """Serialize a DFA payload, escalating stack and limit only if needed.
 
-    A cold graph pickles fine on any interpreter; a warm one nests several
-    thousand frames deep and overflows the default limit, so the dump is
-    retried on a large-stack thread before giving up.
+    A cold graph pickles fine on any interpreter; a warm one nests thousands
+    of frames deep and overflows the default limit, so the dump is retried on
+    threads with progressively larger C stacks and recursion limits.  The
+    ladder stops at the first attempt that fits, and the last failure
+    propagates (``save_dfa_cache`` turns it into a False return).
     """
     try:
         return pickle.dumps(payload, protocol=protocol)
     except RecursionError:
         pass
-    try:
-        return _dumps_on_big_stack(payload, protocol, _DUMP_STACK_MB, _DUMP_LIMIT)
-    except RecursionError:
-        return _dumps_on_big_stack(
-            payload, protocol, _DUMP_STACK_MB_MAX, _DUMP_LIMIT_MAX
-        )
+    for stack_mb, limit in _DUMP_LADDER:
+        try:
+            return _dumps_on_big_stack(payload, protocol, stack_mb, limit)
+        except RecursionError:
+            continue
+    raise  # pragma: no cover - _DUMP_LADDER's last rung is ~800k frames
 
 
 def save_dfa_cache(

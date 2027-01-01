@@ -17,8 +17,12 @@ gates the floor with `vermin -t=3.11- --violations --eval-annotations`.
   raises `RecursionError`. On 3.13+ the dump happened to clear it; on 3.11 every
   `save_dfa_cache()` returned `False` and the cache never persisted, so each
   process paid cold adaptive-prediction costs (nine tests caught it once CI ran
-  the floor). Dumps now retry on a thread with a large C stack and a raised
-  recursion limit, restoring both afterwards; loads were already fine.
+  the floor). Dumps now retry on threads with progressively larger C stacks and
+  raised recursion limits (64 MB/50k, then 128 MB/200k, then 256 MB/800k
+  frames), restoring both afterwards; loads were already fine. The ladder is
+  walked rather than fixed because the depth that matters is the payload's:
+  ambient recursion limits set by callers (`evaluator.py` raises it to 5000)
+  multiply the frame cost of the same graph.
 
 ## 0.125.0 (2026-12-31)
 

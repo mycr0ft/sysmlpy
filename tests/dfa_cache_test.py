@@ -292,12 +292,16 @@ class TestPickleDepth:
     at the default recursion limit raises ``RecursionError`` on 3.11 — the
     cache then silently never persisted.  ``_dump_payload`` must clear it."""
 
-    def test_dump_payload_survives_a_deep_graph_at_default_limit(self):
+    def test_dump_payload_survives_a_deep_graph(self):
+        # Depth is a constant, not a multiple of the ambient recursion limit:
+        # other code raises that limit (evaluator.py to 5000), and a test that
+        # scales with it silently deepens its own chain past the helper's
+        # ladder.  25k nested lists cost ~60k frames, ~5x the real DFA graph.
+        depth = 25_000
         limit = sys.getrecursionlimit()
-        # A chain far deeper than any recursion limit this test can run under.
         deep = []
         node = deep
-        for _ in range(limit * 8):
+        for _ in range(depth):
             nxt = []
             node.append(nxt)
             node = nxt
