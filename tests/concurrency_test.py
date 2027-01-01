@@ -129,6 +129,41 @@ def test_parse_source_restores_previous_value():
         antlr_visitor._set_parse_source("")
 
 
+def _run_on_threads(fn, n=4):
+    """Run *fn()* on *n* real threads, all alive at the same instant.
+
+    ``ThreadPoolExecutor`` is not sufficient for the isolation assertions
+    below: ``_make_parser`` is nearly free on the cold path (it allocates
+    empty DFA lists and nothing else), so when no DFA cache file exists --
+    which is the case on a fresh CI runner -- a single pool worker can
+    drain the whole queue and every task then reports the same
+    thread-local state.  That is a false pass with a pool and a false
+    failure without one; a barrier plus explicit threads is neither.
+    """
+    barrier = threading.Barrier(n, timeout=300)
+    results = [None] * n
+    errors = []
+
+    def run(i):
+        try:
+            barrier.wait()
+            results[i] = fn()
+        except BaseException as exc:  # noqa: BLE001 - re-raised below
+            errors.append(exc)
+
+    threads = [
+        threading.Thread(target=run, args=(i,), name=f"concurrency-{i}")
+        for i in range(n)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=300)
+
+    assert not errors, errors
+    return results
+
+
 @needs_library
 def test_each_thread_gets_private_prediction_tables():
     """Threads other than the adopting one must not share DFA tables."""
@@ -137,19 +172,17 @@ def test_each_thread_gets_private_prediction_tables():
     # Primary claims (and adopts) the class tables.
     sysmlpy.loads(source)
 
-    seen = []
-    lock = threading.Lock()
-
-    def task(_):
+    def task():
         from sysmlpy.antlr_parser import _make_parser
 
         parser = _make_parser(source)[2]
-        rec = (id(parser.decisionsToDFA), id(parser.sharedContextCache), id(parser.atn))
-        with lock:
-            seen.append(rec)
+        return (
+            id(parser.decisionsToDFA),
+            id(parser.sharedContextCache),
+            id(parser.atn),
+        )
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(task, range(4)))
+    seen = _run_on_threads(task, 4)
 
     tables = {r[0] for r in seen}
     caches = {r[1] for r in seen}
@@ -176,8 +209,7 @@ def test_secondary_threads_do_not_touch_class_tables():
     before = counts()
     assert before[0] > 0, "expected a warmed class DFA table to compare against"
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(lambda _: sysmlpy.loads(source), range(4)))
+    _run_on_threads(lambda: sysmlpy.loads(source), 4)
 
     assert counts() == before, "worker threads mutated the shared class DFAs"
 
