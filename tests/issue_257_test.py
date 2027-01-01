@@ -62,19 +62,28 @@ def _single(src):
 def test_issue_257_rat_factor_converts():
     r = _single(_BASE % "RationalFunctions::rat(1, 100)")
     assert (r.value, r.error, r.reason) == (True, None, None), (
-        r.value, r.error, r.reason)
+        r.value,
+        r.error,
+        r.reason,
+    )
 
 
 def test_issue_257_arithmetic_factor_converts():
     r = _single(_BASE % "1.0 / 100.0")
     assert (r.value, r.error, r.reason) == (True, None, None), (
-        r.value, r.error, r.reason)
+        r.value,
+        r.error,
+        r.reason,
+    )
 
 
 def test_issue_257_literal_factor_still_passes():
     r = _single(_BASE % "0.01")
     assert (r.value, r.error, r.reason) == (True, None, None), (
-        r.value, r.error, r.reason)
+        r.value,
+        r.error,
+        r.reason,
+    )
 
 
 def test_issue_257_nonreducible_factor_is_unsupported_not_silent_false():

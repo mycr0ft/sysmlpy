@@ -106,11 +106,11 @@ class SessionCommands:
             raise CommandError("%sysml_export takes at most one target path")
         if options.get("path") and positional:
             raise CommandError(
-                "%sysml_export takes either --path or a positional path, "
-                "not both"
+                "%sysml_export takes either --path or a positional path, " "not both"
             )
-        target = (options.get("path")
-                  or (positional[0] if positional else DEFAULT_EXPORT_PATH))
+        target = options.get("path") or (
+            positional[0] if positional else DEFAULT_EXPORT_PATH
+        )
         model = self.model()
         if model is None:
             raise CommandError(
@@ -119,8 +119,7 @@ class SessionCommands:
         document = to_interchange(model, standard=True)
         path = Path(target)
         try:
-            path.write_text(interchange_to_json_text(document),
-                            encoding="utf-8")
+            path.write_text(interchange_to_json_text(document), encoding="utf-8")
         except OSError as exc:
             raise CommandError(f"could not write {target}: {exc}") from exc
         self.out(f"wrote standard interchange JSON to {target}")

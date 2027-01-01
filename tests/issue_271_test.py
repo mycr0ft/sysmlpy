@@ -31,9 +31,7 @@ _PACKAGE_LEVEL = """package P {
     action z default x;
 }"""
 
-_PACKAGE_LEVEL_EXPECTED = (
-    "package P { action x; action y = x; action z default x; }"
-)
+_PACKAGE_LEVEL_EXPECTED = "package P { action x; action y = x; action z default x; }"
 
 _NESTED_CONTROL = """package P {
     action def A {
@@ -44,8 +42,7 @@ _NESTED_CONTROL = """package P {
 }"""
 
 _NESTED_CONTROL_EXPECTED = (
-    "package P { action def A { action x; action y = x; "
-    "action z default x; } }"
+    "package P { action def A { action x; action y = x; " "action z default x; } }"
 )
 
 _CLEAN = """package P {
@@ -133,7 +130,7 @@ def test_issue_271_unresolved_binding_still_reported():
     model = sp.loads("package P { action x; action y = qx; }")
     issues = sp.analyze(model, style_checks=False)
     errors = [i for i in issues if i.severity == "error"]
-    assert any(i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER" and "qx" in i.reference
-               for i in errors), (
-        "misspelled binding target should still be reported, got: %r" % (errors,)
-    )
+    assert any(
+        i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER" and "qx" in i.reference
+        for i in errors
+    ), "misspelled binding target should still be reported, got: %r" % (errors,)

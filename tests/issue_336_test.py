@@ -30,8 +30,11 @@ package P {
 
 
 def _flags(source):
-    return [issue for issue in sp.analyze(sp.loads(source), style_checks=False)
-            if issue.code == CODE]
+    return [
+        issue
+        for issue in sp.analyze(sp.loads(source), style_checks=False)
+        if issue.code == CODE
+    ]
 
 
 def test_subsetting_feature_inherits_the_subsetted_type():

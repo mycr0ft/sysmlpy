@@ -104,7 +104,9 @@ def test_allocation_end_typed_by_an_occurrence_definition_resolves():
 
 
 def test_missing_allocation_end_type_is_still_reported():
-    model = sysmlpy.loads(ALLOCATION.replace("end originX : EventX", "end originX : MissingX"))
+    model = sysmlpy.loads(
+        ALLOCATION.replace("end originX : EventX", "end originX : MissingX")
+    )
     assert [
         issue.reference
         for issue in sysmlpy.analyze(model, style_checks=False)
@@ -113,7 +115,9 @@ def test_missing_allocation_end_type_is_still_reported():
 
 
 def test_abstract_occurrence_definition_keeps_its_abstract_keyword():
-    model = sysmlpy.loads(ALLOCATION.replace("occurrence def", "abstract occurrence def"))
+    model = sysmlpy.loads(
+        ALLOCATION.replace("occurrence def", "abstract occurrence def")
+    )
     text = model.dump()
     assert "abstract occurrence def EventX;" in text
     assert [child.name for child in model.children[0].children][0] == "EventX"

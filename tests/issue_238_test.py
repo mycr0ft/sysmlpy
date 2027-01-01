@@ -13,8 +13,8 @@ for_redefinition`` now chases model-local supertypes until a library-
 canonical name appears (the same chase the library side already does with
 ``_library_type_supertypes``).
 """
-import sysmlpy
 
+import sysmlpy
 
 SRC_LOCAL_SUBTYPE = """package P {
     private import MeasurementReferences::*;
@@ -39,10 +39,7 @@ SRC_MISSPELLED_MEMBER = """package P {
 
 def _issues(src: str):
     model = sysmlpy.loads(src)
-    return [
-        (i.code, i.reference)
-        for i in sysmlpy.analyze(model, style_checks=False)
-    ]
+    return [(i.code, i.reference) for i in sysmlpy.analyze(model, style_checks=False)]
 
 
 def test_local_subtype_redefinition_no_implicit_import():
@@ -50,8 +47,7 @@ def test_local_subtype_redefinition_no_implicit_import():
 
 
 def test_direct_library_type_control_clean():
-    assert _issues(SRC_DIRECT_LIBRARY_TYPE) == [], \
-        _issues(SRC_DIRECT_LIBRARY_TYPE)
+    assert _issues(SRC_DIRECT_LIBRARY_TYPE) == [], _issues(SRC_DIRECT_LIBRARY_TYPE)
 
 
 def test_misspelled_member_still_undefined():

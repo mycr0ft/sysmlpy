@@ -41,8 +41,7 @@ def test_plain_while_body_still_round_trips():
 
 def test_nested_while_loops_still_round_trip():
     source = (
-        "package P { action def A { "
-        "while true { while true { action step; } } } }"
+        "package P { action def A { " "while true { while true { action step; } } } }"
     )
 
     dumped = sp.loads(source).dump()

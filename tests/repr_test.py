@@ -14,23 +14,34 @@ import pytest
 
 import sysmlpy
 from sysmlpy.definition import Model, Package
-from sysmlpy.usage import Part, Item, Attribute, Port, Action, State, Constraint, Requirement
+from sysmlpy.usage import (
+    Part,
+    Item,
+    Attribute,
+    Port,
+    Action,
+    State,
+    Constraint,
+    Requirement,
+)
 from sysmlpy.store import InMemoryStore
 from sysmlpy.semantic import SymbolTable, SemanticAnalyzer, SemanticIssue
-
 
 # ---------------------------------------------------------------------------
 # _is_uuid helper
 # ---------------------------------------------------------------------------
 
+
 def test_is_uuid_detects_uuid4():
     from sysmlpy.usage import _is_uuid
     import uuid
+
     assert _is_uuid(str(uuid.uuid4())) is True
 
 
 def test_is_uuid_rejects_normal_name():
     from sysmlpy.usage import _is_uuid
+
     assert _is_uuid("engine") is False
     assert _is_uuid("Engine") is False
     assert _is_uuid("my-part") is False
@@ -38,17 +49,20 @@ def test_is_uuid_rejects_normal_name():
 
 def test_is_uuid_rejects_empty_string():
     from sysmlpy.usage import _is_uuid
+
     assert _is_uuid("") is False
 
 
 def test_is_uuid_rejects_none():
     from sysmlpy.usage import _is_uuid
+
     assert _is_uuid(None) is False
 
 
 # ---------------------------------------------------------------------------
 # Model / Package repr
 # ---------------------------------------------------------------------------
+
 
 def test_model_empty_repr():
     m = Model()
@@ -67,7 +81,7 @@ def test_model_repr_no_uuid():
     m = Model()
     assert "uuid" not in repr(m).lower()
     # No raw UUID pattern (36 chars with 4 dashes)
-    assert len([c for c in repr(m) if c == '-']) < 4
+    assert len([c for c in repr(m) if c == "-"]) < 4
 
 
 def test_package_named_repr():
@@ -86,6 +100,7 @@ def test_package_repr_from_loaded_model():
 # ---------------------------------------------------------------------------
 # Usage repr — definition=True detection (previously broken for 13 types)
 # ---------------------------------------------------------------------------
+
 
 def test_part_def_repr():
     model = sysmlpy.loads("package P { part def Engine; }")
@@ -128,7 +143,7 @@ def test_constraint_def_repr_shows_definition_true():
 
 def test_requirement_def_repr_shows_definition_true():
     """Previously broken."""
-    model = sysmlpy.loads("package P { requirement def R { text = \"t\"; } }")
+    model = sysmlpy.loads('package P { requirement def R { text = "t"; } }')
     child = model.children[0].children[0]
     assert repr(child) == "Requirement(definition=True, name='R')"
 
@@ -148,6 +163,7 @@ def test_attribute_def_repr_shows_definition_true():
 # ---------------------------------------------------------------------------
 # Usage repr — UUID suppression
 # ---------------------------------------------------------------------------
+
 
 def test_anonymous_part_repr_no_uuid():
     p = Part()
@@ -178,6 +194,7 @@ def test_definition_part_named():
 # Usage repr — shortname
 # ---------------------------------------------------------------------------
 
+
 def test_part_with_shortname_repr():
     p = Part(name="engine", shortname="e")
     assert repr(p) == "Part(name='engine', shortname='e')"
@@ -191,6 +208,7 @@ def test_definition_part_with_shortname_repr():
 # ---------------------------------------------------------------------------
 # repr does not crash on any loaded model element
 # ---------------------------------------------------------------------------
+
 
 def test_repr_does_not_crash_on_complex_model():
     model = sysmlpy.loads("""
@@ -216,7 +234,7 @@ def test_repr_does_not_crash_on_complex_model():
 
     def _repr_all(elem):
         repr(elem)
-        for child in getattr(elem, 'children', []):
+        for child in getattr(elem, "children", []):
             _repr_all(child)
 
     _repr_all(model)  # must not raise
@@ -225,6 +243,7 @@ def test_repr_does_not_crash_on_complex_model():
 # ---------------------------------------------------------------------------
 # InMemoryStore repr
 # ---------------------------------------------------------------------------
+
 
 def test_in_memory_store_empty_repr():
     s = InMemoryStore()
@@ -239,6 +258,7 @@ def test_in_memory_store_repr_mirrors_constructor():
 # ---------------------------------------------------------------------------
 # SymbolTable / SemanticAnalyzer repr
 # ---------------------------------------------------------------------------
+
 
 def test_symbol_table_empty_repr():
     st = SymbolTable()
@@ -259,8 +279,11 @@ def test_semantic_analyzer_repr():
 def test_semantic_issue_repr_is_dataclass():
     """SemanticIssue is a dataclass — repr already mirrors the constructor."""
     issue = SemanticIssue(
-        severity="error", code="UNDEF",
-        message="undefined symbol", element=None, reference=""
+        severity="error",
+        code="UNDEF",
+        message="undefined symbol",
+        element=None,
+        reference="",
     )
     r = repr(issue)
     assert "SemanticIssue(" in r
@@ -276,4 +299,5 @@ def test_semantic_issue_repr_is_dataclass():
 
 def test_sysml_syntax_error_exported():
     import sysmlpy
+
     assert sysmlpy.SysMLSyntaxError is not None

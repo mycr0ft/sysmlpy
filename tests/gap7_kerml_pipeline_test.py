@@ -32,7 +32,6 @@ from sysmlpy import analyze, evaluate_expression, loads
 from sysmlpy.antlr_parser import SysMLSyntaxError
 from sysmlpy.kerml import kerml_units, to_sysml_text
 
-
 MIXED_KERML_CLASS = """package P {
   class Engine {
     feature power : Real;
@@ -132,6 +131,7 @@ def _errors(model):
 # gate (a): loads() accepts KerML notation, in a pure and in a mixed Model
 # --------------------------------------------------------------------------
 
+
 def test_loads_accepts_kerml_class_at_root():
     model = loads(PURE_KERML_CLASS)
     names = [e.name for e in _elements(model)]
@@ -170,6 +170,7 @@ def test_kerml_source_still_rejects_broken_notation():
 # gate (b): KerML units resolve in SysML usage references
 # --------------------------------------------------------------------------
 
+
 def test_kerml_class_types_sysml_part_usage():
     model = loads(MIXED_KERML_CLASS)
     part_e = _named(model, "e")
@@ -205,6 +206,7 @@ def test_kerml_wrong_qualified_reference_is_still_diagnosed():
 # gate (c): evaluation over KerML-declared features, constants unchanged
 # --------------------------------------------------------------------------
 
+
 def test_evaluate_kerml_feature_value():
     model = loads(KERML_VALUES)
     assert evaluate_expression("Vehicle::width", model=model) == 3.0
@@ -212,9 +214,7 @@ def test_evaluate_kerml_feature_value():
 
 def test_evaluate_kerml_feature_expression():
     model = loads(KERML_VALUES)
-    result = evaluate_expression(
-        "Vehicle::width * Vehicle::height", model=model
-    )
+    result = evaluate_expression("Vehicle::width * Vehicle::height", model=model)
     assert result == pytest.approx(6.0)
 
 
@@ -226,6 +226,7 @@ def test_evaluate_constants_baseline():
 # --------------------------------------------------------------------------
 # backward compatibility: SysML notation is not touched by the bridge
 # --------------------------------------------------------------------------
+
 
 def test_sysml_text_is_not_rewritten():
     bridged = to_sysml_text(SYSML_ONLY)

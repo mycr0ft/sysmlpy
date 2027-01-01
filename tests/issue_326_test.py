@@ -22,8 +22,10 @@ package P {
 
 
 def _rows(source):
-    return {r.qualified_name: (r.value, r.reason)
-            for r in sysmlpy.check_constraints(sysmlpy.loads(source)).results}
+    return {
+        r.qualified_name: (r.value, r.reason)
+        for r in sysmlpy.check_constraints(sysmlpy.loads(source)).results
+    }
 
 
 def test_issue_326_reproducer():
@@ -37,14 +39,17 @@ def test_issue_326_reproducer():
     assert rows["P::inherited"] == (True, None), rows
 
 
-@pytest.mark.parametrize("body, want", [
-    # every step contributes one subaction
-    ("action stepA [1]; action stepB [1];", 2),
-    # a composite with no steps has none — the collection is not a stub
-    ("", 0),
-    # the declared multiplicity is the lower bound, as for ``subparts``
-    ("action stepA [3];", 3),
-])
+@pytest.mark.parametrize(
+    "body, want",
+    [
+        # every step contributes one subaction
+        ("action stepA [1]; action stepB [1];", 2),
+        # a composite with no steps has none — the collection is not a stub
+        ("", 0),
+        # the declared multiplicity is the lower bound, as for ``subparts``
+        ("action stepA [3];", 3),
+    ],
+)
 def test_issue_326_subaction_counts(body, want):
     rows = _rows(f"""\
 package P {{

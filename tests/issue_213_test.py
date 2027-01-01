@@ -129,9 +129,9 @@ package P {
 
 def test_issue_213_misspelled_segment_still_flags():
     """Control: a misspelled member of a typed usage still flags."""
-    assert _unresolved(
-        _package("satisfy r1 by camera.missingSensor;")
-    ) == ["camera.missingSensor"]
+    assert _unresolved(_package("satisfy r1 by camera.missingSensor;")) == [
+        "camera.missingSensor"
+    ]
 
 
 def test_issue_213_misspelled_subject_segment_still_flags():
@@ -150,12 +150,11 @@ package P {
 
 def test_issue_213_undeclared_head_still_flags():
     """Control: a chain whose head names nothing still flags."""
-    assert _unresolved(_package("satisfy r1 by nowhere.sensor;")) == [
-        "nowhere.sensor"]
+    assert _unresolved(_package("satisfy r1 by nowhere.sensor;")) == ["nowhere.sensor"]
 
 
 def test_issue_213_descent_through_non_namespace_feature_still_flags():
     """Control: descending into a nameless feature is still undefined."""
-    assert _unresolved(
-        _package("satisfy r1 by camera.sensor.deep;")
-    ) == ["camera.sensor.deep"]
+    assert _unresolved(_package("satisfy r1 by camera.sensor.deep;")) == [
+        "camera.sensor.deep"
+    ]

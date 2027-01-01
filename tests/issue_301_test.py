@@ -1,4 +1,5 @@
 """#301: evaluate_calculation() treats a local assignment as the result of a calculation."""
+
 import pytest
 
 import sysmlpy as sp

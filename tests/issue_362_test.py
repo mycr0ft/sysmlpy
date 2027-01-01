@@ -24,11 +24,15 @@ def _errors(text: str) -> list[tuple[str, str, str]]:
 
 
 def test_unnamed_output_reports_once_on_the_item():
-    assert _errors(SOURCE) == [("UNRESOLVED_EXPRESSION_IDENTIFIER", "missingSample", "Item")]
+    assert _errors(SOURCE) == [
+        ("UNRESOLVED_EXPRESSION_IDENTIFIER", "missingSample", "Item")
+    ]
 
 
 def test_named_output_reports_once_on_the_item():
-    assert _errors(NAMED) == [("UNRESOLVED_EXPRESSION_IDENTIFIER", "missingSample", "Item")]
+    assert _errors(NAMED) == [
+        ("UNRESOLVED_EXPRESSION_IDENTIFIER", "missingSample", "Item")
+    ]
 
 
 def test_different_identifier_still_reports():
@@ -41,7 +45,10 @@ def test_two_identifiers_still_report_separately():
         "out item : Sample = missingSample;",
         "out item : Sample = missingSample; out item other : Sample = otherMissing;",
     )
-    assert [ref for _code, ref, _owner in _errors(text)] == ["missingSample", "otherMissing"]
+    assert [ref for _code, ref, _owner in _errors(text)] == [
+        "missingSample",
+        "otherMissing",
+    ]
 
 
 def test_resolved_default_stays_clean():

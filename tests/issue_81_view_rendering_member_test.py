@@ -48,17 +48,16 @@ def _normalize(text):
 
 CASES = {
     "explicit bare": "render rendering tableX : GridX :>> "
-                     "Views::View::viewRendering;",
+    "Views::View::viewRendering;",
     "explicit alone": TABLE,
     "explicit first": TABLE + " part peerX;",
     "explicit last": "part peerX; " + TABLE,
     "reference alone": "render gridX;",
-    "reference mixed": GRID + " view def ReportX { render gridX; "
-                       "part peerX; }",
+    "reference mixed": GRID + " view def ReportX { render gridX; " "part peerX; }",
     "part control": "part def HostX { part peerX; view panelX : ColumnX "
-                    "{ attribute :>> enabledX default false; } }",
+    "{ attribute :>> enabledX default false; } }",
     "ordinary": "rendering gridX : GridX { view panelX : ColumnX "
-                "{ attribute :>> enabledX default false; } }",
+    "{ attribute :>> enabledX default false; } }",
 }
 
 

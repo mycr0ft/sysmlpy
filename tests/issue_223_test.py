@@ -18,7 +18,6 @@ network host.
 
 import sysmlpy
 
-
 NESTED = """
 package P {
     part device;
@@ -65,17 +64,20 @@ package P {
 
 def test_issue_223_package_scope_control_unchanged():
     """Control: the same statements at package scope still report both."""
-    assert _codes("""
+    assert (
+        _codes("""
 package P {
     part device;
     part other;
     satisfy missingReq by device;
     satisfy other by device;
 }
-""") == [
-        ("TRACE_TARGET_NOT_REQUIREMENT", "other"),
-        ("UNRESOLVED_TRACE_TARGET", "missingReq"),
-    ]
+""")
+        == [
+            ("TRACE_TARGET_NOT_REQUIREMENT", "other"),
+            ("UNRESOLVED_TRACE_TARGET", "missingReq"),
+        ]
+    )
 
 
 def test_issue_223_uncovered_check_still_fires():

@@ -49,40 +49,117 @@ CACHE_ENV = "SYSMLPY_LIBRARY_CACHE"
 
 # Keys whose subtrees belong to a member's own declaration.  A member's nested
 # body is NOT searched: its declarations belong to the nested element.
-_DECL_KEYS = ("declaration", "definition", "usage", "identification", "prefix",
-              "specialization", "fcspecialization")
+_DECL_KEYS = (
+    "declaration",
+    "definition",
+    "usage",
+    "identification",
+    "prefix",
+    "specialization",
+    "fcspecialization",
+)
 
 # Member kinds we index.  A body member is a dict whose ``name`` is one of these
 # (the visitor's metaclass names); anything else (memberships, elements,
 # wrappers) is traversed for nested members instead.
-_MEMBER_KINDS = frozenset({
-    "Package", "LibraryPackage", "Namespace",
-    "PartDefinition", "PartUsage", "ItemDefinition", "ItemUsage",
-    "AttributeDefinition", "AttributeUsage", "PortDefinition", "PortUsage",
-    "ActionDefinition", "ActionUsage", "StateDefinition", "StateUsage",
-    "CalculationDefinition", "CalculationUsage", "ConstraintDefinition",
-    "ConstraintUsage", "RequirementDefinition", "RequirementUsage",
-    "InterfaceDefinition", "InterfaceUsage", "ConnectionDefinition",
-    "ConnectionUsage", "FlowDefinition", "FlowUsage", "AllocationDefinition",
-    "AllocationUsage", "MetadataDefinition", "MetadataUsage", "MetadataFeature",
-    "EnumerationDefinition", "EnumerationUsage", "EnumeratedValue",
-    "ViewDefinition", "ViewUsage", "ViewpointDefinition", "ViewpointUsage",
-    "RenderingDefinition", "RenderingUsage", "ConcernDefinition", "ConcernUsage",
-    "UseCaseDefinition", "UseCaseUsage", "VerificationCaseDefinition",
-    "VerificationCaseUsage", "AnalysisCaseDefinition", "AnalysisCaseUsage",
-    "CaseDefinition", "CaseUsage", "ReferenceUsage", "DefaultReferenceUsage",
-    "VariantReference", "BindingConnector", "Succession", "IndividualDefinition",
-    "IndividualUsage", "OccurrenceDefinition", "OccurrenceUsage",
-    "StructureDefinition", "StructureUsage", "BehaviorDefinition",
-    "BehaviorUsage", "AssociationDefinition", "AssociationUsage",
-    "ClassDefinition", "ClassUsage", "DataTypeDefinition", "DataTypeUsage",
-    "FunctionDefinition", "FunctionUsage", "PredicateDefinition",
-    "PredicateUsage", "BooleanExpression", "LiteralInteger", "LiteralReal",
-    "LiteralString", "LiteralBoolean", "Import", "AliasMember",
-    # KerML visitor-dict kinds
-    "Class", "DataType", "Datatype", "Feature", "Function", "Classifier",
-    "Type", "Structure", "Behavior", "Association", "Metaclass", "Enumeration",
-})
+_MEMBER_KINDS = frozenset(
+    {
+        "Package",
+        "LibraryPackage",
+        "Namespace",
+        "PartDefinition",
+        "PartUsage",
+        "ItemDefinition",
+        "ItemUsage",
+        "AttributeDefinition",
+        "AttributeUsage",
+        "PortDefinition",
+        "PortUsage",
+        "ActionDefinition",
+        "ActionUsage",
+        "StateDefinition",
+        "StateUsage",
+        "CalculationDefinition",
+        "CalculationUsage",
+        "ConstraintDefinition",
+        "ConstraintUsage",
+        "RequirementDefinition",
+        "RequirementUsage",
+        "InterfaceDefinition",
+        "InterfaceUsage",
+        "ConnectionDefinition",
+        "ConnectionUsage",
+        "FlowDefinition",
+        "FlowUsage",
+        "AllocationDefinition",
+        "AllocationUsage",
+        "MetadataDefinition",
+        "MetadataUsage",
+        "MetadataFeature",
+        "EnumerationDefinition",
+        "EnumerationUsage",
+        "EnumeratedValue",
+        "ViewDefinition",
+        "ViewUsage",
+        "ViewpointDefinition",
+        "ViewpointUsage",
+        "RenderingDefinition",
+        "RenderingUsage",
+        "ConcernDefinition",
+        "ConcernUsage",
+        "UseCaseDefinition",
+        "UseCaseUsage",
+        "VerificationCaseDefinition",
+        "VerificationCaseUsage",
+        "AnalysisCaseDefinition",
+        "AnalysisCaseUsage",
+        "CaseDefinition",
+        "CaseUsage",
+        "ReferenceUsage",
+        "DefaultReferenceUsage",
+        "VariantReference",
+        "BindingConnector",
+        "Succession",
+        "IndividualDefinition",
+        "IndividualUsage",
+        "OccurrenceDefinition",
+        "OccurrenceUsage",
+        "StructureDefinition",
+        "StructureUsage",
+        "BehaviorDefinition",
+        "BehaviorUsage",
+        "AssociationDefinition",
+        "AssociationUsage",
+        "ClassDefinition",
+        "ClassUsage",
+        "DataTypeDefinition",
+        "DataTypeUsage",
+        "FunctionDefinition",
+        "FunctionUsage",
+        "PredicateDefinition",
+        "PredicateUsage",
+        "BooleanExpression",
+        "LiteralInteger",
+        "LiteralReal",
+        "LiteralString",
+        "LiteralBoolean",
+        "Import",
+        "AliasMember",
+        # KerML visitor-dict kinds
+        "Class",
+        "DataType",
+        "Datatype",
+        "Feature",
+        "Function",
+        "Classifier",
+        "Type",
+        "Structure",
+        "Behavior",
+        "Association",
+        "Metaclass",
+        "Enumeration",
+    }
+)
 
 
 # ---------------------------------------------------------------------------
@@ -109,6 +186,7 @@ def cache_dir() -> Optional[Path]:
 def build_id() -> str:
     """Identity of the code that produced a record (part of the cache key)."""
     from sysmlpy import __version__
+
     return f"{__version__}+f{FACTS_VERSION}"
 
 
@@ -142,8 +220,14 @@ def _cache_path(digest: str) -> Optional[Path]:
 
 def _new_ns() -> dict:
     """A fresh namespace record."""
-    return {"members": {}, "reexports": {}, "children": [], "imports": [],
-            "shortnames": {}, "aliases": {}}
+    return {
+        "members": {},
+        "reexports": {},
+        "children": [],
+        "imports": [],
+        "shortnames": {},
+        "aliases": {},
+    }
 
 
 def _is_name(name: Any) -> bool:
@@ -164,7 +248,12 @@ def _is_name(name: Any) -> bool:
 
 def _clean_name(name: Any) -> Any:
     """Declared name with its SysML quoting removed (``'+'`` → ``+``)."""
-    if isinstance(name, str) and len(name) >= 2 and name[0] == name[-1] and name[0] in "'\"":
+    if (
+        isinstance(name, str)
+        and len(name) >= 2
+        and name[0] == name[-1]
+        and name[0] in "'\""
+    ):
         return name[1:-1]
     return name
 
@@ -243,8 +332,9 @@ def _walk_container(node: Any, qn: str, facts: Dict[str, dict], depth: int = 0) 
             if _is_name(short):
                 container["shortnames"][_clean_name(short)] = name
             # nested features of this member resolve under its own scope
-            _walk_container(node.get("children"), f"{qn}::{name}" if qn else name,
-                            facts, depth + 1)
+            _walk_container(
+                node.get("children"), f"{qn}::{name}" if qn else name, facts, depth + 1
+            )
             return
         _walk_container(node.get("children"), qn, facts, depth + 1)
         return
@@ -253,9 +343,17 @@ def _walk_container(node: Any, qn: str, facts: Dict[str, dict], depth: int = 0) 
         # namespace, and it is how `ISQ::time` resolves (ISQSpaceTime).
         name = node.get("memberName")
         target = _qualified_name_of(node.get("memberElement"))
-        container = facts.setdefault(qn, {"members": {}, "reexports": {},
-                                          "children": [], "imports": [],
-                                          "shortnames": {}, "aliases": {}})
+        container = facts.setdefault(
+            qn,
+            {
+                "members": {},
+                "reexports": {},
+                "children": [],
+                "imports": [],
+                "shortnames": {},
+                "aliases": {},
+            },
+        )
         if name and _is_name(name):
             container["members"][name] = "Alias"
             if target:
@@ -292,7 +390,9 @@ def _walk_container(node: Any, qn: str, facts: Dict[str, dict], depth: int = 0) 
             # (this also makes `e.ownedElement` resolvable, issue #141)
             member_qn = f"{qn}::{name}" if qn else name
         # a kind-less/nested definition still has a body worth walking
-        _walk_body(node, member_qn, facts.setdefault(member_qn, _new_ns()), facts, depth)
+        _walk_body(
+            node, member_qn, facts.setdefault(member_qn, _new_ns()), facts, depth
+        )
         return
 
     # wrappers / memberships / elements: keep looking for members and imports
@@ -310,21 +410,32 @@ def _import_record(node: Dict[str, Any]) -> Optional[dict]:
         return None
     prefix = rel.get("prefix") or {}
     visibility_node = (prefix or {}).get("visibility") or {}
-    visibility = ("public" if visibility_node.get("public") else
-                  "protected" if visibility_node.get("protected") else "private")
+    visibility = (
+        "public"
+        if visibility_node.get("public")
+        else "protected" if visibility_node.get("protected") else "private"
+    )
     if rel.get("name") == "NamespaceImport":
         namespace = rel.get("namespace") or {}
         target = _qualified_name_of(namespace.get("namespace"))
         if not target:
             return None
-        return {"visibility": visibility, "target": target, "star": True,
-                "recursive": bool(namespace.get("isRecursive"))}
+        return {
+            "visibility": visibility,
+            "target": target,
+            "star": True,
+            "recursive": bool(namespace.get("isRecursive")),
+        }
     membership = rel.get("membership") or {}
     target = _qualified_name_of(membership.get("importedMembership") or {})
     if not target:
         return None
-    return {"visibility": visibility, "target": target, "star": False,
-            "recursive": False}
+    return {
+        "visibility": visibility,
+        "target": target,
+        "star": False,
+        "recursive": False,
+    }
 
 
 def _collect_imports(body: Any, namespace: dict, depth: int = 0) -> None:
@@ -351,8 +462,9 @@ def _collect_imports(body: Any, namespace: dict, depth: int = 0) -> None:
             _collect_imports(value, namespace, depth + 1)
 
 
-def _walk_body(node: Dict[str, Any], qn: str, namespace: dict,
-               facts: Dict[str, dict], depth: int) -> None:
+def _walk_body(
+    node: Dict[str, Any], qn: str, namespace: dict, facts: Dict[str, dict], depth: int
+) -> None:
     """Collect imports of this element and descend into its body members."""
     body = node.get("body") or node.get("completion")
     if body is None and isinstance(node.get("definition"), dict):
@@ -464,11 +576,13 @@ def expand_reexports(facts: Dict[str, dict]) -> None:
 def _resolved_roots(lib_roots) -> list:
     """Library roots as a list of paths (default = the bundled library)."""
     from sysmlpy.semantic import LibrarySymbolIndex
+
     return [Path(r) for r in LibrarySymbolIndex._resolve_roots(lib_roots)]
 
 
 def _library_files(lib_roots) -> list:
     from sysmlpy.semantic import LibrarySymbolIndex
+
     paths = []
     for root in LibrarySymbolIndex._resolve_roots(lib_roots):
         root = Path(root)
@@ -494,6 +608,7 @@ def _extract_file_facts(path_str: str) -> Optional[Dict[str, dict]]:
     fragment: Dict[str, dict] = {}
     if path_str.endswith(".kerml"):
         from sysmlpy.kerml import kerml as kerml_mod
+
         try:
             document = kerml_mod.parse_to_dict(text)
         except Exception:
@@ -504,6 +619,7 @@ def _extract_file_facts(path_str: str) -> Optional[Dict[str, dict]]:
         _attach_lexical_imports(text, fragment, set(fragment) - before)
     else:
         from sysmlpy import load_grammar
+
         try:
             document = load_grammar(text)
         except Exception:
@@ -563,6 +679,7 @@ def _worker_init() -> None:
     os.environ["SYSMLPY_DFA_CACHE"] = "off"
     try:
         from sysmlpy import dfa_cache
+
         dfa_cache.reset_for_tests()
     except Exception:
         pass
@@ -576,8 +693,10 @@ def build(lib_roots=None) -> Dict[str, dict]:
     if workers > 1 and len(paths) > 1:
         try:
             from concurrent.futures import ProcessPoolExecutor
-            with ProcessPoolExecutor(max_workers=workers,
-                                     initializer=_worker_init) as pool:
+
+            with ProcessPoolExecutor(
+                max_workers=workers, initializer=_worker_init
+            ) as pool:
                 fragments = list(pool.map(_extract_file_facts, paths, chunksize=1))
         except Exception:
             fragments = []  # no pool here (restricted sandbox, spawn cost, …)
@@ -598,6 +717,7 @@ def _register_lexical(path: Path, facts: Dict[str, dict]) -> None:
     path the analyzer used before the facts index).
     """
     from sysmlpy.semantic import LibrarySymbolIndex
+
     symbols: set[str] = set()
     try:
         LibrarySymbolIndex._extract_from_file(Path(path), symbols)
@@ -621,11 +741,14 @@ def _register_lexical(path: Path, facts: Dict[str, dict]) -> None:
 _KERML_IMPORT_RE = re.compile(
     r"^\s*(?P<vis>private|protected|public)\s+import\s+"
     r"(?P<target>[A-Za-z_][\w]*(?:::[A-Za-z_][\w]*)*)"
-    r"\s*(?P<star>::\*)?\s*;", re.MULTILINE)
+    r"\s*(?P<star>::\*)?\s*;",
+    re.MULTILINE,
+)
 
 
-def _attach_lexical_imports(text: str, facts: Dict[str, dict],
-                            new_qns: Iterable[str]) -> None:
+def _attach_lexical_imports(
+    text: str, facts: Dict[str, dict], new_qns: Iterable[str]
+) -> None:
     """KerML's visitor dict carries no imports (step 7), so read them from text.
 
     Kernel library files declare one top-level package, so the file's imports
@@ -706,12 +829,17 @@ def load(lib_roots=None, *, force: bool = False) -> Dict[str, dict]:
         try:
             cache_file.parent.mkdir(parents=True, exist_ok=True)
             tmp = cache_file.with_suffix(".tmp")
-            tmp.write_text(json.dumps({
-                "build": build_id(),
-                "digest": digest,
-                "version": FACTS_VERSION,
-                "facts": facts,
-            }), encoding="utf-8")
+            tmp.write_text(
+                json.dumps(
+                    {
+                        "build": build_id(),
+                        "digest": digest,
+                        "version": FACTS_VERSION,
+                        "facts": facts,
+                    }
+                ),
+                encoding="utf-8",
+            )
             tmp.replace(cache_file)
         except Exception:
             pass  # caching is best-effort

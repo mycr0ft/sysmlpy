@@ -63,6 +63,7 @@ class MissingTemporalContext(TemporalError):
 # clocks and instants
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class Clock:
     """A time base.  ``unit`` is a label only; no conversion is implied."""
@@ -106,8 +107,7 @@ class Instant:
     clock: Clock = Clock()
 
     def __post_init__(self):
-        if isinstance(self.value, bool) or not isinstance(
-                self.value, (int, float)):
+        if isinstance(self.value, bool) or not isinstance(self.value, (int, float)):
             raise TemporalError(
                 f"an instant holds a number, not "
                 f"{type(self.value).__name__}: {self.value!r}"
@@ -217,6 +217,7 @@ class Extent:
 # name handling
 # ---------------------------------------------------------------------------
 
+
 def _qualified_name(target):
     """``"A::B"`` for a string, tuple, or model element; else ``TypeError``."""
     if isinstance(target, str):
@@ -247,8 +248,7 @@ def _qualified_name(target):
 def _suffix_match(name, candidates):
     """The single candidate ending in ``::name`` (or the name itself)."""
     tail = name.rsplit("::", 1)[-1]
-    matches = [c for c in candidates
-               if c == name or c.rsplit("::", 1)[-1] == tail]
+    matches = [c for c in candidates if c == name or c.rsplit("::", 1)[-1] == tail]
     if len(matches) == 1:
         return matches[0]
     return None
@@ -257,6 +257,7 @@ def _suffix_match(name, candidates):
 # ---------------------------------------------------------------------------
 # the timeline
 # ---------------------------------------------------------------------------
+
 
 class Timeline:
     """Occurrence extents plus the clocks they are measured on.
@@ -288,9 +289,7 @@ class Timeline:
             return spec
         if isinstance(spec, str):
             return Clock(spec)
-        raise TemporalError(
-            f"a clock is a Clock or a name, not {type(spec).__name__}"
-        )
+        raise TemporalError(f"a clock is a Clock or a name, not {type(spec).__name__}")
 
     @property
     def clock(self):
@@ -325,8 +324,7 @@ class Timeline:
             # friends), so peel wrappers down to something nameable.
             seen = 0
             probe = name
-            while not isinstance(probe, str) and hasattr(probe, "node") \
-                    and seen < 8:
+            while not isinstance(probe, str) and hasattr(probe, "node") and seen < 8:
                 probe = probe.node
                 seen += 1
             label = None
@@ -342,8 +340,7 @@ class Timeline:
                 label = probe
             if label is None:
                 raise MissingTemporalContext(
-                    "a clock must be a name or a Clock, not "
-                    f"{type(name).__name__}"
+                    "a clock must be a name or a Clock, not " f"{type(name).__name__}"
                 )
         clock = self._clocks.get(label)
         if clock is not None:
@@ -367,11 +364,10 @@ class Timeline:
 
     def convert(self, instant, clock):
         """``instant`` expressed on ``clock`` (a name or a :class:`Clock`)."""
-        target = (clock if isinstance(clock, Clock) else self.clock_named(clock))
+        target = clock if isinstance(clock, Clock) else self.clock_named(clock)
         if instant.clock == target:
             return instant
-        convert = self._conversions.get(
-            (instant.clock.name, target.name))
+        convert = self._conversions.get((instant.clock.name, target.name))
         if convert is None:
             raise MissingTemporalContext(
                 f"no conversion from clock '{instant.clock.name}' "
@@ -384,8 +380,11 @@ class Timeline:
     def set_occurrence(self, target, start, end=None, clock=None):
         """Record when an occurrence runs; returns its :class:`Extent`."""
         name = _qualified_name(target)
-        base = self.clock if clock is None else (
-            clock if isinstance(clock, Clock) else self.clock_named(clock))
+        base = (
+            self.clock
+            if clock is None
+            else (clock if isinstance(clock, Clock) else self.clock_named(clock))
+        )
         begin = base.instant(start)
         finish = None if end is None else base.instant(end)
         extent = Extent(begin, finish)
@@ -400,8 +399,11 @@ class Timeline:
                 f"no temporal facts for '{_qualified_name(target)}'"
             )
         extent = self._extents[name]
-        base = extent.start.clock if clock is None else (
-            clock if isinstance(clock, Clock) else self.clock_named(clock))
+        base = (
+            extent.start.clock
+            if clock is None
+            else (clock if isinstance(clock, Clock) else self.clock_named(clock))
+        )
         self._extents[name] = Extent(extent.start, base.instant(end))
         return self._extents[name]
 
@@ -447,8 +449,7 @@ class Timeline:
         if extent is None:
             name = _qualified_name(target)
             tail = name.rsplit("::", 1)[-1]
-            rivals = [c for c in self._extents
-                      if c.rsplit("::", 1)[-1] == tail]
+            rivals = [c for c in self._extents if c.rsplit("::", 1)[-1] == tail]
             if rivals:
                 raise MissingTemporalContext(
                     f"'{name}' matches more than one recorded occurrence "
@@ -482,8 +483,9 @@ class Timeline:
         if clock is None:
             begin, finish = extent.start, extent.end
         else:
-            begin, finish = self.convert(extent.start, clock), \
-                self.convert(extent.end, clock)
+            begin, finish = self.convert(extent.start, clock), self.convert(
+                extent.end, clock
+            )
         return finish.value - begin.value
 
     def is_during(self, inner, outer):
@@ -497,9 +499,11 @@ class Timeline:
         inner_extent = self._require(inner)
         outer_extent = self._require(outer)
         inner_start = self._align(inner_extent.start, outer_extent.start.clock)
-        inner_end = (None if inner_extent.end is None
-                     else self._align(inner_extent.end,
-                                      outer_extent.start.clock))
+        inner_end = (
+            None
+            if inner_extent.end is None
+            else self._align(inner_extent.end, outer_extent.start.clock)
+        )
         if inner_start < outer_extent.start:
             return False
         if outer_extent.end is None:
@@ -549,8 +553,9 @@ class Timeline:
         """
         return {
             "clock": {"name": self._clock.name, "unit": self._clock.unit},
-            "clocks": {name: clock.unit
-                       for name, clock in sorted(self._clocks.items())},
+            "clocks": {
+                name: clock.unit for name, clock in sorted(self._clocks.items())
+            },
             "conversions": [list(pair) for pair in sorted(self._conversions)],
             "occurrences": {
                 name: {
@@ -574,8 +579,9 @@ class Timeline:
         if not isinstance(data, dict):
             raise TemporalError("a timeline mapping needs a dict")
         clock_data = data.get("clock") or {}
-        timeline = cls(Clock(clock_data.get("name", "local"),
-                             clock_data.get("unit", "s")))
+        timeline = cls(
+            Clock(clock_data.get("name", "local"), clock_data.get("unit", "s"))
+        )
         for name, unit in (data.get("clocks") or {}).items():
             if name not in timeline._clocks:
                 timeline.add_clock(name, unit)
@@ -591,12 +597,12 @@ class Timeline:
             for pair in needed:
                 if pair not in conversions:
                     raise TemporalError(
-                        f"no conversion supplied for {pair[0]}->{pair[1]}")
+                        f"no conversion supplied for {pair[0]}->{pair[1]}"
+                    )
                 timeline.add_conversion(pair[0], pair[1], conversions[pair])
         for name, span in (data.get("occurrences") or {}).items():
             clock = timeline.clock_named(span.get("clock", "local"))
-            timeline.set_occurrence(name, span["start"], span.get("end"),
-                                    clock=clock)
+            timeline.set_occurrence(name, span["start"], span.get("end"), clock=clock)
         return timeline
 
     def save(self, path):
@@ -613,5 +619,7 @@ class Timeline:
             return cls.from_dict(json.load(handle), conversions=conversions)
 
     def __repr__(self):
-        return (f"Timeline(clock={self._clock.name!r}, "
-                f"occurrences={len(self._extents)})")
+        return (
+            f"Timeline(clock={self._clock.name!r}, "
+            f"occurrences={len(self._extents)})"
+        )

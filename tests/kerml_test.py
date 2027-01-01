@@ -16,6 +16,7 @@ SysML-v2-Release corpus themselves (``tests/kerml_batteries/_bootstrap.py``)
 local corpus checkout; otherwise one is cloned to ``.cache/`` on demand
 (skipped gracefully when offline).
 """
+
 import os
 import subprocess
 import sys
@@ -27,7 +28,9 @@ HERE = Path(__file__).parent
 def _run(script: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, str(HERE / "kerml_batteries" / script)],
-        capture_output=True, text=True, timeout=1800,
+        capture_output=True,
+        text=True,
+        timeout=1800,
         cwd=str(HERE.parent),
         env={
             **os.environ,

@@ -29,7 +29,9 @@ TEMPLATE = """package DemoX {
 
 def saved_declaration(model):
     """The last ``perform action`` line in the model's dumped text."""
-    lines = [line.strip() for line in model.dump().splitlines() if "perform action" in line]
+    lines = [
+        line.strip() for line in model.dump().splitlines() if "perform action" in line
+    ]
     return lines[-1]
 
 
@@ -52,8 +54,11 @@ CASES = [
 
 
 @pytest.mark.parametrize("named", [True, False], ids=["named", "unnamed"])
-@pytest.mark.parametrize("case, typed, specializes, redefines", CASES,
-                         ids=[case.strip(":> ") or "type-only" for case, *_ in CASES])
+@pytest.mark.parametrize(
+    "case, typed, specializes, redefines",
+    CASES,
+    ids=[case.strip(":> ") or "type-only" for case, *_ in CASES],
+)
 def test_declaration_survives_two_saves(case, typed, specializes, redefines, named):
     decl = ("runX " + case) if named else case
     source = TEMPLATE.replace("DECL", decl)
@@ -73,10 +78,13 @@ def test_declaration_survives_two_saves(case, typed, specializes, redefines, nam
     assert second == first
 
 
-@pytest.mark.parametrize("decl, typed", [
-    (": JobX [0..*] :> slotX, otherX", ["JobX"]),
-    (":>> slotX, otherX", None),
-])
+@pytest.mark.parametrize(
+    "decl, typed",
+    [
+        (": JobX [0..*] :> slotX, otherX", ["JobX"]),
+        (":>> slotX, otherX", None),
+    ],
+)
 def test_redefinition_targets_resolve_against_the_inherited_base(decl, typed):
     """``slotX``/``otherX`` are declared in ``BaseX``; both must resolve."""
     source = TEMPLATE.replace("DECL", "runX " + decl)
@@ -114,7 +122,6 @@ def test_name_only_perform_action_gains_no_specialization():
     assert getattr(member, "_specializes_names", None) == []
     assert getattr(member, "_redefined_refs", None) == []
     assert saved_declaration(model) == "perform action runX;"
-
 
 
 def test_declaration_less_perform_action_stays_untyped():

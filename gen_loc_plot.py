@@ -4,6 +4,7 @@
 import subprocess
 import datetime
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
@@ -13,7 +14,8 @@ def get_loc_history():
     """Get cumulative LOC per commit from git log --numstat."""
     result = subprocess.run(
         ["git", "log", "--reverse", "--numstat", "--format=%ai"],
-        capture_output=True, text=True
+        capture_output=True,
+        text=True,
     )
     lines = result.stdout.strip().split("\n")
 
@@ -38,12 +40,26 @@ def get_loc_history():
             if len(parts) == 3:
                 a, r, f = parts
                 # Skip generated/binary/lock files and ANTLR-generated parsers
-                skip_extensions = (".svg", ".png", ".lock", ".whl",
-                                   ".tar.gz", ".interp", ".tokens")
-                skip_patterns = ("antlr4/SysMLv2Parser", "antlr4/SysMLv2Lexer",
-                                 "antlr/SysMLv2Parser", "antlr/SysMLv2Lexer",
-                                 "KerMLParser", "KerMLLexer",
-                                 "ParserListener", "ParserVisitor", "Lexer")
+                skip_extensions = (
+                    ".svg",
+                    ".png",
+                    ".lock",
+                    ".whl",
+                    ".tar.gz",
+                    ".interp",
+                    ".tokens",
+                )
+                skip_patterns = (
+                    "antlr4/SysMLv2Parser",
+                    "antlr4/SysMLv2Lexer",
+                    "antlr/SysMLv2Parser",
+                    "antlr/SysMLv2Lexer",
+                    "KerMLParser",
+                    "KerMLLexer",
+                    "ParserListener",
+                    "ParserVisitor",
+                    "Lexer",
+                )
                 if f.endswith(skip_extensions):
                     continue
                 if any(p in f for p in skip_patterns):
@@ -72,7 +88,9 @@ def main():
     dates, totals = get_loc_history()
 
     fig, ax = plt.subplots(figsize=(12, 5))
-    ax.plot(dates, totals, color="#2196F3", linewidth=2, marker="o", markersize=3, alpha=0.8)
+    ax.plot(
+        dates, totals, color="#2196F3", linewidth=2, marker="o", markersize=3, alpha=0.8
+    )
     ax.fill_between(dates, totals, alpha=0.15, color="#2196F3")
 
     ax.set_title("Lines of Code Over Time", fontsize=14, fontweight="bold")

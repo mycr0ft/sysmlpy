@@ -28,7 +28,8 @@ WITH_BODY = """package P {
 
 CORPUS = pathlib.Path(
     "/home/jfox/proj/third_party/SysML-v2-Release/sysml/src/examples/"
-    "Variability Examples/VehicleVariabilityModel.sysml")
+    "Variability Examples/VehicleVariabilityModel.sysml"
+)
 
 
 def _variation_def(model):
@@ -100,7 +101,9 @@ def test_action_body_variants_load_as_children():
     walk(model)
     gen = found[0]
     assert [(type(c).__name__, c.name) for c in gen.children] == [
-        ("Reference", "gen4"), ("Reference", "gen6")]
+        ("Reference", "gen4"),
+        ("Reference", "gen6"),
+    ]
     assert all(c.is_variant for c in gen.children)
     dump = model.dump()
     assert "variant gen4;" in dump and "variant gen6;" in dump
@@ -139,7 +142,9 @@ def test_corpus_variants_load_with_children():
 
     def walk(element):
         for child in getattr(element, "children", []) or []:
-            if type(child).__name__ == "Reference" and getattr(child, "is_variant", False):
+            if type(child).__name__ == "Reference" and getattr(
+                child, "is_variant", False
+            ):
                 variants.append(child)
             walk(child)
 

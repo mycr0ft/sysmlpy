@@ -55,8 +55,7 @@ def test_the_reverse_import_selects_the_other_definition():
 
 def test_a_qualified_type_is_unaffected_by_the_import_rule():
     for source in (A + B, B + A):
-        found = _conditions(
-            source + "package C { requirement r : B::R; }")
+        found = _conditions(source + "package C { requirement r : B::R; }")
 
         assert list(found) == ["C::r::right"]
         assert found["C::r::right"].value is False

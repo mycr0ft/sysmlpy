@@ -11,6 +11,7 @@ DefinitionElement -> StateDefinition (v0.96.1 def-body shape) and
 ``State.load_from_grammar`` dispatches DefinitionMember into the shared
 ``_load_body_members`` build.
 """
+
 import sys
 from pathlib import Path
 
@@ -40,8 +41,7 @@ def _definition_dicts(tree, kind, declared_name):
 
     def walk(node):
         if isinstance(node, dict):
-            if (node.get("name") == kind and
-                    isinstance(node.get("declaration"), dict)):
+            if node.get("name") == kind and isinstance(node.get("declaration"), dict):
                 ident = node["declaration"].get("identification") or {}
                 if ident.get("declaredName") == declared_name:
                     out.append(node)
@@ -81,10 +81,12 @@ def test_visitor_dict_keeps_nested_state_definition():
                 if isinstance(inner_defs, dict):
                     inner_defs = [inner_defs]
                 for inner in inner_defs or []:
-                    if isinstance(inner, dict) and inner.get("name") == "StateDefinition":
+                    if (
+                        isinstance(inner, dict)
+                        and inner.get("name") == "StateDefinition"
+                    ):
                         nested.append(inner)
-    names = [n["declaration"]["identification"]["declaredName"]
-             for n in nested]
+    names = [n["declaration"]["identification"]["declaredName"] for n in nested]
     assert names == ["C"], names
     inner_names = []
     for item in _body_items(nested[0]):
@@ -127,7 +129,8 @@ def test_dump_keeps_nested_def_and_round_trips():
 
 def test_usage_container_holds_nested_def():
     model = sysmlpy.loads(
-        "package P { state def M { state u1 { state def C { state a; } } } }")
+        "package P { state def M { state u1 { state def C { state a; } } } }"
+    )
     u1 = model.find_one("u1")
     assert u1 is not None
     assert [c.name for c in u1.children] == ["C"]

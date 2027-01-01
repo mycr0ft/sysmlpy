@@ -521,6 +521,7 @@ def test_nested_definition_with_mixed_children():
     were silently dropped when mixed with usage types in the same body.
     """
     import sysmlpy
+
     text = """package P {
         part def Vehicle {
             part def Engine;
@@ -540,6 +541,7 @@ def test_deeply_nested_definition():
     Regression test for the exact scenario from the sysml-style bug report.
     """
     import sysmlpy
+
     text = """package Test {
         public import OMGIDL::*;
         part Module : IDLModule {
@@ -605,9 +607,11 @@ def test_attribute_nounits():
 # Requirement nesting — children populated from grammar
 # ---------------------------------------------------------------------------
 
+
 def test_requirement_nested_children_populated():
     """A nested requirement usage should appear in the parent's .children."""
     import sysmlpy
+
     text = """package P {
         requirement def TopReq {
             subject s : Item;
@@ -632,6 +636,7 @@ def test_requirement_nested_children_populated():
 def test_requirement_multiple_nested_children():
     """Multiple nested requirements are all populated, in order."""
     import sysmlpy
+
     text = """package P {
         requirement engineSpecification {
             subject engine : Engine;
@@ -655,6 +660,7 @@ def test_requirement_multiple_nested_children():
 def test_requirement_deeply_nested_children():
     """Nested-of-nested requirements recurse through load_from_grammar."""
     import sysmlpy
+
     text = """package P {
         requirement def Outer {
             requirement mid {
@@ -680,6 +686,7 @@ def test_requirement_deeply_nested_children():
 def test_requirement_no_nested_children():
     """A flat requirement has an empty children list."""
     import sysmlpy
+
     text = """package P {
         requirement def Flat {
             subject s : Item;
@@ -717,6 +724,7 @@ def test_requirement_nested_children_preserves_grammar_roundtrip():
     assert strip_ws(text) == strip_ws(classtree(raw).dump())
     # Public API: children should be populated
     import sysmlpy
+
     m = sysmlpy.loads(text)
     eng = m.children[0].children[1]
     assert eng.name == "engineSpecification"
@@ -727,10 +735,11 @@ def test_requirement_nested_children_preserves_grammar_roundtrip():
 # Typed-by preservation on load_from_grammar (v0.57.0)
 # ---------------------------------------------------------------------------
 
+
 def _find_by_name(root, name):
-    if getattr(root, 'name', None) == name:
+    if getattr(root, "name", None) == name:
         return root
-    for c in getattr(root, 'children', []) or []:
+    for c in getattr(root, "children", []) or []:
         r = _find_by_name(c, name)
         if r is not None:
             return r
@@ -739,6 +748,7 @@ def _find_by_name(root, name):
 
 def test_typed_by_name_preserved_part():
     import sysmlpy
+
     text = """package P {
         part def Engine;
         part def Vehicle {
@@ -754,6 +764,7 @@ def test_typed_by_name_preserved_part():
 
 def test_typed_by_name_preserved_qualified_type():
     import sysmlpy
+
     text = """package P {
         part def Vehicle {
             attribute mass : ScalarValues::Real;
@@ -767,6 +778,7 @@ def test_typed_by_name_preserved_qualified_type():
 
 def test_typed_by_name_preserved_across_usage_kinds():
     import sysmlpy
+
     text = """package P {
         item def Fuel;
         port def SupplyPort;
@@ -789,13 +801,14 @@ def test_typed_by_name_preserved_across_usage_kinds():
     for name, want in expected.items():
         el = _find_by_name(m, name)
         assert el is not None, f"{name} missing from model tree"
-        assert el.typed_by_name == want, (
-            f"{name}: typed_by_name={el.typed_by_name!r}, want {want!r}"
-        )
+        assert (
+            el.typed_by_name == want
+        ), f"{name}: typed_by_name={el.typed_by_name!r}, want {want!r}"
 
 
 def test_typed_by_name_none_without_typing():
     import sysmlpy
+
     text = """package P {
         part def Engine;
         part def Vehicle {
@@ -810,6 +823,7 @@ def test_typed_by_name_none_without_typing():
 
 def test_typed_by_name_behavior_children():
     import sysmlpy
+
     text = """package P {
         state def Mode;
         part def Vehicle {
@@ -833,6 +847,7 @@ def test_typed_by_name_default_instance():
 
 def test_typed_by_name_dump_roundtrip_unchanged():
     import sysmlpy
+
     text = """package P {
         part def Engine;
         part def Vehicle {
@@ -849,9 +864,11 @@ def test_typed_by_name_dump_roundtrip_unchanged():
 # Multiplicity ordered/nonunique flags on round-trip (v0.59.0)
 # ---------------------------------------------------------------------------
 
+
 def test_multiplicity_ordered_flag_round_trip():
     """`ordered` keyword must survive loads() -> dump()."""
     import sysmlpy
+
     text = """package P {
         attribute x[3] ordered;
     }"""
@@ -862,6 +879,7 @@ def test_multiplicity_ordered_flag_round_trip():
 
 def test_multiplicity_nonunique_flag_round_trip():
     import sysmlpy
+
     text = """package P {
         attribute x[3] nonunique;
     }"""
@@ -872,6 +890,7 @@ def test_multiplicity_nonunique_flag_round_trip():
 
 def test_multiplicity_ordered_nonunique_together():
     import sysmlpy
+
     text = """package P {
         attribute x[3] ordered nonunique;
     }"""
@@ -882,6 +901,7 @@ def test_multiplicity_ordered_nonunique_together():
 
 def test_multiplicity_flags_preserved_in_grammar_object():
     import sysmlpy
+
     m = sysmlpy.loads("package P { attribute x[3] ordered nonunique; }")
     attr = m.children[0].children[0]
     spec = attr.grammar.usage.declaration.declaration.specialization
@@ -892,6 +912,7 @@ def test_multiplicity_flags_preserved_in_grammar_object():
 
 def test_multiplicity_flags_on_part_usage():
     import sysmlpy
+
     text = """package P {
         part w[4] ordered;
     }"""
@@ -903,6 +924,7 @@ def test_multiplicity_flags_on_part_usage():
 def test_multiplicity_no_flags_regression():
     # Plain bounds remain untouched (no spurious keywords)
     import sysmlpy
+
     m = sysmlpy.loads("""package P {
         attribute y[5..2];
     }""")
@@ -914,6 +936,7 @@ def test_multiplicity_no_flags_regression():
 def test_toplevel_multiplicity_bounds_preserved():
     """Original STATUS.md bug report: top-level attribute x[5..2]."""
     import sysmlpy
+
     m = sysmlpy.loads("""package P { attribute x[5..2]; }""")
     attr = m.children[0].children[0]
     spec = attr.grammar.usage.declaration.declaration.specialization
@@ -959,6 +982,7 @@ def test_typed_by_name_prefixed_usage_kinds():
     connection usages capture typed_by_name (their dispatch branches
     previously skipped _extract_specialization_info, unlike View)."""
     import sysmlpy
+
     text = """package P {
         part def Engine;
         requirement def R;
@@ -987,15 +1011,16 @@ def test_typed_by_name_prefixed_usage_kinds():
     for name, want in expected.items():
         el = _find_by_name(m, name)
         assert el is not None, f"{name} missing from model tree"
-        assert el.typed_by_name == want, (
-            f"{name}: typed_by_name={el.typed_by_name!r}, want {want!r}"
-        )
+        assert (
+            el.typed_by_name == want
+        ), f"{name}: typed_by_name={el.typed_by_name!r}, want {want!r}"
 
 
 def test_typed_by_name_nested_connection():
     """Nested typed connections (``part w { connection cn : CD ...; }``)
     capture typed_by_name."""
     import sysmlpy
+
     text = """package P {
         connection def CD;
         part def Vehicle {
@@ -1014,6 +1039,7 @@ def test_nested_rendering_api_object():
     surfaces as a Rendering child (dump always worked via the grammar
     tree)."""
     import sysmlpy
+
     text = """package P {
         part def E;
         part w {
@@ -1034,6 +1060,7 @@ def test_metadata_usage_api_object():
     ``about`` spellings) surface as a navigable Metadata child with
     typed_by_name — previously silently skipped (find('m1') failed)."""
     import sysmlpy
+
     for src in ("metadata m1 : MD;", "@m1 : MD;"):
         text = "package P {{ metadata def MD; {} }}".format(src)
         m = sysmlpy.loads(text)
@@ -1062,23 +1089,29 @@ def test_satisfy_usage_api_object():
     member after it was reverted (it made satisfy targets self-resolve
     in the validator and double-match find_one)."""
     import sysmlpy
+
     for src in ("satisfy s1 : R = 3;", "satisfy s1 : R by p1;"):
         text = "package P {{ requirement def R; part p1; {} }}".format(src)
         m = sysmlpy.loads(text)
-        sat = [c for c in m.children[0].children
-               if type(c).__name__ == "Requirement" and c.name != "R"
-               and c.name != "p1"]
+        sat = [
+            c
+            for c in m.children[0].children
+            if type(c).__name__ == "Requirement" and c.name != "R" and c.name != "p1"
+        ]
         assert sat, src
         assert sat[0].typed_by_name == "R"
         assert sat[0].name != "s1"  # ors is the requirement reference
     # declaration form keeps its declared name
-    m = sysmlpy.loads("package P { requirement def R; satisfy requirement r1 { doc /* d */; } }")
+    m = sysmlpy.loads(
+        "package P { requirement def R; satisfy requirement r1 { doc /* d */; } }"
+    )
     el = _find_by_name(m, "r1")
     assert el is not None and el.name == "r1"
     # nested inside a part body surfaces with the typing too
-    m = sysmlpy.loads("package P { requirement def R; part p { satisfy s1 : R by p; } }")
-    sat = [c for c in m.find("p")[0].children
-           if type(c).__name__ == "Requirement"]
+    m = sysmlpy.loads(
+        "package P { requirement def R; part p { satisfy s1 : R by p; } }"
+    )
+    sat = [c for c in m.find("p")[0].children if type(c).__name__ == "Requirement"]
     assert sat and sat[0].typed_by_name == "R"
 
 
@@ -1086,6 +1119,7 @@ def test_typed_transition_api_object():
     """v0.88.1: typed transitions carry typed_by_name on the Transition
     object (was None; the typing lived only on the grammar)."""
     import sysmlpy
+
     m = sysmlpy.loads("package P { state s1 { transition t1 : T first e1 then s2; } }")
     s1 = m.find("s1")[0]
     assert s1.transitions and s1.transitions[0].name == "t1"
@@ -1100,7 +1134,10 @@ def test_nested_action_in_state_body_api_object():
     """v0.88.1: ``state s1 { action a1 : A; }`` inside a part — the
     nested action surfaced with no API object at all."""
     import sysmlpy
-    m = sysmlpy.loads("package P { part def A; part p { state s1 { action a1 : A; } } }")
+
+    m = sysmlpy.loads(
+        "package P { part def A; part p { state s1 { action a1 : A; } } }"
+    )
     el = _find_by_name(m, "a1")
     assert el is not None
     assert type(el).__name__ == "Action"

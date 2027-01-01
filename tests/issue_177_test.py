@@ -4,6 +4,8 @@ import sysmlpy
 
 
 def test_empty_documentation_survives_sibling():
-    first = " ".join(sysmlpy.loads("package P { part def T { doc /**/ part p; } }").dump().split())
+    first = " ".join(
+        sysmlpy.loads("package P { part def T { doc /**/ part p; } }").dump().split()
+    )
     assert "doc /**/" in first
     assert "part p;" in first

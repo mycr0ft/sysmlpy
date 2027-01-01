@@ -23,8 +23,13 @@ import pytest
 
 import sysmlpy
 from sysmlpy import (
-    loads, load_files, to_interchange, from_interchange, qn_registry,
-    reconcile_ids, interchange_to_json_text,
+    loads,
+    load_files,
+    to_interchange,
+    from_interchange,
+    qn_registry,
+    reconcile_ids,
+    interchange_to_json_text,
 )
 
 MODEL = """
@@ -43,12 +48,15 @@ class TestQnRegistry:
         reg = qn_registry(doc)
         assert reg == {
             "SaturnV": doc["@graph"][0]["@id"],
-            "SaturnV.Engine": next(e["@id"] for e in doc["@graph"]
-                                   if e.get("declaredName") == "Engine"),
-            "SaturnV.Engine.thrust": next(e["@id"] for e in doc["@graph"]
-                                          if e.get("declaredName") == "thrust"),
-            "SaturnV.f1": next(e["@id"] for e in doc["@graph"]
-                               if e.get("declaredName") == "f1"),
+            "SaturnV.Engine": next(
+                e["@id"] for e in doc["@graph"] if e.get("declaredName") == "Engine"
+            ),
+            "SaturnV.Engine.thrust": next(
+                e["@id"] for e in doc["@graph"] if e.get("declaredName") == "thrust"
+            ),
+            "SaturnV.f1": next(
+                e["@id"] for e in doc["@graph"] if e.get("declaredName") == "f1"
+            ),
         }
 
     def test_keys_are_deduped_paths(self):
@@ -79,7 +87,7 @@ class TestQnRegistry:
     def test_from_interchange_ignores_side_table(self):
         doc = to_interchange(loads(MODEL), stable_ids=True)
         assert qn_registry(doc)  # non-empty precondition
-        m2 = from_interchange(doc)   # must not choke on "#qn_registry"
+        m2 = from_interchange(doc)  # must not choke on "#qn_registry"
         assert m2.children
 
     def test_doc_ids_surface_in_registry(self):
@@ -119,8 +127,9 @@ class TestQnRegistry:
         # to match on at the injective reconcile layer)
         assert reg2["Ares"] != reg1["SaturnV"]
         # registry agrees with the graph after adoption
-        by_name = {e["declaredName"]: e["@id"] for e in doc2["@graph"]
-                   if e.get("declaredName")}
+        by_name = {
+            e["declaredName"]: e["@id"] for e in doc2["@graph"] if e.get("declaredName")
+        }
         for qn, rid in reg2.items():
             leaf = qn.rsplit(".", 1)[-1]
             assert by_name.get(leaf) == rid, f"{qn} disagrees with graph"
@@ -145,8 +154,9 @@ class TestQnRegistry:
         reg1 = qn_registry(to_interchange(m1, doc_ids=True))
         src2 = src1.replace("SaturnV", "Ares")
         reg2 = qn_registry(to_interchange(loads(src2), doc_ids=True))
-        assert any(v == "EN" for v in reg2.values()), \
-            f"doc-id EN must survive rename: {reg2}"
+        assert any(
+            v == "EN" for v in reg2.values()
+        ), f"doc-id EN must survive rename: {reg2}"
         # The package-level ROOT claim (sibling-level doc inside the
         # braces) attaches to the package itself: reg1 keys it by
         # 'SaturnV', reg2 by 'Ares' — the KEY follows the declared

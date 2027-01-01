@@ -24,13 +24,15 @@ from sysmlpy import loads, parse
 
 CORPUS = pathlib.Path(
     "/home/jfox/proj/third_party/SysML-v2-Release/sysml/src/examples/"
-    "Variability Examples/VehicleVariabilityModel.sysml")
+    "Variability Examples/VehicleVariabilityModel.sysml"
+)
 
 # Operator TOKENS only — used to prove the dump kept every operator the source
 # had (and nothing more).
 _OP_RE = re.compile(
     r"==|!=|<=|>=|(?<![\w.])xor(?![\w])|(?<![\w.])and(?![\w])|"
-    r"(?<![\w.])or(?![\w])|(?<![\w.])not(?![\w])|(?<![\w.])implies(?![\w])")
+    r"(?<![\w.])or(?![\w])|(?<![\w.])not(?![\w])|(?<![\w.])implies(?![\w])"
+)
 
 PREFIX = "package P { part a; part b; part c; part d; part e; part f; part g; part h;"
 
@@ -48,13 +50,16 @@ def _dump_body(expr):
     return _body(model.dump())
 
 
-@pytest.mark.parametrize("expr", [
-    "a xor b",
-    "a or b",
-    "a implies b",
-    "a or b xor c",
-    "a and b or c",
-])
+@pytest.mark.parametrize(
+    "expr",
+    [
+        "a xor b",
+        "a or b",
+        "a implies b",
+        "a or b xor c",
+        "a and b or c",
+    ],
+)
 def test_loose_boolean_layers_keep_their_operand_class(expr):
     """XOR/OR/IMPLIES must not leak a foreign chain dict into the dump."""
     body = _dump_body(expr)
@@ -91,11 +96,15 @@ def test_text_fallback_uses_source_text_not_token_glue():
 
 def test_expression_table_is_idempotent():
     table = [
-        "a and b", "a xor b", "a or b", "a implies b",
+        "a and b",
+        "a xor b",
+        "a or b",
+        "a implies b",
         "a == b and c == d",
         "a == b and c == d xor e == f and g == h",
         "(a == b and c == d) xor (e == f and g == h)",
-        "(a or b) and c", "a and (b or c)",
+        "(a or b) and c",
+        "a and (b or c)",
         "not a and b",
     ]
     for expr in table:
@@ -111,7 +120,7 @@ def test_corpus_vehicle_variability_model_round_trips():
     model = loads(source)
     first = model.dump()
 
-    assert "language \"English\"" not in first      # no captured-text body
+    assert 'language "English"' not in first  # no captured-text body
     assert _OP_RE.findall(first) == _OP_RE.findall(source)
     assert first.count("assert constraint") == source.count("assert constraint")
 
@@ -121,7 +130,8 @@ def test_corpus_vehicle_variability_model_round_trips():
 
 
 SI = pathlib.Path(
-    "/home/jfox/proj/sysmlpy/src/sysmlpy/library/domain/Quantities and Units/SI.sysml")
+    "/home/jfox/proj/sysmlpy/src/sysmlpy/library/domain/Quantities and Units/SI.sysml"
+)
 
 
 @pytest.mark.skipif(not SI.exists(), reason="library checkout layout differs")

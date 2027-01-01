@@ -26,8 +26,10 @@ MISSING_FIRST_IMPORT = SOURCE.replace("    private import CatalogX::*;\n", "")
 
 
 def codes(source):
-    return sorted((issue.code, issue.reference)
-                  for issue in analyze(loads(source), style_checks=False))
+    return sorted(
+        (issue.code, issue.reference)
+        for issue in analyze(loads(source), style_checks=False)
+    )
 
 
 def test_unqualified_nested_import_resolves():

@@ -12,7 +12,6 @@ import pytest
 import sysmlpy
 from sysmlpy import plantuml as pu
 
-
 MODEL = """
 package Vehicles {
     part def Vehicle {

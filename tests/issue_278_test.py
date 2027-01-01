@@ -35,8 +35,7 @@ VOCABULARY = {
 def _results(bound):
     model = sp.loads(SOURCE.replace("BOUND", bound))
     return {
-        r.qualified_name.split("::")[-1]: r
-        for r in sp.check_constraints(model).results
+        r.qualified_name.split("::")[-1]: r for r in sp.check_constraints(model).results
     }
 
 
@@ -60,9 +59,7 @@ def test_reported_model_keeps_both_results():
     the operand, later still ran.
     """
     report = sp.check_constraints(sp.loads(REPORTED))
-    results = {
-        r.qualified_name.split("::")[-1]: r for r in report.results
-    }
+    results = {r.qualified_name.split("::")[-1]: r for r in report.results}
     assert sorted(results) == ["later", "same"]
     assert results["same"].errored is True
     assert results["same"].value is None
@@ -109,6 +106,7 @@ def test_no_exception_escapes_and_codes_stay_in_vocabulary():
 def test_foreign_exception_during_recovery_is_unclassified(monkeypatch):
     """(c) A non-sysmlpy exception still maps to the generic code, and
     the recovery path around it stays total."""
+
     def boom(self, expr):
         raise ValueError("simulated external failure")
 

@@ -202,10 +202,7 @@ class TestQualifiedNameResolution:
             }
         """)
         issues = analyze(model)
-        assert any(
-            i.code == "UNDEFINED_SYMBOL" and "P::A" in i.message
-            for i in issues
-        )
+        assert any(i.code == "UNDEFINED_SYMBOL" and "P::A" in i.message for i in issues)
 
     def test_nested_package_reference(self):
         model = loads("""
@@ -265,7 +262,9 @@ class TestNestedScopeResolution:
         issues = analyze(model)
         # PartA is defined in sibling package A, not directly visible in B
         # In SysML v2, sibling elements require qualified names or imports
-        assert any(i.code == "UNDEFINED_SYMBOL" and "PartA" in i.message for i in issues)
+        assert any(
+            i.code == "UNDEFINED_SYMBOL" and "PartA" in i.message for i in issues
+        )
 
     def test_sibling_package_with_qualified_name(self):
         model = loads("""
@@ -516,7 +515,9 @@ class TestImportResolution:
         """)
         issues = analyze(model)
         # SomeType is not defined or imported
-        assert any(i.code == "UNDEFINED_SYMBOL" and "SomeType" in i.message for i in issues)
+        assert any(
+            i.code == "UNDEFINED_SYMBOL" and "SomeType" in i.message for i in issues
+        )
 
     def test_cross_package_import(self):
         model = loads("""
@@ -545,8 +546,7 @@ class TestUnresolvedImportDetection:
         """)
         issues = analyze(model)
         assert any(
-            i.code == "UNRESOLVED_IMPORT" and "NonExistent" in i.message
-            for i in issues
+            i.code == "UNRESOLVED_IMPORT" and "NonExistent" in i.message for i in issues
         )
 
     def test_import_specific_nonexistent_element(self):
@@ -621,8 +621,7 @@ class TestUnresolvedImportDetection:
         """)
         issues = analyze(model)
         assert any(
-            i.code == "UNRESOLVED_IMPORT" and "NonExistent" in i.message
-            for i in issues
+            i.code == "UNRESOLVED_IMPORT" and "NonExistent" in i.message for i in issues
         )
 
 
@@ -642,7 +641,9 @@ class TestSubsettingResolution:
         """)
         issues = analyze(model)
         # baseAttr is inherited from Base - should resolve correctly
-        assert not any(i.code == "UNDEFINED_SYMBOL" and "baseAttr" in i.message for i in issues)
+        assert not any(
+            i.code == "UNDEFINED_SYMBOL" and "baseAttr" in i.message for i in issues
+        )
 
     def test_subsetting_to_undefined_feature(self):
         model = loads("""
@@ -657,7 +658,9 @@ class TestSubsettingResolution:
         """)
         issues = analyze(model)
         # nonexistent is not defined in Base or Derived
-        assert any(i.code == "UNDEFINED_SYMBOL" and "nonexistent" in i.message for i in issues)
+        assert any(
+            i.code == "UNDEFINED_SYMBOL" and "nonexistent" in i.message for i in issues
+        )
 
     def test_subsetting_through_multiple_inheritance_levels(self):
         model = loads("""
@@ -703,15 +706,18 @@ class TestLibrarySymbolIndex:
     def setup_method(self):
         """Clear cache before each test to ensure fresh library scan."""
         from sysmlpy.semantic import LibrarySymbolIndex
+
         LibrarySymbolIndex.clear_cache()
 
     def test_library_index_returns_nonempty(self):
         from sysmlpy.semantic import LibrarySymbolIndex
+
         symbols = LibrarySymbolIndex.get_symbols()
         assert len(symbols) > 0
 
     def test_library_contains_scalar_values(self):
         from sysmlpy.semantic import LibrarySymbolIndex
+
         symbols = LibrarySymbolIndex.get_symbols()
         assert "ScalarValues::Integer" in symbols
         assert "ScalarValues::Real" in symbols
@@ -720,6 +726,7 @@ class TestLibrarySymbolIndex:
 
     def test_library_contains_isq_types(self):
         from sysmlpy.semantic import LibrarySymbolIndex
+
         symbols = LibrarySymbolIndex.get_symbols()
         assert "ISQBase::LengthValue" in symbols
         assert "ISQBase::MassValue" in symbols
@@ -727,6 +734,7 @@ class TestLibrarySymbolIndex:
 
     def test_library_contains_kerml_types(self):
         from sysmlpy.semantic import LibrarySymbolIndex
+
         symbols = LibrarySymbolIndex.get_symbols()
         assert "KerML::Kernel::Class" in symbols
         assert "KerML::Core::Classifier" in symbols
@@ -734,17 +742,20 @@ class TestLibrarySymbolIndex:
 
     def test_library_contains_collections(self):
         from sysmlpy.semantic import LibrarySymbolIndex
+
         symbols = LibrarySymbolIndex.get_symbols()
         assert "Collections::Collection" in symbols
 
     def test_library_cache_is_reused(self):
         from sysmlpy.semantic import LibrarySymbolIndex
+
         symbols1 = LibrarySymbolIndex.get_symbols()
         symbols2 = LibrarySymbolIndex.get_symbols()
         assert symbols1 is symbols2  # Same frozenset object
 
     def test_clear_cache_resets(self):
         from sysmlpy.semantic import LibrarySymbolIndex
+
         LibrarySymbolIndex.clear_cache()
         symbols = LibrarySymbolIndex.get_symbols()
         assert len(symbols) > 0
@@ -769,7 +780,9 @@ class TestImportVisibility:
         """)
         issues = analyze(model)
         # Q's private import of BaseType should not be visible to sibling R
-        assert any(i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues)
+        assert any(
+            i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues
+        )
 
     def test_public_import_not_visible_in_sibling_without_import_edge(self):
         """Issue #63: a re-export follows import edges, not sibling proximity."""
@@ -787,7 +800,9 @@ class TestImportVisibility:
         """)
         issues = analyze(model)
         # R never imports Q, so Q's re-export of BaseType must not leak into R
-        assert any(i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues)
+        assert any(
+            i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues
+        )
 
     def test_public_import_reaches_a_package_that_imports_the_reexporter(self):
         """The re-export is visible once the sibling imports the facade."""
@@ -805,7 +820,9 @@ class TestImportVisibility:
             }
         """)
         issues = analyze(model)
-        assert not any(i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues)
+        assert not any(
+            i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues
+        )
 
     def test_protected_import_visible_in_child_not_sibling(self):
         """Protected imports should be visible to child packages but not siblings."""
@@ -826,7 +843,9 @@ class TestImportVisibility:
         """)
         issues = analyze(model)
         # Q's protected import should be visible to QChild but not to sibling R
-        assert any(i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues)
+        assert any(
+            i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues
+        )
 
     def test_default_import_is_private(self):
         """Imports without explicit visibility default to private."""
@@ -844,7 +863,9 @@ class TestImportVisibility:
         """)
         issues = analyze(model)
         # Default import is private, so R cannot see BaseType
-        assert any(i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues)
+        assert any(
+            i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues
+        )
 
     def test_public_import_re_exported_through_multiple_levels(self):
         """Public imports should propagate through multiple nesting levels."""
@@ -863,7 +884,9 @@ class TestImportVisibility:
         """)
         issues = analyze(model)
         # Public import should propagate through Q -> Q1 -> Q2
-        assert not any(i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues)
+        assert not any(
+            i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues
+        )
 
     def test_protected_import_visible_to_all_descendants(self):
         """Protected imports should be visible to all descendants (children, grandchildren, etc.)."""
@@ -883,7 +906,9 @@ class TestImportVisibility:
         """)
         issues = analyze(model)
         # Protected import should be visible to Q1 and Q2 (all descendants)
-        assert not any(i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues)
+        assert not any(
+            i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues
+        )
 
     def test_protected_import_not_visible_to_siblings(self):
         """Protected imports should not be visible to sibling packages."""
@@ -901,7 +926,9 @@ class TestImportVisibility:
         """)
         issues = analyze(model)
         # Q's protected import should not be visible to sibling R
-        assert any(i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues)
+        assert any(
+            i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues
+        )
 
     def test_transitive_public_import_membership(self):
         """A imports B::X, B publicly imports C::X -> A should see X."""
@@ -918,7 +945,9 @@ class TestImportVisibility:
             }
         """)
         issues = analyze(model)
-        assert not any(i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues)
+        assert not any(
+            i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues
+        )
 
     def test_transitive_public_import_namespace(self):
         """A imports B::*, B publicly imports C::* -> A should see C's elements."""
@@ -935,7 +964,9 @@ class TestImportVisibility:
             }
         """)
         issues = analyze(model)
-        assert not any(i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues)
+        assert not any(
+            i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues
+        )
 
     def test_transitive_public_import_cross_branch(self):
         """Cross-branch: A imports Mid::B::BaseType, B publicly imports Lib::C::BaseType."""
@@ -956,7 +987,9 @@ class TestImportVisibility:
             }
         """)
         issues = analyze(model)
-        assert not any(i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues)
+        assert not any(
+            i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues
+        )
 
     def test_private_import_not_transitively_visible(self):
         """Private imports should not be visible via qualified name from external scopes."""
@@ -973,7 +1006,9 @@ class TestImportVisibility:
             }
         """)
         issues = analyze(model)
-        assert any(i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues)
+        assert any(
+            i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues
+        )
 
     def test_protected_import_not_transitively_visible_externally(self):
         """Protected imports should not be visible via qualified name from external scopes."""
@@ -990,7 +1025,9 @@ class TestImportVisibility:
             }
         """)
         issues = analyze(model)
-        assert any(i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues)
+        assert any(
+            i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues
+        )
 
     def test_private_namespace_import_not_transitively_visible(self):
         """A imports B::*, B privately imports C::* -> A should NOT see C's elements."""
@@ -1007,7 +1044,9 @@ class TestImportVisibility:
             }
         """)
         issues = analyze(model)
-        assert any(i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues)
+        assert any(
+            i.code == "UNDEFINED_SYMBOL" and "BaseType" in i.message for i in issues
+        )
 
 
 class TestDuplicateNames:
@@ -1314,9 +1353,7 @@ class TestFeatureChainTypeResolution:
             }
         """)
         issues = analyze(model)
-        assert not any(
-            i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER" for i in issues
-        )
+        assert not any(i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER" for i in issues)
 
     def test_expression_chain_through_typed_feature_in_constraint(self):
         model = loads("""
@@ -1334,9 +1371,7 @@ class TestFeatureChainTypeResolution:
             }
         """)
         issues = analyze(model)
-        assert not any(
-            i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER" for i in issues
-        )
+        assert not any(i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER" for i in issues)
 
     def test_expression_chain_inherited_feature(self):
         # FancyWheel inherits 'hub' from Wheel via :> subsetting.
@@ -1356,9 +1391,7 @@ class TestFeatureChainTypeResolution:
             }
         """)
         issues = analyze(model)
-        assert not any(
-            i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER" for i in issues
-        )
+        assert not any(i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER" for i in issues)
 
     def test_expression_chain_bad_middle_segment(self):
         model = loads("""
@@ -1447,9 +1480,7 @@ class TestFeatureChainTypeResolution:
         """)
         issues = analyze(model)
         assert not any(i.code == "UNDEFINED_SYMBOL" for i in issues)
-        assert not any(
-            i.code == "INCOMPATIBLE_FEATURE_CHAIN" for i in issues
-        )
+        assert not any(i.code == "INCOMPATIBLE_FEATURE_CHAIN" for i in issues)
 
     def test_subsetting_chain_member_of_usage_type_bad_tail(self):
         # 'ghost' is not a member of Engine: both the symbol pass and the
@@ -1469,9 +1500,7 @@ class TestFeatureChainTypeResolution:
         """)
         issues = analyze(model)
         assert any(i.code == "UNDEFINED_SYMBOL" for i in issues)
-        assert any(
-            i.code == "INCOMPATIBLE_FEATURE_CHAIN" for i in issues
-        )
+        assert any(i.code == "INCOMPATIBLE_FEATURE_CHAIN" for i in issues)
 
     def test_expression_chain_member_of_usage_type(self):
         # Dotted expression chain in a usage body: 'engine' resolves as a
@@ -1490,9 +1519,7 @@ class TestFeatureChainTypeResolution:
             }
         """)
         issues = analyze(model)
-        assert not any(
-            i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER" for i in issues
-        )
+        assert not any(i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER" for i in issues)
 
     def test_subsetting_single_member_of_usage_type(self):
         # A single member of the usage's type is also a valid subset target.
@@ -1526,9 +1553,7 @@ class TestFeatureChainTypeResolution:
         """)
         issues = analyze(model)
         assert not any(i.code == "UNDEFINED_SYMBOL" for i in issues)
-        assert not any(
-            i.code == "INCOMPATIBLE_FEATURE_CHAIN" for i in issues
-        )
+        assert not any(i.code == "INCOMPATIBLE_FEATURE_CHAIN" for i in issues)
 
     def test_inherited_member_chain_bad_tail_flagged(self):
         model = loads("""
@@ -1543,8 +1568,7 @@ class TestFeatureChainTypeResolution:
         """)
         issues = analyze(model)
         assert any(
-            i.code == "INCOMPATIBLE_FEATURE_CHAIN"
-            and "engine::ghost" in i.reference
+            i.code == "INCOMPATIBLE_FEATURE_CHAIN" and "engine::ghost" in i.reference
             for i in issues
         )
 
@@ -2021,7 +2045,9 @@ class TestExpressionIdentifierResolution:
             }
         """)
         issues = analyze(model)
-        bad = [i.reference for i in issues if i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER"]
+        bad = [
+            i.reference for i in issues if i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER"
+        ]
         assert "wheel9" in bad
         assert "wheel9.deep.nope" in bad
 
@@ -2095,13 +2121,16 @@ class TestExpressionIdentifierResolution:
             }
         """)
         issues = analyze(model)
-        expr_issues = [i for i in issues if i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER"]
+        expr_issues = [
+            i for i in issues if i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER"
+        ]
         assert expr_issues
         assert any("Constraint" in i.message for i in expr_issues)
 
     def test_library_function_size_in_expr(self):
         """`size` (CollectionFunctions) must be indexed from the bundled library."""
         from sysmlpy.semantic import LibrarySymbolIndex
+
         LibrarySymbolIndex.clear_cache()
         model = loads("""
             package P {
@@ -2114,7 +2143,8 @@ class TestExpressionIdentifierResolution:
         """)
         issues = analyze(model)
         assert not [
-            i for i in issues
+            i
+            for i in issues
             if i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER" and i.reference == "size"
         ]
 
@@ -2139,8 +2169,7 @@ class TestOperatorTypeChecking:
         """)
         issues = analyze(model)
         assert any(
-            i.code == "OPERAND_TYPE_MISMATCH" and i.reference == "and"
-            for i in issues
+            i.code == "OPERAND_TYPE_MISMATCH" and i.reference == "and" for i in issues
         )
 
     def test_logical_operator_accepts_boolean_pair(self):
@@ -2168,8 +2197,7 @@ class TestOperatorTypeChecking:
         """)
         issues = analyze(model)
         assert any(
-            i.code == "OPERAND_TYPE_MISMATCH" and i.reference == "=="
-            for i in issues
+            i.code == "OPERAND_TYPE_MISMATCH" and i.reference == "==" for i in issues
         )
 
     def test_relational_rejects_boolean_operand(self):
@@ -2184,8 +2212,7 @@ class TestOperatorTypeChecking:
         """)
         issues = analyze(model)
         assert any(
-            i.code == "OPERAND_TYPE_MISMATCH" and i.reference == "<"
-            for i in issues
+            i.code == "OPERAND_TYPE_MISMATCH" and i.reference == "<" for i in issues
         )
 
     def test_arithmetic_rejects_string_plus_number(self):
@@ -2200,8 +2227,7 @@ class TestOperatorTypeChecking:
         """)
         issues = analyze(model)
         assert any(
-            i.code == "OPERAND_TYPE_MISMATCH" and i.reference == "+"
-            for i in issues
+            i.code == "OPERAND_TYPE_MISMATCH" and i.reference == "+" for i in issues
         )
 
     def test_unary_not_rejects_numeric(self):
@@ -2215,8 +2241,7 @@ class TestOperatorTypeChecking:
         """)
         issues = analyze(model)
         assert any(
-            i.code == "OPERAND_TYPE_MISMATCH" and i.reference == "not"
-            for i in issues
+            i.code == "OPERAND_TYPE_MISMATCH" and i.reference == "not" for i in issues
         )
 
     def test_numeric_arithmetic_is_clean(self):
@@ -2230,7 +2255,11 @@ class TestOperatorTypeChecking:
             }
         """)
         issues = analyze(model)
-        assert not [i for i in issues if i.code in ("OPERAND_TYPE_MISMATCH", "UNIT_DIMENSION_MISMATCH")]
+        assert not [
+            i
+            for i in issues
+            if i.code in ("OPERAND_TYPE_MISMATCH", "UNIT_DIMENSION_MISMATCH")
+        ]
 
 
 class TestUnitDimensionChecking:
@@ -2248,10 +2277,7 @@ class TestUnitDimensionChecking:
             }
         """)
         issues = analyze(model)
-        assert any(
-            i.code == "UNIT_DIMENSION_MISMATCH"
-            for i in issues
-        )
+        assert any(i.code == "UNIT_DIMENSION_MISMATCH" for i in issues)
 
     def test_plus_same_dimension_ok(self):
         model = loads("""
@@ -2301,7 +2327,10 @@ class TestConstantFolding:
     def test_arithmetic_precedence(self):
         from sysmlpy import loads as _loads
         import sysmlpy.semantic as S
-        model = _loads("package P { part def V { attribute x : Integer = 2 + 3 * 4; } }")
+
+        model = _loads(
+            "package P { part def V { attribute x : Integer = 2 + 3 * 4; } }"
+        )
         v = model.children[0].children[0]
         exprs = S._find_owned_expressions(v.children[0].grammar.get_definition())
         assert S.const_fold(exprs[0]) == 14
@@ -2309,6 +2338,7 @@ class TestConstantFolding:
     def test_division_float(self):
         from sysmlpy import loads as _loads
         import sysmlpy.semantic as S
+
         model = _loads("package P { part def V { attribute x : Integer = 10 / 4; } }")
         v = model.children[0].children[0]
         exprs = S._find_owned_expressions(v.children[0].grammar.get_definition())
@@ -2317,6 +2347,7 @@ class TestConstantFolding:
     def test_exponentiation(self):
         from sysmlpy import loads as _loads
         import sysmlpy.semantic as S
+
         model = _loads("package P { part def V { attribute x : Integer = 2 ** 10; } }")
         v = model.children[0].children[0]
         exprs = S._find_owned_expressions(v.children[0].grammar.get_definition())
@@ -2325,6 +2356,7 @@ class TestConstantFolding:
     def test_parenthesized_unary_text(self):
         from sysmlpy import loads as _loads
         import sysmlpy.semantic as S
+
         model = _loads("package P { part def V { attribute x : Integer = -(2-5); } }")
         v = model.children[0].children[0]
         exprs = S._find_owned_expressions(v.children[0].grammar.get_definition())
@@ -2333,13 +2365,17 @@ class TestConstantFolding:
     def test_non_numeric_returns_none(self):
         from sysmlpy import loads as _loads
         import sysmlpy.semantic as S
-        model = _loads("package P { part def V { attribute a : Integer; attribute x : Integer = a + 1; } }")
+
+        model = _loads(
+            "package P { part def V { attribute a : Integer; attribute x : Integer = a + 1; } }"
+        )
         v = model.children[0].children[0]
         exprs = S._find_owned_expressions(v.children[1].grammar.get_definition())
         assert S.const_fold(exprs[0]) is None
 
     def test_fold_text_guard_rejects_names(self):
         import sysmlpy.semantic as S
+
         assert S._fold_text("__import__('os')") is None
         assert S._fold_text("lambda: 1") is None
         assert S._fold_text("2 + 2") == 4
@@ -2366,8 +2402,7 @@ class TestUnitDimensionDerivation:
         """)
         issues = analyze(model)
         assert any(
-            i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH"
-            and i.severity == "error"
+            i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH" and i.severity == "error"
             for i in issues
         )
 
@@ -2383,8 +2418,7 @@ class TestUnitDimensionDerivation:
             }
         """)
         issues = analyze(model)
-        assert not [i for i in issues
-                    if i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH"]
+        assert not [i for i in issues if i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH"]
 
     def test_mass_over_area_vs_force_is_error(self):
         model = loads("""
@@ -2398,8 +2432,7 @@ class TestUnitDimensionDerivation:
             }
         """)
         issues = analyze(model)
-        assert any(i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH"
-                   for i in issues)
+        assert any(i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH" for i in issues)
 
     def test_mass_squared_vs_force_is_error(self):
         model = loads("""
@@ -2413,8 +2446,7 @@ class TestUnitDimensionDerivation:
         """)
         issues = analyze(model)
         assert any(
-            i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH"
-            and "M^2" in i.message
+            i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH" and "M^2" in i.message
             for i in issues
         )
 
@@ -2428,8 +2460,7 @@ class TestUnitDimensionDerivation:
             }
         """)
         issues = analyze(model)
-        assert not [i for i in issues
-                    if i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH"]
+        assert not [i for i in issues if i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH"]
 
     def test_unknown_operand_is_silent(self):
         model = loads("""
@@ -2443,8 +2474,7 @@ class TestUnitDimensionDerivation:
             }
         """)
         issues = analyze(model)
-        assert not [i for i in issues
-                    if i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH"]
+        assert not [i for i in issues if i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH"]
 
     def test_same_dimension_multiplication_ok(self):
         model = loads("""
@@ -2458,8 +2488,7 @@ class TestUnitDimensionDerivation:
             }
         """)
         issues = analyze(model)
-        assert not [i for i in issues
-                    if i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH"]
+        assert not [i for i in issues if i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH"]
 
     def test_constraint_bodies_are_not_flagged(self):
         model = loads("""
@@ -2473,8 +2502,7 @@ class TestUnitDimensionDerivation:
             }
         """)
         issues = analyze(model)
-        assert not [i for i in issues
-                    if i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH"]
+        assert not [i for i in issues if i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH"]
 
     def test_message_names_both_dimensions(self):
         model = loads("""
@@ -2488,8 +2516,7 @@ class TestUnitDimensionDerivation:
             }
         """)
         issues = analyze(model)
-        deriv = [i for i in issues
-                 if i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH"]
+        deriv = [i for i in issues if i.code == "UNIT_DIMENSION_DERIVATION_MISMATCH"]
         assert len(deriv) == 1
         assert "L^1*M^1*T^-1" in deriv[0].message
         assert "L^1*M^1*T^-2" in deriv[0].message

@@ -48,6 +48,7 @@ Session line magics (PLAN-gaps phase 2b, gaps 8 and 9):
 
 Requires the `jupyter` extra: pip install sysmlpy[jupyter]
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -101,20 +102,27 @@ class SysMLMagics(Magics):
         replaced = 0
         for pkg in getattr(model, "packages", []):
             existing_pkg = next(
-                (c for c in self.model.children
-                 if getattr(c, "name", None) == pkg.name),
+                (
+                    c
+                    for c in self.model.children
+                    if getattr(c, "name", None) == pkg.name
+                ),
                 None,
             )
             if existing_pkg is None:
                 self.model.children.append(pkg)
                 continue
             for member in getattr(pkg, "children", []):
-                key = (getattr(member, "name", None),
-                       getattr(member, "sysml_type", None))
+                key = (
+                    getattr(member, "name", None),
+                    getattr(member, "sysml_type", None),
+                )
                 children = existing_pkg.children
                 for i, old in enumerate(children):
-                    if (getattr(old, "name", None),
-                            getattr(old, "sysml_type", None)) == key:
+                    if (
+                        getattr(old, "name", None),
+                        getattr(old, "sysml_type", None),
+                    ) == key:
                         children[i] = member
                         replaced += 1
                         break
@@ -125,10 +133,17 @@ class SysMLMagics(Magics):
     # -- the cell magic ----------------------------------------------------
     @magic_arguments()
     @argument("--reset", action="store_true", help="discard the session model first")
-    @argument("--file", default=None, metavar="PATH",
-              help="parse SysML from PATH instead of the cell body (use '-' as the body)")
-    @argument("--show", action="store_true",
-              help="print the round-tripped model text after merge")
+    @argument(
+        "--file",
+        default=None,
+        metavar="PATH",
+        help="parse SysML from PATH instead of the cell body (use '-' as the body)",
+    )
+    @argument(
+        "--show",
+        action="store_true",
+        help="print the round-tripped model text after merge",
+    )
     @cell_magic
     def sysml(self, line: str, cell: str):
         """Parse a cell of SysML v2 textual notation into the session model."""
@@ -197,8 +212,11 @@ class SysMLMagics(Magics):
         return None
 
     @magic_arguments()
-    @argument("--json", action="store_true",
-              help="JSON representation (dump() output piped through json when possible)")
+    @argument(
+        "--json",
+        action="store_true",
+        help="JSON representation (dump() output piped through json when possible)",
+    )
     @argument("name", help="element name (exact declared name)")
     @line_magic
     def sysml_show(self, line: str):
@@ -226,8 +244,12 @@ class SysMLMagics(Magics):
         return None
 
     @magic_arguments()
-    @argument("--view", default="general", metavar="VIEW",
-              help="general|interconnection|action|package|tree")
+    @argument(
+        "--view",
+        default="general",
+        metavar="VIEW",
+        help="general|interconnection|action|package|tree",
+    )
     @argument("names", nargs="+", help="element name(s) to visualize")
     @line_magic
     def sysml_viz(self, line: str):
@@ -249,8 +271,7 @@ class SysMLMagics(Magics):
         view = args.view.lower()
         func = views.get(view)
         if func is None:
-            print(f"sysml: unknown view {args.view!r}; "
-                  f"one of {', '.join(views)}")
+            print(f"sysml: unknown view {args.view!r}; " f"one of {', '.join(views)}")
             return None
         for name in args.names:
             results = self.model.find(name)
@@ -263,7 +284,6 @@ class SysMLMagics(Magics):
                 except Exception as e:
                     print(f"sysml: could not render {name!r}: {e}")
         return None
-
 
     # -- repository commands (PLAN-gaps phase 3b, gap 6) -------------------
     def _repo(self) -> "RepositoryCommands":

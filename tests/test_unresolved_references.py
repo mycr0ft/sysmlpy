@@ -14,12 +14,15 @@ The third test guards the other direction: a qualified name in a redefinition
 treating it as a chain produced false ``INCOMPATIBLE_FEATURE_CHAIN`` errors on a
 corpus file the specification says is valid.
 """
+
 import os
 import sys
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
+sys.path.insert(
+    0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src")
+)
 
 import sysmlpy  # noqa: E402
 from sysmlpy.semantic import analyze  # noqa: E402
@@ -63,8 +66,11 @@ def _codes(text, name):
         fh.write(text)
     with open(name) as fh:
         model = sysmlpy.load(fh)
-    return {getattr(i, "code", "?") for i in analyze(model, filename=name, style_checks=False)
-            if i.severity == "error"}
+    return {
+        getattr(i, "code", "?")
+        for i in analyze(model, filename=name, style_checks=False)
+        if i.severity == "error"
+    }
 
 
 def test_unresolvable_allocation_endpoints_are_errors(tmp_path):
@@ -87,7 +93,9 @@ def test_the_gate_blocks_by_default(tmp_path):
     result = run_check([str(tmp_path)])
     assert result.semantic_mode == "structural"
     assert result.exit_code == 1, result.as_text()
-    assert any(f.code == "ALLOCATION_ENDPOINT_UNRESOLVED" for f in result.structural_errors)
+    assert any(
+        f.code == "ALLOCATION_ENDPOINT_UNRESOLVED" for f in result.structural_errors
+    )
 
 
 def test_advisory_blocks_nothing_but_still_reports(tmp_path):
@@ -112,8 +120,11 @@ def test_structural_codes_are_the_measured_ones():
         "INCOMPATIBLE_FEATURE_CHAIN",
     }
     # the library-dependent classes must never block by default
-    for code in ("UNDEFINED_SYMBOL", "UNRESOLVED_IMPORT",
-                 "UNRESOLVED_EXPRESSION_IDENTIFIER"):
+    for code in (
+        "UNDEFINED_SYMBOL",
+        "UNRESOLVED_IMPORT",
+        "UNRESOLVED_EXPRESSION_IDENTIFIER",
+    ):
         assert code not in STRUCTURAL_CODES
 
 
@@ -126,12 +137,18 @@ def test_qualified_redefinition_target_is_not_a_feature_chain():
     """
     fixture = os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-        "sysmlv2", "validation", "valid", "BindingConnector_redefined.sysml",
+        "sysmlv2",
+        "validation",
+        "valid",
+        "BindingConnector_redefined.sysml",
     )
     if not os.path.exists(fixture):
         pytest.skip("corpus fixture not present")
     with open(fixture) as fh:
         model = sysmlpy.load(fh)
-    codes = {getattr(i, "code", "?") for i in analyze(model, filename=fixture)
-             if i.severity == "error"}
+    codes = {
+        getattr(i, "code", "?")
+        for i in analyze(model, filename=fixture)
+        if i.severity == "error"
+    }
     assert "INCOMPATIBLE_FEATURE_CHAIN" not in codes, codes

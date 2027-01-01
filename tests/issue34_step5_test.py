@@ -61,9 +61,11 @@ package P {
     assert "UNDEFINED_SYMBOL" not in codes, findings
     # only the facade class may remain, and it must name a re-exported member
     implicit = [f for f in findings if f.code == "IMPLICIT_LIBRARY_IMPORT"]
-    assert all(getattr(f, "reference", None) in
-               ("LengthValue", "ThermodynamicTemperature", "Real")
-               for f in implicit), findings
+    assert all(
+        getattr(f, "reference", None)
+        in ("LengthValue", "ThermodynamicTemperature", "Real")
+        for f in implicit
+    ), findings
 
 
 def test_step5_table_carries_short_names():

@@ -7,6 +7,7 @@ legs are directly comparable.
 
 Usage: bench_proc.py <n_files> <workers> <rounds>
 """
+
 import resource
 import sys
 import time
@@ -30,8 +31,10 @@ def main():
     rounds = int(sys.argv[3]) if len(sys.argv) > 3 else 3
     files = sorted(str(p) for p in LIB.rglob("*.sysml"))[:n]
     gil = getattr(sys, "_is_gil_enabled", lambda: True)()
-    print(f"python={sys.version.split()[0]} gil={gil} files={len(files)} "
-          f"workers={workers} rounds={rounds}")
+    print(
+        f"python={sys.version.split()[0]} gil={gil} files={len(files)} "
+        f"workers={workers} rounds={rounds}"
+    )
 
     # Discard a cold pass first: the first parse triggers load_dfa_cache() (the
     # 81.6 MB install, ~2 s), and forked children inherit the installed tables.
@@ -53,8 +56,10 @@ def main():
         res = parallel.parse_files(files, workers=workers, result="dump")
         w = time.perf_counter() - t0
         ok = sum(1 for x in res if x.ok)
-        print(f"  round {r}: wall={w:6.2f}s ok={ok}/{len(res)} "
-              f"speedup={serial / w:4.2f}x")
+        print(
+            f"  round {r}: wall={w:6.2f}s ok={ok}/{len(res)} "
+            f"speedup={serial / w:4.2f}x"
+        )
     self_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
     child_rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss // 1024
     print(f"  maxrss self={self_rss}MB children_peak={child_rss}MB")

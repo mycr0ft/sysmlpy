@@ -25,8 +25,10 @@ package P {
 
 
 def _rows(source):
-    return {r.qualified_name: (r.value, r.reason)
-            for r in sysmlpy.check_constraints(sysmlpy.loads(source)).results}
+    return {
+        r.qualified_name: (r.value, r.reason)
+        for r in sysmlpy.check_constraints(sysmlpy.loads(source)).results
+    }
 
 
 def test_issue_327_qualified_select_matches_the_imported_one():

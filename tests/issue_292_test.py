@@ -38,18 +38,14 @@ BOUND = """package P {
 
 def bound_model(initialiser="(probe)", *bodies):
     """Package ``P`` with *initialiser* on the ref part, plus asserts."""
-    extra = "".join(
-        "    assert constraint { %s }\n" % body for body in bodies
-    )
+    extra = "".join("    assert constraint { %s }\n" % body for body in bodies)
     return loads(BOUND % (initialiser, extra))
 
 
 def snapshot(initialiser, *bodies):
     """Verdict rows for *bodies* — values and diagnostics, not just flags."""
     report = check_constraints(bound_model(initialiser, *bodies))
-    return [
-        (r.qualified_name, r.value, r.error) for r in report.results
-    ]
+    return [(r.qualified_name, r.value, r.error) for r in report.results]
 
 
 def only(initialiser, body):
@@ -102,13 +98,11 @@ package P {
 
     def test_chain_reaches_the_bound_part_value(self):
         model = bound_model("(probe)")
-        assert evaluate_expression(
-            "rack.sensor.reading", model, element="P::Rack") == 7
+        assert evaluate_expression("rack.sensor.reading", model, element="P::Rack") == 7
 
     def test_other_features_of_the_bound_part_are_reachable(self):
         model = bound_model("(probe)")
-        assert evaluate_expression(
-            "rack.sensor.limit", model, element="P::Rack") == 10
+        assert evaluate_expression("rack.sensor.limit", model, element="P::Rack") == 10
 
 
 # ---------------------------------------------------------------------------
@@ -128,13 +122,13 @@ class TestPlainSpellingContrast:
             assert value is True, (name, value)
 
     def test_whitespace_inside_parentheses_is_transparent(self):
-        assert snapshot("( probe )", *BOOLEAN_BODIES) == \
-            snapshot("probe", *BOOLEAN_BODIES)
+        assert snapshot("( probe )", *BOOLEAN_BODIES) == snapshot(
+            "probe", *BOOLEAN_BODIES
+        )
 
     def test_plain_binding_value_unchanged(self):
         model = bound_model("probe")
-        assert evaluate_expression(
-            "rack.sensor.reading", model, element="P::Rack") == 7
+        assert evaluate_expression("rack.sensor.reading", model, element="P::Rack") == 7
 
 
 # ---------------------------------------------------------------------------
@@ -147,19 +141,20 @@ class TestGroupingStillWorks:
 
     def test_arithmetic_precedence_is_unchanged(self):
         model = bound_model("probe")
-        assert evaluate_expression(
-            "(2 + 3) * 4", model, element="P::Rack") == 20
-        assert evaluate_expression(
-            "2 + 3 * 4", model, element="P::Rack") == 14
-        assert evaluate_expression(
-            "(2 + 3) * (4 + 1)", model, element="P::Rack") == 25
+        assert evaluate_expression("(2 + 3) * 4", model, element="P::Rack") == 20
+        assert evaluate_expression("2 + 3 * 4", model, element="P::Rack") == 14
+        assert evaluate_expression("(2 + 3) * (4 + 1)", model, element="P::Rack") == 25
 
     def test_boolean_grouping_is_unchanged(self):
         model = bound_model("probe")
-        assert evaluate_expression(
-            "(true or false) and false", model, element="P::Rack") is False
-        assert evaluate_expression(
-            "true or (false and false)", model, element="P::Rack") is True
+        assert (
+            evaluate_expression("(true or false) and false", model, element="P::Rack")
+            is False
+        )
+        assert (
+            evaluate_expression("true or (false and false)", model, element="P::Rack")
+            is True
+        )
 
     def test_grouped_arithmetic_in_a_constraint(self):
         r = only("probe", "(2 + 3) * 4 == 20")
@@ -176,8 +171,7 @@ class TestGroupingStillWorks:
     def test_collection_literal_is_not_unwrapped(self):
         """``(1, 2, 3)`` is a sequence, not a grouping — stays opaque."""
         model = bound_model("probe")
-        assert evaluate_expression(
-            "(1, 2, 3)->size()", model, element="P::Rack") == 3
+        assert evaluate_expression("(1, 2, 3)->size()", model, element="P::Rack") == 3
 
     def test_operator_expression_has_no_name_path(self):
         """``(1 + 2)`` groups an operator expression, not a name."""
@@ -198,12 +192,14 @@ class TestGroupingStillWorks:
 class TestNestedAndGroupedOperands:
 
     def test_two_levels_of_binding_parentheses(self):
-        assert snapshot("((probe))", *BOOLEAN_BODIES) == \
-            snapshot("probe", *BOOLEAN_BODIES)
+        assert snapshot("((probe))", *BOOLEAN_BODIES) == snapshot(
+            "probe", *BOOLEAN_BODIES
+        )
 
     def test_three_levels_of_binding_parentheses(self):
-        assert snapshot("(((probe)))", *BOOLEAN_BODIES) == \
-            snapshot("probe", *BOOLEAN_BODIES)
+        assert snapshot("(((probe)))", *BOOLEAN_BODIES) == snapshot(
+            "probe", *BOOLEAN_BODIES
+        )
 
     def test_navigation_through_parenthesised_operand(self):
         """``(a.b).c`` — the glued spelling the visitor leaves (#292)."""
@@ -218,8 +214,10 @@ class TestNestedAndGroupedOperands:
 
     def test_doubly_grouped_operand(self):
         model = bound_model("probe")
-        assert evaluate_expression(
-            "((rack.sensor)).reading", model, element="P::Rack") == 7
+        assert (
+            evaluate_expression("((rack.sensor)).reading", model, element="P::Rack")
+            == 7
+        )
 
     def test_grouped_operand_still_evaluates_group_first(self):
         r = only("probe", "(rack.sensor.reading + 1) * 2 == 16")
@@ -228,10 +226,10 @@ class TestNestedAndGroupedOperands:
 
     def test_evaluate_expression_sees_through_the_wrapper(self):
         model = bound_model("(probe)")
-        assert evaluate_expression(
-            "(rack.sensor).reading", model, element="P::Rack") == 7
-        assert evaluate_expression(
-            "rack.sensor.reading", model, element="P::Rack") == 7
+        assert (
+            evaluate_expression("(rack.sensor).reading", model, element="P::Rack") == 7
+        )
+        assert evaluate_expression("rack.sensor.reading", model, element="P::Rack") == 7
 
 
 # ---------------------------------------------------------------------------
@@ -247,8 +245,10 @@ class TestGroupingHelpers:
         assert _grouped_expression(_parse_expression_text("probe")) is None
 
     def test_split_grouped_navigation(self):
-        assert _split_grouped_navigation("(rack.sensor).reading == 7") == \
-            ("rack.sensor", ".reading == 7")
+        assert _split_grouped_navigation("(rack.sensor).reading == 7") == (
+            "rack.sensor",
+            ".reading == 7",
+        )
         assert _split_grouped_navigation("(x).y") == ("x", ".y")
         assert _split_grouped_navigation("(1, 2, 3)") is None
         assert _split_grouped_navigation("rack.sensor") is None

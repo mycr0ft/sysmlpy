@@ -20,8 +20,11 @@ def _related(statement):
     model = sysmlpy.loads(WRAPPER.format(statement=statement))
     asm = model.find("asmX")[0]
     iface = [c for c in asm.children if hasattr(c, "iface_connections")][-1]
-    codes = [i.code for i in sysmlpy.analyze(model, style_checks=False)
-             if i.code == "RELATED_ELEMENTS"]
+    codes = [
+        i.code
+        for i in sysmlpy.analyze(model, style_checks=False)
+        if i.code == "RELATED_ELEMENTS"
+    ]
     return len(iface.ends), codes
 
 
@@ -45,7 +48,8 @@ def test_named_declaration_has_two_ends():
 
 def test_body_ends_still_count():
     ends, codes = _related(
-        "interface wireX { end pX ::> leftX.aX; end qX ::> rightX.bX; }")
+        "interface wireX { end pX ::> leftX.aX; end qX ::> rightX.bX; }"
+    )
     assert ends == 2
     assert codes == []
 
@@ -58,8 +62,11 @@ def test_single_end_is_still_flagged():
 
 def test_declaration_ends_are_not_double_counted():
     """A declaration end must be counted once even with a matching body end."""
-    model = sysmlpy.loads(WRAPPER.format(
-        statement="interface wireX { end aX ::> leftX.aX; end bX ::> rightX.bX; }"))
+    model = sysmlpy.loads(
+        WRAPPER.format(
+            statement="interface wireX { end aX ::> leftX.aX; end bX ::> rightX.bX; }"
+        )
+    )
     asm = model.find("asmX")[0]
     iface = [c for c in asm.children if hasattr(c, "iface_connections")][-1]
     assert len(iface.ends) == 2

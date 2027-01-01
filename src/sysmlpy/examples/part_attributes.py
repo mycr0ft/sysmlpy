@@ -11,7 +11,7 @@ from sysmlpy.usage import ureg
 # 1. Basic Attribute Access
 # =============================================================================
 
-model = loads('''
+model = loads("""
 package Example {
     part def Vehicle {
         attribute maxSpeed : Real;
@@ -19,7 +19,7 @@ package Example {
         part Engine { }
     }
 }
-''')
+""")
 
 vehicle = model.children[0].children[0]
 
@@ -37,14 +37,14 @@ print("Nested parts:", [p.name for p in nested_parts])
 # 2. Attribute Properties
 # =============================================================================
 
-model = loads('''
+model = loads("""
 package Example {
     part def Vehicle {
         attribute maxSpeed : Real;
         attribute mass : Real = 1000 [kilogram];
     }
 }
-''')
+""")
 
 vehicle = model.children[0].children[0]
 
@@ -60,14 +60,14 @@ for attr in vehicle.children:
 # NOTE: get_value() requires the attribute to have been set with a value
 # and the valuepart to exist in the grammar. This is still being improved.
 
-model = loads('''
+model = loads("""
 package Example {
     part def Vehicle {
         attribute mass : Real = 1000 [kilogram];
         attribute name : String = "Tesla";
     }
 }
-''')
+""")
 
 vehicle = model.children[0].children[0]
 
@@ -101,14 +101,14 @@ print(f"\nAfter setting: {attr.get_value()}")
 # `typed_by_name`; the resolved definition object (`typedby`) requires
 # programmatic wiring via set_typed_by().
 
-model = loads('''
+model = loads("""
 package Example {
     part def Vehicle {
         attribute mass : Real;
         attribute name : String;
     }
 }
-''')
+""")
 
 vehicle = model.children[0].children[0]
 
@@ -123,7 +123,7 @@ for attr in vehicle.children:
 # 6. Nested Parts
 # =============================================================================
 
-model = loads('''
+model = loads("""
 package Example {
     part def Vehicle {
         attribute mass : Real;
@@ -132,7 +132,7 @@ package Example {
         }
     }
 }
-''')
+""")
 
 vehicle = model.children[0].children[0]
 engine = vehicle.children[1]  # Engine

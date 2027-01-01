@@ -6,8 +6,8 @@ even when ``d`` is typed by a definition that declares ``sensor``. The
 resolver now descends the chain segment by segment through member and typing
 scopes.
 """
-import sysmlpy
 
+import sysmlpy
 
 SRC_OK = """package P {
     requirement r;
@@ -46,6 +46,5 @@ def test_bad_member_still_flagged():
 def test_bad_root_still_flagged():
     errors = _errors(SRC_BAD_ROOT)
     assert any(
-        code == "UNRESOLVED_SATISFY_PART" and "nosuch" in ref
-        for code, ref in errors
+        code == "UNRESOLVED_SATISFY_PART" and "nosuch" in ref for code, ref in errors
     ), errors

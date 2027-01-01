@@ -38,10 +38,7 @@ def _model(value):
 
 
 def _diagnostics(model):
-    return [
-        (i.code, i.reference)
-        for i in sp.analyze(model, style_checks=False)
-    ]
+    return [(i.code, i.reference) for i in sp.analyze(model, style_checks=False)]
 
 
 def _refs(value):
@@ -86,12 +83,8 @@ def test_scientific_notation_with_unit_evaluates_to_the_quantity():
     expected = 1200.0 * ureg.meter
     values = sp.collect_values(model)
     assert values["P::z"] == expected
-    assert evaluate_expression(
-        "echo(1.2E3 [m])", model=model, element="P"
-    ) == expected
-    assert evaluate_calculation(
-        model, "echo", args=[1.2e3 * ureg.meter]
-    ) == expected
+    assert evaluate_expression("echo(1.2E3 [m])", model=model, element="P") == expected
+    assert evaluate_calculation(model, "echo", args=[1.2e3 * ureg.meter]) == expected
 
 
 # ---------------------------------------------------------------------------

@@ -30,7 +30,6 @@ nits the reporter's quoted output showed (``:>templates``, ``:>  T``,
 
 from sysmlpy import parse
 
-
 REPRO = """package LIB {
   private import ScalarValues::*;
 
@@ -137,8 +136,9 @@ def test_issue21_dump_is_round_trip_stable():
 
 
 def test_issue21_ref_value_member_survives_round_trip():
-    src = ("package P { part def T; part def C { ref t = sharedT; }"
-           " part sharedT : T; }")
+    src = (
+        "package P { part def T; part def C { ref t = sharedT; }" " part sharedT : T; }"
+    )
     dump = _dump(src)
     assert "ref t = sharedT;" in dump, dump
     again = parse(dump)[0]

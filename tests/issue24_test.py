@@ -28,8 +28,10 @@ from sysmlpy import loads
 
 
 def test_issue24_metadata_about_and_type():
-    model = loads("package P { metadata def M; part def X; part def W; "
-                  "metadata m1 : M about X, W; }")
+    model = loads(
+        "package P { metadata def M; part def X; part def W; "
+        "metadata m1 : M about X, W; }"
+    )
     pkg = model.children[0]
     m1 = [c for c in pkg.children if getattr(c, "name", None) == "m1"][0]
     assert m1.type_name == "M"
@@ -62,7 +64,9 @@ def test_issue24_at_annotations_attached_to_owning_element():
     }""")
     x = model.find_one("X")
     assert [(a.type_name, a.values) for a in x.annotations] == [
-        ("M", {"w": "1"}), ("W", {"z": "'two'"})]
+        ("M", {"w": "1"}),
+        ("W", {"z": "'two'"}),
+    ]
     # annotations are not members — they do not enter the element's children
     assert not [c for c in x.children if type(c).__name__ == "Metadata"]
 
@@ -82,9 +86,12 @@ def test_issue24_requirement_prefix_annotation():
 
 def test_issue24_dump_notation_and_round_trip():
     import sysmlpy
-    model = loads("package P { metadata def M; metadata def W; "
-                  "part def X { @M { w = 1; } @W { z = 'two'; } } "
-                  "metadata m1 : M about X, W; }")
+
+    model = loads(
+        "package P { metadata def M; metadata def W; "
+        "part def X { @M { w = 1; } @W { z = 'two'; } } "
+        "metadata m1 : M about X, W; }"
+    )
     dump = model.dump()
     # `about` keeps the declared-metadata keyword shape, no double terminator
     # issue #42: the `metadata name : Type` keyword form is preserved as
@@ -98,11 +105,14 @@ def test_issue24_dump_notation_and_round_trip():
     # and the annotation survives the round trip
     x2 = again.find_one("X")
     assert [(a.type_name, a.values) for a in x2.annotations] == [
-        ("M", {"w": "1"}), ("W", {"z": "'two'"})]
+        ("M", {"w": "1"}),
+        ("W", {"z": "'two'"}),
+    ]
 
 
 def test_issue24_hash_prefix_dump_round_trip():
     import sysmlpy
+
     model = loads("package P { metadata def M; #M part def Y; }")
     dump = model.dump()
     assert "#M part def Y;" in dump, dump

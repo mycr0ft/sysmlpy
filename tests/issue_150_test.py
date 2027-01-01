@@ -6,8 +6,8 @@ level too shallow for ``usage.declaration``, so the attribute never entered
 the action's children: ``find()`` missed it and the analyzer never saw the
 typing reference.
 """
-import sysmlpy
 
+import sysmlpy
 
 SRC_BAD_TYPE = """package P {
     action def Read { attribute sampleX : MissingTypeX; }

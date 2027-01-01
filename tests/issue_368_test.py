@@ -22,9 +22,7 @@ package P {
 def test_directed_parameters_are_recorded(kind):
     model = sp.loads(SOURCE.replace("KIND", kind))
     job = next(
-        element
-        for element in model.find()
-        if getattr(element, "name", None) == "Job"
+        element for element in model.find() if getattr(element, "name", None) == "Job"
     )
     assert [(p.direction, p.name) for p in job.action_parameters] == [
         ("in", "request"),
@@ -35,10 +33,6 @@ def test_directed_parameters_are_recorded(kind):
 @pytest.mark.parametrize("kind", ["", "item", "attribute"])
 def test_parameters_dump_with_their_kind_and_direction(kind):
     model = sp.loads(SOURCE.replace("KIND", kind))
-    line = next(
-        line.strip()
-        for line in model.dump().splitlines()
-        if "request" in line
-    )
+    line = next(line.strip() for line in model.dump().splitlines() if "request" in line)
     assert line.startswith("in ")
     assert line.endswith("request;")

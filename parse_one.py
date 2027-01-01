@@ -7,6 +7,7 @@ on success; the last error line on failure. Bare top-level snippets
 synthetic package via loads_wrapped, matching Model.load's strict
 "must be encapsulated by a package" contract without rejecting them.
 """
+
 import sys
 
 sys.path.insert(0, "/storage16/home/jfox/proj/sysmlpy/src")

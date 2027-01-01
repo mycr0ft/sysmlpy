@@ -28,9 +28,10 @@ import pytest
 
 from sysmlpy import SysMLSyntaxError, check_constraints, loads, load_grammar
 
-
-BASE = ('package P {{ part def W {{ attribute m : ScalarValues::Real := 1500.0; '
-        'constraint {0} {{ {1} }} }} }}')
+BASE = (
+    "package P {{ part def W {{ attribute m : ScalarValues::Real := 1500.0; "
+    "constraint {0} {{ {1} }} }} }}"
+)
 
 
 class TestTaggedRepBody:
@@ -47,19 +48,25 @@ class TestTaggedRepBody:
             elif isinstance(node, list):
                 for v in node:
                     hunt(v)
+
         hunt(d)
         assert len(found) == 1
         assert found[0]["language"] == "English"
         assert "x > 0" in found[0]["body"]
 
     def test_object_tree_exposes_body(self):
-        m = loads(BASE.format("c", 'rep language "English" /* the mass shall be under 2000 kg */'))
+        m = loads(
+            BASE.format(
+                "c", 'rep language "English" /* the mass shall be under 2000 kg */'
+            )
+        )
         c = m.find_one("c")
         assert c is not None
         assert c.body_text == "the mass shall be under 2000 kg"
         assert c.body_language == "English"
         assert c.textual_representations() == [
-            ("English", "the mass shall be under 2000 kg")]
+            ("English", "the mass shall be under 2000 kg")
+        ]
 
     def test_named_constraint_regression(self):
         """ConstraintUsage names were dropped before the declaration walk."""
@@ -69,7 +76,11 @@ class TestTaggedRepBody:
         assert c.name == "c"
 
     def test_round_trip_stable(self):
-        m = loads(BASE.format("c", 'rep language "English" /* the mass shall be under 2000 kg */'))
+        m = loads(
+            BASE.format(
+                "c", 'rep language "English" /* the mass shall be under 2000 kg */'
+            )
+        )
         first = m.dump()
         second = loads(first).dump()
         assert second == first
@@ -97,14 +108,18 @@ class TestRescue:
         assert c.body_language == "English"
 
     def test_valid_siblings_untouched(self):
-        src = ('package P { part def W { attribute m : ScalarValues::Real := 100.0; '
-               'constraint ok { m > 0 and m < 500 } '
-               'constraint bad { mass shall be low } } }')
+        src = (
+            "package P { part def W { attribute m : ScalarValues::Real := 100.0; "
+            "constraint ok { m > 0 and m < 500 } "
+            "constraint bad { mass shall be low } } }"
+        )
         with warnings.catch_warnings(record=True):
             warnings.simplefilter("always")
             m = loads(src)
-        results = {r.qualified_name.rsplit("::", 1)[-1]: r
-                   for r in check_constraints(m).results}
+        results = {
+            r.qualified_name.rsplit("::", 1)[-1]: r
+            for r in check_constraints(m).results
+        }
         assert results["ok"].passed is True
         assert results["bad"].errored is True
         assert "textual body in language 'English'" in results["bad"].error
@@ -113,10 +128,10 @@ class TestRescue:
         """A body containing */ cannot be wrapped in a comment; the
         original SysMLSyntaxError must survive."""
         with pytest.raises(SysMLSyntaxError):
-            loads('package P { part def W { constraint c { a */ b } } }')
+            loads("package P { part def W { constraint c { a */ b } } }")
 
     def test_constraint_def_rescued(self):
-        src = 'package P { constraint def Limit { the limit shall be positive } }'
+        src = "package P { constraint def Limit { the limit shall be positive } }"
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             m = loads(src)
@@ -127,7 +142,7 @@ class TestRescue:
         assert c.body_language == "English"
 
     def test_custom_rescue_language(self):
-        src = 'package P { part def W { constraint c { franz soll unter 2000 kg bleiben } } }'
+        src = "package P { part def W { constraint c { franz soll unter 2000 kg bleiben } } }"
         with warnings.catch_warnings(record=True):
             warnings.simplefilter("always")
             m = loads(src, rescue_language="German")
@@ -139,7 +154,11 @@ class TestRescue:
 
 class TestCheckConstraintsReporting:
     def test_textual_constraint_reported(self):
-        m = loads(BASE.format("c", 'rep language "English" /* the mass shall be under 2000 kg */'))
+        m = loads(
+            BASE.format(
+                "c", 'rep language "English" /* the mass shall be under 2000 kg */'
+            )
+        )
         rep = check_constraints(m)
         assert len(rep.results) == 1
         r = rep.results[0]

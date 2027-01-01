@@ -68,8 +68,12 @@ def test_issue_84_round_trip_preserves_source():
     }
 }"""
     text = sysmlpy.loads(source).dump()
-    for fragment in ("part :>> shelves;", "part rack :> shelves {",
-                     "part bin :> bins;", "attribute :>> shelfCode;"):
+    for fragment in (
+        "part :>> shelves;",
+        "part rack :> shelves {",
+        "part bin :> bins;",
+        "attribute :>> shelfCode;",
+    ):
         assert fragment in text
 
 
@@ -114,4 +118,3 @@ def test_issue_88_import_order_does_not_change_result():
         )
     assert seen[0] == seen[1]
     assert not [entry for entry in seen[0] if entry[1] == "UNDEFINED_SYMBOL"]
-

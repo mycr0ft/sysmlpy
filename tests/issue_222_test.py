@@ -19,7 +19,6 @@ network host.
 import sysmlpy
 from sysmlpy.traceability import extract_traceability
 
-
 REPORTED = """
 package A { requirement r; }
 package B {
@@ -36,8 +35,7 @@ package B {
 def _trace(model, qualified):
     """Traceability entry for *qualified*, else None."""
     return next(
-        (trace for trace in model.requirements
-         if trace.qualified_name == qualified),
+        (trace for trace in model.requirements if trace.qualified_name == qualified),
         None,
     )
 
@@ -47,9 +45,7 @@ def test_issue_222_qualified_target_resolves_to_its_own_requirement():
     report = extract_traceability(sysmlpy.loads(REPORTED))
     assert _trace(report, "A::r").satisfied_by == ["device"]
     assert _trace(report, "B::r::child").satisfied_by == ["device"]
-    assert sorted(
-        trace.qualified_name for trace in report.uncovered()
-    ) == ["B::r"]
+    assert sorted(trace.qualified_name for trace in report.uncovered()) == ["B::r"]
 
 
 def test_issue_222_analyzer_no_longer_reports_the_satisfied_requirements():

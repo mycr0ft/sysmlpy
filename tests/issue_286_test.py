@@ -7,6 +7,7 @@ bound.  Before #286 the body was evaluated once, in the definition's
 scope, where its inputs are unbound, and no result identified the
 usage.
 """
+
 import sysmlpy as sp
 
 MODEL = """

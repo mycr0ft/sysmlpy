@@ -32,7 +32,9 @@ def test_issue264_dump_reparse_identity():
 
 
 def test_issue264_control_ints_and_exponents():
-    m = sysmlpy.loads("package P { attribute e = 7; attribute f = 123456789012345678901234567; }")
+    m = sysmlpy.loads(
+        "package P { attribute e = 7; attribute f = 123456789012345678901234567; }"
+    )
     dump = m.dump()
     assert "attribute e = 7;" in dump
     assert "attribute f = 123456789012345678901234567;" in dump

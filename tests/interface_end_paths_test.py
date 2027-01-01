@@ -24,7 +24,7 @@ FORMS = {
     "anonymous": "    interface {left} to {right};\n",
     "named": "    interface linkX connect {left} to {right};\n",
     "ends": "    interface linkX {{\n        end pX ::> {left};\n"
-            "        end qX ::> {right};\n    }}\n",
+    "        end qX ::> {right};\n    }}\n",
 }
 
 
@@ -32,8 +32,11 @@ def _issues(form, left, right):
     body = FORMS[form].format(left=left, right=right)
     model = sysmlpy.loads(HEADER.format(body=body))
     assert model.find("leftX") is not None and model.find("rightX") is not None
-    return [i for i in sysmlpy.analyze(model, style_checks=False)
-            if i.code == "UNRESOLVED_INTERFACE_END"]
+    return [
+        i
+        for i in sysmlpy.analyze(model, style_checks=False)
+        if i.code == "UNRESOLVED_INTERFACE_END"
+    ]
 
 
 def test_valid_endpoints_report_nothing():
@@ -46,24 +49,21 @@ def test_unknown_member_is_reported():
         found = _issues(form, "leftX.zzz", "rightX.bX")
         assert len(found) == 1, (form, found)
         assert found[0].severity == "error"
-        assert "'zzz' is not a feature of 'LeftX'" in found[0].message, \
-            found[0].message
+        assert "'zzz' is not a feature of 'LeftX'" in found[0].message, found[0].message
 
 
 def test_unknown_part_is_reported():
     for form in FORMS:
         found = _issues(form, "nosuchX.aX", "rightX.bX")
         assert len(found) == 1, (form, found)
-        assert "'nosuchX' is not declared" in found[0].message, \
-            found[0].message
+        assert "'nosuchX' is not declared" in found[0].message, found[0].message
 
 
 def test_member_of_another_part_is_reported():
     for form in FORMS:
         found = _issues(form, "leftX.bX", "rightX.bX")
         assert len(found) == 1, (form, found)
-        assert "not accessible through 'leftX'" in found[0].message, \
-            found[0].message
+        assert "not accessible through 'leftX'" in found[0].message, found[0].message
         assert "'RightX'" in found[0].message, found[0].message
 
 
@@ -84,8 +84,11 @@ def test_unverifiable_container_is_skipped():
 }
 """
     model = sysmlpy.loads(src)
-    found = [i for i in sysmlpy.analyze(model, style_checks=False)
-             if i.code == "UNRESOLVED_INTERFACE_END"]
+    found = [
+        i
+        for i in sysmlpy.analyze(model, style_checks=False)
+        if i.code == "UNRESOLVED_INTERFACE_END"
+    ]
     assert found == [], found
 
 
@@ -109,13 +112,19 @@ def test_nested_member_path_resolves():
 }
 """
     model = sysmlpy.loads(src)
-    found = [i for i in sysmlpy.analyze(model, style_checks=False)
-             if i.code == "UNRESOLVED_INTERFACE_END"]
+    found = [
+        i
+        for i in sysmlpy.analyze(model, style_checks=False)
+        if i.code == "UNRESOLVED_INTERFACE_END"
+    ]
     assert found == [], [i.message for i in found]
 
     broken = src.replace("hostX.innerX.pX", "hostX.innerX.qX")
     model = sysmlpy.loads(broken)
-    found = [i for i in sysmlpy.analyze(model, style_checks=False)
-             if i.code == "UNRESOLVED_INTERFACE_END"]
+    found = [
+        i
+        for i in sysmlpy.analyze(model, style_checks=False)
+        if i.code == "UNRESOLVED_INTERFACE_END"
+    ]
     assert len(found) == 1, [i.message for i in found]
     assert "'qX' is not a feature of 'LeafX'" in found[0].message

@@ -13,7 +13,6 @@ Layers pinned here: visitor dict → grammar object → public element children
 
 from sysmlpy import loads, load_grammar, parse
 
-
 USAGE_BODY = """
 package P {
   part def A; part def B;
@@ -72,8 +71,11 @@ def test_issue30_definition_body_members_reach_the_model():
 def test_issue30_nested_usage_body_members_reach_the_model():
     # allocation usage inside a part def body (Usage.load_from_grammar path)
     model = loads(NESTED)
-    nested = [a for a in _allocations(model) if a.parent is not None
-              and type(a.parent).__name__ == "Part"]
+    nested = [
+        a
+        for a in _allocations(model)
+        if a.parent is not None and type(a.parent).__name__ == "Part"
+    ]
     assert len(nested) == 1
     assert _child_names(nested[0]) == [("Attribute", "inner")]
 
@@ -104,7 +106,11 @@ def test_issue30_dump_keeps_bodies_and_re_parses():
         model = loads(src)
         first = model.dump()
         # the members are in the dumped text, not just the model
-        assert "attribute note" in first or "attribute tag" in first or "attribute inner" in first
+        assert (
+            "attribute note" in first
+            or "attribute tag" in first
+            or "attribute inner" in first
+        )
         # no double space before the body brace (AllocationUsage.dump join)
         assert "to q  {" not in first
         reparsed, issues = parse(first)

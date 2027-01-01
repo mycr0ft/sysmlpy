@@ -9,6 +9,7 @@ children whenever a sibling usage forced a rebuild, and the whole
 declaration disappeared from ``dump()`` even though the output still
 parsed.
 """
+
 import sysmlpy
 
 
@@ -45,8 +46,7 @@ def test_action_definition_survives_bare_part_sibling():
 
 
 def test_action_definition_in_occurrence_body():
-    source = ("package P { occurrence def B { action def A; "
-              "perform action x : A; } }")
+    source = "package P { occurrence def B { action def A; " "perform action x : A; } }"
     once, twice = _load_dump_reload(source)
     assert once == _norm(source)
     assert twice == once
@@ -54,8 +54,7 @@ def test_action_definition_in_occurrence_body():
 
 
 def test_action_definition_with_body_content_round_trips():
-    source = ("package P { part p { action def A { attribute q; } "
-              "action a : A; } }")
+    source = "package P { part p { action def A { attribute q; } " "action a : A; } }"
     once, twice = _load_dump_reload(source)
     assert once == _norm(source)
     assert twice == once
@@ -72,6 +71,5 @@ def test_action_definition_in_item_body():
 
 def test_nested_action_definition_has_no_diagnostic():
     source = "package P { part p { action def A; action a : A; } }"
-    codes = [i.code for i in
-             sysmlpy.analyze(sysmlpy.loads(source), style_checks=False)]
+    codes = [i.code for i in sysmlpy.analyze(sysmlpy.loads(source), style_checks=False)]
     assert codes == []

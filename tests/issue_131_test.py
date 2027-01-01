@@ -20,6 +20,7 @@ The fix is index-side: a namespace's declared short name is recorded, and both
 the definition-key lookup and the feature-scope type lookup honour a qualified
 name before falling back to its leaf.
 """
+
 import pytest
 
 import sysmlpy
@@ -30,8 +31,7 @@ ALPHA = "package <A> Alpha { part def Box { part onlyA; } }"
 BETA = "package Beta { part def Box { part onlyB; } }"
 TAIL = "part p : A::Box { part :>> onlyA; part :>> onlyB; }"
 #: the reporting model puts the usage inside the package that declares `<A>`
-ALPHA_WITH_USAGE = ("package <A> Alpha { part def Box { part onlyA; }\n"
-                    + TAIL + " }")
+ALPHA_WITH_USAGE = "package <A> Alpha { part def Box { part onlyA; }\n" + TAIL + " }"
 
 
 def _issues_order(tmp_path, files):
@@ -44,10 +44,13 @@ def _issues_order(tmp_path, files):
     return [(issue.code, issue.reference) for issue in issues]
 
 
-@pytest.mark.parametrize("order", [
-    (ALPHA_WITH_USAGE, BETA),
-    (BETA, ALPHA_WITH_USAGE),
-])
+@pytest.mark.parametrize(
+    "order",
+    [
+        (ALPHA_WITH_USAGE, BETA),
+        (BETA, ALPHA_WITH_USAGE),
+    ],
+)
 def test_redefinition_target_reported_independently_of_load_order(tmp_path, order):
     issues = _issues_order(tmp_path, order)
     assert issues == [("UNDEFINED_SYMBOL", "onlyB")], order
@@ -67,7 +70,10 @@ def test_short_name_qualified_reference_resolves_to_the_named_package(tmp_path):
 
 
 def test_plain_definition_without_short_name_unaffected():
-    source = ("package Alpha { part def Box { part onlyA; }\n"
-              "part p : Alpha::Box { part :>> onlyA; } }")
-    assert [i.code for i in sysmlpy.analyze(sysmlpy.loads(source),
-                                           style_checks=False)] == []
+    source = (
+        "package Alpha { part def Box { part onlyA; }\n"
+        "part p : Alpha::Box { part :>> onlyA; } }"
+    )
+    assert [
+        i.code for i in sysmlpy.analyze(sysmlpy.loads(source), style_checks=False)
+    ] == []

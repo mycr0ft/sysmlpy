@@ -5,6 +5,7 @@ A ``calc`` usage nested inside an action (or part) previously had
 expects a Model or SysML text, not Calculation`` -- the child was appended
 without a parent and the stable-ID fallback could not walk up.
 """
+
 import sysmlpy
 
 

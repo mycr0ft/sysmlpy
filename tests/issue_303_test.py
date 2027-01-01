@@ -1,4 +1,5 @@
 """#303: single-quoted identifiers dropped from sequence-expression references."""
+
 import sysmlpy as sp
 
 
@@ -10,8 +11,11 @@ def _unresolved(owner, field):
                 = ({owner}.{field}, 0);
         }}
     """)
-    return [i.reference for i in sp.analyze(m, style_checks=False)
-            if i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER"]
+    return [
+        i.reference
+        for i in sp.analyze(m, style_checks=False)
+        if i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER"
+    ]
 
 
 def test_quoted_owner_keeps_its_member():
@@ -37,16 +41,24 @@ def test_quoted_owner_and_member():
                 = ('box'.'readingQ7', 0);
         }
     """)
-    assert [] == [i.reference for i in sp.analyze(m, style_checks=False)
-                  if i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER"]
+    assert [] == [
+        i.reference
+        for i in sp.analyze(m, style_checks=False)
+        if i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER"
+    ]
 
 
 def test_double_quoted_string_is_still_a_literal():
-    m = sp.loads('package P {'
-                 ' part box { attribute readingQ7 : ScalarValues::Integer; }'
-                 ' attribute label : ScalarValues::String := "box.absentQ7"; }')
-    assert [] == [i.reference for i in sp.analyze(m, style_checks=False)
-                  if i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER"]
+    m = sp.loads(
+        "package P {"
+        " part box { attribute readingQ7 : ScalarValues::Integer; }"
+        ' attribute label : ScalarValues::String := "box.absentQ7"; }'
+    )
+    assert [] == [
+        i.reference
+        for i in sp.analyze(m, style_checks=False)
+        if i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER"
+    ]
 
 
 def test_quoted_name_round_trips():

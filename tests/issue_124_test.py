@@ -7,14 +7,21 @@ at ``CalculationUsageDeclaration → UsageDeclaration → FeatureDeclaration →
 Identification.declaredName``, so the list came back empty.  Both spellings
 now go through ``_verify_usage_reference``.
 """
+
 import sysmlpy
 
-SHORT = ("package P { requirement def R1; "
-         "verification def C1 { objective { verify R1; } } }")
-LONG = ("package P { requirement def R1; "
-        "verification def C1 { objective { verify requirement R1; } } }")
-LONG_USAGE = ("package P { requirement def R1; requirement r1 : R1; "
-              "verification def C1 { objective { verify requirement r1; } } }")
+SHORT = (
+    "package P { requirement def R1; "
+    "verification def C1 { objective { verify R1; } } }"
+)
+LONG = (
+    "package P { requirement def R1; "
+    "verification def C1 { objective { verify requirement R1; } } }"
+)
+LONG_USAGE = (
+    "package P { requirement def R1; requirement r1 : R1; "
+    "verification def C1 { objective { verify requirement r1; } } }"
+)
 
 
 def _verified(source):
@@ -27,8 +34,9 @@ def test_short_spelling():
 
 
 def test_long_spelling():
-    assert _verified(LONG) == ["R1"], (
-        "issue #124: `verify requirement R1;` lost the target")
+    assert _verified(LONG) == [
+        "R1"
+    ], "issue #124: `verify requirement R1;` lost the target"
 
 
 def test_long_spelling_with_usage_target():
@@ -42,5 +50,4 @@ def test_short_and_long_agree():
 def test_verified_by_back_reference():
     model = sysmlpy.loads(LONG)
     requirement = model.find_all(type="requirement")[0]
-    assert [getattr(v, "name", v) for v in requirement.verified_by] in (
-        ["C1"], [])
+    assert [getattr(v, "name", v) for v in requirement.verified_by] in (["C1"], [])

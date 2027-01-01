@@ -2,6 +2,7 @@
 """Corpus-recovery battery: every category from the original sweep is
 re-verified against current code. Part of tests/kerml_test.py discovery
 via the wrapper; also runnable standalone."""
+
 import sys
 from pathlib import Path
 
@@ -18,7 +19,6 @@ from sysmlpy.kerml import parse as kerml_parse  # noqa: E402
 def main() -> None:
     PASS, FAIL = [], []
 
-
     def check(name, cond, detail=""):
         if cond:
             PASS.append(name)
@@ -27,20 +27,23 @@ def main() -> None:
             FAIL.append(name)
             print(f"  FAIL  {name}  [{detail}]")
 
-
     REPO = corpus_or_none()
     if REPO is None:
-        print("  SKIP  OMG corpus unavailable — categories A/E need it; "
-              "set SYSML2_RELEASE_DIR")
+        print(
+            "  SKIP  OMG corpus unavailable — categories A/E need it; "
+            "set SYSML2_RELEASE_DIR"
+        )
 
     print("== category A: OMG .kerml corpus (94) all parse ==")
     ok = 0
     kfiles: list[Path] = []
     if REPO is not None:
-        kfiles = sorted((REPO / "kerml/src/examples").rglob("*.kerml")) + \
-            sorted((REPO / "sysml.library/Kernel Libraries").rglob("*.kerml"))
-    items = [(str(fp), fp.read_text(encoding="utf-8", errors="replace"))
-             for fp in kfiles]
+        kfiles = sorted((REPO / "kerml/src/examples").rglob("*.kerml")) + sorted(
+            (REPO / "sysml.library/Kernel Libraries").rglob("*.kerml")
+        )
+    items = [
+        (str(fp), fp.read_text(encoding="utf-8", errors="replace")) for fp in kfiles
+    ]
     for fp_str, res in parse_texts_parallel(items, kerml_parse):
         if res is not None:
             FAIL.append(fp_str)
@@ -69,13 +72,19 @@ def main() -> None:
     if REPO is None:
         print("  SKIP  category E requires the OMG corpus")
     else:
-        p = REPO / "sysml/src/examples/Vehicle Example/SysML v2 Spec Annex A SimpleVehicleModel.sysml"
+        p = (
+            REPO
+            / "sysml/src/examples/Vehicle Example/SysML v2 Spec Annex A SimpleVehicleModel.sysml"
+        )
         try:
             m = loads(p.read_text(encoding="utf-8"))
             counts = m.count()
             total = sum(counts.values())
-            check(f"Annex A SimpleVehicleModel parses ({total} elements)", total > 200,
-                  str(counts)[:120])
+            check(
+                f"Annex A SimpleVehicleModel parses ({total} elements)",
+                total > 200,
+                str(counts)[:120],
+            )
         except Exception as e:  # noqa: BLE001
             check("Annex A SimpleVehicleModel parses", False, str(e)[:120])
 

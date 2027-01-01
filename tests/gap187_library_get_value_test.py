@@ -41,9 +41,12 @@ def _lib(tmp_path, name="Katalog"):
 
 
 def _values(model):
-    return [(a.name, a.get_value())
-            for p in model.packages for part in p.parts
-            for a in part.attributes]
+    return [
+        (a.name, a.get_value())
+        for p in model.packages
+        for part in p.parts
+        for a in part.attributes
+    ]
 
 
 # ---------------------------------------------------------------------------

@@ -16,6 +16,7 @@ Call :func:`boot` at the top of a battery to fix up ``sys.path``; call
 ``RESULT:`` line and exits 1 on failure, so the pytest wrapper
 (``tests/kerml_test.py``) needs no knowledge of this module.
 """
+
 import os
 import subprocess
 import sys
@@ -58,7 +59,8 @@ def _safe_call(fn, text: str) -> str | None:
 
 
 def parse_texts_parallel(
-    items: list[tuple], fn,
+    items: list[tuple],
+    fn,
 ) -> list[tuple]:
     """Run fn(text) over (label, text) items, preserving order.
 
@@ -108,8 +110,9 @@ def boot() -> None:
     In order: existing interpreter (no-op), checkout ``src/`` tree,
     checkout ``.venv``. Prints one line about what was done.
     """
-    probe = subprocess.run([sys.executable, "-c", "import sysmlpy"],
-                           capture_output=True)
+    probe = subprocess.run(
+        [sys.executable, "-c", "import sysmlpy"], capture_output=True
+    )
     if probe.returncode == 0:
         return
     src = repo_root() / "src"
@@ -162,14 +165,14 @@ def corpus_root() -> Path | None:
         cache.parent.mkdir(parents=True, exist_ok=True)
         print(f"[bootstrap] cloning corpus from {CORPUS_REPO_URL} ...")
         subprocess.run(
-            ["git", "clone", "--filter=blob:none", CORPUS_REPO_URL,
-             str(cache)],
-            check=True, capture_output=True,
+            ["git", "clone", "--filter=blob:none", CORPUS_REPO_URL, str(cache)],
+            check=True,
+            capture_output=True,
         )
         subprocess.run(
-            ["git", "-C", str(cache), "checkout", "--quiet",
-             CORPUS_PINNED_COMMIT],
-            check=True, capture_output=True,
+            ["git", "-C", str(cache), "checkout", "--quiet", CORPUS_PINNED_COMMIT],
+            check=True,
+            capture_output=True,
         )
     except Exception as exc:  # noqa: BLE001 - offline CI/dev falls through
         print(f"[bootstrap] corpus clone unavailable: {exc}")

@@ -14,29 +14,29 @@ from sysmlpy.usage import ureg
 # =============================================================================
 
 # Strings
-model = loads('''
+model = loads("""
 package Example {
     attribute name : String = "Tesla";
 }
-''')
+""")
 attr = model.children[0].children[0]
 print(f"String: {attr.name} = {attr.get_value()}")
 
 # Integers
-model = loads('''
+model = loads("""
 package Example {
     attribute count : Integer = 42;
 }
-''')
+""")
 attr = model.children[0].children[0]
 print(f"Integer: {attr.name} = {attr.get_value()}")
 
 # Reals
-model = loads('''
+model = loads("""
 package Example {
     attribute price : Real = 49999.99;
 }
-''')
+""")
 attr = model.children[0].children[0]
 print(f"Real: {attr.name} = {attr.get_value()}")
 
@@ -44,7 +44,7 @@ print(f"Real: {attr.name} = {attr.get_value()}")
 # 2. Pint Quantities with Units
 # =============================================================================
 
-model = loads('''
+model = loads("""
 package Example {
     part def Vehicle {
         attribute mass : Real = 1000 [kilogram];
@@ -52,14 +52,14 @@ package Example {
         attribute height : Real = 1.5 [meter];
     }
 }
-''')
+""")
 
 vehicle = model.children[0].children[0]
 
 for attr in vehicle.children:
     val = attr.get_value()
     print(f"{attr.name} = {val}")
-    if hasattr(val, 'magnitude'):
+    if hasattr(val, "magnitude"):
         print(f"  magnitude: {val.magnitude}")
         print(f"  units: {val.units}")
 
@@ -83,7 +83,7 @@ print(f"\nAfter setting: {attr.get_value()}")
 # Workaround: Use multiple single-value attributes and combine in code.
 
 # Workaround approach:
-model = loads('''
+model = loads("""
 package Example {
     part def Vehicle {
         attribute color1 : String = "red";
@@ -91,7 +91,7 @@ package Example {
         attribute color3 : String = "blue";
     }
 }
-''')
+""")
 
 vehicle = model.children[0].children[0]
 colors = []
@@ -111,14 +111,14 @@ print(f"\nColors as list: {colors}")
 # attr.typed_by_name. The resolved definition object (`typedby`) still
 # requires programmatic wiring via set_typed_by().
 
-model = loads('''
+model = loads("""
 package Example {
     part def Vehicle {
         attribute mass : Real;
         attribute name : String;
     }
 }
-''')
+""")
 
 vehicle = model.children[0].children[0]
 
@@ -134,11 +134,11 @@ for attr in vehicle.children:
 # Note: top-level (package-level) attribute multiplicity is still a known
 # visitor gap; multiplicity on attributes inside definitions is preserved.
 
-model = loads('''
+model = loads("""
 package Example {
     attribute coords : Real[3];
 }
-''')
+""")
 attr = model.children[0].children[0]
 print(f"\nAttribute: {attr.name}")
 
@@ -147,7 +147,7 @@ print(f"\nAttribute: {attr.name}")
 # =============================================================================
 
 # Attributes can contain nested elements (rare but valid)
-model = loads('''
+model = loads("""
 package Example {
     part def Vehicle {
         attribute sensors {
@@ -156,7 +156,7 @@ package Example {
         }
     }
 }
-''')
+""")
 
 vehicle = model.children[0].children[0]
 sensors = vehicle.children[0]

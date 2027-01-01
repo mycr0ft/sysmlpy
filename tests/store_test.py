@@ -6,13 +6,20 @@ import time
 
 import pytest
 from sysmlpy.store import (
-    Store, InMemoryStore, NetworkXStore, KuzuStore, CayleyStore,
-    create_store, new_id,
-    REL_PARENT_CHILD, REL_TYPED_BY, REL_SPECIALIZES,
+    Store,
+    InMemoryStore,
+    NetworkXStore,
+    KuzuStore,
+    CayleyStore,
+    create_store,
+    new_id,
+    REL_PARENT_CHILD,
+    REL_TYPED_BY,
+    REL_SPECIALIZES,
 )
 
-
 # ── Fixtures ────────────────────────────────────────────────────────────────
+
 
 @pytest.fixture(params=["memory", "networkx"])
 def store(request):
@@ -34,6 +41,7 @@ def nx_store():
 
 
 # ── Factory ─────────────────────────────────────────────────────────────────
+
 
 class TestCreateStore:
     def test_memory_backend(self):
@@ -58,6 +66,7 @@ class TestCreateStore:
 
 # ── ID Generation ───────────────────────────────────────────────────────────
 
+
 class TestNewId:
     def test_generates_uuid(self):
         eid = new_id()
@@ -70,6 +79,7 @@ class TestNewId:
 
 
 # ── Basic CRUD ──────────────────────────────────────────────────────────────
+
 
 class TestPutGet:
     def test_put_and_get(self, store: Store):
@@ -125,6 +135,7 @@ class TestDelete:
 
 
 # ── Parent-Child ────────────────────────────────────────────────────────────
+
 
 class TestChildren:
     def test_no_children(self, store: Store):
@@ -183,6 +194,7 @@ class TestParents:
 
 # ── Relationships ───────────────────────────────────────────────────────────
 
+
 class TestRelationships:
     def test_no_relationships(self, store: Store):
         eid = new_id()
@@ -227,6 +239,7 @@ class TestRelationships:
 
 
 # ── Query ───────────────────────────────────────────────────────────────────
+
 
 class TestQuery:
     def test_query_by_type(self, store: Store):
@@ -275,6 +288,7 @@ class TestQuery:
 
 # ── Has / Len / IDs / Clear ─────────────────────────────────────────────────
 
+
 class TestStoreMetadata:
     def test_has(self, store: Store):
         eid = new_id()
@@ -304,6 +318,7 @@ class TestStoreMetadata:
 
 
 # ── Descendants / Ancestors ─────────────────────────────────────────────────
+
 
 class TestTreeTraversal:
     def test_descendants(self, store: Store):
@@ -341,6 +356,7 @@ class TestTreeTraversal:
 
 # ── Path ────────────────────────────────────────────────────────────────────
 
+
 class TestPath:
     def test_path_exists(self, store: Store):
         root = new_id()
@@ -368,6 +384,7 @@ class TestPath:
 
 
 # ── NetworkX-specific ───────────────────────────────────────────────────────
+
 
 class TestNetworkXSpecific:
     def test_connected_components(self, nx_store: NetworkXStore):
@@ -417,11 +434,13 @@ class TestNetworkXSpecific:
 # Phase D (v0.56.0): graph query extensions
 # ---------------------------------------------------------------------------
 
+
 class TestNetworkXQueryExtensions:
     """all_paths, depth-limited descendants, neighborhoods, impact analysis."""
 
     def _build_chain(self):
         from sysmlpy.store import NetworkXStore
+
         st = NetworkXStore()
         st.put("A", {"name": "A", "sysml_type": "part"})
         st.put("B", {"name": "B", "sysml_type": "part"}, parent_id="A")
@@ -436,6 +455,7 @@ class TestNetworkXQueryExtensions:
 
     def test_all_paths_multiple(self):
         from sysmlpy.store import NetworkXStore
+
         st = NetworkXStore()
         st.put("A", {"name": "A"})
         st.put("B1", {"name": "B1"}, parent_id="A")
@@ -452,6 +472,7 @@ class TestNetworkXQueryExtensions:
 
     def test_max_paths_cap(self):
         from sysmlpy.store import NetworkXStore
+
         st = self._build_chain()
         # linear graph — no explosion; cap respected via diamond below
         st.put("B2", {"name": "B2"}, parent_id="A")
@@ -495,6 +516,7 @@ class TestKuzuQueryExtensions:
     def _kuzu(self):
         pytest.importorskip("kuzu")
         from sysmlpy.store import KuzuStore
+
         return KuzuStore()
 
     def test_execute_cypher_raw(self):
@@ -550,10 +572,12 @@ class TestKuzuQueryExtensions:
 
 # ── Cayley (requires a running Cayley server) ──────────────────────────────
 
+
 def _cayley_server_available() -> bool:
     """Probe for a Cayley server at localhost:64210 (podman default)."""
     try:
         import requests
+
         r = requests.post(
             "http://localhost:64210/api/v1/query/gizmo",
             data="g.V().limit(1).all()",
@@ -674,9 +698,13 @@ class TestCayleyStore:
         nx.put("p2", {"name": "Wheel", "kind": "part"})
         nx.put("a1", {"name": "power", "kind": "attribute"})
         for case in (
-            {"name": "Eng*"}, {"name": "*e*"}, {"name": "*"},
-            {"name": "*", "kind": "part"}, {"kind": "part"},
-            {"name": "Engine"}, {"kind": "missing"},
+            {"name": "Eng*"},
+            {"name": "*e*"},
+            {"name": "*"},
+            {"name": "*", "kind": "part"},
+            {"kind": "part"},
+            {"name": "Engine"},
+            {"kind": "missing"},
         ):
             assert sorted(st.query(**case)) == sorted(nx.query(**case)), case
         nx.clear()
@@ -763,8 +791,7 @@ class TestBackendParity:
             stores["kuzu"] = KuzuStore()
         except Exception:
             pass  # kuzu not installed
-        stores["cayley"] = CayleyStore(
-            label=f"parity_{int(time.time() * 1_000_000)}")
+        stores["cayley"] = CayleyStore(label=f"parity_{int(time.time() * 1_000_000)}")
         for st in stores.values():
             for eid, data, parent in self.GRAPH:
                 if parent is None:
@@ -777,27 +804,26 @@ class TestBackendParity:
         "children(veh)": lambda s: sorted(s.children("veh")),
         "descendants(veh)": lambda s: sorted(s.descendants("veh")),
         "all_paths": lambda s: s.all_paths("veh", "pump"),
-        "in_cent": lambda s: {k: round(v, 3)
-                              for k, v in s.in_degree_centrality().items() if v},
-        "out_cent": lambda s: {k: round(v, 3)
-                               for k, v in s.out_degree_centrality().items() if v},
+        "in_cent": lambda s: {
+            k: round(v, 3) for k, v in s.in_degree_centrality().items() if v
+        },
+        "out_cent": lambda s: {
+            k: round(v, 3) for k, v in s.out_degree_centrality().items() if v
+        },
         "desc_depth_lim": lambda s: sorted(
-            s.descendants_depth_limited("veh", max_depth=1)),
+            s.descendants_depth_limited("veh", max_depth=1)
+        ),
         "neighborhood": lambda s: sorted(s.neighborhood("eng", radius=1)),
         "impact_down": lambda s: sorted(s.impact_analysis("eng")),
-        "impact_up": lambda s: sorted(
-            s.impact_analysis("pump", direction="upstream")),
+        "impact_up": lambda s: sorted(s.impact_analysis("pump", direction="upstream")),
         "siblings": lambda s: sorted(s.siblings("eng")),
-        "hubs_out": lambda s: dict(
-            s.hub_elements(min_degree=1, direction="outgoing")),
-        "hubs_in": lambda s: dict(
-            s.hub_elements(min_degree=1, direction="incoming")),
+        "hubs_out": lambda s: dict(s.hub_elements(min_degree=1, direction="outgoing")),
+        "hubs_in": lambda s: dict(s.hub_elements(min_degree=1, direction="incoming")),
         "hubs_both_ties": lambda s: dict(
-            s.hub_elements(min_degree=1, direction="both")),
-        "shortest_named": lambda s: s.shortest_path_between_named(
-            "Vehicle", "Pump"),
-        "shortest_missing": lambda s: s.shortest_path_between_named(
-            "Vehicle", "GHOST"),
+            s.hub_elements(min_degree=1, direction="both")
+        ),
+        "shortest_named": lambda s: s.shortest_path_between_named("Vehicle", "Pump"),
+        "shortest_missing": lambda s: s.shortest_path_between_named("Vehicle", "GHOST"),
     }
 
     def test_parity_all_backends(self):
@@ -807,21 +833,33 @@ class TestBackendParity:
             for key, st in stores.items():
                 results[key] = op(st)
             vals = list(results.values())
-            assert all(str(v) == str(vals[0]) for v in vals), \
-                f"{name} mismatch: {results}"
+            assert all(
+                str(v) == str(vals[0]) for v in vals
+            ), f"{name} mismatch: {results}"
 
     def test_surface_parity(self):
         """Every backend exposes the same public query methods."""
-        surface = ["all_paths", "in_degree_centrality",
-                   "out_degree_centrality", "descendants_depth_limited",
-                   "neighborhood", "impact_analysis", "siblings",
-                   "hub_elements", "shortest_path_between_named",
-                   "centrality", "children", "parents", "relationships",
-                   "query", "has", "ids"]
+        surface = [
+            "all_paths",
+            "in_degree_centrality",
+            "out_degree_centrality",
+            "descendants_depth_limited",
+            "neighborhood",
+            "impact_analysis",
+            "siblings",
+            "hub_elements",
+            "shortest_path_between_named",
+            "centrality",
+            "children",
+            "parents",
+            "relationships",
+            "query",
+            "has",
+            "ids",
+        ]
         for cls in (NetworkXStore, KuzuStore, CayleyStore):
             for method in surface:
-                assert hasattr(cls, method), \
-                    f"{cls.__name__} lacks {method}"
+                assert hasattr(cls, method), f"{cls.__name__} lacks {method}"
 
     def test_hub_elements_invalid_direction(self):
         for st in self._stores().values():

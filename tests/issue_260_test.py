@@ -32,9 +32,11 @@ def test_issue_260_unbound_boolean_forms_are_missing_input():
         result = by_name[name]
         assert result.value is None, (name, result.value, result.error)
         assert result.reason == sysmlpy.ConstraintResult.MISSING_INPUT, (
-            name, result.reason, result.error)
-        assert "no value in this context" in (result.error or ""), (
-            name, result.error)
+            name,
+            result.reason,
+            result.error,
+        )
+        assert "no value in this context" in (result.error or ""), (name, result.error)
 
 
 def test_issue_260_bound_control_still_evaluates():

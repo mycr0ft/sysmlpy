@@ -7,12 +7,15 @@ anything below the package level.  ``Model._children_of_type`` now also
 searches the direct children of each package; ``verifications`` was added
 alongside ``requirements``/``states``/``actions``.
 """
+
 import pytest
 
 import sysmlpy
 
-SOURCE = ("package P { requirement def R1; state def S; action def A; "
-          "part def P1; attribute def X; verification def C1; }")
+SOURCE = (
+    "package P { requirement def R1; state def S; action def A; "
+    "part def P1; attribute def X; verification def C1; }"
+)
 
 EXPECTED = {
     "requirements": ["R1"],
@@ -31,15 +34,15 @@ def _model():
 def test_model_children_are_packages():
     model = _model()
     assert [(c.__class__.__name__, c.name) for c in model.children] == [
-        ("Package", "P")]
+        ("Package", "P")
+    ]
 
 
 @pytest.mark.parametrize("prop", sorted(EXPECTED))
 def test_model_accessor_finds_package_members(prop):
     model = _model()
     assert hasattr(model, prop), f"issue #125: Model has no {prop} accessor"
-    assert [getattr(x, "name", None) for x in getattr(model, prop)] == \
-        EXPECTED[prop]
+    assert [getattr(x, "name", None) for x in getattr(model, prop)] == EXPECTED[prop]
 
 
 def test_package_accessor_stays_direct():

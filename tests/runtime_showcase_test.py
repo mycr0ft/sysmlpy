@@ -21,9 +21,13 @@ import pytest
 from sysmlpy import loads
 from sysmlpy.sim import StateSimulator
 
-
-ALL = ["delta-v-budget.sysml", "mass-rollup.sysml", "mission-sequence.sysml",
-       "reliability.sysml", "spacecraft-comms.sysml"]
+ALL = [
+    "delta-v-budget.sysml",
+    "mass-rollup.sysml",
+    "mission-sequence.sysml",
+    "reliability.sysml",
+    "spacecraft-comms.sysml",
+]
 
 
 @pytest.mark.parametrize("name", ALL)
@@ -53,7 +57,8 @@ def _collect(node):
 
 
 _UUID_RE = __import__("re").compile(
-    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+)
 
 
 @pytest.mark.parametrize("name", ALL)
@@ -93,14 +98,18 @@ def test_delta_v_budget_rocket_equation_evaluates():
     # Stage 1 lifts the stack above it: m0 = 45000+400000 + (10000+105000+18000),
     # mf = 45000 + (10000+105000+18000).
     stage1 = evaluate_calculation(
-        model, "RocketEquation",
-        args=[263 * ureg.s, g0, 578000 * ureg.kg, 178000 * ureg.kg])
+        model,
+        "RocketEquation",
+        args=[263 * ureg.s, g0, 578000 * ureg.kg, 178000 * ureg.kg],
+    )
     assert stage1.magnitude == pytest.approx(3037.6966629706967, rel=1e-9)
 
     # Stage 2: m0 = 10000+105000+18000, mf = 10000+18000.
     stage2 = evaluate_calculation(
-        model, "RocketEquation",
-        args=[421 * ureg.s, g0, 133000 * ureg.kg, 28000 * ureg.kg])
+        model,
+        "RocketEquation",
+        args=[421 * ureg.s, g0, 133000 * ureg.kg, 28000 * ureg.kg],
+    )
     assert stage2.magnitude == pytest.approx(6432.955324716369, rel=1e-9)
 
     # The budget: total minus required, with units carried.
@@ -134,8 +143,15 @@ def test_mission_sequence_perform_and_exhibit_surface():
     assert ("State", "phases") in found
     # the machine itself with all six phases
     states = [n for tn, n in found if tn == "State"]
-    for phase in ("MissionPhases", "prelaunch", "translunarCoast",
-                  "lunarOrbit", "onSurface", "transEarthCoast", "recovered"):
+    for phase in (
+        "MissionPhases",
+        "prelaunch",
+        "translunarCoast",
+        "lunarOrbit",
+        "onSurface",
+        "transEarthCoast",
+        "recovered",
+    ):
         assert phase in states
 
 
@@ -152,8 +168,14 @@ def test_mission_sequence_state_machine_drives():
         if sim.state == hist[-1]:
             break
         hist.append(sim.state)
-    assert hist == ["prelaunch", "translunarCoast", "lunarOrbit",
-                    "onSurface", "transEarthCoast", "recovered"]
+    assert hist == [
+        "prelaunch",
+        "translunarCoast",
+        "lunarOrbit",
+        "onSurface",
+        "transEarthCoast",
+        "recovered",
+    ]
 
 
 def test_spacecraft_comms_exhibit_state_surfaces_and_drives():

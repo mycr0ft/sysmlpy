@@ -221,7 +221,12 @@ def test_element_names_index(demo):
 
 def test_module_is_stdlib_only():
     source = open(xmi_io.__file__, encoding="utf-8").read()
-    for forbidden in ("import socket", "import requests", "urllib.request", "http.client"):
+    for forbidden in (
+        "import socket",
+        "import requests",
+        "urllib.request",
+        "http.client",
+    ):
         assert forbidden not in source
 
 
@@ -304,10 +309,14 @@ pilot_gate = pytest.mark.skipif(
 )
 
 GATE_PAIRS = (
-    ("sysml.library.xmi/Systems Library/Attributes.sysmlx",
-     "sysml.library/Systems Library/Attributes.sysml"),
-    ("sysml.library.xmi/Systems Library/Parts.sysmlx",
-     "sysml.library/Systems Library/Parts.sysml"),
+    (
+        "sysml.library.xmi/Systems Library/Attributes.sysmlx",
+        "sysml.library/Systems Library/Attributes.sysml",
+    ),
+    (
+        "sysml.library.xmi/Systems Library/Parts.sysmlx",
+        "sysml.library/Systems Library/Parts.sysml",
+    ),
 )
 
 

@@ -86,8 +86,11 @@ def _declares(by_id, element_id, identification_id):
                 return True
             if isinstance(v, list):
                 for item in v:
-                    if isinstance(item, dict) and item.get("@id") and \
-                            walk(by_id[item["@id"]]):
+                    if (
+                        isinstance(item, dict)
+                        and item.get("@id")
+                        and walk(by_id[item["@id"]])
+                    ):
                         return True
         return False
 
@@ -132,23 +135,29 @@ def test_no_metadata_feature_type_survives_in_the_graph():
 @pytest.mark.parametrize("src", [BODY, PREFIX, NESTED])
 def test_annotations_survive_the_round_trip(src):
     model = loads(src)
-    before = [(c.name, [(a.type_name, a.values) for a in c.annotations])
-              for pkg in model.children
-              for c in getattr(pkg, "children", []) or []
-              if getattr(c, "annotations", None)]
+    before = [
+        (c.name, [(a.type_name, a.values) for a in c.annotations])
+        for pkg in model.children
+        for c in getattr(pkg, "children", []) or []
+        if getattr(c, "annotations", None)
+    ]
     back = from_interchange(to_interchange(model))
-    after = [(c.name, [(a.type_name, a.values) for a in c.annotations])
-             for pkg in back.children
-             for c in getattr(pkg, "children", []) or []
-             if getattr(c, "annotations", None)]
+    after = [
+        (c.name, [(a.type_name, a.values) for a in c.annotations])
+        for pkg in back.children
+        for c in getattr(pkg, "children", []) or []
+        if getattr(c, "annotations", None)
+    ]
     assert after == before
     assert back.dump() == model.dump()
 
 
 def test_export_is_deterministic_and_ids_are_unchanged_by_the_shape_addition():
     src = "package P { metadata def M; part def Y { attribute z : Real; } }"
-    annotated = src.replace("part def Y { attribute z : Real; }",
-                            "part def Y { attribute z : Real; @M { w = 1; } }")
+    annotated = src.replace(
+        "part def Y { attribute z : Real; }",
+        "part def Y { attribute z : Real; @M { w = 1; } }",
+    )
     plain = to_interchange(src, stable_ids=True)
     with_ann = to_interchange(annotated, stable_ids=True)
     # adding an annotation must not move any existing element's id
@@ -169,9 +178,12 @@ def test_old_documents_still_import():
             node.pop("annotatedElement", None)
             node.pop("declaredKeyword", None)
     model = from_interchange(doc)
-    anns = [(a.type_name, a.values) for pkg in model.children
-            for c in getattr(pkg, "children", []) or []
-            for a in (getattr(c, "annotations", []) or [])]
+    anns = [
+        (a.type_name, a.values)
+        for pkg in model.children
+        for c in getattr(pkg, "children", []) or []
+        for a in (getattr(c, "annotations", []) or [])
+    ]
     assert anns == [("M", {"w": "1"})]
 
 

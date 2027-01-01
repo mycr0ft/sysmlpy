@@ -23,7 +23,6 @@ import pytest
 from sysmlpy import loads
 from sysmlpy.__main__ import main
 
-
 # ---------------------------------------------------------------------------
 # fixtures / helpers
 # ---------------------------------------------------------------------------
@@ -137,14 +136,22 @@ class TestAnalyzeCommand:
         assert "Parse error" in capsys.readouterr().err
 
     def test_analyze_multiple_files_merged(self, tmp_path):
-        f1 = _write(tmp_path, "p1.sysml", """package P {
+        f1 = _write(
+            tmp_path,
+            "p1.sysml",
+            """package P {
     part def Vehicle {
         part wheels: Wheel[4];
     }
-}""")
-        f2 = _write(tmp_path, "p2.sysml", """package P {
+}""",
+        )
+        f2 = _write(
+            tmp_path,
+            "p2.sysml",
+            """package P {
     part def Wheel;
-}""")
+}""",
+        )
         # Separate files each flag the cross-file reference as undefined;
         # merged they resolve. The CLI must load them as one model.
         assert main(["analyze", str(f1), str(f2)]) == 0
@@ -156,9 +163,7 @@ class TestAnalyzeCommand:
         assert data["files"] == [str(f)]
         assert data["summary"]["errors"] >= 1
         assert any(i["code"] == "UNDEFINED_SYMBOL" for i in data["issues"])
-        assert all(
-            {"severity", "code", "message"} <= set(i) for i in data["issues"]
-        )
+        assert all({"severity", "code", "message"} <= set(i) for i in data["issues"])
 
     def test_analyze_json_clean(self, tmp_path, capsys):
         f = _write(tmp_path, "clean.sysml")
@@ -202,8 +207,18 @@ class TestViewCommand:
 
     def test_view_all_views_smoke(self, tmp_path, capsys):
         f = _write(tmp_path, "rich.sysml", RICH_TEXT)
-        for name in ("gv", "pv", "afv", "iv", "stv", "cv", "tabular",
-                     "datavalue", "matrix", "browser"):
+        for name in (
+            "gv",
+            "pv",
+            "afv",
+            "iv",
+            "stv",
+            "cv",
+            "tabular",
+            "datavalue",
+            "matrix",
+            "browser",
+        ):
             assert main(["view", str(f), "--view", name]) == 0
         # sv (sequence view) has a pre-existing bug with state bodies; use
         # a state-free model for it.
@@ -212,18 +227,14 @@ class TestViewCommand:
 
     def test_view_tabular_markdown(self, tmp_path, capsys):
         f = _write(tmp_path, "clean.sysml")
-        assert main(
-            ["view", str(f), "--view", "tabular", "--format", "markdown"]
-        ) == 0
+        assert main(["view", str(f), "--view", "tabular", "--format", "markdown"]) == 0
         out = capsys.readouterr().out
         # v0.96.0: markdown tables are column-aligned, so pad before the pipe
         assert re.search(r"\| Name\s+\|", out)
 
     def test_view_tabular_html(self, tmp_path, capsys):
         f = _write(tmp_path, "clean.sysml")
-        rc = main(
-            ["view", str(f), "--view", "tabular", "--format", "html"]
-        )
+        rc = main(["view", str(f), "--view", "tabular", "--format", "html"])
         assert rc == 0
         assert "<table" in capsys.readouterr().out
 
@@ -248,10 +259,14 @@ class TestViewCommand:
 
     def test_view_ambiguous_focus_exit_1(self, tmp_path, capsys):
         # Two parts named 'x' in different namespaces make find_one raise.
-        f = _write(tmp_path, "ambig.sysml", """package P {
+        f = _write(
+            tmp_path,
+            "ambig.sysml",
+            """package P {
     part def A { part x; }
     part def B { part x; }
-}""")
+}""",
+        )
         rc = main(["view", str(f), "--view", "gv", "--focus", "x"])
         assert rc == 1
 

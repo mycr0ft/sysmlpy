@@ -240,7 +240,11 @@ def _reference_href(value, document: str) -> str:
     if isinstance(value, ExternalRef):
         target = value.target or ""
         if value.href:
-            return value.href if "#" in value.href or not target else "%s#%s" % (value.href, target)
+            return (
+                value.href
+                if "#" in value.href or not target
+                else "%s#%s" % (value.href, target)
+            )
         return "#" + target if target else "#"
     target = value.id or ""
     home = value.document or ""
@@ -362,7 +366,9 @@ class _ModelExporter:
         return identifier
 
     def _membership_id(self, path: str, metaclass: str) -> str:
-        return self._claim(_stable_id("membership", path, "OwningMembership", metaclass))
+        return self._claim(
+            _stable_id("membership", path, "OwningMembership", metaclass)
+        )
 
     # -- membership -------------------------------------------------------
     def _membership(self, owner_path: str, child, kind_override: str = "") -> XMINode:
@@ -389,7 +395,11 @@ class _ModelExporter:
             node.set("isAbstract", "true")
         typed = getattr(obj, "typed_by_name", None)
         if typed:
-            target = self._ids.get(id(self._named.get(typed))) if hasattr(self, "_named") else None
+            target = (
+                self._ids.get(id(self._named.get(typed)))
+                if hasattr(self, "_named")
+                else None
+            )
             if target:
                 node.set("type", target)
             else:
@@ -405,7 +415,11 @@ class _ModelExporter:
                     type="OwningMembership",
                     id=self._membership_id(path, "Documentation"),
                     children=[
-                        XMINode(tag="ownedRelatedElement", type="Documentation", attrs={"body": doc})
+                        XMINode(
+                            tag="ownedRelatedElement",
+                            type="Documentation",
+                            attrs={"body": doc},
+                        )
                     ],
                 )
             )
@@ -444,8 +458,16 @@ class _ModelExporter:
             yield node
 
     def _package(self, package, path: str) -> XMINode:
-        metaclass = "LibraryPackage" if getattr(package, "is_standard_library", False) else "Package"
-        node = XMINode(tag="ownedRelatedElement", type=metaclass, id=self._element_id(package, path, metaclass))
+        metaclass = (
+            "LibraryPackage"
+            if getattr(package, "is_standard_library", False)
+            else "Package"
+        )
+        node = XMINode(
+            tag="ownedRelatedElement",
+            type=metaclass,
+            id=self._element_id(package, path, metaclass),
+        )
         name = getattr(package, "name", "") or ""
         if name:
             node.set("declaredName", name)
@@ -461,7 +483,11 @@ class _ModelExporter:
                     type="OwningMembership",
                     id=self._membership_id(path, "Documentation"),
                     children=[
-                        XMINode(tag="ownedRelatedElement", type="Documentation", attrs={"body": doc})
+                        XMINode(
+                            tag="ownedRelatedElement",
+                            type="Documentation",
+                            attrs={"body": doc},
+                        )
                     ],
                 )
             )
@@ -484,7 +510,11 @@ class _ModelExporter:
         for obj in members:
             if type(obj).__name__ in ("Package", "LibraryPackage"):
                 path = package_import_path(obj)
-                root.add(self._wrap_membership(self._package(obj, path), path, "OwningMembership"))
+                root.add(
+                    self._wrap_membership(
+                        self._package(obj, path), path, "OwningMembership"
+                    )
+                )
             else:
                 root.add(self._membership("/", obj))
         return root
@@ -512,7 +542,9 @@ def _top_level(source) -> List[object]:
     if type(source).__name__ in ("Package", "LibraryPackage"):
         return [source]
     if type(source).__name__ in ("Model", "RootNamespace"):
-        packages = [c for c in children if type(c).__name__ in ("Package", "LibraryPackage")]
+        packages = [
+            c for c in children if type(c).__name__ in ("Package", "LibraryPackage")
+        ]
         return packages or children
     return [source] if children else []
 
@@ -530,7 +562,9 @@ def _escape(value: str) -> str:
     return text
 
 
-def _emit(node: XMINode, prefix: str, namespace: str, level: int, indent: str, out: List[str]) -> None:
+def _emit(
+    node: XMINode, prefix: str, namespace: str, level: int, indent: str, out: List[str]
+) -> None:
     pad = indent * level
     tag = node.tag
     if level == 0 and ":" not in tag:
@@ -557,8 +591,15 @@ def _emit(node: XMINode, prefix: str, namespace: str, level: int, indent: str, o
         out.append("%s<%s %s/>" % (pad, tag, " ".join(attrs)))
 
 
-def _serialise(root: XMINode, *, namespace: str, prefix: str, declaration: bool,
-               indent: str, newline: str) -> str:
+def _serialise(
+    root: XMINode,
+    *,
+    namespace: str,
+    prefix: str,
+    declaration: bool,
+    indent: str,
+    newline: str,
+) -> str:
     out: List[str] = []
     if declaration:
         out.append('<?xml version="1.0" encoding="UTF-8"?>')
@@ -610,8 +651,10 @@ def write_xmi(
     ``namespace`` defaults to the namespace of the source document (so KerML
     resources stay KerML) or to the SysML v2 namespace for object trees.
     """
-    if isinstance(source, XMIModel) or isinstance(source, XMIElement) or isinstance(
-        source, (str, bytes, os.PathLike)
+    if (
+        isinstance(source, XMIModel)
+        or isinstance(source, XMIElement)
+        or isinstance(source, (str, bytes, os.PathLike))
     ):
         model = _as_model(source)
         doc = _select_document(model, document)
@@ -709,7 +752,9 @@ def xmi_structure(source, *, attributes: bool = True) -> List[str]:
     interleaving them differently does not change the result.
     """
     model = _as_model(source)
-    documents = sorted(model.documents.values(), key=lambda doc: os.path.basename(doc.path))
+    documents = sorted(
+        model.documents.values(), key=lambda doc: os.path.basename(doc.path)
+    )
     records: List[str] = []
     for doc in documents:
         base = os.path.basename(doc.path)
@@ -726,7 +771,8 @@ def xmi_structure(source, *, attributes: bool = True) -> List[str]:
             attr_text = ""
             if attributes:
                 attr_text = ";".join(
-                    "%s=%s" % (name, element.attrs[name]) for name in sorted(element.attrs)
+                    "%s=%s" % (name, element.attrs[name])
+                    for name in sorted(element.attrs)
                 )
             per_element.append(
                 "%s|id=%s|type=%s|feature=%s|parent=%s|name=%s|short=%s|attrs=%s|refs=%s"
@@ -788,7 +834,11 @@ def model_structure(model, *, include_dump: bool = False) -> List[str]:
         name = getattr(package, "name", "") or ""
         records.append(
             "package:%s|doc=%s|imports=%d"
-            % (name, " ".join(str(getattr(package, "doc", "") or "").split()), len(getattr(package, "imports", []) or []))
+            % (
+                name,
+                " ".join(str(getattr(package, "doc", "") or "").split()),
+                len(getattr(package, "imports", []) or []),
+            )
         )
         walk(package, package_import_path(package, name))
     return sorted(records)

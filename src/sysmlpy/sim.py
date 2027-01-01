@@ -91,7 +91,8 @@ except ImportError as _e:  # pragma: no cover - only without the extra
     raise ImportError(
         "State-machine simulation needs the optional 'transitions' "
         "library: pip install sysmlpy[sim] (poetry: poetry install "
-        "-E sim)") from _e
+        "-E sim)"
+    ) from _e
 
 __all__ = [
     "SimulationError",
@@ -110,6 +111,7 @@ class SimulationError(Exception):
 # ---------------------------------------------------------------------------
 # Extraction: parsed model -> machine descriptors (guards, effects included)
 # ---------------------------------------------------------------------------
+
 
 def _as_list(value: Any) -> List[Any]:
     """Normalize grammar dict memberships: dict OR list OR None."""
@@ -173,19 +175,20 @@ def _payload_trigger_guard(trigger_member: dict) -> tuple:
             if not kind.get("isWhen"):
                 continue
             for oem in _as_list(trigger_expr.get("ownedRelationship")):
-                expr = (oem.get("ownedRelatedElement") or {}).get(
-                    "expression")
+                expr = (oem.get("ownedRelatedElement") or {}).get("expression")
                 if expr:
-                    guard = _expression_text(expr) or _qualified_name_leaf(
-                        expr)
+                    guard = _expression_text(expr) or _qualified_name_leaf(expr)
         return trigger, guard
     return None, None
 
 
 def _effect_text(effect_member: dict) -> Optional[str]:
     """Recover a readable effect name/text from an EffectBehaviorMember."""
-    node = effect_member.get("memberElement") or effect_member.get(
-        "ownedRelatedElement") or {}
+    node = (
+        effect_member.get("memberElement")
+        or effect_member.get("ownedRelatedElement")
+        or {}
+    )
     if not isinstance(node, dict):
         return None
     for expr in _walk_named(node, "OwnedExpression"):
@@ -279,8 +282,9 @@ class MachineDescriptor(NamedTuple):
     parallel_parent: Dict[str, str] = {}
 
 
-def build_state_machine(model, focus: Optional[str] = None,
-                        _collect=None) -> MachineDescriptor:
+def build_state_machine(
+    model, focus: Optional[str] = None, _collect=None
+) -> MachineDescriptor:
     """Extract the (first / focus) state machine of *model*.
 
     Reuses the boxes-view machine collector (states, initial,
@@ -297,12 +301,12 @@ def build_state_machine(model, focus: Optional[str] = None,
         machines = [m for m in machines if m.get("name") == focus]
         if not machines:
             known = [m.get("name") for m in _collect(visit)]
-            raise SimulationError(
-                f"No state machine named {focus!r}; found {known}")
+            raise SimulationError(f"No state machine named {focus!r}; found {known}")
     if not machines:
         raise SimulationError(
             "The model contains no state machine (no 'state def' / "
-            "'state' with a body).")
+            "'state' with a body)."
+        )
     sm = machines[0]
     notes: List[str] = []
 
@@ -315,14 +319,14 @@ def build_state_machine(model, focus: Optional[str] = None,
     if sm.get("parallel"):
         notes.append(
             f"machine {sm.get('name')!r} declares parallel regions; "
-            "the top-level states are co-active")
+            "the top-level states are co-active"
+        )
 
     def _state_name(s):
         return s["name"] if isinstance(s, dict) else s
 
     def _has_region(s):
-        return isinstance(s, dict) and (s.get("states") or
-                                        s.get("composites"))
+        return isinstance(s, dict) and (s.get("states") or s.get("composites"))
 
     # Composite regions are expanded flat with qualified names
     # (``Composite.Sub``, ``Composite.Inner.Deep``):
@@ -354,7 +358,8 @@ def build_state_machine(model, focus: Optional[str] = None,
             if _has_region(s):
                 flat_prefix = prefix + nm + "."
                 inner_flat, inner_entry, inner_subs = _expand_region(
-                    s, flat_prefix, all_names)
+                    s, flat_prefix, all_names
+                )
                 init = s.get("initial")
                 entry = None
                 if init:
@@ -362,7 +367,8 @@ def build_state_machine(model, focus: Optional[str] = None,
                     if entry is None:
                         notes.append(
                             f"composite {nm!r}: initial {init!r} not "
-                            "found; entering at the first substate")
+                            "found; entering at the first substate"
+                        )
                 if entry is None:
                     entry = next(iter(inner_flat.values()), None)
                     if entry is None:
@@ -407,24 +413,24 @@ def build_state_machine(model, focus: Optional[str] = None,
                         parallel_regions[prefix + nm] = tuple(region_names)
                         notes.append(
                             f"composite {prefix + nm!r} declares parallel "
-                            f"regions; {len(region_leaves)} co-active regions")
+                            f"regions; {len(region_leaves)} co-active regions"
+                        )
                     # composite-level transitions are available from
                     # every leaf under the composite (not just the
                     # direct children) so region exits work from any
                     # depth
                     sub_prefix = prefix + nm + "."
-                    substates_of[nm] = [x for x in states
-                                        if x.startswith(sub_prefix)]
+                    substates_of[nm] = [x for x in states if x.startswith(sub_prefix)]
                 else:
-                    substates_of[nm] = (list(inner_flat.values()) +
-                                        list(inner_entry.values()))
+                    substates_of[nm] = list(inner_flat.values()) + list(
+                        inner_entry.values()
+                    )
             else:
                 flat = prefix + nm
                 states.append(flat)
                 local_flat[nm] = flat
                 substates_of[nm] = [flat]
-            all_names.setdefault(nm, local_flat.get(nm)
-                                 or entry_of.get(nm) or flat)
+            all_names.setdefault(nm, local_flat.get(nm) or entry_of.get(nm) or flat)
 
         for ps in level.get("pseudostates", []) or []:
             nm = ps.get("name") if isinstance(ps, dict) else ps
@@ -435,7 +441,8 @@ def build_state_machine(model, focus: Optional[str] = None,
             if nm in local_flat or nm in entry_of:
                 notes.append(
                     f"pseudostate {flat!r} shadows a state of the same "
-                    "name; treating it as a state")
+                    "name; treating it as a state"
+                )
                 continue
             markers_flat[flat] = region_flat
             all_names.setdefault(nm, flat)
@@ -444,28 +451,29 @@ def build_state_machine(model, focus: Optional[str] = None,
             src, tgt = t.get("source"), t.get("target")
             if src in substates_of and src not in local_flat:
                 # composite as source: one transition per substate
-                q_tgt = (local_flat.get(tgt) or entry_of.get(tgt)
-                         or tgt)
+                q_tgt = local_flat.get(tgt) or entry_of.get(tgt) or tgt
                 for sub in substates_of[src]:
-                    raw.append({
-                        "name": ((t.get("name") or "t") +
-                                 f"@{sub}"),
-                        "source": sub, "target": q_tgt,
-                        "trigger": t.get("trigger"),
-                        "guard": t.get("guard"),
-                        "effect": t.get("effect"),
-                    })
+                    raw.append(
+                        {
+                            "name": ((t.get("name") or "t") + f"@{sub}"),
+                            "source": sub,
+                            "target": q_tgt,
+                            "trigger": t.get("trigger"),
+                            "guard": t.get("guard"),
+                            "effect": t.get("effect"),
+                        }
+                    )
                 continue
-            raw.append({
-                "name": t.get("name"),
-                "source": (local_flat.get(src) or entry_of.get(src)
-                           or src),
-                "target": (local_flat.get(tgt) or entry_of.get(tgt)
-                           or tgt),
-                "trigger": t.get("trigger"),
-                "guard": t.get("guard"),
-                "effect": t.get("effect"),
-            })
+            raw.append(
+                {
+                    "name": t.get("name"),
+                    "source": (local_flat.get(src) or entry_of.get(src) or src),
+                    "target": (local_flat.get(tgt) or entry_of.get(tgt) or tgt),
+                    "trigger": t.get("trigger"),
+                    "guard": t.get("guard"),
+                    "effect": t.get("effect"),
+                }
+            )
         return local_flat, entry_of, substates_of
 
     all_names: Dict[str, str] = {}
@@ -499,7 +507,8 @@ def build_state_machine(model, focus: Optional[str] = None,
             parallel_regions[""] = tuple(region_names)
             notes.append(
                 f"machine {sm.get('name')!r} declares parallel regions; "
-                f"{len(region_leaves)} co-active top-level regions")
+                f"{len(region_leaves)} co-active top-level regions"
+            )
 
     transitions: List[TransitionSpec] = []
     skipped: List[TransitionSpec] = []
@@ -508,11 +517,18 @@ def build_state_machine(model, focus: Optional[str] = None,
         if source is None or target is None:
             notes.append(
                 f"transition {t.get('name')!r} skipped: unresolved "
-                f"endpoint(s) (source={source!r}, target={target!r})")
-            skipped.append(TransitionSpec(
-                name=t.get("name"), source=source, target=target,
-                trigger=t.get("trigger"), guard=t.get("guard"),
-                effect=t.get("effect")))
+                f"endpoint(s) (source={source!r}, target={target!r})"
+            )
+            skipped.append(
+                TransitionSpec(
+                    name=t.get("name"),
+                    source=source,
+                    target=target,
+                    trigger=t.get("trigger"),
+                    guard=t.get("guard"),
+                    effect=t.get("effect"),
+                )
+            )
             continue
         # bare-name references to states declared anywhere in the
         # machine (e.g. a machine-level transition naming a composite's
@@ -529,28 +545,50 @@ def build_state_machine(model, focus: Optional[str] = None,
                 notes.append(
                     f"transition {t.get('name')!r} skipped: history "
                     f"region {region_flat or '(machine)'!r} has no "
-                    "default entry to fall back to")
-                skipped.append(TransitionSpec(
-                    name=t.get("name"), source=source, target=target,
-                    trigger=t.get("trigger"), guard=t.get("guard"),
-                    effect=t.get("effect"),
-                    history_region=region_flat))
+                    "default entry to fall back to"
+                )
+                skipped.append(
+                    TransitionSpec(
+                        name=t.get("name"),
+                        source=source,
+                        target=target,
+                        trigger=t.get("trigger"),
+                        guard=t.get("guard"),
+                        effect=t.get("effect"),
+                        history_region=region_flat,
+                    )
+                )
                 continue
-            transitions.append(TransitionSpec(
-                name=t.get("name"), source=source, target=dest,
-                trigger=t.get("trigger"), guard=t.get("guard"),
-                effect=t.get("effect"), history_region=region_flat))
+            transitions.append(
+                TransitionSpec(
+                    name=t.get("name"),
+                    source=source,
+                    target=dest,
+                    trigger=t.get("trigger"),
+                    guard=t.get("guard"),
+                    effect=t.get("effect"),
+                    history_region=region_flat,
+                )
+            )
             continue
         if source not in states or target not in states:
             notes.append(
                 f"transition {t.get('name')!r} skipped: endpoint(s) "
                 f"name no state in the machine "
-                f"(source={source!r}, target={target!r})")
-            skipped.append(TransitionSpec(
-                name=t.get("name"), source=source, target=target,
-                trigger=t.get("trigger"), guard=t.get("guard"),
-                effect=t.get("effect")))
+                f"(source={source!r}, target={target!r})"
+            )
+            skipped.append(
+                TransitionSpec(
+                    name=t.get("name"),
+                    source=source,
+                    target=target,
+                    trigger=t.get("trigger"),
+                    guard=t.get("guard"),
+                    effect=t.get("effect"),
+                )
+            )
             continue
+
         # v0.89.0: parallel-region entry/exit markers, resolved against
         # the region flat names — a transition stays inside its region
         # when both endpoints belong to the same region; leaving the
@@ -558,8 +596,14 @@ def build_state_machine(model, focus: Optional[str] = None,
         # composite, and a target inside a parallel composite activates
         # all of its regions.
         def _region_in(comp, name):
-            return next((r for r in parallel_regions[comp]
-                         if name == r or name.startswith(r + ".")), None)
+            return next(
+                (
+                    r
+                    for r in parallel_regions[comp]
+                    if name == r or name.startswith(r + ".")
+                ),
+                None,
+            )
 
         exits_comp = None
         enters_comp = None
@@ -570,37 +614,44 @@ def build_state_machine(model, focus: Optional[str] = None,
                 # leave src_region; keep the OUTERMOST composite whose
                 # region set diverges (exiting only the inner one would
                 # strand the outer)
-                if exits_comp is None or \
-                        exits_comp.startswith(comp + "."):
+                if exits_comp is None or exits_comp.startswith(comp + "."):
                     exits_comp = comp
                 if tgt_region is not None:
                     enters_comp = comp
             elif src_region is None and tgt_region is not None:
-                if enters_comp is None or \
-                        comp.startswith(enters_comp + "."):
+                if enters_comp is None or comp.startswith(enters_comp + "."):
                     enters_comp = comp
-        transitions.append(TransitionSpec(
-            name=t.get("name"), source=source, target=target,
-            trigger=t.get("trigger"), guard=t.get("guard"),
-            effect=t.get("effect"),
-            enters_parallel=enters_comp, exits_parallel=exits_comp))
+        transitions.append(
+            TransitionSpec(
+                name=t.get("name"),
+                source=source,
+                target=target,
+                trigger=t.get("trigger"),
+                guard=t.get("guard"),
+                effect=t.get("effect"),
+                enters_parallel=enters_comp,
+                exits_parallel=exits_comp,
+            )
+        )
 
     if not states:
         raise SimulationError(
-            f"State machine {sm.get('name')!r} has no states to "
-            "simulate.")
+            f"State machine {sm.get('name')!r} has no states to " "simulate."
+        )
 
     initial = sm.get("initial")
     if initial in entry_of:
         notes.append(
             f"entering composite {initial!r} at its initial substate "
-            f"{entry_of[initial]!r}")
+            f"{entry_of[initial]!r}"
+        )
         initial = entry_of[initial]
     if initial is None or initial not in states:
         fallback = states[0]
         notes.append(
             f"no entry transition in the model; starting in "
-            f"{fallback!r} (the first declared state)")
+            f"{fallback!r} (the first declared state)"
+        )
         initial = fallback
     # v0.89.0: a parallel machine root formally starts in the first
     # region's leaf; the other regions activate at construction time.
@@ -614,18 +665,22 @@ def build_state_machine(model, focus: Optional[str] = None,
     for comp in parallel_regions:
         best = ""
         for other in parallel_regions:
-            if other != comp and other != "" and \
-                    comp.startswith(other + "."):
+            if other != comp and other != "" and comp.startswith(other + "."):
                 if other.startswith(best + ".") or not best:
                     best = other
         parallel_parent_flat[comp] = best
-    return MachineDescriptor(name=sm.get("name"), states=states,
-                             initial=initial, transitions=transitions,
-                             notes=notes, skipped=tuple(skipped),
-                             history_markers=markers_flat,
-                             region_defaults=region_defaults_flat,
-                             parallel_regions=parallel_regions,
-                             parallel_parent=parallel_parent_flat)
+    return MachineDescriptor(
+        name=sm.get("name"),
+        states=states,
+        initial=initial,
+        transitions=transitions,
+        notes=notes,
+        skipped=tuple(skipped),
+        history_markers=markers_flat,
+        region_defaults=region_defaults_flat,
+        parallel_regions=parallel_regions,
+        parallel_parent=parallel_parent_flat,
+    )
 
 
 def load_model_grammar(model) -> dict:
@@ -636,8 +691,8 @@ def load_model_grammar(model) -> dict:
         text = ""
     if not text or not text.strip():
         raise SimulationError(
-            "The model does not round-trip to SysML text for "
-            "simulation.")
+            "The model does not round-trip to SysML text for " "simulation."
+        )
     import sysmlpy
 
     try:
@@ -650,14 +705,22 @@ def load_model_grammar(model) -> dict:
 # The simulator
 # ---------------------------------------------------------------------------
 
+
 class StepRecord:
     """One entry in the simulation log (an attempt to fire)."""
 
-    def __init__(self, from_state: str, trigger: Optional[str],
-                 guard: Optional[str], guard_ok: Optional[bool],
-                 to_state: Optional[str], effects: List[str],
-                 fired: bool, note: str = "",
-                 assignments: Tuple[Tuple[str, Any], ...] = ()):
+    def __init__(
+        self,
+        from_state: str,
+        trigger: Optional[str],
+        guard: Optional[str],
+        guard_ok: Optional[bool],
+        to_state: Optional[str],
+        effects: List[str],
+        fired: bool,
+        note: str = "",
+        assignments: Tuple[Tuple[str, Any], ...] = (),
+    ):
         self.from_state = from_state
         self.trigger = trigger
         self.guard = guard
@@ -673,8 +736,10 @@ class StepRecord:
     def __repr__(self):
         arrow = "->" if self.fired else "-x"
         trig = self.trigger or "(completion)"
-        out = (f"<{arrow} {self.from_state!r} --{trig}"
-               f"[{self.guard}]--> {self.to_state!r}>")
+        out = (
+            f"<{arrow} {self.from_state!r} --{trig}"
+            f"[{self.guard}]--> {self.to_state!r}>"
+        )
         if self.assignments:
             assign = ", ".join(f"{n} := {v!r}" for n, v in self.assignments)
             out += f" {assign}"
@@ -693,12 +758,16 @@ def _make_host(sim: "StateSimulator", n_guards: int, n_effects: int):
         pass
 
     for i in range(n_guards):
+
         def _guard(self, event=None, _i=i):
             return sim._eval_guard(_i)
+
         setattr(Host, f"_guard_{i}", _guard)
     for i in range(n_effects):
+
         def _effect(self, event=None, _i=i):
             sim._do_effect(_i)
+
         setattr(Host, f"_effect_{i}", _effect)
     return Host()
 
@@ -720,9 +789,13 @@ class StateSimulator:
         names or qualified names.
     """
 
-    def __init__(self, model, focus: Optional[str] = None,
-                 values: Optional[Dict[str, Any]] = None,
-                 deep_history: bool = False):
+    def __init__(
+        self,
+        model,
+        focus: Optional[str] = None,
+        values: Optional[Dict[str, Any]] = None,
+        deep_history: bool = False,
+    ):
         self.model = model
         self.descriptor = build_state_machine(model, focus=focus)
         self.notes = list(self.descriptor.notes)
@@ -749,8 +822,8 @@ class StateSimulator:
         #: their own region entries.
         self._region_state: Dict[str, str] = {}
         self._host = _make_host(
-            self, len(self.descriptor.transitions),
-            len(self.descriptor.transitions))
+            self, len(self.descriptor.transitions), len(self.descriptor.transitions)
+        )
         self._build()
         self._activate_initial()
         self._record_all_history()
@@ -777,19 +850,27 @@ class StateSimulator:
                 if leaf is None:
                     continue
                 # the leaf may head a nested parallel composite
-                nested = next((c for c in self.descriptor.parallel_regions
-                               if c != comp and c != "" and
-                               c.startswith(r + ".")), None)
+                nested = next(
+                    (
+                        c
+                        for c in self.descriptor.parallel_regions
+                        if c != comp and c != "" and c.startswith(r + ".")
+                    ),
+                    None,
+                )
                 if nested is not None and all(
-                        nr in self._region_state
-                        for nr in self.descriptor.parallel_regions[nested]):
+                    nr in self._region_state
+                    for nr in self.descriptor.parallel_regions[nested]
+                ):
                     walk(nested)
                 else:
                     out.append(leaf)
 
-        entered = [c for c in self.descriptor.parallel_regions
-                   if all(r in self._region_state
-                          for r in self.descriptor.parallel_regions[c])]
+        entered = [
+            c
+            for c in self.descriptor.parallel_regions
+            if all(r in self._region_state for r in self.descriptor.parallel_regions[c])
+        ]
         if not entered:
             return [self._host.state]
         # outermost entered composites (parent not entered), plus the
@@ -800,8 +881,10 @@ class StateSimulator:
             if parent and parent in entered:
                 continue
             walk(comp)
-            if any(self._region_state.get(r) == self._host.state
-                   for r in self.descriptor.parallel_regions[comp]):
+            if any(
+                self._region_state.get(r) == self._host.state
+                for r in self.descriptor.parallel_regions[comp]
+            ):
                 covered = True
         if not covered and self._host.state not in out:
             out.insert(0, self._host.state)
@@ -820,7 +903,7 @@ class StateSimulator:
             return
         parts = state.split(".")
         for i in range(len(parts)):
-            self._history[".".join(parts[:i])] = ".".join(parts[:i + 1])
+            self._history[".".join(parts[:i])] = ".".join(parts[: i + 1])
 
     def _resolve_history(self, region_flat: str) -> Optional[str]:
         """State to resume when re-entering *region_flat* via history."""
@@ -836,8 +919,7 @@ class StateSimulator:
                 return s
             return rd.get(s) or default
         seen = set()
-        while (s is not None and s not in self.descriptor.states
-               and s not in seen):
+        while s is not None and s not in self.descriptor.states and s not in seen:
             seen.add(s)
             s = self._history.get(s) or rd.get(s)
         return s or default
@@ -865,16 +947,22 @@ class StateSimulator:
         for i, t in enumerate(md.transitions):
             # one pytransitions event per TRANSITION (not per trigger
             # name) so guarded alternatives fall through in my order
-            tdefs.append({
-                "trigger": f"fire_{i}",
-                "source": t.source,
-                "dest": t.target,
-                "conditions": [f"_guard_{i}"] if t.guard else [],
-                "after": [f"_effect_{i}"] if t.effect else [],
-            })
+            tdefs.append(
+                {
+                    "trigger": f"fire_{i}",
+                    "source": t.source,
+                    "dest": t.target,
+                    "conditions": [f"_guard_{i}"] if t.guard else [],
+                    "after": [f"_effect_{i}"] if t.effect else [],
+                }
+            )
         self._machine = Machine(
-            model=self._host, states=md.states, initial=md.initial,
-            transitions=tdefs, auto_transitions=False)
+            model=self._host,
+            states=md.states,
+            initial=md.initial,
+            transitions=tdefs,
+            auto_transitions=False,
+        )
 
     @property
     def state(self):
@@ -894,16 +982,19 @@ class StateSimulator:
     def _entered_set(self) -> set:
         """Parallel composites currently entered (all regions have a
         tracked leaf)."""
-        return {c for c in self.descriptor.parallel_regions
-                if all(r in self._region_state
-                       for r in self.descriptor.parallel_regions[c])}
+        return {
+            c
+            for c in self.descriptor.parallel_regions
+            if all(r in self._region_state for r in self.descriptor.parallel_regions[c])
+        }
 
     def _default_leaves(self, comp: str) -> Tuple[str, ...]:
         """Default-entry leaf of each region of parallel composite
         *comp*, in declaration order."""
         return tuple(
             self.descriptor.region_defaults.get(r, r)
-            for r in self.descriptor.parallel_regions.get(comp, ()))
+            for r in self.descriptor.parallel_regions.get(comp, ())
+        )
 
     def _activate_initial(self):
         """Activate the initial region set of the root — or, when the
@@ -915,12 +1006,12 @@ class StateSimulator:
             return
         for comp in self.descriptor.parallel_regions:
             if self.descriptor.initial in self._default_leaves(comp):
-                self._activate_regions(
-                    comp, self._default_leaves(comp))
+                self._activate_regions(comp, self._default_leaves(comp))
                 return
 
-    def _activate_regions(self, comp: str, leaves: Tuple[str, ...],
-                          entered_leaf: Optional[str] = None):
+    def _activate_regions(
+        self, comp: str, leaves: Tuple[str, ...], entered_leaf: Optional[str] = None
+    ):
         """Enter parallel composite *comp* with every region active.
 
         *leaves* holds the entry leaf per region (declaration order);
@@ -936,28 +1027,37 @@ class StateSimulator:
             # a nested parallel composite under this region activates
             # with it; the region's tracked leaf becomes the nested
             # primary
-            nested = next((c for c in self.descriptor.parallel_regions
-                           if c != "" and c.startswith(r + ".")), None)
+            nested = next(
+                (
+                    c
+                    for c in self.descriptor.parallel_regions
+                    if c != "" and c.startswith(r + ".")
+                ),
+                None,
+            )
             if nested is not None:
-                self._activate_regions(nested, self._default_leaves(nested),
-                                       entered_leaf=leaf)
+                self._activate_regions(
+                    nested, self._default_leaves(nested), entered_leaf=leaf
+                )
                 self._region_state[r] = self._region_state.get(
-                    self.descriptor.parallel_regions[nested][0], leaf)
-            if entered_leaf is not None and \
-                    self._region_state.get(r) == entered_leaf and \
-                    primary_region is None:
+                    self.descriptor.parallel_regions[nested][0], leaf
+                )
+            if (
+                entered_leaf is not None
+                and self._region_state.get(r) == entered_leaf
+                and primary_region is None
+            ):
                 primary_region = r
         if primary_region is None:
-            primary_region = next((r for r in regions
-                                   if r in self._region_state), None)
+            primary_region = next((r for r in regions if r in self._region_state), None)
             if primary_region is None and regions:
                 primary_region = regions[0]
                 if primary_region not in self._region_state:
                     self._region_state[primary_region] = (
-                        leaves[0] if leaves else primary_region)
+                        leaves[0] if leaves else primary_region
+                    )
         if primary_region is not None:
-            self._host.state = self._region_state.get(
-                primary_region, self._host.state)
+            self._host.state = self._region_state.get(primary_region, self._host.state)
         for leaf in list(self._region_state.values()):
             self._record_history(leaf)
 
@@ -976,8 +1076,7 @@ class StateSimulator:
                 while parent:
                     parent = self.descriptor.parallel_parent.get(parent, "")
                     if parent == comp:
-                        doomed_regions.extend(
-                            self.descriptor.parallel_regions[other])
+                        doomed_regions.extend(self.descriptor.parallel_regions[other])
                         break
         for r in doomed_regions:
             self._region_state.pop(r, None)
@@ -999,10 +1098,14 @@ class StateSimulator:
     def _candidates(self, state: str, trigger: Optional[str] = None):
         """Transition indices from *state* (optionally for *trigger*)."""
         return [
-            i for i, t in enumerate(self.descriptor.transitions)
+            i
+            for i, t in enumerate(self.descriptor.transitions)
             if t.source == state
-            and (trigger is None or
-                 (t.trigger and _mangle(t.trigger) == _mangle(trigger)))]
+            and (
+                trigger is None
+                or (t.trigger and _mangle(t.trigger) == _mangle(trigger))
+            )
+        ]
 
     def send(self, trigger: str) -> bool:
         """Fire *trigger* from the current state; returns whether it fired.
@@ -1022,9 +1125,13 @@ class StateSimulator:
         planned: List[Tuple[str, int]] = []
         had_trigger = False
         for current in self._all_active_leaves():
-            indices = [i for i, t in enumerate(self.descriptor.transitions)
-                       if t.source == current and t.trigger
-                       and _mangle(t.trigger) == _mangle(trigger)]
+            indices = [
+                i
+                for i, t in enumerate(self.descriptor.transitions)
+                if t.source == current
+                and t.trigger
+                and _mangle(t.trigger) == _mangle(trigger)
+            ]
             if not indices:
                 continue
             had_trigger = True
@@ -1034,9 +1141,18 @@ class StateSimulator:
                     break
             else:
                 t = self.descriptor.transitions[indices[0]]
-                self.log.append(StepRecord(
-                    current, trigger, t.guard, False, None, [], False,
-                    note="guard false"))
+                self.log.append(
+                    StepRecord(
+                        current,
+                        trigger,
+                        t.guard,
+                        False,
+                        None,
+                        [],
+                        False,
+                        note="guard false",
+                    )
+                )
         fired_any = False
         for leaf, i in planned:
             # Snapshot dispatch: if an earlier fired transition walked
@@ -1047,10 +1163,18 @@ class StateSimulator:
             if self._fire(i):
                 fired_any = True
         if not had_trigger:
-            self.log.append(StepRecord(
-                self.state, trigger, None, None, None, [], False,
-                note=(f"'{trigger}' is not a trigger from "
-                      f"{self.state!r}")))
+            self.log.append(
+                StepRecord(
+                    self.state,
+                    trigger,
+                    None,
+                    None,
+                    None,
+                    [],
+                    False,
+                    note=(f"'{trigger}' is not a trigger from " f"{self.state!r}"),
+                )
+            )
         return fired_any
 
     def step(self) -> bool:
@@ -1068,8 +1192,11 @@ class StateSimulator:
         deferred = None
         planned: List[Tuple[str, int]] = []
         for current in self._all_active_leaves():
-            indices = [i for i, t in enumerate(self.descriptor.transitions)
-                       if t.source == current]
+            indices = [
+                i
+                for i, t in enumerate(self.descriptor.transitions)
+                if t.source == current
+            ]
             for i in indices:  # completion transitions first (UML RTC)
                 if self.descriptor.transitions[i].trigger is None:
                     if self._eval_guard(i):
@@ -1097,11 +1224,13 @@ class StateSimulator:
         refused = None
         if deferred is not None:
             refused = deferred[1]
-            note = (f"{refused!r} is a signal trigger from "
-                    f"{deferred[0]!r}; deliver it with send()")
-        self.log.append(StepRecord(
-            self.state, refused, None, None, None, [], False,
-            note=note))
+            note = (
+                f"{refused!r} is a signal trigger from "
+                f"{deferred[0]!r}; deliver it with send()"
+            )
+        self.log.append(
+            StepRecord(self.state, refused, None, None, None, [], False, note=note)
+        )
         return False
 
     def reset(self):
@@ -1112,8 +1241,8 @@ class StateSimulator:
         # policy), so rebuilding on the same object would keep stale
         # transitions wired.
         self._host = _make_host(
-            self, len(self.descriptor.transitions),
-            len(self.descriptor.transitions))
+            self, len(self.descriptor.transitions), len(self.descriptor.transitions)
+        )
         self._build()
         self._region_state.clear()
         self._activate_initial()
@@ -1131,9 +1260,18 @@ class StateSimulator:
             # v0.89.0: the source lies in a co-active parallel region
             # that pytransitions does not track — fire manually.
             if not self._eval_guard(index):
-                self.log.append(StepRecord(
-                    t.source, t.trigger, t.guard, False, None, [], False,
-                    note="guard false"))
+                self.log.append(
+                    StepRecord(
+                        t.source,
+                        t.trigger,
+                        t.guard,
+                        False,
+                        None,
+                        [],
+                        False,
+                        note="guard false",
+                    )
+                )
                 return False
             self._do_effect(index)
             fired = True
@@ -1141,16 +1279,13 @@ class StateSimulator:
             fired = bool(getattr(self._host, f"fire_{index}")())
         if fired:
             # v0.89.0: parallel-region bookkeeping.
-            if t.enters_parallel is not None and \
-                    t.exits_parallel == t.enters_parallel:
+            if t.enters_parallel is not None and t.exits_parallel == t.enters_parallel:
                 # cross-region move inside one composite: the source
                 # region leaves, the target region enters at the target
-                src_region = self._region_containing(
-                    t.exits_parallel, t.source)
+                src_region = self._region_containing(t.exits_parallel, t.source)
                 if src_region is not None:
                     self._region_state.pop(src_region, None)
-                tgt_region = self._region_containing(
-                    t.enters_parallel, t.target)
+                tgt_region = self._region_containing(t.enters_parallel, t.target)
                 if tgt_region is not None:
                     self._region_state[tgt_region] = t.target
                 for r, leaf in list(self._region_state.items()):
@@ -1180,27 +1315,48 @@ class StateSimulator:
             self._record_all_history()
             note = ""
             if t.enters_parallel is not None:
-                note = (f"parallel: entered "
-                        f"{t.enters_parallel or '(machine root)'!r} "
-                        f"with regions "
-                        f"{tuple(self._region_state.get(r) for r in self.descriptor.parallel_regions.get(t.enters_parallel, ()))!r}")
+                note = (
+                    f"parallel: entered "
+                    f"{t.enters_parallel or '(machine root)'!r} "
+                    f"with regions "
+                    f"{tuple(self._region_state.get(r) for r in self.descriptor.parallel_regions.get(t.enters_parallel, ()))!r}"
+                )
             elif t.exits_parallel is not None:
-                note = (f"parallel: exited "
-                        f"{t.exits_parallel or '(machine root)'!r}")
+                note = f"parallel: exited " f"{t.exits_parallel or '(machine root)'!r}"
             if t.history_region is not None and to_state != t.target:
-                note = (f"history: resumed {to_state!r} in region "
-                        f"{t.history_region or '(machine)'!r}")
-            self.log.append(StepRecord(
-                t.source, t.trigger, t.guard, True, to_state,
-                list(self._pending_effects), True, note,
-                assignments=tuple(self._pending_assignments)))
+                note = (
+                    f"history: resumed {to_state!r} in region "
+                    f"{t.history_region or '(machine)'!r}"
+                )
+            self.log.append(
+                StepRecord(
+                    t.source,
+                    t.trigger,
+                    t.guard,
+                    True,
+                    to_state,
+                    list(self._pending_effects),
+                    True,
+                    note,
+                    assignments=tuple(self._pending_assignments),
+                )
+            )
             self._pending_effects.clear()
             self._pending_assignments.clear()
             self._run_completion()
             return True
-        self.log.append(StepRecord(
-            t.source, t.trigger, t.guard, False, None, [], False,
-            note="transition not taken"))
+        self.log.append(
+            StepRecord(
+                t.source,
+                t.trigger,
+                t.guard,
+                False,
+                None,
+                [],
+                False,
+                note="transition not taken",
+            )
+        )
         return False
 
     def _enter_at(self, comp: str, target: str):
@@ -1209,14 +1365,12 @@ class StateSimulator:
         primary (v0.89.0)."""
         leaves = list(self._default_leaves(comp))
         entered_leaf = None
-        for i, r in enumerate(
-                self.descriptor.parallel_regions.get(comp, ())):
+        for i, r in enumerate(self.descriptor.parallel_regions.get(comp, ())):
             if target == r or target.startswith(r + "."):
                 leaves[i] = target
                 entered_leaf = target
                 break
-        self._activate_regions(comp, tuple(leaves),
-                               entered_leaf=entered_leaf)
+        self._activate_regions(comp, tuple(leaves), entered_leaf=entered_leaf)
 
     def _region_containing(self, comp: str, name: str) -> Optional[str]:
         """Region of parallel composite *comp* whose subtree contains
@@ -1234,14 +1388,20 @@ class StateSimulator:
                 continue
             for r in regions:
                 nested = next(
-                    (c for c in self.descriptor.parallel_regions
-                     if c != "" and c.startswith(r + ".")), None)
+                    (
+                        c
+                        for c in self.descriptor.parallel_regions
+                        if c != "" and c.startswith(r + ".")
+                    ),
+                    None,
+                )
                 if nested is None:
                     continue
                 nregions = self.descriptor.parallel_regions[nested]
                 if all(nr in self._region_state for nr in nregions):
                     self._region_state[r] = self._region_state.get(
-                        nregions[0], self._region_state.get(r))
+                        nregions[0], self._region_state.get(r)
+                    )
 
     def _run_completion(self, limit: int = 100):
         """Fire enabled completion transitions until none remain.
@@ -1265,8 +1425,7 @@ class StateSimulator:
 
     # -- inspection -------------------------------------------------------------
 
-    def available(self) -> List[Tuple[Optional[str], Optional[str],
-                                      Optional[bool]]]:
+    def available(self) -> List[Tuple[Optional[str], Optional[str], Optional[bool]]]:
         """Transitions from the current state(s), in declaration order.
 
         Returns ``(trigger, guard_text, passes_now)``; completion
@@ -1294,8 +1453,9 @@ class StateSimulator:
         if not guard:
             return True
         try:
-            return bool(evaluate_expression(
-                guard, model=self.model, bindings=self.values))
+            return bool(
+                evaluate_expression(guard, model=self.model, bindings=self.values)
+            )
         except EvaluationError:
             return False
 
@@ -1303,8 +1463,9 @@ class StateSimulator:
         if not guard:
             return None
         try:
-            return bool(evaluate_expression(
-                guard, model=self.model, bindings=self.values))
+            return bool(
+                evaluate_expression(guard, model=self.model, bindings=self.values)
+            )
         except EvaluationError:
             return None
 
@@ -1319,10 +1480,10 @@ class StateSimulator:
             name, expr = m.group(1), m.group(2)
             try:
                 value = evaluate_expression(
-                    expr, model=self.model, bindings=self.values)
+                    expr, model=self.model, bindings=self.values
+                )
             except EvaluationError as e:
-                self._pending_effects.append(
-                    f"{effect} (not evaluated: {e})")
+                self._pending_effects.append(f"{effect} (not evaluated: {e})")
                 return
             self.set_value(name, value)
             self._pending_assignments.append((name, value))
@@ -1335,12 +1496,12 @@ class StateSimulator:
 # Interactive TUI
 # ---------------------------------------------------------------------------
 
+
 def _render(sim: StateSimulator) -> str:
     md = sim.descriptor
     state = sim.state
-    active = (state if isinstance(state, tuple) else (state,))
-    lines = [f"State machine {md.name or '(unnamed)'} — "
-             f"current: {state!r}"]
+    active = state if isinstance(state, tuple) else (state,)
+    lines = [f"State machine {md.name or '(unnamed)'} — " f"current: {state!r}"]
     for s in md.states:
         marker = "  >" if s in active else "    "
         lines.append(f"{marker} {s}")
@@ -1354,15 +1515,20 @@ def _render(sim: StateSimulator) -> str:
         status = ""
         if ok is not None:
             status = "  [guard: TRUE]" if ok else "  [guard: false]"
-        lines.append(f"  {n}) {trig or '(completion)'}{guard_txt}"
-                     f" -> (target){status}")
+        lines.append(
+            f"  {n}) {trig or '(completion)'}{guard_txt}" f" -> (target){status}"
+        )
     return "\n".join(lines)
 
 
-def run_tui(model, focus: Optional[str] = None,
-            values: Optional[Dict[str, Any]] = None,
-            deep_history: bool = False,
-            input_func=input, output=print) -> Optional[StateSimulator]:
+def run_tui(
+    model,
+    focus: Optional[str] = None,
+    values: Optional[Dict[str, Any]] = None,
+    deep_history: bool = False,
+    input_func=input,
+    output=print,
+) -> Optional[StateSimulator]:
     """Interactive simulate-test loop; returns the simulator on exit.
 
     Uses *input_func*/*output* (defaulting to ``input``/``print``) so
@@ -1370,16 +1536,19 @@ def run_tui(model, focus: Optional[str] = None,
     prints one snapshot and returns instead of looping.
     """
     try:
-        sim = StateSimulator(model, focus=focus, values=values,
-                             deep_history=deep_history)
+        sim = StateSimulator(
+            model, focus=focus, values=values, deep_history=deep_history
+        )
     except SimulationError as e:
         output(f"simulation: {e}")
         return None
     output(_render(sim))
     for note in sim.notes:
         output(f"note: {note}")
-    output("commands: <n> fire · <Trigger> fire · step · set name=value "
-           "· values · log · q")
+    output(
+        "commands: <n> fire · <Trigger> fire · step · set name=value "
+        "· values · log · q"
+    )
     while True:
         try:
             line = input_func("> ")

@@ -46,16 +46,14 @@ package P {
 def _results(extra):
     model = sp.loads(SOURCE.replace("EXTRA", extra))
     return {
-        r.qualified_name.split("::")[-1]: r
-        for r in sp.check_constraints(model).results
+        r.qualified_name.split("::")[-1]: r for r in sp.check_constraints(model).results
     }
 
 
 def _checked(source):
     model = sp.loads(source)
     results = {
-        r.qualified_name.split("::")[-1]: r
-        for r in sp.check_constraints(model).results
+        r.qualified_name.split("::")[-1]: r for r in sp.check_constraints(model).results
     }
     return results, sp.analyze(model)
 

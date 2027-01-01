@@ -54,8 +54,9 @@ def test_issue_reproducer_passes():
 
 def test_enclosing_same_name_does_not_answer_for_the_parameter():
     """(b) An outer ``part x : Probe`` must not be substituted for ``x``."""
-    text = ISSUE_MODEL.replace("  part rack : Rack;",
-                               "  part rack : Rack;\n  part x : Probe;")
+    text = ISSUE_MODEL.replace(
+        "  part rack : Rack;", "  part rack : Rack;\n  part x : Probe;"
+    )
     report = _report(text)
     assert not report.errored, report.to_text()
     assert len(report.passed) == 1, report.to_text()
@@ -81,8 +82,7 @@ def test_unbound_name_in_lambda_is_still_an_error():
 
 def test_reject_uses_the_same_binding():
     """(e) ``reject`` keeps the element the predicate is false for."""
-    text = ISSUE_MODEL.replace("ControlFunctions::select",
-                               "ControlFunctions::reject")
+    text = ISSUE_MODEL.replace("ControlFunctions::select", "ControlFunctions::reject")
     report = _report(text)
     assert not report.errored, report.to_text()
     assert len(report.passed) == 1, report.to_text()

@@ -78,15 +78,62 @@ _KIND_KEYWORD = {
 }
 
 _COMPLETION_KEYWORDS = [
-    "abstract", "accept", "action", "allocation", "attribute", "bind",
-    "calc", "comment", "concern", "connection", "constraint", "derived",
-    "doc", "do", "end", "entry", "enumeration", "exit", "exhibit", "false",
-    "flow", "import", "in", "individual", "inout", "interface", "item",
-    "message", "metadata", "nonunique", "null", "occurrence", "ordered",
-    "out", "package", "part", "perform", "port", "readonly", "redefines",
-    "rendering", "requirement", "satisfy", "send", "specializes", "state",
-    "succession", "termination", "then", "transition", "true", "verify",
-    "verification", "view", "viewpoint", "variation",
+    "abstract",
+    "accept",
+    "action",
+    "allocation",
+    "attribute",
+    "bind",
+    "calc",
+    "comment",
+    "concern",
+    "connection",
+    "constraint",
+    "derived",
+    "doc",
+    "do",
+    "end",
+    "entry",
+    "enumeration",
+    "exit",
+    "exhibit",
+    "false",
+    "flow",
+    "import",
+    "in",
+    "individual",
+    "inout",
+    "interface",
+    "item",
+    "message",
+    "metadata",
+    "nonunique",
+    "null",
+    "occurrence",
+    "ordered",
+    "out",
+    "package",
+    "part",
+    "perform",
+    "port",
+    "readonly",
+    "redefines",
+    "rendering",
+    "requirement",
+    "satisfy",
+    "send",
+    "specializes",
+    "state",
+    "succession",
+    "termination",
+    "then",
+    "transition",
+    "true",
+    "verify",
+    "verification",
+    "view",
+    "viewpoint",
+    "variation",
 ]
 
 
@@ -111,24 +158,22 @@ def _word_at(text_line: str, utf16_col: int) -> Optional[Tuple[str, int]]:
     while col < len(text_line) and units < utf16_col:
         units += 2 if ord(text_line[col]) > 0xFFFF else 1
         col += 1
-    if col >= len(text_line) or not (text_line[col].isalnum()
-                                     or text_line[col] == "_"):
+    if col >= len(text_line) or not (text_line[col].isalnum() or text_line[col] == "_"):
         return None
     start = col
-    while start > 0 and (text_line[start - 1].isalnum()
-                         or text_line[start - 1] == "_"):
+    while start > 0 and (text_line[start - 1].isalnum() or text_line[start - 1] == "_"):
         start -= 1
     end = col
-    while end < len(text_line) and (text_line[end].isalnum()
-                                    or text_line[end] == "_"):
+    while end < len(text_line) and (text_line[end].isalnum() or text_line[end] == "_"):
         end += 1
     return text_line[start:end], start
 
 
 def _severity_number(severity: str) -> int:
     """SemanticIssue severity string → LSP DiagnosticSeverity number."""
-    return {"error": 1, "warning": 2, "information": 3,
-            "info": 3, "hint": 4}.get(severity, 3)
+    return {"error": 1, "warning": 2, "information": 3, "info": 3, "hint": 4}.get(
+        severity, 3
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -139,8 +184,13 @@ def _severity_number(severity: str) -> int:
 class Document:
     """An open text document (one SysML source file)."""
 
-    def __init__(self, uri: str, text: str, version: Optional[int] = None,
-                 language_id: str = "sysml"):
+    def __init__(
+        self,
+        uri: str,
+        text: str,
+        version: Optional[int] = None,
+        language_id: str = "sysml",
+    ):
         self.uri = uri
         self.text = text
         self.version = version
@@ -160,8 +210,9 @@ class Document:
     def line_text(self, line: int) -> str:
         return self._lines[line] if 0 <= line < len(self._lines) else ""
 
-    def apply_change(self, lsp_range: Dict[str, Any], new_text: str,
-                     utf16: bool = True) -> None:
+    def apply_change(
+        self, lsp_range: Dict[str, Any], new_text: str, utf16: bool = True
+    ) -> None:
         """Apply one incremental ``didChange`` content change.
 
         *lsp_range* is ``{"start": {"line", "character"},
@@ -170,16 +221,14 @@ class Document:
         document are clamped.
         """
         raw = self.text.split("\n")
-        si = self._pos_to_index(raw, lsp_range.get("start") or {},
-                                utf16)
+        si = self._pos_to_index(raw, lsp_range.get("start") or {}, utf16)
         ei = self._pos_to_index(raw, lsp_range.get("end") or {}, utf16)
-        if ei < si:                       # degenerate range — swap
+        if ei < si:  # degenerate range — swap
             si, ei = ei, si
         self.update(self.text[:si] + new_text + self.text[ei:])
 
     @staticmethod
-    def _pos_to_index(raw_lines: List[str], pos: Dict[str, Any],
-                      utf16: bool) -> int:
+    def _pos_to_index(raw_lines: List[str], pos: Dict[str, Any], utf16: bool) -> int:
         """LSP ``{"line", "character"}`` → absolute index in ``"\n".join``."""
         line = max(0, min(int(pos.get("line", 0)), len(raw_lines) - 1))
         character = max(0, int(pos.get("character", 0)))
@@ -203,21 +252,39 @@ class Document:
 class SymbolEntry:
     """A model element located in the document text."""
 
-    __slots__ = ("name", "kind_label", "sysml_type", "is_definition",
-                 "line", "start_col", "end_col", "typed_by_name",
-                 "qualified", "children", "element")
+    __slots__ = (
+        "name",
+        "kind_label",
+        "sysml_type",
+        "is_definition",
+        "line",
+        "start_col",
+        "end_col",
+        "typed_by_name",
+        "qualified",
+        "children",
+        "element",
+    )
 
-    def __init__(self, name: str, kind_label: str, sysml_type: str,
-                 is_definition: bool, line: int, start_col: int,
-                 end_col: int, typed_by_name: Optional[str] = None,
-                 element: Any = None):
+    def __init__(
+        self,
+        name: str,
+        kind_label: str,
+        sysml_type: str,
+        is_definition: bool,
+        line: int,
+        start_col: int,
+        end_col: int,
+        typed_by_name: Optional[str] = None,
+        element: Any = None,
+    ):
         self.name = name
         self.kind_label = kind_label
         self.sysml_type = sysml_type
         self.is_definition = is_definition
         self.line = line
-        self.start_col = start_col          # python char index
-        self.end_col = end_col              # python char index (exclusive)
+        self.start_col = start_col  # python char index
+        self.end_col = end_col  # python char index (exclusive)
         self.typed_by_name = typed_by_name
         self.qualified = ""
         self.children: List["SymbolEntry"] = []
@@ -262,8 +329,7 @@ class DocumentIndex:
     this single snapshot so every feature agrees on one parse.
     """
 
-    def __init__(self, document: Document,
-                 last_good_model: Any = None):
+    def __init__(self, document: Document, last_good_model: Any = None):
         self.document = document
         # seed with the previous version's model so completion keeps
         # working across transiently broken states; reparse refreshes it
@@ -323,24 +389,29 @@ class DocumentIndex:
         m = re.match(r"Syntax error at (\d+):(\d+): (.*)", err, re.DOTALL)
         if not m:
             return self._zero_range_diagnostic(err, "syntax", 1)
-        line = max(0, int(m.group(1)) - 1)      # ANTLR lines are 1-based
-        col = max(0, int(m.group(2)))           # ANTLR columns are 0-based
+        line = max(0, int(m.group(1)) - 1)  # ANTLR lines are 1-based
+        col = max(0, int(m.group(2)))  # ANTLR columns are 0-based
         line_text = self.document.line_text(line)
         end_col = max(col + 1, _utf16_len(line_text))
         return {
-            "range": {"start": {"line": line, "character": col},
-                      "end": {"line": line, "character": end_col}},
+            "range": {
+                "start": {"line": line, "character": col},
+                "end": {"line": line, "character": end_col},
+            },
             "severity": 1,
             "source": DIAGNOSTIC_SOURCE,
             "code": "syntax",
             "message": m.group(3).strip(),
         }
 
-    def _zero_range_diagnostic(self, message: str, code: str,
-                               severity: int) -> Dict[str, Any]:
+    def _zero_range_diagnostic(
+        self, message: str, code: str, severity: int
+    ) -> Dict[str, Any]:
         return {
-            "range": {"start": {"line": 0, "character": 0},
-                      "end": {"line": 0, "character": 1}},
+            "range": {
+                "start": {"line": 0, "character": 0},
+                "end": {"line": 0, "character": 1},
+            },
             "severity": severity,
             "source": DIAGNOSTIC_SOURCE,
             "code": code,
@@ -360,8 +431,11 @@ class DocumentIndex:
         severity = _severity_number(issue.severity)
 
         # Position-tracked fast path: the element's paired declaration.
-        loc = self._element_locations.get(id(issue.element)) \
-            if issue.element is not None else None
+        loc = (
+            self._element_locations.get(id(issue.element))
+            if issue.element is not None
+            else None
+        )
         if loc is None and getattr(issue, "reference", ""):
             name = issue.reference.split("::")[-1]
             loc = self._locate_word(name)
@@ -407,8 +481,11 @@ class DocumentIndex:
         for lineno, line_text in enumerate(self.document.lines):
             m = pattern.search(line_text)
             if m:
-                return (lineno, _utf16_len(line_text[:m.start()]),
-                        _utf16_len(line_text[:m.end()]))
+                return (
+                    lineno,
+                    _utf16_len(line_text[: m.start()]),
+                    _utf16_len(line_text[: m.end()]),
+                )
         return None
 
     # -- symbols -------------------------------------------------------------
@@ -475,9 +552,9 @@ class DocumentIndex:
         entry.qualified = "::".join(parents + (name,))
         return entry
 
-    def _locate_declaration(self, keyword: str, name: str,
-                            is_definition: bool, nth: int = 0
-                            ) -> Optional[Tuple[int, int, int]]:
+    def _locate_declaration(
+        self, keyword: str, name: str, is_definition: bool, nth: int = 0
+    ) -> Optional[Tuple[int, int, int]]:
         """Find the ``<keyword> [def] <name>`` declaration in the text.
 
         Returns ``(line, start_char, end_char)`` with *start/end* being
@@ -487,17 +564,16 @@ class DocumentIndex:
         their own declaration; falls back to any whole-word occurrence
         (usages, aliases, anonymous decls).
         """
-        candidates = self._locate_declaration_all(keyword, name,
-                                                  is_definition)
+        candidates = self._locate_declaration_all(keyword, name, is_definition)
         if not candidates:
             candidates = self._locate_word_all(name)
         if not candidates:
             return None
         return candidates[nth % len(candidates)]
 
-    def _locate_declaration_all(self, keyword: str, name: str,
-                                is_definition: bool
-                                ) -> List[Tuple[int, int, int]]:
+    def _locate_declaration_all(
+        self, keyword: str, name: str, is_definition: bool
+    ) -> List[Tuple[int, int, int]]:
         """All ``<keyword> [def] <name>`` occurrences in source order.
 
         For definitions, ``def``-prefixed occurrences are preferred when
@@ -513,28 +589,31 @@ class DocumentIndex:
             for m in pattern.finditer(line_text):
                 loc = (lineno, m.start("name"), m.end("name"))
                 all_occurrences.append(loc)
-                prefix = line_text[:m.start("name")]
+                prefix = line_text[: m.start("name")]
                 if re.search(rf"\b{re.escape(keyword)}\s+def\s+$", prefix):
                     def_occurrences.append(loc)
         if is_definition and def_occurrences:
             return def_occurrences
         return all_occurrences
 
-    def _locate_word_all(self, name: str
-                         ) -> List[Tuple[int, int, int]]:
+    def _locate_word_all(self, name: str) -> List[Tuple[int, int, int]]:
         """All whole-word occurrences of *name* in source order."""
         pattern = re.compile(rf"\b{re.escape(name)}\b")
         out = []
         for lineno, line_text in enumerate(self.document.lines):
             for m in pattern.finditer(line_text):
-                out.append((lineno, _utf16_len(line_text[:m.start()]),
-                            _utf16_len(line_text[:m.end()])))
+                out.append(
+                    (
+                        lineno,
+                        _utf16_len(line_text[: m.start()]),
+                        _utf16_len(line_text[: m.end()]),
+                    )
+                )
         return out
 
     # -- features ------------------------------------------------------------
 
-    def symbol_at(self, line: int, utf16_col: int
-                  ) -> Optional[Tuple[SymbolEntry, str]]:
+    def symbol_at(self, line: int, utf16_col: int) -> Optional[Tuple[SymbolEntry, str]]:
         """Resolve the identifier under the cursor to a symbol entry.
 
         Returns ``(entry, word)``, preferring a *definition* on a
@@ -548,9 +627,11 @@ class DocumentIndex:
         entries = self._by_name.get(word)
         if not entries:
             return None
-        for prefer in (lambda e: e.line != line and e.is_definition,
-                       lambda e: e.line != line,
-                       lambda e: True):
+        for prefer in (
+            lambda e: e.line != line and e.is_definition,
+            lambda e: e.line != line,
+            lambda e: True,
+        ):
             for e in entries:
                 if prefer(e):
                     return e, word
@@ -570,8 +651,7 @@ class DocumentIndex:
         value = self._literal_value(entry)
         if value is not None:
             parts.append(f"\n- value: `{value}`")
-        return {"contents": {"kind": "markdown",
-                             "value": "".join(parts)}}
+        return {"contents": {"kind": "markdown", "value": "".join(parts)}}
 
     def _literal_value(self, entry: SymbolEntry):
         """Best-effort literal value for a usage element (never raises)."""
@@ -644,8 +724,9 @@ class DocumentIndex:
             "end": {"line": last, "character": 0},
         }
 
-    def completion(self, line: Optional[int] = None,
-                   utf16_col: Optional[int] = None) -> List[Dict[str, Any]]:
+    def completion(
+        self, line: Optional[int] = None, utf16_col: Optional[int] = None
+    ) -> List[Dict[str, Any]]:
         """Completion items: SysML keywords + every named model element.
 
         When *line*/*utf16_col* sit right after ``base.``, return the
@@ -665,22 +746,26 @@ class DocumentIndex:
             if entry.name in seen:
                 continue
             seen.add(entry.name)
-            items.append({
-                "label": entry.name,
-                "kind": _lsp_symbol_kind(entry),
-                "detail": entry.kind_label,
-            })
+            items.append(
+                {
+                    "label": entry.name,
+                    "kind": _lsp_symbol_kind(entry),
+                    "detail": entry.kind_label,
+                }
+            )
         if not self.symbols and self._last_good_model is not None:
             # transiently broken document: offer the last good names
             for name, st, is_def in self._lastgood_names():
                 if name in seen:
                     continue
                 seen.add(name)
-                items.append({
-                    "label": name,
-                    "kind": _lsp_symbol_kind_for(st, is_def),
-                    "detail": _KIND_KEYWORD.get(st, st),
-                })
+                items.append(
+                    {
+                        "label": name,
+                        "kind": _lsp_symbol_kind_for(st, is_def),
+                        "detail": _KIND_KEYWORD.get(st, st),
+                    }
+                )
         return items
 
     def _lastgood_names(self) -> List[Tuple[str, str, bool]]:
@@ -691,11 +776,13 @@ class DocumentIndex:
             for child in getattr(el, "children", []) or []:
                 name = getattr(child, "name", None)
                 if name:
-                    out.append((name,
-                                getattr(child, "sysml_type", None)
-                                or "element",
-                                bool(getattr(child, "is_definition",
-                                             False))))
+                    out.append(
+                        (
+                            name,
+                            getattr(child, "sysml_type", None) or "element",
+                            bool(getattr(child, "is_definition", False)),
+                        )
+                    )
                 walk(child)
 
         walk(self._last_good_model)
@@ -703,8 +790,9 @@ class DocumentIndex:
 
     _DOT_CONTEXT_RE = re.compile(r"([A-Za-z_]\w*)\s*\.\s*([A-Za-z_]\w*)?$")
 
-    def _member_completion(self, line: int, utf16_col: int
-                           ) -> Optional[List[Dict[str, Any]]]:
+    def _member_completion(
+        self, line: int, utf16_col: int
+    ) -> Optional[List[Dict[str, Any]]]:
         """Member items for ``base.`` completion (or ``None`` to fall back)."""
         line_text = self.document.line_text(line)
         col = 0
@@ -733,11 +821,13 @@ class DocumentIndex:
             typed = getattr(child, "typed_by_name", None)
             if typed:
                 detail += f" : {typed}"
-            items.append({
-                "label": name,
-                "kind": _lsp_symbol_kind_for(st, is_def),
-                "detail": detail,
-            })
+            items.append(
+                {
+                    "label": name,
+                    "kind": _lsp_symbol_kind_for(st, is_def),
+                    "detail": detail,
+                }
+            )
         return items
 
     def _resolve_member_base(self, base: str):
@@ -751,8 +841,7 @@ class DocumentIndex:
         entries = self._by_name.get(base)
         if entries:
             for e in entries:
-                if (not e.is_definition and e.typed_by_name
-                        and e.element is not None):
+                if not e.is_definition and e.typed_by_name and e.element is not None:
                     short = e.typed_by_name.split("::")[-1]
                     for de in self._by_name.get(short, []):
                         if de.is_definition:
@@ -776,8 +865,9 @@ class DocumentIndex:
 
         collect(model)
         for el in named:
-            if (not getattr(el, "is_definition", False)
-                    and getattr(el, "typed_by_name", None)):
+            if not getattr(el, "is_definition", False) and getattr(
+                el, "typed_by_name", None
+            ):
                 typed = el.typed_by_name.split("::")[-1]
                 target = self._find_definition(model, typed)
                 if target is not None:
@@ -790,8 +880,9 @@ class DocumentIndex:
     def _find_definition(self, model, name: str):
         """Depth-first search for a definition named *name*."""
         for child in getattr(model, "children", []) or []:
-            if (getattr(child, "name", None) == name
-                    and getattr(child, "is_definition", False)):
+            if getattr(child, "name", None) == name and getattr(
+                child, "is_definition", False
+            ):
                 return child
             found = self._find_definition(child, name)
             if found is not None:
@@ -818,7 +909,7 @@ class SysmlLanguageServer:
         # on every keystroke) — backs completion in broken states
         self.last_good: Dict[str, Any] = {}
         self.client_capabilities: Dict[str, Any] = {}
-        self.workspace_root: Optional[str] = None   # filesystem path
+        self.workspace_root: Optional[str] = None  # filesystem path
         self._ws_cache: Optional[List[Dict[str, Any]]] = None
         self._ws_dirty = True
         self.initialized = False
@@ -833,8 +924,10 @@ class SysmlLanguageServer:
             "definitionProvider": True,
             "documentSymbolProvider": True,
             "workspaceSymbolProvider": True,
-            "completionProvider": {"triggerCharacters": [":", "."],
-                                   "resolveProvider": False},
+            "completionProvider": {
+                "triggerCharacters": [":", "."],
+                "resolveProvider": False,
+            },
         }
 
     # -- dispatch ------------------------------------------------------------
@@ -856,27 +949,42 @@ class SysmlLanguageServer:
             return [self._ok(msg_id, None)]
 
         if self.shutdown_requested and msg_id is not None:
-            return [self._error(msg_id, ErrorCodes.INVALID_REQUEST,
-                                "Server is shutting down")]
+            return [
+                self._error(
+                    msg_id, ErrorCodes.INVALID_REQUEST, "Server is shutting down"
+                )
+            ]
 
         handler = self._HANDLERS.get(method)
         if handler is None:
             if msg_id is not None:
-                return [self._error(msg_id, ErrorCodes.METHOD_NOT_FOUND,
-                                    f"Method not found: {method}")]
+                return [
+                    self._error(
+                        msg_id,
+                        ErrorCodes.METHOD_NOT_FOUND,
+                        f"Method not found: {method}",
+                    )
+                ]
             return []  # unknown notification — ignore silently
 
-        if method != "initialize" and not self.initialized \
-                and msg_id is not None:
-            return [self._error(msg_id, ErrorCodes.SERVER_NOT_INITIALIZED,
-                                "Server not initialized")]
+        if method != "initialize" and not self.initialized and msg_id is not None:
+            return [
+                self._error(
+                    msg_id, ErrorCodes.SERVER_NOT_INITIALIZED, "Server not initialized"
+                )
+            ]
 
         try:
             return handler(self, msg, msg_id)
         except Exception as exc:  # never kill the transport
             if msg_id is not None:
-                return [self._error(msg_id, ErrorCodes.INTERNAL_ERROR,
-                                    f"{type(exc).__name__}: {exc}")]
+                return [
+                    self._error(
+                        msg_id,
+                        ErrorCodes.INTERNAL_ERROR,
+                        f"{type(exc).__name__}: {exc}",
+                    )
+                ]
             return []
 
     # -- lifecycle -------------------------------------------------------------
@@ -889,8 +997,7 @@ class SysmlLanguageServer:
             self.workspace_root = self._uri_to_path(root_uri)
         folders = params.get("workspaceFolders") or []
         if self.workspace_root is None and folders:
-            self.workspace_root = self._uri_to_path(
-                folders[0].get("uri", "") or "")
+            self.workspace_root = self._uri_to_path(folders[0].get("uri", "") or "")
         self._ws_dirty = True
         self.initialized = True
         return [self._ok(msg_id, {"capabilities": self.server_capabilities})]
@@ -905,9 +1012,9 @@ class SysmlLanguageServer:
         uri = td.get("uri")
         if not uri:
             return []
-        self.docs[uri] = Document(uri, td.get("text", ""),
-                                  td.get("version"),
-                                  td.get("languageId", "sysml"))
+        self.docs[uri] = Document(
+            uri, td.get("text", ""), td.get("version"), td.get("languageId", "sysml")
+        )
         self.indexes.pop(uri, None)
         self._ws_dirty = True
         return [self._publish(uri)]
@@ -967,8 +1074,9 @@ class SysmlLanguageServer:
 
     # -- helpers --------------------------------------------------------------------
 
-    def _feature_target(self, msg) -> Tuple[Optional[DocumentIndex],
-                                            Optional[Tuple[int, int]]]:
+    def _feature_target(
+        self, msg
+    ) -> Tuple[Optional[DocumentIndex], Optional[Tuple[int, int]]]:
         params = msg.get("params") or {}
         uri = (params.get("textDocument") or {}).get("uri")
         index = self._index_for(uri)
@@ -998,9 +1106,11 @@ class SysmlLanguageServer:
         doc = self.docs.get(uri)
         if doc is not None and doc.version is not None:
             payload["version"] = doc.version
-        return {"jsonrpc": "2.0",
-                "method": "textDocument/publishDiagnostics",
-                "params": payload}
+        return {
+            "jsonrpc": "2.0",
+            "method": "textDocument/publishDiagnostics",
+            "params": payload,
+        }
 
     @staticmethod
     def _ok(msg_id, result) -> Dict[str, Any]:
@@ -1008,8 +1118,11 @@ class SysmlLanguageServer:
 
     @staticmethod
     def _error(msg_id, code, message) -> Dict[str, Any]:
-        return {"jsonrpc": "2.0", "id": msg_id,
-                "error": {"code": code, "message": message}}
+        return {
+            "jsonrpc": "2.0",
+            "id": msg_id,
+            "error": {"code": code, "message": message},
+        }
 
     # -- workspace/symbol ----------------------------------------------------
 
@@ -1036,22 +1149,27 @@ class SysmlLanguageServer:
                 if key in seen:
                     continue
                 seen.add(key)
-                results.append({
-                    "name": entry.name,
-                    "kind": _lsp_symbol_kind(entry),
-                    "location": {
-                        "uri": uri,
-                        "range": {
-                            "start": {"line": entry.line,
-                                      "character": entry.start_col},
-                            "end": {"line": entry.line,
-                                    "character": entry.end_col},
+                results.append(
+                    {
+                        "name": entry.name,
+                        "kind": _lsp_symbol_kind(entry),
+                        "location": {
+                            "uri": uri,
+                            "range": {
+                                "start": {
+                                    "line": entry.line,
+                                    "character": entry.start_col,
+                                },
+                                "end": {"line": entry.line, "character": entry.end_col},
+                            },
                         },
-                    },
-                    "containerName":
-                        entry.qualified.rsplit("::", 1)[0]
-                        if "::" in entry.qualified else "",
-                })
+                        "containerName": (
+                            entry.qualified.rsplit("::", 1)[0]
+                            if "::" in entry.qualified
+                            else ""
+                        ),
+                    }
+                )
         open_uris = set(self.docs)
         for sym in self._workspace_file_symbols():
             if sym["location"]["uri"] in open_uris:
@@ -1072,8 +1190,7 @@ class SysmlLanguageServer:
 
         for path, uri in self._workspace_files():
             try:
-                model = sysmlpy.loads(
-                    _Path(path).read_text(encoding="utf-8"))
+                model = sysmlpy.loads(_Path(path).read_text(encoding="utf-8"))
             except Exception:
                 continue
 
@@ -1083,18 +1200,20 @@ class SysmlLanguageServer:
                     if name:
                         st = getattr(child, "sysml_type", None) or "element"
                         is_def = bool(getattr(child, "is_definition", False))
-                        out.append({
-                            "name": name,
-                            "kind": _lsp_symbol_kind_for(st, is_def),
-                            "location": {
-                                "uri": uri,
-                                "range": {
-                                    "start": {"line": 0, "character": 0},
-                                    "end": {"line": 0, "character": 1},
+                        out.append(
+                            {
+                                "name": name,
+                                "kind": _lsp_symbol_kind_for(st, is_def),
+                                "location": {
+                                    "uri": uri,
+                                    "range": {
+                                        "start": {"line": 0, "character": 0},
+                                        "end": {"line": 0, "character": 1},
+                                    },
                                 },
-                            },
-                            "containerName": container,
-                        })
+                                "containerName": container,
+                            }
+                        )
                         walk(child, name)
                     else:
                         walk(child, container)

@@ -18,7 +18,6 @@ import pytest
 
 from sysmlpy import loads
 
-
 DEFINITION = """package DummyDefinitionModel {
     abstract view def ViewDefinition {
         attribute exampleAttribute {
@@ -108,8 +107,9 @@ def test_dump_still_emits_redefined_form():
     model = loads(USAGE)
     view = model.get_child("DummyUsageModel.ViewUsage")
     attr = view.attributes[0]
-    assert "attribute :>> exampleAttribute = \"Example Value\";" in attr.dump()
+    assert 'attribute :>> exampleAttribute = "Example Value";' in attr.dump()
     assert '"Example Value"' in attr.dump()
+
 
 # References (v0.40.0+): ``ref attribute ::> X`` / ``ref attribute references X``
 # is a type-only reference (no redefinition). The name surfaces via
@@ -125,6 +125,7 @@ REFERENCES_USAGE = """package P {
 
 def test_references_operator_resolves_via_redefined_name():
     model = loads(REFERENCES_USAGE)
+
     # ``ref attribute ::> X`` wraps the attribute in the ReferenceUsage;
     # use ``attributes`` (not ``find`` by name — ``name`` is a UUID sentinel
     # because no identification was given on the feature).
@@ -135,16 +136,17 @@ def test_references_operator_resolves_via_redefined_name():
         # exist, not how many times the walk reaches them.
         seen = set() if seen is None else seen
         out = []
-        for a in getattr(node, 'attributes', []):
+        for a in getattr(node, "attributes", []):
             if id(a) not in seen:
                 seen.add(id(a))
                 out.append(a)
-        for c in getattr(node, 'children', []):
+        for c in getattr(node, "children", []):
             out.extend(find_attrs(c, seen))
         return out
+
     attrs = find_attrs(model)
     names = sorted(a.redefined_name for a in attrs)
-    assert names == ['MyType', 'OtherType']
+    assert names == ["MyType", "OtherType"]
     for a in attrs:
         assert a.display_name == a.redefined_name
 
@@ -152,14 +154,15 @@ def test_references_operator_resolves_via_redefined_name():
 def test_references_dump_emits_keyword():
     model = loads(REFERENCES_USAGE)
     dump = model.dump()
-    assert '::> MyType' in dump
+    assert "::> MyType" in dump
     # keyword form canonicalizes to the operator form
-    assert '::> OtherType' in dump
+    assert "::> OtherType" in dump
 
 
 # v0.41.0: full-specialization sweep across usage kinds — actions,
 # requirements, constraints, calculations, use cases, interfaces now
 # capture and render ``:>`` / ``:>>`` / ``::>`` at the API level.
+
 
 def test_action_specializations_round_trip_api_level():
     """Action.dump() renders all four specialization kinds."""
@@ -169,36 +172,41 @@ def test_action_specializations_round_trip_api_level():
         action a3 :>> RedefType;
         action a4 : Real;
     }""")
+
     def find_actions(node):
         out = []
-        if type(node).__name__ == 'Action':
+        if type(node).__name__ == "Action":
             out.append(node)
-        for c in getattr(node, 'children', []):
+        for c in getattr(node, "children", []):
             out.extend(find_actions(c))
         return out
+
     dumps = {a.name: a.dump() for a in find_actions(model)}
-    assert dumps['a1'] == 'action a1 :> BaseType;'
-    assert dumps['a2'] == 'action a2 ::> RefType;'
-    assert dumps['a3'] == 'action a3 :>> RedefType;'
-    assert dumps['a4'] == 'action a4 : Real;'
+    assert dumps["a1"] == "action a1 :> BaseType;"
+    assert dumps["a2"] == "action a2 ::> RefType;"
+    assert dumps["a3"] == "action a3 :>> RedefType;"
+    assert dumps["a4"] == "action a4 : Real;"
 
 
 def test_action_redefined_name_helper():
     """``redefined_name`` works on Action usages too."""
     model = loads("package P { action a :>> baseAction; }")
+
     def find_actions(node):
         out = []
-        if type(node).__name__ == 'Action':
+        if type(node).__name__ == "Action":
             out.append(node)
-        for c in getattr(node, 'children', []):
+        for c in getattr(node, "children", []):
             out.extend(find_actions(c))
         return out
+
     acts = find_actions(model)
     assert len(acts) == 1
-    assert acts[0].redefined_name == 'baseAction'
+    assert acts[0].redefined_name == "baseAction"
 
 
 # v0.42.0: assert/satisfy fsp capture + chained re-declaration segments
+
 
 def test_satisfy_with_typing_no_longer_crashes():
     """``satisfy R : T by p;`` used to raise NameError
@@ -227,6 +235,7 @@ def test_chained_subset_keeps_full_chain():
             attribute :> base.x;
         }
     }""")
+
     def find_attrs(node):
         out = []
         if hasattr(node, "attributes"):
@@ -234,6 +243,7 @@ def test_chained_subset_keeps_full_chain():
         for c in getattr(node, "children", []):
             out.extend(find_attrs(c))
         return out
+
     attrs = find_attrs(model)
     assert len(attrs) == 1
     assert attrs[0].redefined_name == "x"
@@ -243,6 +253,7 @@ def test_chained_subset_keeps_full_chain():
 def test_chained_subset_visible_to_semantic_analyzer():
     """The full dotted chain is now the reported reference."""
     from sysmlpy import analyze
+
     model = loads("""package P {
         part p {
             attribute :> missing.chain;
@@ -250,6 +261,5 @@ def test_chained_subset_visible_to_semantic_analyzer():
     }""")
     issues = analyze(model)
     assert any(
-        i.code == "UNDEFINED_SYMBOL" and "missing.chain" in i.message
-        for i in issues
+        i.code == "UNDEFINED_SYMBOL" and "missing.chain" in i.message for i in issues
     )

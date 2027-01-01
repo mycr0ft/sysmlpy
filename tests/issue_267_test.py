@@ -48,9 +48,7 @@ def test_issue_267_filter_not_duplicated_by_preserve_path():
 
 
 def test_issue_267_filter_in_a_view_usage_body():
-    view = _view(
-        "package P { attribute f1; view v1 { filter @f1; } }", name="v1"
-    )
+    view = _view("package P { attribute f1; view v1 { filter @f1; } }", name="v1")
     assert len(view.children) == 1, view.children
     assert isinstance(view.children[0], ViewFilter)
     assert view.children[0].expression_name == "@f1"

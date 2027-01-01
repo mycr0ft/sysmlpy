@@ -8,8 +8,8 @@ INCOMPATIBLE_SUBSETTING. Qualified targets now resolve through model member
 scopes, the definition index at every split point, and library member tables
 before the leaf-only fallback.
 """
-import sysmlpy
 
+import sysmlpy
 
 SRC_QUALIFIED_OK = """package Q { attribute sizeX; }
 package P {

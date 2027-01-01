@@ -4,7 +4,11 @@ import sysmlpy
 
 
 def _dump(body):
-    src = "package P { part def T; part def A { part x : T [0..*]; } part def B :> A { " + body + " } }"
+    src = (
+        "package P { part def T; part def A { part x : T [0..*]; } part def B :> A { "
+        + body
+        + " } }"
+    )
     return " ".join(sysmlpy.loads(src).dump().split())
 
 

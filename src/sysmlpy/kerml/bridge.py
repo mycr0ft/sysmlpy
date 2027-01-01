@@ -108,12 +108,34 @@ _HEAD_MAP: Dict[str, str] = {
 }
 
 #: Tokens that may precede a declaration head without starting a new member.
-_MODIFIERS = frozenset({
-    "abstract", "public", "private", "protected", "end", "in", "out", "inout",
-    "ref", "derived", "composite", "portion", "individual", "variation",
-    "constant", "nonunique", "ordered", "default", "not", "library", "standard",
-    "snapshot", "timeslice", "readonly",
-})
+_MODIFIERS = frozenset(
+    {
+        "abstract",
+        "public",
+        "private",
+        "protected",
+        "end",
+        "in",
+        "out",
+        "inout",
+        "ref",
+        "derived",
+        "composite",
+        "portion",
+        "individual",
+        "variation",
+        "constant",
+        "nonunique",
+        "ordered",
+        "default",
+        "not",
+        "library",
+        "standard",
+        "snapshot",
+        "timeslice",
+        "readonly",
+    }
+)
 
 
 def _tokens(src: str):
@@ -144,14 +166,14 @@ def to_sysml_text(src: str) -> KerMLSource:
     contains no KerML notation, in which case ``text`` equals ``src``.
     """
     toks = _tokens(src)
-    edits: List[tuple] = []          # (start, stop, replacement)
+    edits: List[tuple] = []  # (start, stop, replacement)
     units: List[KerMLUnit] = []
-    root_usage = False               # a bare usage declared at the root scope
+    root_usage = False  # a bare usage declared at the root scope
 
     member_start = True
-    depth = 0                        # brace depth while scanning
-    head_pending = False             # just rewrote a head; another may follow
-    def_head = False                 # the pending head already ends in "def"
+    depth = 0  # brace depth while scanning
+    head_pending = False  # just rewrote a head; another may follow
+    def_head = False  # the pending head already ends in "def"
 
     idx = 0
     while idx < len(toks):
@@ -173,12 +195,12 @@ def to_sysml_text(src: str) -> KerMLSource:
             continue
 
         if member_start and txt in _MODIFIERS:
-            continue                     # stay at member start
+            continue  # stay at member start
 
         head = _HEAD_MAP.get(txt)
         if head is None:
             if head_pending:
-                head_pending = False     # first non-head token ends the run
+                head_pending = False  # first non-head token ends the run
             elif member_start:
                 member_start = False
             continue
@@ -189,13 +211,14 @@ def to_sysml_text(src: str) -> KerMLSource:
             continue
 
         name = None
-        for nxt in toks[idx:idx + 3]:
+        for nxt in toks[idx : idx + 3]:
             if nxt.text not in _MODIFIERS and nxt.text not in _HEAD_MAP:
                 name = nxt.text
                 break
         edits.append((tok.start, tok.stop + 1, head))
-        units.append(KerMLUnit(kind=txt, name=name, head=head,
-                               line=tok.line, column=tok.column))
+        units.append(
+            KerMLUnit(kind=txt, name=name, head=head, line=tok.line, column=tok.column)
+        )
         if depth == 0 and not head.endswith("def"):
             # A root-scope feature (``feature top : Real;``) is legal KerML
             # but ``Model`` requires package encapsulation, so the rewritten

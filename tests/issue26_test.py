@@ -90,8 +90,7 @@ def test_issue26_flow_body_members_survive():
 }"""
     model = parse(src)[0]
     assert model is not None
-    flow = [c for c in model.children[0].children
-            if type(c).__name__ == "Flow"][0]
+    flow = [c for c in model.children[0].children if type(c).__name__ == "Flow"][0]
     assert flow.name == "x"
     assert [(type(c).__name__, c.name) for c in flow.children] == [
         ("Attribute", "note")

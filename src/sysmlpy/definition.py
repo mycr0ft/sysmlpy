@@ -24,11 +24,42 @@ from sysmlpy.grammar.classes import (
 )
 from sysmlpy.grammar.classes import Package as PackageGrammar
 
-from sysmlpy import Part, Item, Port, Requirement, UseCase, Attribute, Action, Case, AnalysisCase, VerificationCase, Interface, Message, Dependency, Occurrence
-from sysmlpy.usage import (Binding, Succession,
-    State, Constraint, Connection, Flow, Calculation, Enumeration,
-    Allocation, Metadata, Rendering, Individual, FlowDef,
-    View, Viewpoint, Concern, Reference, Interaction, Verify,
+from sysmlpy import (
+    Part,
+    Item,
+    Port,
+    Requirement,
+    UseCase,
+    Attribute,
+    Action,
+    Case,
+    AnalysisCase,
+    VerificationCase,
+    Interface,
+    Message,
+    Dependency,
+    Occurrence,
+)
+from sysmlpy.usage import (
+    Binding,
+    Succession,
+    State,
+    Constraint,
+    Connection,
+    Flow,
+    Calculation,
+    Enumeration,
+    Allocation,
+    Metadata,
+    Rendering,
+    Individual,
+    FlowDef,
+    View,
+    Viewpoint,
+    Concern,
+    Reference,
+    Interaction,
+    Verify,
     EnumeratedValue,
 )
 from sysmlpy.usage import _comment_body_to_text as _comment_body_to_text_package
@@ -94,21 +125,22 @@ class Model(Searchable):
         """
         cls_name = self.__class__.__name__
         if self.children:
-            children_repr = ', '.join(repr(c) for c in self.children)
+            children_repr = ", ".join(repr(c) for c in self.children)
             return f"{cls_name}(children=[{children_repr}])"
         return f"{cls_name}()"
 
-    def load(self: type[ModelType], s: str, library=None,
-             rescue_language="English") -> ModelType:
+    def load(
+        self: type[ModelType], s: str, library=None, rescue_language="English"
+    ) -> ModelType:
         """Load a SysML model from a string using ANTLR4 parser.
-        
+
         Parameters
         ----------
         s : str
             The SysML source code to parse.
         library : str or Path, optional
             Path to SysML v2 library files for resolving imports.
-        
+
         Returns
         -------
         Model
@@ -124,8 +156,8 @@ class Model(Searchable):
         # an import of a package defined in another file in that directory.
         if library is not None:
             from pathlib import Path
-            paths = ([library] if isinstance(library, (str, Path))
-                     else list(library))
+
+            paths = [library] if isinstance(library, (str, Path)) else list(library)
             self._load_library_paths = [Path(p) for p in paths]
 
         # Model requires the input to be a package declaration
@@ -133,18 +165,39 @@ class Model(Searchable):
         s_stripped = s.strip() if isinstance(s, str) else s
         if isinstance(s_stripped, str):
             # List of known SysML top-level keywords (definitions and usages that must be wrapped)
-            invalid_starts = ['item', 'part', 'port', 'attribute', 'action', 'state',
-                              'connection', 'interface', 'requirement', 'case', 'use',
-                              'calc', 'constraint', 'concern', 'ref', 'flow', 'allocation',
-                              'view', 'viewpoint', 'rendering', 'metadata', 'individual']
-            first_word = s_stripped.split(None, 1)[0] if s_stripped.split() else ''
+            invalid_starts = [
+                "item",
+                "part",
+                "port",
+                "attribute",
+                "action",
+                "state",
+                "connection",
+                "interface",
+                "requirement",
+                "case",
+                "use",
+                "calc",
+                "constraint",
+                "concern",
+                "ref",
+                "flow",
+                "allocation",
+                "view",
+                "viewpoint",
+                "rendering",
+                "metadata",
+                "individual",
+            ]
+            first_word = s_stripped.split(None, 1)[0] if s_stripped.split() else ""
             if first_word in invalid_starts:
                 raise ValueError("Base Model must be encapsulated by a package.")
-        
+
         kerml_source = None
         try:
-            definition = load_grammar_antlr(s, library=library,
-                                            rescue_language=rescue_language)["ownedRelationship"]
+            definition = load_grammar_antlr(
+                s, library=library, rescue_language=rescue_language
+            )["ownedRelationship"]
         except SysMLSyntaxError:
             # KerML notation: the SysML grammar has no productions for the
             # KerML classifier/feature head keywords, so retry once with the
@@ -154,8 +207,9 @@ class Model(Searchable):
             kerml_source = to_sysml_text(s) if isinstance(s, str) else None
             if kerml_source is None or not kerml_source.units:
                 raise
-            definition = load_grammar_antlr(kerml_source.text, library=library,
-                                            rescue_language=rescue_language)["ownedRelationship"]
+            definition = load_grammar_antlr(
+                kerml_source.text, library=library, rescue_language=rescue_language
+            )["ownedRelationship"]
         model = self._load_definition(definition)
         if kerml_source is not None:
             model._kerml_source = s
@@ -171,6 +225,7 @@ class Model(Searchable):
         # Done last so packages defined by the loaded source win.
         if library is not None and isinstance(s, str):
             from sysmlpy.project import merge_library_namespaces
+
             merge_library_namespaces(
                 model, kerml_source.text if kerml_source is not None else s, library
             )
@@ -203,8 +258,9 @@ class Model(Searchable):
                     p.parent = self
                     self.children.append(p)
                     member_grammar.append(p._get_definition(child="PackageBody"))
-                elif elem_class == "AnnotatingElement" \
-                        and self._remember_annotation(de["ownedRelatedElement"]):
+                elif elem_class == "AnnotatingElement" and self._remember_annotation(
+                    de["ownedRelatedElement"]
+                ):
                     # Issue #349: a root-level ``comment``/``doc`` annotates
                     # the model, not a package.  A leading one used to be
                     # skipped outright by the ``found_package`` guard below,
@@ -234,11 +290,13 @@ class Model(Searchable):
                     de = member["ownedRelatedElement"]
                     if de["ownedRelatedElement"]["name"] == "AnnotatingElement":
                         continue
-                    synthetic_relationships.append({
-                        "name": "PackageMember",
-                        "prefix": None,
-                        "ownedRelatedElement": de
-                    })
+                    synthetic_relationships.append(
+                        {
+                            "name": "PackageMember",
+                            "prefix": None,
+                            "ownedRelatedElement": de,
+                        }
+                    )
 
             if synthetic_relationships:
                 synthetic_definition = {
@@ -249,17 +307,15 @@ class Model(Searchable):
                             "name": "Identification",
                             "declaredName": None,
                             "declaredShortName": None,
-                        }
+                        },
                     },
                     "body": {
                         "name": "PackageBody",
-                        "ownedRelationship": synthetic_relationships
+                        "ownedRelationship": synthetic_relationships,
                     },
-                    "ownedRelationship": []
+                    "ownedRelationship": [],
                 }
-                p = Package().load_from_grammar(
-                    PackageGrammar(synthetic_definition)
-                )
+                p = Package().load_from_grammar(PackageGrammar(synthetic_definition))
                 p.parent = self
                 self.children.append(p)
                 member_grammar.append(p._get_definition(child="PackageBody"))
@@ -295,12 +351,16 @@ class Model(Searchable):
             the caller then keeps the historical handling.
         """
         annotating = AnnotatingElement(annotating_definition)
-        inner = getattr(annotating, 'children', None)
+        inner = getattr(annotating, "children", None)
         if inner is None or inner.__class__.__name__ not in (
-                "CommentSysML", "Documentation", "TextualRepresentation"):
+            "CommentSysML",
+            "Documentation",
+            "TextualRepresentation",
+        ):
             return False
         self._body_annotations.append(
-            (len(self.children) + len(self._body_annotations), inner))
+            (len(self.children) + len(self._body_annotations), inner)
+        )
         return True
 
     def _ensure_body(self):
@@ -325,7 +385,7 @@ class Model(Searchable):
             # Issue #258: the child's own serialization carries no member
             # prefix (it lives on the member wrapper this loop rebuilds),
             # so re-attach the prefix captured at load time.
-            mp = getattr(abc, 'member_prefix', None)
+            mp = getattr(abc, "member_prefix", None)
             if isinstance(v, list):
                 for subchild in v:
                     child_defs.append(_package_member_def(subchild, mp))
@@ -337,21 +397,21 @@ class Model(Searchable):
         # mechanism a package body uses (issues #177-#183).  Without this the
         # import/member template below runs out of members at a trailing root
         # comment and drops it.
-        for pos, annotating in getattr(self, '_body_annotations', None) or []:
+        for pos, annotating in getattr(self, "_body_annotations", None) or []:
             child_defs.insert(
-                min(pos, len(child_defs)),
-                _package_annotation_member(annotating))
+                min(pos, len(child_defs)), _package_annotation_member(annotating)
+            )
 
-        existing = getattr(getattr(self, 'grammar', None), 'children', None)
+        existing = getattr(getattr(self, "grammar", None), "children", None)
 
         body = []
         if existing:
             member_iter = iter(child_defs)
             for item in existing:
                 cn = item.__class__.__name__
-                if cn in ('Import', 'AliasMember'):
+                if cn in ("Import", "AliasMember"):
                     body.append(item.get_definition())
-                elif cn == 'PackageMember':
+                elif cn == "PackageMember":
                     try:
                         body.append(next(member_iter))
                     except StopIteration:
@@ -535,7 +595,14 @@ class Model(Searchable):
         """Export the model as a nested dictionary."""
         return {
             "name": "Model",
-            "children": [c.to_dict() if hasattr(c, "to_dict") else {"name": getattr(c, "name", None)} for c in self.children],
+            "children": [
+                (
+                    c.to_dict()
+                    if hasattr(c, "to_dict")
+                    else {"name": getattr(c, "name", None)}
+                )
+                for c in self.children
+            ],
         }
 
     def to_graph(self):
@@ -606,9 +673,9 @@ class Model(Searchable):
           ``dump()`` output is identical before and after resolution.
         """
         # ---- index definitions -------------------------------------
-        by_qualified = {}   # "Pkg::Engine" -> definition
-        by_simple = {}      # "Engine" -> [definitions in doc order]
-        pkg_paths = {}      # id(package) -> qualified name parts
+        by_qualified = {}  # "Pkg::Engine" -> definition
+        by_simple = {}  # "Engine" -> [definitions in doc order]
+        pkg_paths = {}  # id(package) -> qualified name parts
 
         def _index(elem, path):
             for child in getattr(elem, "children", []) or []:
@@ -676,9 +743,8 @@ class Model(Searchable):
                 if type_name:
                     has_typedby = hasattr(child, "typedby")
                     has_ref = hasattr(child, "ref_type")
-                    already = (
-                        (has_typedby and child.typedby is not None)
-                        or (has_ref and child.ref_type is not None)
+                    already = (has_typedby and child.typedby is not None) or (
+                        has_ref and child.ref_type is not None
                     )
                     if not already:
                         target = _lookup(type_name, packages)
@@ -708,8 +774,7 @@ def _package_member_def(subchild, member_prefix=None):
     re-attached here, keeping the visibility across a load/dump round trip.
     """
     wrapper = PackageMember(subchild)
-    if member_prefix is not None \
-            and member_prefix.__class__.__name__ == "MemberPrefix":
+    if member_prefix is not None and member_prefix.__class__.__name__ == "MemberPrefix":
         wrapper.prefix = member_prefix
     return wrapper.get_definition()
 
@@ -727,8 +792,10 @@ def _package_annotation_member(annotating):
     # Issue #179: an anonymous comment rebuilt by the semantic loaders
     # emits the ``comment`` keyword on dump so it cannot be re-read as
     # documentation; raw grammar-tree dumps stay verbatim.
-    if annotating.__class__.__name__ == "CommentSysML" \
-            and inner.get("identification") is None:
+    if (
+        annotating.__class__.__name__ == "CommentSysML"
+        and inner.get("identification") is None
+    ):
         inner["force_keyword"] = True
     return {
         "name": "PackageMember",
@@ -796,24 +863,26 @@ class Package(Searchable):
         -------
         str
         """
-        name = getattr(self, 'name', None)
+        name = getattr(self, "name", None)
         # Suppress auto-generated UUID names
-        if name and len(name) == 36 and name.count('-') == 4:
+        if name and len(name) == 36 and name.count("-") == 4:
             name = None
 
         try:
-            shortname = getattr(self.grammar.declaration.identification, 'declaredShortName', None)
+            shortname = getattr(
+                self.grammar.declaration.identification, "declaredShortName", None
+            )
             if shortname:
-                shortname = shortname.strip('<').strip('>')
+                shortname = shortname.strip("<").strip(">")
         except (AttributeError, TypeError):
             shortname = None
 
         cls_name = self.__class__.__name__
         parts = []
         if name:
-            parts.append(f'name={name!r}')
+            parts.append(f"name={name!r}")
         if shortname:
-            parts.append(f'shortname={shortname!r}')
+            parts.append(f"shortname={shortname!r}")
         return f"{cls_name}({', '.join(parts)})"
 
     def _set_name(self, name, short=False):
@@ -925,7 +994,7 @@ class Package(Searchable):
             # Issue #258: the child's own serialization carries no member
             # prefix (it lives on the member wrapper this loop rebuilds),
             # so re-attach the prefix captured at load time.
-            mp = getattr(abc, 'member_prefix', None)
+            mp = getattr(abc, "member_prefix", None)
             if isinstance(v, list):
                 for subchild in v:
                     child_defs.append(_package_member_def(subchild, mp))
@@ -939,41 +1008,43 @@ class Package(Searchable):
         # template below then re-emits doc before an import that came
         # after it (issue #182).  A doc set programmatically (no
         # annotation record) keeps the legacy trailing append.
-        annotations = getattr(self, '_body_annotations', None) or []
+        annotations = getattr(self, "_body_annotations", None) or []
         for pos, annotating in annotations:
             child_defs.insert(
-                min(pos, len(child_defs)),
-                _package_annotation_member(annotating))
+                min(pos, len(child_defs)), _package_annotation_member(annotating)
+            )
 
         # v0.96.1: keep the package-level doc comment in the rebuilt
         # body — captured as ``self.doc`` at load time (the doc member
         # has no public-API child to re-serialize, so emit it directly).
-        if getattr(self, 'doc', None) and not annotations:
+        if getattr(self, "doc", None) and not annotations:
             doc_dict = {
                 "name": "Documentation",
                 "body": "/* %s */" % self.doc,
                 "identification": None,
                 "ownedRelationship": [],
             }
-            child_defs.append({
-                "name": "PackageMember",
-                "prefix": None,
-                "ownedRelatedElement": {
-                    "name": "DefinitionElement",
+            child_defs.append(
+                {
+                    "name": "PackageMember",
+                    "prefix": None,
                     "ownedRelatedElement": {
-                        "name": "AnnotatingElement",
+                        "name": "DefinitionElement",
                         "ownedRelatedElement": {
-                            "name": "Documentation",
-                            "body": "/* %s */" % self.doc,
-                            "identification": None,
-                            "ownedRelationship": [],
+                            "name": "AnnotatingElement",
+                            "ownedRelatedElement": {
+                                "name": "Documentation",
+                                "body": "/* %s */" % self.doc,
+                                "identification": None,
+                                "ownedRelationship": [],
+                            },
                         },
                     },
-                },
-            })
+                }
+            )
 
         body_children = getattr(
-            getattr(getattr(self, 'grammar', None), 'body', None), 'children', None
+            getattr(getattr(self, "grammar", None), "body", None), "children", None
         )
 
         body = []
@@ -981,9 +1052,9 @@ class Package(Searchable):
             member_iter = iter(child_defs)
             for item in body_children:
                 cn = item.__class__.__name__
-                if cn in ('Import', 'AliasMember'):
+                if cn in ("Import", "AliasMember"):
                     body.append(item.get_definition())
-                elif cn == 'PackageMember':
+                elif cn == "PackageMember":
                     try:
                         body.append(next(member_iter))
                     except StopIteration:
@@ -1032,7 +1103,9 @@ class Package(Searchable):
         # Packages cannot be typed; they should import from other packages.
         # If typedby is set, print a warning and ignore it.
         if self.typedby is not None:
-            print(f"[Package] Warning: Packages cannot be typed. Ignoring typedby '{self.typedby.name}'. Use imports instead.")  # pragma: no cover
+            print(
+                f"[Package] Warning: Packages cannot be typed. Ignoring typedby '{self.typedby.name}'. Use imports instead."
+            )  # pragma: no cover
 
         return package
 
@@ -1058,7 +1131,9 @@ class Package(Searchable):
         except Exception:
             return repr(self)
 
-    def add_import(self, namespace, visibility="private", recursive=False, membership=None):
+    def add_import(
+        self, namespace, visibility="private", recursive=False, membership=None
+    ):
         """Add an import declaration to this package.
 
         Parameters
@@ -1087,12 +1162,17 @@ class Package(Searchable):
         """
         _touch()  # issue #304: parse tree is stale
         from sysmlpy.grammar.classes import (
-            Import, NamespaceImport, MembershipImport, ImportPrefix,
-            ImportedNamespace, ImportedMembership,
-            RelationshipBody, QualifiedName
+            Import,
+            NamespaceImport,
+            MembershipImport,
+            ImportPrefix,
+            ImportedNamespace,
+            ImportedMembership,
+            RelationshipBody,
+            QualifiedName,
         )
 
-        if visibility not in ('private', 'public', 'protected'):
+        if visibility not in ("private", "public", "protected"):
             raise ValueError(
                 f"visibility must be 'private', 'public', or 'protected', not '{visibility}'"
             )
@@ -1100,10 +1180,10 @@ class Package(Searchable):
         # Parse namespace string
         if isinstance(namespace, str):
             # Handle wildcard suffix
-            is_wildcard = namespace.endswith('::*')
+            is_wildcard = namespace.endswith("::*")
             if is_wildcard:
                 namespace = namespace[:-3]  # Remove '::*'
-            parts = namespace.split('::')
+            parts = namespace.split("::")
         elif isinstance(namespace, (list, tuple)):
             parts = list(namespace)
             is_wildcard = False
@@ -1129,65 +1209,88 @@ class Package(Searchable):
         if membership is not None:
             # Membership import: import visibility namespace::membership
             if isinstance(membership, str):
-                mem_parts = membership.split('::')
+                mem_parts = membership.split("::")
             else:
                 mem_parts = list(membership)
 
-            mem_name = QualifiedName({"name": "QualifiedName", "names": parts + mem_parts})
-            imported_mem = ImportedMembership({
-                "name": "ImportedMembership",
-                "importedMembership": {"name": "QualifiedName", "names": parts + mem_parts},
-                "isRecursive": recursive,
-            })
+            mem_name = QualifiedName(
+                {"name": "QualifiedName", "names": parts + mem_parts}
+            )
+            imported_mem = ImportedMembership(
+                {
+                    "name": "ImportedMembership",
+                    "importedMembership": {
+                        "name": "QualifiedName",
+                        "names": parts + mem_parts,
+                    },
+                    "isRecursive": recursive,
+                }
+            )
             imported_mem.name = mem_name
 
-            mem_import = MembershipImport({
-                "name": "MembershipImport",
-                "prefix": prefix_def,
-                "membership": imported_mem.get_definition(),
-            })
+            mem_import = MembershipImport(
+                {
+                    "name": "MembershipImport",
+                    "prefix": prefix_def,
+                    "membership": imported_mem.get_definition(),
+                }
+            )
             mem_import.prefix = prefix
             mem_import.membership = imported_mem
 
-            import_rel = Import({
-                "name": "Import",
-                "body": {"name": "RelationshipBody", "ownedRelationship": []},
-                "ownedRelationship": mem_import.get_definition(),
-            })
-            import_rel.body = RelationshipBody({"name": "RelationshipBody", "ownedRelationship": []})
+            import_rel = Import(
+                {
+                    "name": "Import",
+                    "body": {"name": "RelationshipBody", "ownedRelationship": []},
+                    "ownedRelationship": mem_import.get_definition(),
+                }
+            )
+            import_rel.body = RelationshipBody(
+                {"name": "RelationshipBody", "ownedRelationship": []}
+            )
             import_rel.children = [mem_import]
         else:
             # Namespace import: import visibility namespace::* or namespace
             ns_name = QualifiedName({"name": "QualifiedName", "names": parts})
-            imported_ns = ImportedNamespace({
-                "name": "ImportedNamespace",
-                "namespace": {"name": "QualifiedName", "names": parts},
-                "isRecursive": recursive,
-            })
+            imported_ns = ImportedNamespace(
+                {
+                    "name": "ImportedNamespace",
+                    "namespace": {"name": "QualifiedName", "names": parts},
+                    "isRecursive": recursive,
+                }
+            )
             imported_ns.namespaces = ns_name
             imported_ns.isRecursive = recursive
 
-            ns_import = NamespaceImport({
-                "name": "NamespaceImport",
-                "prefix": prefix_def,
-                "ownedRelatedElement": [],
-                "namespace": imported_ns.get_definition(),
-            })
+            ns_import = NamespaceImport(
+                {
+                    "name": "NamespaceImport",
+                    "prefix": prefix_def,
+                    "ownedRelatedElement": [],
+                    "namespace": imported_ns.get_definition(),
+                }
+            )
             ns_import.prefix = prefix
             ns_import.namespace = imported_ns
             ns_import.children = []
 
-            import_rel = Import({
-                "name": "Import",
-                "body": {"name": "RelationshipBody", "ownedRelationship": []},
-                "ownedRelationship": ns_import.get_definition(),
-            })
-            import_rel.body = RelationshipBody({"name": "RelationshipBody", "ownedRelationship": []})
+            import_rel = Import(
+                {
+                    "name": "Import",
+                    "body": {"name": "RelationshipBody", "ownedRelationship": []},
+                    "ownedRelationship": ns_import.get_definition(),
+                }
+            )
+            import_rel.body = RelationshipBody(
+                {"name": "RelationshipBody", "ownedRelationship": []}
+            )
             import_rel.children = [ns_import]
 
         # Add to grammar body
-        if not hasattr(self.grammar, 'body') or self.grammar.body is None:
-            self.grammar.body = PackageBody({"name": "PackageBody", "ownedRelationship": []})
+        if not hasattr(self.grammar, "body") or self.grammar.body is None:
+            self.grammar.body = PackageBody(
+                {"name": "PackageBody", "ownedRelationship": []}
+            )
 
         self.grammar.body.children.append(import_rel)
         self._imports.append(import_rel)
@@ -1235,8 +1338,12 @@ class Package(Searchable):
         """
         # Get the identification values
         declared_name = grammar.declaration.identification.declaredName
-        declared_shortname = grammar.declaration.identification.declaredShortName if hasattr(grammar.declaration.identification, 'declaredShortName') else None
-        
+        declared_shortname = (
+            grammar.declaration.identification.declaredShortName
+            if hasattr(grammar.declaration.identification, "declaredShortName")
+            else None
+        )
+
         # Handle the different cases:
         if declared_shortname and declared_name:
             # Both short and long name provided
@@ -1249,7 +1356,7 @@ class Package(Searchable):
         elif declared_name:
             # Only long name provided
             self.name = declared_name
-        
+
         self.grammar = grammar
         for child in grammar.body.children:
             # Navigate the nested structure:
@@ -1257,20 +1364,20 @@ class Package(Searchable):
             # Or: DefinitionBodyItem -> PackageMember -> DefinitionElement -> ItemDefinition/PartDefinition
             # Or: DefinitionBodyItem -> PackageMember -> UsageElement -> OccurrenceUsageElement -> StructureUsageElement -> ItemUsage/PartUsage
             # Or: PackageBody -> UsageElement directly (for analysis cases in packages)
-            if not hasattr(child, 'children') or not child.children:
+            if not hasattr(child, "children") or not child.children:
                 continue
-            
+
             # Handle case where child.children is a single object (not a list)
             if isinstance(child.children, list):
                 first_child = child.children[0]
             else:
                 first_child = child.children
-            
+
             # Handle NonOccurrenceUsageMember (for usages like item, attribute)
-            if first_child.__class__.__name__ == 'NonOccurrenceUsageMember':
-                if hasattr(first_child, 'children') and first_child.children:
+            if first_child.__class__.__name__ == "NonOccurrenceUsageMember":
+                if hasattr(first_child, "children") and first_child.children:
                     second = first_child.children[0]
-                    if hasattr(second, 'children'):
+                    if hasattr(second, "children"):
                         # NonOccurrenceUsageElement -> StructureUsageElement or BehaviorUsageElement
                         inner_element = second.children
                     else:
@@ -1278,13 +1385,13 @@ class Package(Searchable):
                 else:
                     continue
             # Handle OccurrenceUsageMember (for ports, parts, items as occurrence usages)
-            elif first_child.__class__.__name__ == 'OccurrenceUsageMember':
-                if hasattr(first_child, 'children') and first_child.children:
+            elif first_child.__class__.__name__ == "OccurrenceUsageMember":
+                if hasattr(first_child, "children") and first_child.children:
                     second = first_child.children[0]
-                    if hasattr(second, 'children'):
+                    if hasattr(second, "children"):
                         # OccurrenceUsageElement -> StructureUsageElement -> PortUsage/PartUsage/etc
                         struct_elem = second.children
-                        if hasattr(struct_elem, 'children'):
+                        if hasattr(struct_elem, "children"):
                             inner_element = struct_elem.children
                         else:
                             inner_element = struct_elem
@@ -1293,8 +1400,8 @@ class Package(Searchable):
                 else:
                     continue
             # Handle DefinitionElement (for definitions like item def, part def)
-            elif first_child.__class__.__name__ == 'DefinitionElement':
-                if hasattr(first_child, 'children') and first_child.children:
+            elif first_child.__class__.__name__ == "DefinitionElement":
+                if hasattr(first_child, "children") and first_child.children:
                     inner_element = first_child.children[0]
                 else:
                     continue
@@ -1307,10 +1414,12 @@ class Package(Searchable):
             # `flow x from p to q;` at package level fell through to `continue`
             # and never reached its dispatch (issue #26).
             elif first_child.__class__.__name__ in (
-                'UsageElement', 'OccurrenceUsageElement', 'NonOccurrenceUsageElement'
+                "UsageElement",
+                "OccurrenceUsageElement",
+                "NonOccurrenceUsageElement",
             ):
-                if first_child.__class__.__name__ == 'UsageElement':
-                    if not (hasattr(first_child, 'children') and first_child.children):
+                if first_child.__class__.__name__ == "UsageElement":
+                    if not (hasattr(first_child, "children") and first_child.children):
                         continue
                     # Navigate: UsageElement -> OccurrenceUsageElement/NonOccurrenceUsageElement -> Usage
                     # first_child.children can be an object (not a list)
@@ -1319,21 +1428,24 @@ class Package(Searchable):
                     occ = first_child
 
                 # Check if it's OccurrenceUsageElement (has children containing Structure/Behavior element)
-                if hasattr(occ, 'children') and occ.children:
+                if hasattr(occ, "children") and occ.children:
                     inner = occ.children
                     # Check if it's StructureUsageElement or BehaviorUsageElement
-                    if hasattr(inner, 'children'):
+                    if hasattr(inner, "children"):
                         # OVERLAY (#347/#348): a connector's ``children`` are its
                         # ends, not a wrapped usage element - dispatch on the
                         # connector itself instead of descending into the ends.
-                        if inner.__class__.__name__ in ('BindingConnector', 'Succession'):
+                        if inner.__class__.__name__ in (
+                            "BindingConnector",
+                            "Succession",
+                        ):
                             inner_element = inner
                         else:
                             inner_element = inner.children
                     else:
                         inner_element = inner
                 # Check if it's NonOccurrenceUsageElement
-                elif hasattr(occ, 'ownedRelationship') or hasattr(occ, 'declaration'):
+                elif hasattr(occ, "ownedRelationship") or hasattr(occ, "declaration"):
                     inner_element = occ
                 else:
                     continue
@@ -1347,11 +1459,11 @@ class Package(Searchable):
             # (_ensure_body), so remember the prefix — the dispatch chain
             # stamps it on every child it appends, whichever branch
             # created it.
-            wrapper_prefix = getattr(child, 'prefix', None)
+            wrapper_prefix = getattr(child, "prefix", None)
             children_before = len(self.children)
 
             inner_class = inner_element.__class__.__name__
-            
+
             if inner_class == "ItemUsage":
                 child = Item().load_from_grammar(inner_element)
                 child.parent = self
@@ -1408,8 +1520,7 @@ class Package(Searchable):
                 # deleting the declaration; load it as a Reference exactly
                 # like the nested definition-body path does (v0.99.4).
                 child = Reference().load_from_grammar(inner_element)
-                child.member_prefix = getattr(
-                    inner_element, '_member_visibility', None)
+                child.member_prefix = getattr(inner_element, "_member_visibility", None)
                 child.parent = self
                 self.children.append(child)
             elif inner_class == "ActionDefinition":
@@ -1417,8 +1528,7 @@ class Package(Searchable):
                 child.parent = self
                 self.children.append(child)
             elif inner_class == "InteractionDefinition":
-                child = Interaction(definition=True).load_from_grammar(
-                    inner_element)
+                child = Interaction(definition=True).load_from_grammar(inner_element)
                 child.parent = self
                 self.children.append(child)
             elif inner_class == "InteractionUsage":
@@ -1474,15 +1584,25 @@ class Package(Searchable):
                 # declared name — extract it.  The typing on ``fsp`` is
                 # extracted by load_from_grammar
                 # (_extract_specialization_info).
-                ident = getattr(getattr(getattr(inner_element, 'declaration', None), 'declaration', None), 'identification', None)
-                if ident is not None and getattr(ident, 'declaredName', None):
+                ident = getattr(
+                    getattr(
+                        getattr(inner_element, "declaration", None), "declaration", None
+                    ),
+                    "identification",
+                    None,
+                )
+                if ident is not None and getattr(ident, "declaredName", None):
                     child.name = ident.declaredName
                 child.parent = self
                 self.children.append(child)
             elif inner_class == "ConstraintDefinition":
                 c = Constraint(definition=True)
                 c.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and hasattr(inner_element.declaration, 'identification') and inner_element.declaration.identification:
+                if (
+                    hasattr(inner_element, "declaration")
+                    and hasattr(inner_element.declaration, "identification")
+                    and inner_element.declaration.identification
+                ):
                     c.name = inner_element.declaration.identification.declaredName
                 c.parent = self
                 self.children.append(c)
@@ -1490,13 +1610,22 @@ class Package(Searchable):
                 c = Constraint()
                 c.grammar = inner_element
                 try:
-                    if hasattr(inner_element, 'declaration') and inner_element.declaration:
+                    if (
+                        hasattr(inner_element, "declaration")
+                        and inner_element.declaration
+                    ):
                         decl = inner_element.declaration
-                        if hasattr(decl, 'declaration') and decl.declaration:
+                        if hasattr(decl, "declaration") and decl.declaration:
                             inner_decl = decl.declaration
-                            if hasattr(inner_decl, 'declaration') and inner_decl.declaration:
+                            if (
+                                hasattr(inner_decl, "declaration")
+                                and inner_decl.declaration
+                            ):
                                 feat_decl = inner_decl.declaration
-                                if hasattr(feat_decl, 'identification') and feat_decl.identification:
+                                if (
+                                    hasattr(feat_decl, "identification")
+                                    and feat_decl.identification
+                                ):
                                     c.name = feat_decl.identification.declaredName
                 except AttributeError:
                     pass
@@ -1530,29 +1659,40 @@ class Package(Searchable):
                 # empty ``children`` and lost ``#M`` annotations (#96, #98).
                 c = Connection(definition=True)
                 c.load_from_grammar(inner_element)
-                if hasattr(inner_element, 'definition') and hasattr(inner_element.definition, 'declaration') and inner_element.definition.declaration:
+                if (
+                    hasattr(inner_element, "definition")
+                    and hasattr(inner_element.definition, "declaration")
+                    and inner_element.definition.declaration
+                ):
                     decl = inner_element.definition.declaration
-                    if hasattr(decl, 'identification') and decl.identification:
+                    if hasattr(decl, "identification") and decl.identification:
                         c.name = decl.identification.declaredName
                 c.parent = self
                 self.children.append(c)
             elif inner_class == "ConnectionUsage":
                 c = Connection()
                 c.load_from_grammar(inner_element)
-                if hasattr(inner_element, 'declaration') and inner_element.declaration:
+                if hasattr(inner_element, "declaration") and inner_element.declaration:
                     decl = inner_element.declaration
-                    if hasattr(decl, 'declaration') and decl.declaration:
+                    if hasattr(decl, "declaration") and decl.declaration:
                         feat_decl = decl.declaration
-                        if hasattr(feat_decl, 'identification') and feat_decl.identification:
+                        if (
+                            hasattr(feat_decl, "identification")
+                            and feat_decl.identification
+                        ):
                             c.name = feat_decl.identification.declaredName
                 c.parent = self
                 self.children.append(c)
             elif inner_class == "FlowConnectionDefinition":
                 f = Flow(definition=True)
                 f.grammar = inner_element
-                if hasattr(inner_element, 'definition') and hasattr(inner_element.definition, 'declaration') and inner_element.definition.declaration:
+                if (
+                    hasattr(inner_element, "definition")
+                    and hasattr(inner_element.definition, "declaration")
+                    and inner_element.definition.declaration
+                ):
                     decl = inner_element.definition.declaration
-                    if hasattr(decl, 'identification') and decl.identification:
+                    if hasattr(decl, "identification") and decl.identification:
                         f.name = decl.identification.declaredName
                 f.parent = self
                 self.children.append(f)
@@ -1569,39 +1709,51 @@ class Package(Searchable):
                 # FeatureDeclaration's identification; without this the element
                 # keeps its uuid name.
                 if not getattr(f, "name", None) or len(str(f.name)) == 36:
-                    decl = getattr(inner_element, 'declaration', None)
+                    decl = getattr(inner_element, "declaration", None)
                     while decl is not None:
-                        ident = getattr(decl, 'identification', None)
-                        if ident is not None and getattr(ident, 'declaredName', None):
+                        ident = getattr(decl, "identification", None)
+                        if ident is not None and getattr(ident, "declaredName", None):
                             f.name = ident.declaredName
                             break
-                        decl = getattr(decl, 'declaration', None)
+                        decl = getattr(decl, "declaration", None)
                 f.parent = self
                 self.children.append(f)
             elif inner_class == "EnumerationDefinition":
                 e = Enumeration(name=None)
                 e.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and hasattr(inner_element.declaration, 'identification') and inner_element.declaration.identification:
+                if (
+                    hasattr(inner_element, "declaration")
+                    and hasattr(inner_element.declaration, "identification")
+                    and inner_element.declaration.identification
+                ):
                     e.name = inner_element.declaration.identification.declaredName
                 # Issue #25: enumerated values are owned enumeration usages
                 # (§7.8.2) — surface them as children.  The grammar body
                 # keeps the serialization; these are semantic children.
-                for member in getattr(
-                        getattr(inner_element, 'body', None),
-                        'relationships', None) or []:
+                for member in (
+                    getattr(getattr(inner_element, "body", None), "relationships", None)
+                    or []
+                ):
                     if member.__class__.__name__ != "EnumerationUsageMember":
                         continue
-                    for value in getattr(member, 'relationships', None) or []:
-                        usage_obj = getattr(value, 'usage', None)
+                    for value in getattr(member, "relationships", None) or []:
+                        usage_obj = getattr(value, "usage", None)
                         vname = getattr(
                             getattr(
                                 getattr(
-                                    getattr(usage_obj, 'declaration', None),
-                                    'declaration', None),
-                                'identification', None),
-                            'declaredName', None)
+                                    getattr(usage_obj, "declaration", None),
+                                    "declaration",
+                                    None,
+                                ),
+                                "identification",
+                                None,
+                            ),
+                            "declaredName",
+                            None,
+                        )
                         ev = EnumeratedValue(
-                            name=vname, keyword=getattr(value, 'keyword', None))
+                            name=vname, keyword=getattr(value, "keyword", None)
+                        )
                         ev.parent = e
                         e.children.append(ev)
                 e.parent = self
@@ -1625,20 +1777,34 @@ class Package(Searchable):
                 # and an undefined call (`attribute x = Missing();`) analysed
                 # clean.
                 m = Metadata(definition=True).load_from_grammar(inner_element)
-                if m.name is None and hasattr(inner_element, 'definition') and inner_element.definition:
-                    if hasattr(inner_element.definition, 'declaration') and inner_element.definition.declaration:
+                if (
+                    m.name is None
+                    and hasattr(inner_element, "definition")
+                    and inner_element.definition
+                ):
+                    if (
+                        hasattr(inner_element.definition, "declaration")
+                        and inner_element.definition.declaration
+                    ):
                         decl = inner_element.definition.declaration
-                        if hasattr(decl, 'identification') and decl.identification:
+                        if hasattr(decl, "identification") and decl.identification:
                             m.name = decl.identification.declaredName
                 m.parent = self
                 self.children.append(m)
             elif inner_class == "MetadataUsage":
                 m = Metadata().load_from_grammar(inner_element)
-                if m.name is None and hasattr(inner_element, 'declaration') and inner_element.declaration:
+                if (
+                    m.name is None
+                    and hasattr(inner_element, "declaration")
+                    and inner_element.declaration
+                ):
                     decl = inner_element.declaration
-                    if hasattr(decl, 'declaration') and decl.declaration:
+                    if hasattr(decl, "declaration") and decl.declaration:
                         feat_decl = decl.declaration
-                        if hasattr(feat_decl, 'identification') and feat_decl.identification:
+                        if (
+                            hasattr(feat_decl, "identification")
+                            and feat_decl.identification
+                        ):
                             m.name = feat_decl.identification.declaredName
                 m.parent = self
                 self.children.append(m)
@@ -1649,12 +1815,12 @@ class Package(Searchable):
                 # printed to stdout on every load.
                 c = Case() if inner_class == "CaseUsage" else AnalysisCase()
                 c.grammar = inner_element
-                decl = getattr(inner_element, 'declaration', None)
-                usage_decl = getattr(decl, 'declaration', None)
+                decl = getattr(inner_element, "declaration", None)
+                usage_decl = getattr(decl, "declaration", None)
                 if usage_decl is not None:
-                    feat_decl = getattr(usage_decl, 'declaration', usage_decl)
-                    ident = getattr(feat_decl, 'identification', None)
-                    if ident is not None and getattr(ident, 'declaredName', None):
+                    feat_decl = getattr(usage_decl, "declaration", usage_decl)
+                    ident = getattr(feat_decl, "identification", None)
+                    if ident is not None and getattr(ident, "declaredName", None):
                         c.name = ident.declaredName
                 c.parent = self
                 self.children.append(c)
@@ -1668,11 +1834,13 @@ class Package(Searchable):
                 # tree, so this is purely API-side. Other annotating
                 # elements (Documentation, CommentSysML,
                 # TextualRepresentation) keep their existing handling.
-                mf = getattr(inner_element, 'children', None)
+                mf = getattr(inner_element, "children", None)
                 if mf is not None and mf.__class__.__name__ == "MetadataFeature":
                     self._add_metadata_child(mf)
                 elif mf is not None and mf.__class__.__name__ in (
-                        "Documentation", "CommentSysML"):
+                    "Documentation",
+                    "CommentSysML",
+                ):
                     # v0.96.1: package-level ``doc /* ... */`` — capture
                     # the text as ``self.doc`` (previously silently
                     # dropped).
@@ -1684,21 +1852,24 @@ class Package(Searchable):
                     pos = len(self.children) + len(self._body_annotations)
                     self._body_annotations.append((pos, mf))
                     if mf.__class__.__name__ == "Documentation":
-                        text = _comment_body_to_text_package(
-                            getattr(mf, 'body', ''))
+                        text = _comment_body_to_text_package(getattr(mf, "body", ""))
                         if text:
                             self.doc = text
                 else:
-                    print(f"[Package.load_from_grammar] Unknown class: {inner_class} - skipping")  # pragma: no cover
+                    print(
+                        f"[Package.load_from_grammar] Unknown class: {inner_class} - skipping"
+                    )  # pragma: no cover
             elif inner_class == "NonOccurrenceUsageElement":
                 # v0.88.0: the rebuilt shape after _ensure_body wraps a
                 # MetadataFeature the same way attribute usages are
                 # wrapped — surface it like the AnnotatingElement form.
-                mf = getattr(inner_element, 'children', None)
+                mf = getattr(inner_element, "children", None)
                 if mf is not None and mf.__class__.__name__ == "MetadataFeature":
                     self._add_metadata_child(mf)
                 else:
-                    print(f"[Package.load_from_grammar] Unknown class: {inner_class} - skipping")  # pragma: no cover
+                    print(
+                        f"[Package.load_from_grammar] Unknown class: {inner_class} - skipping"
+                    )  # pragma: no cover
             elif inner_class == "RenderingDefinition":
                 r = Rendering()
                 # Issue #81: only the name used to be copied, so a rendering
@@ -1716,31 +1887,43 @@ class Package(Searchable):
             elif inner_class == "IndividualDefinition":
                 i = Individual(definition=True)
                 i.grammar = inner_element
-                if hasattr(inner_element, 'definition') and inner_element.definition:
-                    if hasattr(inner_element.definition, 'declaration') and inner_element.definition.declaration:
+                if hasattr(inner_element, "definition") and inner_element.definition:
+                    if (
+                        hasattr(inner_element.definition, "declaration")
+                        and inner_element.definition.declaration
+                    ):
                         decl = inner_element.definition.declaration
-                        if hasattr(decl, 'identification') and decl.identification:
+                        if hasattr(decl, "identification") and decl.identification:
                             i.name = decl.identification.declaredName
                 i.parent = self
                 self.children.append(i)
-            elif inner_class == "IndividualUsage" or inner_class == "IndividualUsageSimple":
+            elif (
+                inner_class == "IndividualUsage"
+                or inner_class == "IndividualUsageSimple"
+            ):
                 i = Individual()
                 i.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and inner_element.declaration:
+                if hasattr(inner_element, "declaration") and inner_element.declaration:
                     decl = inner_element.declaration
-                    if hasattr(decl, 'declaration') and decl.declaration:
+                    if hasattr(decl, "declaration") and decl.declaration:
                         feat_decl = decl.declaration
-                        if hasattr(feat_decl, 'identification') and feat_decl.identification:
+                        if (
+                            hasattr(feat_decl, "identification")
+                            and feat_decl.identification
+                        ):
                             i.name = feat_decl.identification.declaredName
                 i.parent = self
                 self.children.append(i)
             elif inner_class == "FlowDefinition":
                 f = FlowDef(name=None)
                 f.grammar = inner_element
-                if hasattr(inner_element, 'definition') and inner_element.definition:
-                    if hasattr(inner_element.definition, 'declaration') and inner_element.definition.declaration:
+                if hasattr(inner_element, "definition") and inner_element.definition:
+                    if (
+                        hasattr(inner_element.definition, "declaration")
+                        and inner_element.definition.declaration
+                    ):
                         decl = inner_element.definition.declaration
-                        if hasattr(decl, 'identification') and decl.identification:
+                        if hasattr(decl, "identification") and decl.identification:
                             f.name = decl.identification.declaredName
                 f.parent = self
                 self.children.append(f)
@@ -1755,67 +1938,73 @@ class Package(Searchable):
             elif inner_class == "ViewpointDefinition":
                 vp = Viewpoint(definition=True)
                 vp.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and inner_element.declaration:
+                if hasattr(inner_element, "declaration") and inner_element.declaration:
                     decl = inner_element.declaration
-                    if hasattr(decl, 'identification') and decl.identification:
+                    if hasattr(decl, "identification") and decl.identification:
                         vp.name = decl.identification.declaredName
                 vp.parent = self
                 self.children.append(vp)
             elif inner_class == "ViewpointUsage":
                 vp = Viewpoint()
                 vp.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and inner_element.declaration:
+                if hasattr(inner_element, "declaration") and inner_element.declaration:
                     decl = inner_element.declaration
-                    if hasattr(decl, 'declaration') and decl.declaration:
+                    if hasattr(decl, "declaration") and decl.declaration:
                         feat_decl = decl.declaration
-                        if hasattr(feat_decl, 'identification') and feat_decl.identification:
+                        if (
+                            hasattr(feat_decl, "identification")
+                            and feat_decl.identification
+                        ):
                             vp.name = feat_decl.identification.declaredName
                 vp.parent = self
                 self.children.append(vp)
             elif inner_class == "ConcernDefinition":
                 c = Concern(definition=True)
                 c.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and inner_element.declaration:
+                if hasattr(inner_element, "declaration") and inner_element.declaration:
                     decl = inner_element.declaration
-                    if hasattr(decl, 'identification') and decl.identification:
+                    if hasattr(decl, "identification") and decl.identification:
                         c.name = decl.identification.declaredName
                 c.parent = self
                 self.children.append(c)
             elif inner_class == "ConcernUsage":
                 c = Concern()
                 c.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and inner_element.declaration:
+                if hasattr(inner_element, "declaration") and inner_element.declaration:
                     decl = inner_element.declaration
-                    if hasattr(decl, 'declaration') and decl.declaration:
+                    if hasattr(decl, "declaration") and decl.declaration:
                         feat_decl = decl.declaration
-                        if hasattr(feat_decl, 'identification') and feat_decl.identification:
+                        if (
+                            hasattr(feat_decl, "identification")
+                            and feat_decl.identification
+                        ):
                             c.name = feat_decl.identification.declaredName
                 c.parent = self
                 self.children.append(c)
             elif inner_class == "CaseDefinition":
                 c = Case(definition=True)
                 c.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and inner_element.declaration:
+                if hasattr(inner_element, "declaration") and inner_element.declaration:
                     decl = inner_element.declaration
-                    if hasattr(decl, 'identification') and decl.identification:
+                    if hasattr(decl, "identification") and decl.identification:
                         c.name = decl.identification.declaredName
                 c.parent = self
                 self.children.append(c)
             elif inner_class == "AnalysisCaseDefinition":
                 c = AnalysisCase(definition=True)
                 c.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and inner_element.declaration:
+                if hasattr(inner_element, "declaration") and inner_element.declaration:
                     decl = inner_element.declaration
-                    if hasattr(decl, 'identification') and decl.identification:
+                    if hasattr(decl, "identification") and decl.identification:
                         c.name = decl.identification.declaredName
                 c.parent = self
                 self.children.append(c)
             elif inner_class == "VerificationCaseDefinition":
                 c = VerificationCase(definition=True)
                 c.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and inner_element.declaration:
+                if hasattr(inner_element, "declaration") and inner_element.declaration:
                     decl = inner_element.declaration
-                    if hasattr(decl, 'identification') and decl.identification:
+                    if hasattr(decl, "identification") and decl.identification:
                         c.name = decl.identification.declaredName
                 # Issue #23: surface each `verify R;` member as a Verify child
                 for ref in c.verified_requirements:
@@ -1832,14 +2021,20 @@ class Package(Searchable):
                 # level (requirement traceability support).
                 c = VerificationCase()
                 c.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and inner_element.declaration:
+                if hasattr(inner_element, "declaration") and inner_element.declaration:
                     decl = inner_element.declaration
                     # CalculationUsageDeclaration → UsageDeclaration →
                     # FeatureDeclaration → Identification
-                    usage_decl = getattr(decl, 'declaration', None)
-                    if usage_decl := getattr(usage_decl, 'declaration', None) or usage_decl:
+                    usage_decl = getattr(decl, "declaration", None)
+                    if (
+                        usage_decl := getattr(usage_decl, "declaration", None)
+                        or usage_decl
+                    ):
                         feat_decl = usage_decl
-                        if hasattr(feat_decl, 'identification') and feat_decl.identification:
+                        if (
+                            hasattr(feat_decl, "identification")
+                            and feat_decl.identification
+                        ):
                             c.name = feat_decl.identification.declaredName
                 c.parent = self
                 self.children.append(c)
@@ -1870,33 +2065,42 @@ class Package(Searchable):
             elif inner_class == "AssertConstraintUsage":
                 c = Constraint()
                 c.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and inner_element.declaration:
+                if hasattr(inner_element, "declaration") and inner_element.declaration:
                     decl = inner_element.declaration
-                    if hasattr(decl, 'declaration') and decl.declaration:
+                    if hasattr(decl, "declaration") and decl.declaration:
                         feat_decl = decl.declaration
-                        if hasattr(feat_decl, 'identification') and feat_decl.identification:
+                        if (
+                            hasattr(feat_decl, "identification")
+                            and feat_decl.identification
+                        ):
                             c.name = feat_decl.identification.declaredName
                 c.parent = self
                 self.children.append(c)
             elif inner_class == "RequirementUsage":
                 r = Requirement()
                 r.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and inner_element.declaration:
+                if hasattr(inner_element, "declaration") and inner_element.declaration:
                     decl = inner_element.declaration
-                    if hasattr(decl, 'declaration') and decl.declaration:
+                    if hasattr(decl, "declaration") and decl.declaration:
                         feat_decl = decl.declaration
-                        if hasattr(feat_decl, 'identification') and feat_decl.identification:
+                        if (
+                            hasattr(feat_decl, "identification")
+                            and feat_decl.identification
+                        ):
                             r.name = feat_decl.identification.declaredName
                 r.parent = self
                 self.children.append(r)
             elif inner_class == "SatisfyRequirementUsage":
                 r = Requirement()
                 r.grammar = inner_element
-                if hasattr(inner_element, 'declaration') and inner_element.declaration:
+                if hasattr(inner_element, "declaration") and inner_element.declaration:
                     decl = inner_element.declaration
-                    if hasattr(decl, 'declaration') and decl.declaration:
+                    if hasattr(decl, "declaration") and decl.declaration:
                         feat_decl = decl.declaration
-                        if hasattr(feat_decl, 'identification') and feat_decl.identification:
+                        if (
+                            hasattr(feat_decl, "identification")
+                            and feat_decl.identification
+                        ):
                             r.name = feat_decl.identification.declaredName
                 # v0.88.1: the ors+fsp form carries no member name
                 # (``ors`` is the requirement reference — see the
@@ -1909,18 +2113,23 @@ class Package(Searchable):
                 # Package.load_from_grammar had no branch for it.
                 d = Dependency()
                 d.grammar = inner_element
-                if hasattr(inner_element, 'identification') and inner_element.identification:
+                if (
+                    hasattr(inner_element, "identification")
+                    and inner_element.identification
+                ):
                     d.name = inner_element.identification.declaredName
                 # Issue #23: the grammar carries the endpoints as
                 # QualifiedName lists; the public model dropped them, which
                 # is what pushed a downstream integrator to a text scanner.
                 d.clients = [
-                    c.dump() for c in getattr(inner_element, 'clients', None) or []
-                    if c is not None and getattr(c, 'dump', None)
+                    c.dump()
+                    for c in getattr(inner_element, "clients", None) or []
+                    if c is not None and getattr(c, "dump", None)
                 ]
                 d.suppliers = [
-                    s.dump() for s in getattr(inner_element, 'suppliers', None) or []
-                    if s is not None and getattr(s, 'dump', None)
+                    s.dump()
+                    for s in getattr(inner_element, "suppliers", None) or []
+                    if s is not None and getattr(s, "dump", None)
                 ]
                 d.parent = self
                 self.children.append(d)
@@ -1933,7 +2142,9 @@ class Package(Searchable):
                 c.parent = self
                 self.children.append(c)
             else:
-                print(f"[Package.load_from_grammar] Unknown class: {inner_class} - skipping")  # pragma: no cover
+                print(
+                    f"[Package.load_from_grammar] Unknown class: {inner_class} - skipping"
+                )  # pragma: no cover
 
             # Issue #258: stamp the member prefix captured above onto
             # every child the dispatch appended (the same mechanism the
@@ -1941,12 +2152,12 @@ class Package(Searchable):
             # it as the rebuilt PackageMember's prefix on dump.
             if wrapper_prefix is not None:
                 for new_child in self.children[children_before:]:
-                    setattr(new_child, 'member_prefix', wrapper_prefix)
-        
+                    setattr(new_child, "member_prefix", wrapper_prefix)
+
         # Collect Import and AliasMember grammar objects for public API access
         self._imports = []
         for child in grammar.body.children:
-            if child.__class__.__name__ in ('Import', 'AliasMember'):
+            if child.__class__.__name__ in ("Import", "AliasMember"):
                 self._imports.append(child)
 
         # v0.87.0: several dispatch branches above assign ``grammar``
@@ -1958,16 +2169,18 @@ class Package(Searchable):
         # children; kinds that went through the full load path already
         # carry their typing and are skipped by the _typed_by_name guard.
         for child in self.children:
-            g = getattr(child, 'grammar', None)
-            if g is None or getattr(child, '_typed_by_name', None) is not None:
+            g = getattr(child, "grammar", None)
+            if g is None or getattr(child, "_typed_by_name", None) is not None:
                 continue
-            extract = getattr(child, '_extract_specialization_info', None)
+            extract = getattr(child, "_extract_specialization_info", None)
             if extract is not None:
                 try:
                     extract(g)
                 except Exception as exc:  # pragma: no cover
-                    print(f"[Package.load_from_grammar] specialization extraction failed for {getattr(child, 'name', child)!r}: {exc}")
-        
+                    print(
+                        f"[Package.load_from_grammar] specialization extraction failed for {getattr(child, 'name', child)!r}: {exc}"
+                    )
+
         # Issue #304: loading a model rebuilds its children (and bumps the
         # edit revision); the grammar just loaded is the current state.
         if isinstance(self, Model):
@@ -2087,10 +2300,12 @@ class Package(Searchable):
             if hasattr(child, "to_dict"):
                 result["children"].append(child.to_dict())
             else:
-                result["children"].append({
-                    "name": getattr(child, "name", None),
-                    "sysml_type": getattr(child, "sysml_type", None),
-                })
+                result["children"].append(
+                    {
+                        "name": getattr(child, "name", None),
+                        "sysml_type": getattr(child, "sysml_type", None),
+                    }
+                )
         return result
 
     def to_graph(self):
@@ -2194,12 +2409,13 @@ class Package(Searchable):
 
 class _GrammarAnnotationWrapper:
     """Minimal wrapper for grammar-only elements (doc/comment) that need _get_definition."""
+
     def __init__(self, grammar_obj):
         self.grammar = grammar_obj
         self.name = None
 
     def _get_definition(self, child=None):
-        if hasattr(self.grammar, 'get_definition'):
+        if hasattr(self.grammar, "get_definition"):
             inner = self.grammar.get_definition()
         else:
             inner = {"name": type(self.grammar).__name__}
@@ -2208,6 +2424,6 @@ class _GrammarAnnotationWrapper:
             "prefix": None,
             "ownedRelatedElement": {
                 "name": "DefinitionElement",
-                "ownedRelatedElement": inner
-            }
+                "ownedRelatedElement": inner,
+            },
         }

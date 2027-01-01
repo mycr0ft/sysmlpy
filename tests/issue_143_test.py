@@ -4,6 +4,7 @@
 ``asElementTable``, so the qualified reference ``Views::asElementTable::columnView``
 resolves and the flat spelling ``Views::columnView`` is UNDEFINED_SYMBOL.
 """
+
 import sysmlpy
 
 
@@ -26,7 +27,10 @@ SRC = """package P {
 
 def test_nested_column_view_resolves():
     errors = _errors(SRC)
-    assert ("UNDEFINED_SYMBOL", "Views::asElementTable::columnView") not in errors, errors
+    assert (
+        "UNDEFINED_SYMBOL",
+        "Views::asElementTable::columnView",
+    ) not in errors, errors
 
 
 def test_flat_column_view_flagged():

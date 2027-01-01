@@ -21,9 +21,7 @@ def _view(src, name="v1"):
 
 
 def test_issue_266_membership_expose_is_a_model_child():
-    view = _view(
-        "package P { part def Sensor; view v1 { expose Sensor; } }"
-    )
+    view = _view("package P { part def Sensor; view v1 { expose Sensor; } }")
     assert len(view.children) == 1, view.children
     child = view.children[0]
     assert isinstance(child, ViewExpose)
@@ -55,8 +53,7 @@ def test_issue_266_recursive_flag():
 def test_issue_266_two_exposes_reach_the_model():
     """The probe case: children was empty, grammar body had both members."""
     view = _view(
-        "package P { part def Sensor; view v1 {"
-        " expose Sensor; expose P::*; } }"
+        "package P { part def Sensor; view v1 {" " expose Sensor; expose P::*; } }"
     )
     assert len(view.children) == 2, view.children
     assert all(isinstance(c, ViewExpose) for c in view.children)

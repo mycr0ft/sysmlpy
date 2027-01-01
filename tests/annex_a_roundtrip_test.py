@@ -94,8 +94,7 @@ def test_connect_multiplicity_dump_is_normative():
     # the multiplicity BEFORE the chain — the trailing form is
     # deliberately not in the grammar (upstream withdrew it), and a
     # leading parse must survive parse -> dump -> parse.
-    src = ("package P {\n"
-           "  interface I connect [1] a.p to [1] b.q;\n}")
+    src = "package P {\n" "  interface I connect [1] a.p to [1] b.q;\n}"
     model = parse(src)[0]
     dump = str(model)
     assert "a.p" in dump
@@ -112,8 +111,8 @@ def test_withdrawn_trailing_form_is_rejected_deterministically():
     # normative-equivalents note). Pin the rejection so the parser's
     # contract is explicit: a structured syntax error, not a crash.
     import sysmlpy
-    model, warns = parse(
-        "package P {\n  interface I connect a [1] to b [1];\n}")
+
+    model, warns = parse("package P {\n  interface I connect a [1] to b [1];\n}")
     assert model is None
     assert warns and warns[0].startswith("Syntax error at")
 
@@ -122,11 +121,14 @@ def test_annex_a_dump_region_reparses(tmp_path):
     """The dump lines of the Annex A file's Vehicle Configuration B
     (attribute redefines cargoMass default) must reparse."""
     import pathlib
+
     candidate = pathlib.Path(
         "/home/jfox/proj/SysML-v2-Release/sysml/src/examples/"
-        "Vehicle Example/SysML v2 Spec Annex A SimpleVehicleModel.sysml")
+        "Vehicle Example/SysML v2 Spec Annex A SimpleVehicleModel.sysml"
+    )
     if not candidate.exists():
         import pytest
+
         pytest.skip("SysML-v2-Release checkout not present")
     model, warns = parse(candidate.read_text(encoding="utf-8"))
     assert model is not None, warns
@@ -137,12 +139,16 @@ def test_annex_a_dump_region_reparses(tmp_path):
     assert "generateTorquedefault" not in dump
     assert dump.count("default 0[kg]") >= 1
 
+
 def _roundtrip(src, doc_safe=True):
     model = parse(src)[0]
     assert model is not None
     dump = str(model)
-    lines = [l for l in dump.splitlines()
-             if " ;" in l and not (doc_safe and l.strip().startswith("doc"))]
+    lines = [
+        l
+        for l in dump.splitlines()
+        if " ;" in l and not (doc_safe and l.strip().startswith("doc"))
+    ]
     assert not lines, f"' ;' terminator drift: {lines[0].strip()}"
     again = parse(dump)[0]
     assert again is not None
@@ -153,17 +159,25 @@ def test_statement_terminator_has_no_space_across_shapes():
     """The empty-body ';' terminator glues to every statement kind; a
     space before ';' was a dump-wide formatting drift introduced while
     fixing the Annex A default concatenation."""
-    _roundtrip("package P { part def V { attribute cargoMass : Mass;"
-               " action a1; port p; item it; constraint c; rendering rnd;"
-               " state s; } }")
+    _roundtrip(
+        "package P { part def V { attribute cargoMass : Mass;"
+        " action a1; port p; item it; constraint c; rendering rnd;"
+        " state s; } }"
+    )
     _roundtrip("package P { part def V { calc def cd { return : Real; } } }")
-    _roundtrip("package P { requirement r; view v; viewpoint vp; concern cn;"
-               " metadata m; allocation a; case c1; }")
+    _roundtrip(
+        "package P { requirement r; view v; viewpoint vp; concern cn;"
+        " metadata m; allocation a; case c1; }"
+    )
     _roundtrip("package P { connect [1] a.p to [1] b.q; }")
-    _roundtrip("package P { interface I : X;"
-               " interface J connect [1] a.p to [1] b.q;"
-               " interface K connect [1] lug ::> a.w to [5] b.p; }")
-    _roundtrip("package P { part def Wheel; allocation def A"
-               " { end :>> source : Wheel; end :>> target : Wheel;"
-               " allocate source.p to target.q; } }")
+    _roundtrip(
+        "package P { interface I : X;"
+        " interface J connect [1] a.p to [1] b.q;"
+        " interface K connect [1] lug ::> a.w to [5] b.p; }"
+    )
+    _roundtrip(
+        "package P { part def Wheel; allocation def A"
+        " { end :>> source : Wheel; end :>> target : Wheel;"
+        " allocate source.p to target.q; } }"
+    )
     _roundtrip("package P { part def V { end :>> sub : Wheel; } }")

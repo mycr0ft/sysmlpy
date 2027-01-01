@@ -4,6 +4,7 @@ Run from the repository root::
 
     python examples/collection_navigation.py
 """
+
 from pathlib import Path
 
 import sysmlpy as sp

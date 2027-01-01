@@ -23,8 +23,9 @@ import re
 
 from sysmlpy import loads, stable_ids, to_interchange
 
-_UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}"
-                      r"-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+_UUID_RE = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}" r"-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+)
 
 
 def _members(model):
@@ -35,6 +36,7 @@ def _members(model):
             out.append(el)
         for c in getattr(el, "children", None) or []:
             walk(c)
+
     walk(model)
     return out
 
@@ -69,16 +71,20 @@ def test_issue27_no_churn_across_parses():
     m2 = loads(src)
     # per-parse uuid churn is gone: the only uuid left is the Model root
     assert _UUID_RE.match(str(m1.name)) and _UUID_RE.match(str(m2.name))
-    member_names_1 = sorted(type(c).__name__ + "|" + str(c.name)
-                            for c in _members(m1))
-    member_names_2 = sorted(type(c).__name__ + "|" + str(c.name)
-                            for c in _members(m2))
+    member_names_1 = sorted(type(c).__name__ + "|" + str(c.name) for c in _members(m1))
+    member_names_2 = sorted(type(c).__name__ + "|" + str(c.name) for c in _members(m2))
     assert member_names_1 == member_names_2
     # and the object-model ids agree across parses (content-addressed)
-    by_name1 = {type(c).__name__ + "|" + str(c.name): stable_ids(m1)[c]
-                for c in _members(m1) if c.name}
-    by_name2 = {type(c).__name__ + "|" + str(c.name): stable_ids(m2)[c]
-                for c in _members(m2) if c.name}
+    by_name1 = {
+        type(c).__name__ + "|" + str(c.name): stable_ids(m1)[c]
+        for c in _members(m1)
+        if c.name
+    }
+    by_name2 = {
+        type(c).__name__ + "|" + str(c.name): stable_ids(m2)[c]
+        for c in _members(m2)
+        if c.name
+    }
     assert by_name1 == by_name2
 
 
@@ -116,10 +122,16 @@ def test_issue27_same_name_siblings_distinct():
   part a : Engine; part b : Engine;
 }""")
     ids = stable_ids(model)
-    engines = [c for c in model.children[0].children
-               if type(c).__name__ == "Part" and c.name == "Engine"]
-    parts = [c for c in model.children[0].children
-             if type(c).__name__ == "Part" and c.name in ("a", "b")]
+    engines = [
+        c
+        for c in model.children[0].children
+        if type(c).__name__ == "Part" and c.name == "Engine"
+    ]
+    parts = [
+        c
+        for c in model.children[0].children
+        if type(c).__name__ == "Part" and c.name in ("a", "b")
+    ]
     assert len(engines) == 2 and len(parts) == 2
     all_ids = [ids[c] for c in engines] + [ids[c] for c in parts]
     assert len(set(all_ids)) == 4  # every pair distinct
@@ -133,20 +145,22 @@ def test_issue27_anonymous_ids_deterministic_per_shape():
   connect a.p to b.q;
 }""")
     ids = stable_ids(model)
-    conn = [c for c in model.children[0].children
-            if type(c).__name__ == "Connection"][0]
+    conn = [c for c in model.children[0].children if type(c).__name__ == "Connection"][
+        0
+    ]
     # the same-shape re-parse yields the same id for the connection and
     # every other member (deterministic derivation)
     m2 = loads(model.dump())
     ids2 = stable_ids(m2)
-    c2 = [c for c in m2.children[0].children
-          if type(c).__name__ == "Connection"][0]
+    c2 = [c for c in m2.children[0].children if type(c).__name__ == "Connection"][0]
     assert ids[conn] == ids2[c2]
     # and every named member too
     for el in _members(model):
         if not getattr(el, "name", None):
             continue
-        m2_el = [c for c in _members(m2)
-                 if type(c).__name__ == type(el).__name__
-                 and c.name == el.name]
+        m2_el = [
+            c
+            for c in _members(m2)
+            if type(c).__name__ == type(el).__name__ and c.name == el.name
+        ]
         assert m2_el and ids[el] == ids2[m2_el[0]], el

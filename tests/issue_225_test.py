@@ -9,8 +9,8 @@ now resolves the redefined library feature's declared type through its
 defining library supertype chain.  Restating ``: UnitConversion`` explicitly
 already worked and stays clean.
 """
-import sysmlpy
 
+import sysmlpy
 
 SRC_LIBRARY_REDEFINITION = """package P { private import MeasurementReferences::*;
     attribute u : DimensionOneUnit {

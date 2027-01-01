@@ -159,10 +159,12 @@ class ModelDiff:
         """One-line human summary, e.g. ``2 added, 1 removed, 3 changed``."""
         if self.is_empty():
             return "models are semantically identical"
-        counts = [f"{len(self.added)} added",
-                  f"{len(self.removed)} removed",
-                  f"{len(self.renamed)} renamed",
-                  f"{len(self.changed)} changed"]
+        counts = [
+            f"{len(self.added)} added",
+            f"{len(self.removed)} removed",
+            f"{len(self.renamed)} renamed",
+            f"{len(self.changed)} changed",
+        ]
         return ", ".join(counts)
 
     # ------------------------------------------------------------------
@@ -173,16 +175,15 @@ class ModelDiff:
         """Plain-text rendering (monochrome — review-log friendly)."""
         if self.is_empty():
             return "models are semantically identical\n"
-        marker = {"added": "+", "removed": "-", "renamed": ">",
-                  "changed": "~"}
+        marker = {"added": "+", "removed": "-", "renamed": ">", "changed": "~"}
         out = [f"Model diff: {self.summary()}", ""]
         for c in self.changes:
             if c.change == "renamed":
-                out.append(f"> {c.kind}  {c.old_qualified_name}"
-                           f" -> {c.qualified_name}")
+                out.append(
+                    f"> {c.kind}  {c.old_qualified_name}" f" -> {c.qualified_name}"
+                )
             else:
-                out.append(f"{marker[c.change]} {c.kind}  "
-                           f"{c.qualified_name}")
+                out.append(f"{marker[c.change]} {c.kind}  " f"{c.qualified_name}")
             for fc in c.fields:
                 old_v = fc.old if fc.old is not None else "(none)"
                 new_v = fc.new if fc.new is not None else "(none)"
@@ -193,8 +194,7 @@ class ModelDiff:
         """Markdown rendering for review workflows (PR comments etc.)."""
         if self.is_empty():
             return "Models are semantically identical.\n"
-        out = [f"## Model diff", "",
-               f"**{self.summary()}**", ""]
+        out = [f"## Model diff", "", f"**{self.summary()}**", ""]
         sections = [
             ("added", "### Added"),
             ("removed", "### Removed"),
@@ -209,15 +209,16 @@ class ModelDiff:
             out.append("")
             for c in items:
                 if kind == "renamed":
-                    out.append(f"- `{c.old_qualified_name}` → "
-                               f"`{c.qualified_name}` ({c.kind})")
+                    out.append(
+                        f"- `{c.old_qualified_name}` → "
+                        f"`{c.qualified_name}` ({c.kind})"
+                    )
                 else:
                     out.append(f"- `{c.qualified_name}` ({c.kind})")
                 for fc in c.fields:
                     old_v = fc.old if fc.old is not None else "—"
                     new_v = fc.new if fc.new is not None else "—"
-                    out.append(
-                        f"  - `{fc.field}`: `{old_v}` → `{new_v}`")
+                    out.append(f"  - `{fc.field}`: `{old_v}` → `{new_v}`")
             out.append("")
         return "\n".join(out).rstrip() + "\n"
 
@@ -226,8 +227,16 @@ class ModelDiff:
 # signature extraction
 # ---------------------------------------------------------------------------
 
-_FIELDS = ("typing", "subject", "doc", "value", "multiplicity",
-           "direction", "abstract", "traces")
+_FIELDS = (
+    "typing",
+    "subject",
+    "doc",
+    "value",
+    "multiplicity",
+    "direction",
+    "abstract",
+    "traces",
+)
 #: fields used to match renames (``doc`` often changes with the name)
 _STRUCTURAL = tuple(f for f in _FIELDS if f != "doc")
 
@@ -244,8 +253,7 @@ def _kind(obj) -> str:
     an inline ``part x : X`` reports as removed + added, not changed.
     """
     base = type(obj).__name__
-    return base + ("Def" if getattr(obj, "is_definition", False)
-                   else "Usage")
+    return base + ("Def" if getattr(obj, "is_definition", False) else "Usage")
 
 
 def _dump_fields(obj) -> dict:
@@ -266,16 +274,15 @@ def _dump_fields(obj) -> dict:
     first = text.strip().splitlines()[0].strip()
     out = {}
 
-
     m = _DIR_RE.match(first)
     out["direction"] = m.group(0) if m else None
 
     m = _MULT_RE.search(first)
     if m:
-        flags = [f for f in ("ordered", "nonunique")
-                 if re.search(rf"\b{f}\b", first)]
+        flags = [f for f in ("ordered", "nonunique") if re.search(rf"\b{f}\b", first)]
         out["multiplicity"] = f"[{m.group(1)}]" + (
-            f" {' '.join(flags)}" if flags else "")
+            f" {' '.join(flags)}" if flags else ""
+        )
     else:
         out["multiplicity"] = None
 
@@ -311,10 +318,12 @@ def _signature(obj, traces: dict | None = None) -> dict:
     sig["traces"] = None
     if traces:
         from sysmlpy.traceability import _qualified_name
+
         trace = traces.get(_qualified_name(obj))
         if trace is not None:
-            edges = ([f"satisfy:{x}" for x in trace.satisfied_by] +
-                     [f"verify:{x}" for x in trace.verified_by])
+            edges = [f"satisfy:{x}" for x in trace.satisfied_by] + [
+                f"verify:{x}" for x in trace.verified_by
+            ]
             if edges:
                 sig["traces"] = ", ".join(sorted(edges))
 
@@ -355,10 +364,12 @@ def diff_models(old_model: Any, new_model: Any) -> ModelDiff:
 
     old_traces = new_traces = None
     try:
-        old_traces = {t.qualified_name: t
-                      for t in extract_traceability(old_model).requirements}
-        new_traces = {t.qualified_name: t
-                      for t in extract_traceability(new_model).requirements}
+        old_traces = {
+            t.qualified_name: t for t in extract_traceability(old_model).requirements
+        }
+        new_traces = {
+            t.qualified_name: t for t in extract_traceability(new_model).requirements
+        }
     except Exception:
         old_traces = new_traces = None  # traces are best-effort
 
@@ -375,8 +386,10 @@ def diff_models(old_model: Any, new_model: Any) -> ModelDiff:
     for rk in removed_keys:
         sig_old = tuple(old[rk][1].get(f) for f in _STRUCTURAL)
         candidates = [
-            ak for ak in added_keys
-            if ak not in used and ak[0] == rk[0]
+            ak
+            for ak in added_keys
+            if ak not in used
+            and ak[0] == rk[0]
             and tuple(new[ak][1].get(f) for f in _STRUCTURAL) == sig_old
         ]
         if len(candidates) == 1:
@@ -387,33 +400,40 @@ def diff_models(old_model: Any, new_model: Any) -> ModelDiff:
     matched_added = set(matches.values())
 
     changes = []
-    for key in sorted((set(old) | set(new))
-                      - matched_removed - matched_added):
+    for key in sorted((set(old) | set(new)) - matched_removed - matched_added):
         in_old = key in old
         in_new = key in new
         kind, qname = key
         if in_old and not in_new:
-            changes.append(ElementChange(
-                change="removed", kind=kind,
-                name=old[key][0], qualified_name=qname))
+            changes.append(
+                ElementChange(
+                    change="removed", kind=kind, name=old[key][0], qualified_name=qname
+                )
+            )
         elif in_new and not in_old:
-            changes.append(ElementChange(
-                change="added", kind=kind,
-                name=new[key][0], qualified_name=qname))
+            changes.append(
+                ElementChange(
+                    change="added", kind=kind, name=new[key][0], qualified_name=qname
+                )
+            )
         else:
             old_sig = old[key][1]
             new_sig = new[key][1]
             field_changes = [
-                FieldChange(field=f, old=old_sig.get(f),
-                            new=new_sig.get(f))
+                FieldChange(field=f, old=old_sig.get(f), new=new_sig.get(f))
                 for f in _FIELDS
                 if old_sig.get(f) != new_sig.get(f)
             ]
             if field_changes:
-                changes.append(ElementChange(
-                    change="changed", kind=kind,
-                    name=new[key][0], qualified_name=qname,
-                    fields=field_changes))
+                changes.append(
+                    ElementChange(
+                        change="changed",
+                        kind=kind,
+                        name=new[key][0],
+                        qualified_name=qname,
+                        fields=field_changes,
+                    )
+                )
     for rk in sorted(matched_removed):
         ak = matches[rk]
         kind = rk[0]
@@ -421,16 +441,22 @@ def diff_models(old_model: Any, new_model: Any) -> ModelDiff:
         new_sig = new[ak][1]
         field_changes = [
             FieldChange(field=f, old=old_sig.get(f), new=new_sig.get(f))
-            for f in _FIELDS if old_sig.get(f) != new_sig.get(f)
+            for f in _FIELDS
+            if old_sig.get(f) != new_sig.get(f)
         ]
-        changes.append(ElementChange(
-            change="renamed", kind=kind,
-            name=new[ak][0], qualified_name=ak[1],
-            old_name=old[rk][0], old_qualified_name=rk[1],
-            fields=field_changes))
+        changes.append(
+            ElementChange(
+                change="renamed",
+                kind=kind,
+                name=new[ak][0],
+                qualified_name=ak[1],
+                old_name=old[rk][0],
+                old_qualified_name=rk[1],
+                fields=field_changes,
+            )
+        )
 
-    return ModelDiff(changes=changes, elements_old=len(old),
-                     elements_new=len(new))
+    return ModelDiff(changes=changes, elements_old=len(old), elements_new=len(new))
 
 
 def diff_files(old_path, new_path) -> ModelDiff:
@@ -452,8 +478,14 @@ def diff_files(old_path, new_path) -> ModelDiff:
 # state-machine diff (Goal 11 Batch 3)
 # ---------------------------------------------------------------------------
 
-_TRANSITION_FIELDS = ("source", "target", "trigger", "guard", "effect",
-                      "history_region")
+_TRANSITION_FIELDS = (
+    "source",
+    "target",
+    "trigger",
+    "guard",
+    "effect",
+    "history_region",
+)
 
 
 def _transition_keys(descriptor) -> dict:
@@ -473,8 +505,9 @@ def _transition_keys(descriptor) -> dict:
     return keys
 
 
-def diff_state_machines(old_model: Any, new_model: Any,
-                        focus: str | None = None) -> ModelDiff:
+def diff_state_machines(
+    old_model: Any, new_model: Any, focus: str | None = None
+) -> ModelDiff:
     """Diff the state machines of two models.
 
     Compares the machines through the simulator's extraction
@@ -494,20 +527,28 @@ def diff_state_machines(old_model: Any, new_model: Any,
     changes = []
     machine_name = new_md.name or old_md.name or ""
     if old_md.initial != new_md.initial:
-        changes.append(ElementChange(
-            change="changed", kind="StateMachine", name=machine_name,
-            qualified_name=machine_name,
-            fields=[FieldChange(field="initial", old=old_md.initial,
-                                new=new_md.initial)]))
+        changes.append(
+            ElementChange(
+                change="changed",
+                kind="StateMachine",
+                name=machine_name,
+                qualified_name=machine_name,
+                fields=[
+                    FieldChange(field="initial", old=old_md.initial, new=new_md.initial)
+                ],
+            )
+        )
 
     old_states = set(old_md.states)
     new_states = set(new_md.states)
     for s in sorted(old_states - new_states):
-        changes.append(ElementChange(change="removed", kind="State",
-                                     name=s, qualified_name=s))
+        changes.append(
+            ElementChange(change="removed", kind="State", name=s, qualified_name=s)
+        )
     for s in sorted(new_states - old_states):
-        changes.append(ElementChange(change="added", kind="State",
-                                     name=s, qualified_name=s))
+        changes.append(
+            ElementChange(change="added", kind="State", name=s, qualified_name=s)
+        )
 
     old_keys = _transition_keys(old_md)
     new_keys = _transition_keys(new_md)
@@ -517,25 +558,37 @@ def diff_state_machines(old_model: Any, new_model: Any,
     for key in sorted(set(old_t) | set(new_t)):
         in_old, in_new = key in old_t, key in new_t
         if in_old and not in_new:
-            changes.append(ElementChange(
-                change="removed", kind="Transition", name=key,
-                qualified_name=key))
+            changes.append(
+                ElementChange(
+                    change="removed", kind="Transition", name=key, qualified_name=key
+                )
+            )
         elif in_new and not in_old:
-            changes.append(ElementChange(
-                change="added", kind="Transition", name=key,
-                qualified_name=key))
+            changes.append(
+                ElementChange(
+                    change="added", kind="Transition", name=key, qualified_name=key
+                )
+            )
         else:
             o, n = old_t[key], new_t[key]
             field_changes = [
-                FieldChange(field=f, old=getattr(o, f),
-                            new=getattr(n, f))
+                FieldChange(field=f, old=getattr(o, f), new=getattr(n, f))
                 for f in _TRANSITION_FIELDS
                 if getattr(o, f) != getattr(n, f)
             ]
             if field_changes:
-                changes.append(ElementChange(
-                    change="changed", kind="Transition", name=key,
-                    qualified_name=key, fields=field_changes))
+                changes.append(
+                    ElementChange(
+                        change="changed",
+                        kind="Transition",
+                        name=key,
+                        qualified_name=key,
+                        fields=field_changes,
+                    )
+                )
 
-    return ModelDiff(changes=changes, elements_old=len(old_md.states),
-                     elements_new=len(new_md.states))
+    return ModelDiff(
+        changes=changes,
+        elements_old=len(old_md.states),
+        elements_new=len(new_md.states),
+    )

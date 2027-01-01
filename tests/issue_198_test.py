@@ -5,6 +5,7 @@ by appending to ``model.children`` / ``existing.children`` without setting
 ``.parent`` — merged packages and moved members kept pointing at per-file
 parse objects instead of the returned model.
 """
+
 from pathlib import Path
 from tempfile import TemporaryDirectory
 

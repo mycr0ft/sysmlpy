@@ -73,7 +73,7 @@ def _split_row(line: str):
     while i < len(line):
         ch = line[i]
         if ch == "\\" and i + 1 < len(line):
-            cur.append(line[i:i + 2])
+            cur.append(line[i : i + 2])
             i += 2
             continue
         if ch == "|":
@@ -126,22 +126,21 @@ def _emit(cells, widths, aligns):
 
 def _is_separator(cells):
     return bool(cells) and all(
-        re.fullmatch(r":?-{1,}:?", c.strip()) or c.strip() == ":"
-        for c in cells)
+        re.fullmatch(r":?-{1,}:?", c.strip()) or c.strip() == ":" for c in cells
+    )
 
 
 def _reemit_table(lines):
     """Re-pad one table block (list of lines) with widths recomputed."""
     blocks = [_split_row(l) for l in lines]
     ncols = max(len(b) for b in blocks)
-    aligns = [_alignment(c) for c in blocks[1]] if len(blocks) > 1 \
-        else [None] * ncols
+    aligns = [_alignment(c) for c in blocks[1]] if len(blocks) > 1 else [None] * ncols
     aligns += [None] * (ncols - len(aligns))
     widths = []
     for j in range(ncols):
         w = 0
         for k, b in enumerate(blocks):
-            if k != 1 and j < len(b):        # separator never widens a column
+            if k != 1 and j < len(b):  # separator never widens a column
                 w = max(w, display_width(b[j].strip()))
         widths.append(max(w, 3))
     out = []
@@ -182,8 +181,7 @@ def pretty_markdown_tables(text: str) -> str:
         stripped = line.lstrip()
         is_table_row = stripped.startswith("|")
         nxt = lines[i + 1].lstrip() if i + 1 < len(lines) else ""
-        if is_table_row and nxt.startswith("|") and _is_separator(
-                _split_row(nxt)):
+        if is_table_row and nxt.startswith("|") and _is_separator(_split_row(nxt)):
             block = [line]
             j = i + 1
             while j < len(lines) and lines[j].lstrip().startswith("|"):
@@ -219,13 +217,16 @@ def format_table(header, rows, align=None):
     for a in align:
         a = str(a)
         left, right = a.startswith(":"), a.endswith(":") and len(a) > 1
-        aligns_out.append("center" if left and right
-                          else "right" if right
-                          else "left" if left else None)
+        aligns_out.append(
+            "center"
+            if left and right
+            else "right" if right else "left" if left else None
+        )
     aligns_out += [None] * (ncols - len(aligns_out))
     aligns = aligns_out
-    lines = [_emit(list(map(str, header)) + [""] * (ncols - len(header)),
-                   widths, aligns)]
+    lines = [
+        _emit(list(map(str, header)) + [""] * (ncols - len(header)), widths, aligns)
+    ]
     sep = []
     for j, a in enumerate(aligns):
         if a == "center":

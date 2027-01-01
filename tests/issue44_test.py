@@ -41,6 +41,7 @@ def binding_issues(issues):
 # 1. interface definitions
 # --------------------------------------------------------------------------
 
+
 def test_zero_end_interface_is_an_error():
     model = loads("package P { interface def I { } }")
     unres = related_issues(analyze(model))
@@ -174,6 +175,7 @@ def test_interface_redefining_parent_end_counts():
 # 2. the deployed interface shape
 # --------------------------------------------------------------------------
 
+
 def test_ethernet_like_shape_flagged_with_message():
     model = loads(
         "package DeployedInterface {\n"
@@ -192,6 +194,7 @@ def test_ethernet_like_shape_flagged_with_message():
 # --------------------------------------------------------------------------
 # 3. connectors and bindings
 # --------------------------------------------------------------------------
+
 
 def test_one_end_connection_cannot_parse():
     """A one-end connect is a syntax error in the grammar itself
@@ -227,6 +230,7 @@ def test_binding_degenerate_self_bind_is_silent():
 # --------------------------------------------------------------------------
 # 4. scope: model under analysis only
 # --------------------------------------------------------------------------
+
 
 def test_model_only_scope_interface_in_library_not_flagged():
     """The arity rule applies to the analyzed model's own interface

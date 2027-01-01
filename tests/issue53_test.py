@@ -34,13 +34,14 @@ package P {
 }
 """
 
-BAD_REDEFINITION = VIEW_USAGE_REDEFINITION.replace(
-    ":>> enabled", ":>> nosuch")
+BAD_REDEFINITION = VIEW_USAGE_REDEFINITION.replace(":>> enabled", ":>> nosuch")
 
 
 def codes(source):
-    return sorted((issue.code, issue.reference)
-                  for issue in analyze(loads(source), style_checks=False))
+    return sorted(
+        (issue.code, issue.reference)
+        for issue in analyze(loads(source), style_checks=False)
+    )
 
 
 def test_view_usage_may_redefine_its_type_feature():

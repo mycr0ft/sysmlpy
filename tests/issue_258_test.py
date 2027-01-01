@@ -25,8 +25,7 @@ def _roundtrip_dump(source: str) -> str:
     """Load a snippet and return member lines of the re-dumped package."""
     dump = loads(source).dump()
     return "\n".join(
-        line for line in dump.splitlines()
-        if line.strip() not in ("package P {", "}")
+        line for line in dump.splitlines() if line.strip() not in ("package P {", "}")
     )
 
 
@@ -84,13 +83,11 @@ def test_issue_258_package_level_constraint():
 
 
 def test_issue_258_package_level_requirement():
-    _loads_ok(
-        "package P { private requirement r1; }", "private  requirement r1;")
+    _loads_ok("package P { private requirement r1; }", "private  requirement r1;")
 
 
 def test_issue_258_package_level_allocations_and_views():
-    _loads_ok("package P { private allocation al1; }",
-              "private  allocation al1;")
+    _loads_ok("package P { private allocation al1; }", "private  allocation al1;")
     _loads_ok("package P { private view v1; }", "private  view v1;")
 
 

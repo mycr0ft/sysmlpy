@@ -234,9 +234,13 @@ class _StableIdAssigner:
         # matches a *suffix-deduped* qn: dedupe consecutive repeats and
         # collapse to the minimal unique path.
         qn_str = _dedupe_repeat_tail(qn_path, own_name)
-        if qn_str and own_name and qn_str in self._explicit and \
-                qn_str.rsplit(".", 1)[-1] == own_name and \
-                type_name == "Identification":
+        if (
+            qn_str
+            and own_name
+            and qn_str in self._explicit
+            and qn_str.rsplit(".", 1)[-1] == own_name
+            and type_name == "Identification"
+        ):
             # Adoption: the node carrying the Identification whose
             # DEDUPED path equals the harvest key adopts the explicit
             # id ('Car' → 'TR', 'Car.Engine' → 'EN').  Repeat-tail
@@ -260,7 +264,8 @@ class _StableIdAssigner:
             if prior_owner != qn_str:
                 raise ValueError(
                     f"Duplicate explicit @id claim: {explicit} declared "
-                    f"by both '{prior_owner}' and '{qn_str}'")
+                    f"by both '{prior_owner}' and '{qn_str}'"
+                )
             return explicit
             # prior_owner == qn_str: re-visit of the same element —
             # fall through to derived id below (element ids stay unique
@@ -284,9 +289,15 @@ class _StableIdAssigner:
                 deduped = None
         else:
             deduped = None
-            key = "root" if not qn_path and not struct_path else (
-                "|".join(qn_path) + "||" + _struct_text(struct_path)
-                + f"|{type_name}"
+            key = (
+                "root"
+                if not qn_path and not struct_path
+                else (
+                    "|".join(qn_path)
+                    + "||"
+                    + _struct_text(struct_path)
+                    + f"|{type_name}"
+                )
             )
         n = self._occurrence.get(key, 0)
         self._occurrence[key] = n + 1
@@ -369,8 +380,9 @@ def _harvest_doc_ids(model) -> "dict | None":
     return found or None
 
 
-_MODEL_NAME_RE = _re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}"
-                             r"-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+_MODEL_NAME_RE = _re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}" r"-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+)
 
 
 def _struct_text(struct_path: tuple) -> str:
@@ -461,13 +473,11 @@ def stable_ids(model):
                 raw = "|".join(qn_path + (str(name),)) + "|" + tname
                 if n:
                     raw = f"{raw}|#{n}"
-                mapping[el] = ("sysml:"
-                               + str(_uuid.uuid5(STABLE_NAMESPACE, raw)))
+                mapping[el] = "sysml:" + str(_uuid.uuid5(STABLE_NAMESPACE, raw))
             child_qn = qn_path + (str(name),)
         else:
             if el is not model:
-                key = ("|".join(qn_path) + "||" + _struct_text(struct_path)
-                       + f"|{tname}")
+                key = "|".join(qn_path) + "||" + _struct_text(struct_path) + f"|{tname}"
                 n = occurrence.get(key, 0)
                 occurrence[key] = n + 1
                 if n:
@@ -542,9 +552,11 @@ def _body_feature_node(entry):
         inner = part.get("ownedRelationship")
         if isinstance(inner, list):
             inner = inner[0] if inner else None
-        node["featureValue"] = (inner if isinstance(inner, dict)
-                                else {"name": "FeatureValue"})
+        node["featureValue"] = (
+            inner if isinstance(inner, dict) else {"name": "FeatureValue"}
+        )
     return node
+
 
 def _is_element_node_name(name) -> bool:
     if not isinstance(name, str) or not name:
@@ -556,10 +568,17 @@ def _is_element_node_name(name) -> bool:
     return name.endswith("Definition") or name.endswith("Usage")
 
 
-def _flatten(node: dict, parent_id: str, key: str, index: int,
-             graph: list, assigner: "_StableIdAssigner | None" = None,
-             parent_qn: tuple = (), parent_struct: tuple = (),
-             anchor_id: "str | None" = None) -> str:
+def _flatten(
+    node: dict,
+    parent_id: str,
+    key: str,
+    index: int,
+    graph: list,
+    assigner: "_StableIdAssigner | None" = None,
+    parent_qn: tuple = (),
+    parent_struct: tuple = (),
+    anchor_id: "str | None" = None,
+) -> str:
     """Recursively flatten a visitor-dict node into the graph.
 
     With ``assigner=None`` (default) ids are position-derived
@@ -588,17 +607,24 @@ def _flatten(node: dict, parent_id: str, key: str, index: int,
 
     if node.get("name") == "MetadataFeature" and node.get("bodyFeatures"):
         node = dict(node)
-        node["bodyFeatures"] = [_body_feature_node(item)
-                                for item in node["bodyFeatures"]]
+        node["bodyFeatures"] = [
+            _body_feature_node(item) for item in node["bodyFeatures"]
+        ]
 
     elem = {"@id": elem_id, "@type": node.get("name")}
     for k, v in node.items():
         if k == "name":
             continue  # captured as @type
-        elem[k] = _flatten_value(v, elem_id, k, graph,
-                                 assigner=assigner, parent_qn=child_qn,
-                                 parent_struct=child_struct,
-                                 anchor_id=child_anchor)
+        elem[k] = _flatten_value(
+            v,
+            elem_id,
+            k,
+            graph,
+            assigner=assigner,
+            parent_qn=child_qn,
+            parent_struct=child_struct,
+            anchor_id=child_anchor,
+        )
     if node.get("name") == "MetadataFeature":
         # The SysML metaclass of an annotation is MetadataUsage (it IS a
         # MetadataFeature: `MetadataUsage extends ItemUsage, MetadataFeature`),
@@ -614,27 +640,52 @@ def _flatten(node: dict, parent_id: str, key: str, index: int,
     return elem_id
 
 
-def _flatten_value(v, elem_id: str, key: str, graph: list,
-                   assigner: "_StableIdAssigner | None" = None,
-                   parent_qn: tuple = (), parent_struct: tuple = (),
-                   anchor_id: "str | None" = None):
+def _flatten_value(
+    v,
+    elem_id: str,
+    key: str,
+    graph: list,
+    assigner: "_StableIdAssigner | None" = None,
+    parent_qn: tuple = (),
+    parent_struct: tuple = (),
+    anchor_id: "str | None" = None,
+):
     """Flatten one property value: dicts become @id refs, scalars inline."""
     if v is None or isinstance(v, (str, int, float, bool)):
         return v
     if isinstance(v, dict):
-        return {"@id": _flatten(v, elem_id, key, 0, graph,
-                                assigner=assigner, parent_qn=parent_qn,
-                                parent_struct=parent_struct,
-                                anchor_id=anchor_id)}
+        return {
+            "@id": _flatten(
+                v,
+                elem_id,
+                key,
+                0,
+                graph,
+                assigner=assigner,
+                parent_qn=parent_qn,
+                parent_struct=parent_struct,
+                anchor_id=anchor_id,
+            )
+        }
     if isinstance(v, list):
         out = []
         for i, item in enumerate(v):
             if isinstance(item, dict):
-                out.append({"@id": _flatten(item, elem_id, key, i, graph,
-                                            assigner=assigner,
-                                            parent_qn=parent_qn,
-                                            parent_struct=parent_struct,
-                                            anchor_id=anchor_id)})
+                out.append(
+                    {
+                        "@id": _flatten(
+                            item,
+                            elem_id,
+                            key,
+                            i,
+                            graph,
+                            assigner=assigner,
+                            parent_qn=parent_qn,
+                            parent_struct=parent_struct,
+                            anchor_id=anchor_id,
+                        )
+                    }
+                )
             else:
                 out.append(item)
         return out
@@ -642,8 +693,9 @@ def _flatten_value(v, elem_id: str, key: str, graph: list,
     return v
 
 
-def build_jsonld_context(document=None, *, vocabulary=None,
-                         properties=None, types=None):
+def build_jsonld_context(
+    document=None, *, vocabulary=None, properties=None, types=None
+):
     """Build an explicit JSON-LD context mapping names to IRIs.
 
     Every SysML v2 property name and metaclass ``@type`` value maps to
@@ -730,9 +782,17 @@ def _extract_properties(source):
     return props, types
 
 
-def to_interchange(source, *, vocabulary=None, explicit_terms=False,
-                   stable_ids=False, reconcile_with=None, doc_ids=False,
-                   standard=None, profile=None):
+def to_interchange(
+    source,
+    *,
+    vocabulary=None,
+    explicit_terms=False,
+    stable_ids=False,
+    reconcile_with=None,
+    doc_ids=False,
+    standard=None,
+    profile=None,
+):
     """Export a model to the SysML v2 JSON interchange representation.
 
     Parameters
@@ -826,9 +886,11 @@ def to_interchange(source, *, vocabulary=None, explicit_terms=False,
             }
         else:
             from sysmlpy import load_grammar
+
             root_dict = load_grammar(text)
     elif isinstance(source, str):
         from sysmlpy import load_grammar
+
         root_dict = load_grammar(source)
     else:
         raise TypeError(
@@ -852,17 +914,19 @@ def to_interchange(source, *, vocabulary=None, explicit_terms=False,
             explicit = _harvest_doc_ids(model_obj)
     if doc_ids and not (stable_ids or reconcile_with):
         stable_ids = True  # explicit ids ride the stable-id machinery
-    assigner = (_StableIdAssigner(explicit_ids=explicit)
-                if (stable_ids or reconcile_with) else None)
-    root_id = _flatten(root_dict, "root", "ownedRelationship", 0, graph,
-                       assigner=assigner)
+    assigner = (
+        _StableIdAssigner(explicit_ids=explicit)
+        if (stable_ids or reconcile_with)
+        else None
+    )
+    root_id = _flatten(
+        root_dict, "root", "ownedRelationship", 0, graph, assigner=assigner
+    )
     context = dict(INTERCHANGE_CONTEXT)
     if vocabulary:
         context["@vocab"] = vocabulary.rstrip("/#") + "#"
     if explicit_terms:
-        context = build_jsonld_context(
-            {"@graph": graph}, vocabulary=vocabulary
-        )
+        context = build_jsonld_context({"@graph": graph}, vocabulary=vocabulary)
     document = {
         "@context": context,
         "@id": root_id,
@@ -872,8 +936,7 @@ def to_interchange(source, *, vocabulary=None, explicit_terms=False,
         document = reconcile_ids(document, reconcile_with)
     document["#qn_registry"] = dict(assigner._qn_registry) if assigner else {}
     if _requested_profile(standard, profile) == STANDARD_PROFILE:
-        document = to_standard_document(
-            document, vocabulary=vocabulary)
+        document = to_standard_document(document, vocabulary=vocabulary)
     return document
 
 
@@ -981,14 +1044,18 @@ def reconcile_ids(document: dict, registry) -> dict:
         # (A str is only treated as a path if its length is a sane
         # filename length — JSON documents can be megabytes.)
         if isinstance(registry, _Path) or (
-                isinstance(registry, str) and len(registry) < 4097
-                and "\n" not in registry and _Path(registry).exists()):
+            isinstance(registry, str)
+            and len(registry) < 4097
+            and "\n" not in registry
+            and _Path(registry).exists()
+        ):
             registry = _Path(registry).read_text(encoding="utf-8-sig")
         registry = _json.loads(registry)
     if not isinstance(registry, dict):
         raise ValueError(
             "registry must be an interchange document dict or JSON "
-            f"string, got {type(registry).__name__}")
+            f"string, got {type(registry).__name__}"
+        )
     # Profile-agnostic: adoption runs on the private shape (where ``@id`` /
     # ``@type`` are the keys the matcher reads) and the result is re-expressed
     # in the profile the caller handed in.
@@ -1011,8 +1078,12 @@ def reconcile_ids(document: dict, registry) -> dict:
     for e in old_graph:
         k = _key(e)
         # unique on BOTH sides — injective matching (see docstring)
-        if k in old_counts and old_counts[k] == 1 and new_counts.get(k) == 1 \
-                and k not in by_key:
+        if (
+            k in old_counts
+            and old_counts[k] == 1
+            and new_counts.get(k) == 1
+            and k not in by_key
+        ):
             by_key[k] = e["@id"]
     used: set = set()
 
@@ -1133,8 +1204,9 @@ def document_profile(data) -> str:
     context = data.get("@context")
     if isinstance(context, dict):
         vocab = context.get("@vocab")
-        if isinstance(vocab, str) and \
-                vocab.rstrip("/#") == INTERCHANGE_STANDARD_VOCABULARY.rstrip("/#"):
+        if isinstance(vocab, str) and vocab.rstrip(
+            "/#"
+        ) == INTERCHANGE_STANDARD_VOCABULARY.rstrip("/#"):
             return STANDARD_PROFILE
     graph = data.get("@graph")
     if isinstance(graph, list):
@@ -1157,6 +1229,7 @@ def _requested_profile(standard=None, profile=None) -> str:
     if standard is not None:
         return STANDARD_PROFILE if standard else LEGACY_PROFILE
     import os as _os
+
     env = _os.environ.get(PROFILE_ENV_VAR, "").strip().lower()
     return _PROFILE_ALIASES.get(env, LEGACY_PROFILE)
 
@@ -1164,7 +1237,7 @@ def _requested_profile(standard=None, profile=None) -> str:
 def _to_standard_id(elem_id):
     """``sysml:<uuid>`` → ``<uuid>`` (non-sysmlpy ids pass through)."""
     if isinstance(elem_id, str) and elem_id.startswith(_ID_PREFIX):
-        return elem_id[len(_ID_PREFIX):]
+        return elem_id[len(_ID_PREFIX) :]
     return elem_id
 
 
@@ -1188,7 +1261,7 @@ def _from_standard_id(elem_id):
 
 def _strip_type_qualifier(name):
     if isinstance(name, str) and name.startswith(_TYPE_QUALIFIER):
-        return name[len(_TYPE_QUALIFIER):]
+        return name[len(_TYPE_QUALIFIER) :]
     return name
 
 
@@ -1256,8 +1329,7 @@ def elements_to_interchange(payload) -> dict:
         elements = payload
     else:
         raise ValueError(
-            "Element payload must be a dict or list, "
-            f"got {type(payload).__name__}"
+            "Element payload must be a dict or list, " f"got {type(payload).__name__}"
         )
 
     by_id = {}
@@ -1278,15 +1350,14 @@ def elements_to_interchange(payload) -> dict:
         if parent in by_id and parent != ident:
             parents.setdefault(parent, []).append(ident)
 
-    membership_ids = {
-        ident: index for index, ident in enumerate(by_id, start=1)
-    }
+    membership_ids = {ident: index for index, ident in enumerate(by_id, start=1)}
     graph = []
     for ident, elem in by_id.items():
         kind = elem.get("@type")
-        node = {"elementId": ident,
-                "@type": _qualify_kind(kind) if isinstance(kind, str)
-                else "kerml:Element"}
+        node = {
+            "elementId": ident,
+            "@type": _qualify_kind(kind) if isinstance(kind, str) else "kerml:Element",
+        }
         for key in ("declaredName", "declaredShortName"):
             if isinstance(elem.get(key), str):
                 node[key] = elem[key]
@@ -1298,11 +1369,13 @@ def elements_to_interchange(payload) -> dict:
             ]
         graph.append(node)
         for child in children or ():
-            graph.append({
-                "elementId": f"{_MEMBERSHIP_ID_PREFIX}{membership_ids[child]:012d}",
-                "@type": "kerml:OwningMembership",
-                "ownedRelatedElement": [child],
-            })
+            graph.append(
+                {
+                    "elementId": f"{_MEMBERSHIP_ID_PREFIX}{membership_ids[child]:012d}",
+                    "@type": "kerml:OwningMembership",
+                    "ownedRelatedElement": [child],
+                }
+            )
     return {
         "@context": {"@vocab": INTERCHANGE_STANDARD_VOCABULARY},
         "@type": "kerml:Root",
@@ -1339,9 +1412,7 @@ def to_standard_document(document: dict, *, vocabulary=None) -> dict:
     if not isinstance(graph_in, list):
         raise ValueError("Interchange document has no @graph array")
     ids = {
-        _to_standard_id(elem.get("@id"))
-        for elem in graph_in
-        if isinstance(elem, dict)
+        _to_standard_id(elem.get("@id")) for elem in graph_in if isinstance(elem, dict)
     }
     root_id = _to_standard_id(document.get("@id"))
 
@@ -1351,8 +1422,7 @@ def to_standard_document(document: dict, *, vocabulary=None) -> dict:
                 return _to_standard_id(value["@id"])
             if set(value.keys()) == {"elementId"}:
                 return _to_standard_id(value["elementId"])
-            return {_strip_type_qualifier(k): _convert(v)
-                    for k, v in value.items()}
+            return {_strip_type_qualifier(k): _convert(v) for k, v in value.items()}
         if isinstance(value, list):
             return [_convert(v) for v in value]
         if isinstance(value, str) and value in ids:
@@ -1362,7 +1432,8 @@ def to_standard_document(document: dict, *, vocabulary=None) -> dict:
     graph_out = []
     for elem in graph_in:
         if not isinstance(elem, dict) or (
-                "@id" not in elem and "elementId" not in elem):
+            "@id" not in elem and "elementId" not in elem
+        ):
             raise ValueError("Every @graph element needs an @id")
         elem_id = _to_standard_id(elem.get("@id", elem.get("elementId")))
         out = {"elementId": elem_id}
@@ -1372,8 +1443,9 @@ def to_standard_document(document: dict, *, vocabulary=None) -> dict:
             if elem_id == root_id and name == "PackageBodyElement":
                 # the document root speaks the standard vocabulary
                 name = "Root"
-            out["@type"] = name if name.startswith(_TYPE_QUALIFIER) \
-                else _TYPE_QUALIFIER + name
+            out["@type"] = (
+                name if name.startswith(_TYPE_QUALIFIER) else _TYPE_QUALIFIER + name
+            )
         for key, value in elem.items():
             if key in ("@id", "@type", "elementId"):
                 continue
@@ -1433,8 +1505,7 @@ def standard_to_legacy_document(document: dict) -> dict:
                 return {"@id": _from_standard_id(value["@id"])}
             if set(value.keys()) == {"elementId"}:
                 return {"@id": _from_standard_id(value["elementId"])}
-            return {_strip_type_qualifier(k): _convert(v)
-                    for k, v in value.items()}
+            return {_strip_type_qualifier(k): _convert(v) for k, v in value.items()}
         if isinstance(value, list):
             return [_convert(v) for v in value]
         if isinstance(value, str) and value in ids:
@@ -1457,8 +1528,11 @@ def standard_to_legacy_document(document: dict) -> dict:
         for key, value in elem.items():
             if key in ("@id", "@type", "elementId"):
                 continue
-            key = "ownedRelationship" if key == _MEMBERSHIP_KEY \
+            key = (
+                "ownedRelationship"
+                if key == _MEMBERSHIP_KEY
                 else _strip_type_qualifier(key)
+            )
             out[key] = _convert(value)
         graph_out.append(out)
 
@@ -1478,14 +1552,26 @@ def standard_to_legacy_document(document: dict) -> dict:
 
 # --- abstract-syntax membership adaptation (foreign standard documents) -----
 
-_PACKAGE_CONTAINERS = frozenset({
-    "Package", "LibraryPackage", "PackageBodyElement", "PackageBody",
-    "LibraryPackageBody", "NamespaceBody", "RootNamespace",
-})
-_AS_MEMBERSHIP_KINDS = frozenset({
-    "OwningMembership", "Membership", "FeatureMembership",
-    "NonOwningMembership", "OwningMembership_Owned",
-})
+_PACKAGE_CONTAINERS = frozenset(
+    {
+        "Package",
+        "LibraryPackage",
+        "PackageBodyElement",
+        "PackageBody",
+        "LibraryPackageBody",
+        "NamespaceBody",
+        "RootNamespace",
+    }
+)
+_AS_MEMBERSHIP_KINDS = frozenset(
+    {
+        "OwningMembership",
+        "Membership",
+        "FeatureMembership",
+        "NonOwningMembership",
+        "OwningMembership_Owned",
+    }
+)
 _WRAPPER_CACHE: dict = {}
 
 
@@ -1497,6 +1583,7 @@ def _accepts(wrapper_name, node) -> bool:
     stays empty / ``None``), so an empty ``dump()`` means "wrong wrapper".
     """
     from sysmlpy.grammar import classes as _grammar_classes
+
     cls = getattr(_grammar_classes, wrapper_name, None)
     if cls is None:  # pragma: no cover - defensive
         return False
@@ -1509,12 +1596,22 @@ def _accepts(wrapper_name, node) -> bool:
 
 def _build_usage_chain(tag, target):
     if tag == "beh":
-        return {"name": "OccurrenceUsageElement", "ownedRelatedElement": {
-            "name": "BehaviorUsageElement", "ownedRelationship": [target]}}
+        return {
+            "name": "OccurrenceUsageElement",
+            "ownedRelatedElement": {
+                "name": "BehaviorUsageElement",
+                "ownedRelationship": [target],
+            },
+        }
     if tag == "direct":
         return {"name": "OccurrenceUsageElement", "ownedRelatedElement": target}
-    return {"name": "OccurrenceUsageElement", "ownedRelatedElement": {
-        "name": "StructureUsageElement", "ownedRelatedElement": target}}
+    return {
+        "name": "OccurrenceUsageElement",
+        "ownedRelatedElement": {
+            "name": "StructureUsageElement",
+            "ownedRelatedElement": target,
+        },
+    }
 
 
 _GRAMMAR_DEFAULTS = {"prefix": None, "ownedRelationship": list}
@@ -1558,8 +1655,7 @@ def _with_names(node):
 def _body_members(node):
     """Grammar list that renders this container's members, if it has one."""
     definition = node.get("definition")
-    body = definition.get("body") if isinstance(definition, dict) \
-        else node.get("body")
+    body = definition.get("body") if isinstance(definition, dict) else node.get("body")
     if isinstance(body, dict) and isinstance(body.get("ownedRelationship"), list):
         return body["ownedRelationship"]
     return None
@@ -1607,8 +1703,11 @@ def _fill_grammar(node, name=None):
     for key, value in node.items():
         # A definition or usage keeps its name on the inner ``definition`` /
         # ``usage`` node, so an unnamed container hands the name down.
-        carry = declared if (declared and not named_here
-                             and key in _NAME_CARRIERS) else None
+        carry = (
+            declared
+            if (declared and not named_here and key in _NAME_CARRIERS)
+            else None
+        )
         filled[key] = _fill_grammar(value, carry)
     members = filled.get("ownedRelationship")
     body = _body_members(filled)
@@ -1641,17 +1740,23 @@ def _wrap_usage(target):
 
 
 def _wrap_non_occurrence(target):
-    node = {"name": "NonOccurrenceUsageElement",
-            "ownedRelatedElement": target}
+    node = {"name": "NonOccurrenceUsageElement", "ownedRelatedElement": target}
     return node if _accepts("NonOccurrenceUsageElement", node) else None
 
 
 #: Keys a grammar constructor iterates, so a probe dict must answer with a
 #: list rather than ``None``.
-_GRAMMAR_LIST_KEYS = frozenset({
-    "children", "ownedFeatureMembership", "ownedImport", "ownedMembership",
-    "ownedRelatedElement", "ownedRelationship", "ownedSpecialization",
-})
+_GRAMMAR_LIST_KEYS = frozenset(
+    {
+        "children",
+        "ownedFeatureMembership",
+        "ownedImport",
+        "ownedMembership",
+        "ownedRelatedElement",
+        "ownedRelationship",
+        "ownedSpecialization",
+    }
+)
 
 
 class _AutoFill(dict):
@@ -1684,6 +1789,7 @@ def _skeleton_node(kind):
         cached = _SKELETON_CACHE[kind]
         return _copy.deepcopy(cached) if cached is not None else None
     from sysmlpy.grammar import classes as _grammar_classes
+
     cls = getattr(_grammar_classes, kind, None)
     skel = None
     if cls is not None:
@@ -1706,8 +1812,11 @@ def _set_declared_name(node, name) -> bool:
         return False
     for key, value in node.items():
         if key == "identification" and value is None:
-            node[key] = {"name": "Identification",
-                         "declaredShortName": None, "declaredName": name}
+            node[key] = {
+                "name": "Identification",
+                "declaredShortName": None,
+                "declaredName": name,
+            }
             return True
         if isinstance(value, dict) and value.get("name") == "Identification":
             value["declaredName"] = name
@@ -1765,34 +1874,55 @@ def _wrap_member_once(container_kind, target):
         return None
     package_level = container_kind in _PACKAGE_CONTAINERS
     if package_level and kind.endswith("Definition"):
-        node = {"name": "PackageMember", "prefix": None,
-                "ownedRelationship": [],
-                "ownedRelatedElement": {"name": "DefinitionElement",
-                                        "ownedRelatedElement": target}}
+        node = {
+            "name": "PackageMember",
+            "prefix": None,
+            "ownedRelationship": [],
+            "ownedRelatedElement": {
+                "name": "DefinitionElement",
+                "ownedRelatedElement": target,
+            },
+        }
         return node if _accepts("PackageMember", node) else None
     if package_level and kind == "Package":
-        node = {"name": "PackageMember", "prefix": None,
-                "ownedRelationship": [],
-                "ownedRelatedElement": {"name": "DefinitionElement",
-                                        "ownedRelatedElement": target}}
+        node = {
+            "name": "PackageMember",
+            "prefix": None,
+            "ownedRelationship": [],
+            "ownedRelatedElement": {
+                "name": "DefinitionElement",
+                "ownedRelatedElement": target,
+            },
+        }
         return node if _accepts("PackageMember", node) else None
     usage = _wrap_usage(target)
     if usage is None:
         return None
     if package_level:
-        node = {"name": "PackageMember", "prefix": None,
-                "ownedRelationship": [],
-                "ownedRelatedElement": {"name": "UsageElement",
-                                        "ownedRelatedElement": usage}}
+        node = {
+            "name": "PackageMember",
+            "prefix": None,
+            "ownedRelationship": [],
+            "ownedRelatedElement": {
+                "name": "UsageElement",
+                "ownedRelatedElement": usage,
+            },
+        }
         return node if _accepts("PackageMember", node) else None
     non_occurrence = _wrap_non_occurrence(target)
     if non_occurrence is not None:
-        node = {"name": "NonOccurrenceUsageMember", "prefix": None,
-                "ownedRelatedElement": [non_occurrence]}
+        node = {
+            "name": "NonOccurrenceUsageMember",
+            "prefix": None,
+            "ownedRelatedElement": [non_occurrence],
+        }
         if _accepts("NonOccurrenceUsageMember", node):
             return {"name": "DefinitionBodyItem", "ownedRelationship": [node]}
-    node = {"name": "OccurrenceUsageMember", "prefix": None,
-            "ownedRelatedElement": [usage]}
+    node = {
+        "name": "OccurrenceUsageMember",
+        "prefix": None,
+        "ownedRelatedElement": [usage],
+    }
     if _accepts("OccurrenceUsageMember", node):
         return {"name": "DefinitionBodyItem", "ownedRelationship": [node]}
     return None
@@ -1840,8 +1970,9 @@ def _adapt_standard_memberships(document: dict) -> dict:
     def container_body(node):
         """Grammar list that holds this container's body members, if any."""
         definition = node.get("definition")
-        body = definition.get("body") if isinstance(definition, dict) \
-            else node.get("body")
+        body = (
+            definition.get("body") if isinstance(definition, dict) else node.get("body")
+        )
         if isinstance(body, dict):
             for key in ("ownedRelatedElement", "ownedRelationship"):
                 if isinstance(body.get(key), list):
@@ -1878,11 +2009,9 @@ def _adapt_standard_memberships(document: dict) -> dict:
         adapted = []
         for item in relationships:
             member = resolve(item)
-            if isinstance(member, dict) and \
-                    _kind_of(member) in _AS_MEMBERSHIP_KINDS:
+            if isinstance(member, dict) and _kind_of(member) in _AS_MEMBERSHIP_KINDS:
                 target = target_of(member)
-                if isinstance(target, dict) and isinstance(
-                        _kind_of(target), str):
+                if isinstance(target, dict) and isinstance(_kind_of(target), str):
                     adapt(target, depth + 1)
                     wrapped = _wrap_member(_kind_of(node), target)
                     if wrapped is not None:
@@ -1895,8 +2024,7 @@ def _adapt_standard_memberships(document: dict) -> dict:
                             # members; only packages also read the node-level
                             # list, so route these wrappers to the body.
                             slot = container_body(node)
-                            if slot is None and \
-                                    expand_container(node, _kind_of(node)):
+                            if slot is None and expand_container(node, _kind_of(node)):
                                 slot = container_body(node)
                         if slot is not None:
                             slot.append(wrapped)
@@ -1917,7 +2045,8 @@ def _adapt_standard_memberships(document: dict) -> dict:
     adapt(document)
     if consumed:
         document["@graph"] = [
-            elem for elem in graph
+            elem
+            for elem in graph
             if not (isinstance(elem, dict) and elem.get("@id") in consumed)
         ]
     if inlined:
@@ -1956,16 +2085,20 @@ def _rebuild(ref: dict, by_id: dict, stack: tuple = ()) -> dict:
         # (issue #42); internally it is the visitor's body-feature entry, which
         # the loader reads by `name`/`value`/`text`.
         value = elem.get("value") or ""
-        feature_value = _rebuild_value(elem["featureValue"], by_id,
-                                       stack + (elem_id,)) \
-            if elem.get("featureValue") else None
+        feature_value = (
+            _rebuild_value(elem["featureValue"], by_id, stack + (elem_id,))
+            if elem.get("featureValue")
+            else None
+        )
         return {
             "name": elem.get("declaredName") or type_name,
             "value": ("=" + value) if value else None,
             "text": f"{elem.get('declaredName')}={value};",
-            "valuePart": ({"name": "ValuePart",
-                           "ownedRelationship": feature_value}
-                          if feature_value is not None else None),
+            "valuePart": (
+                {"name": "ValuePart", "ownedRelationship": feature_value}
+                if feature_value is not None
+                else None
+            ),
         }
 
     node = {"name": type_name}
@@ -1980,9 +2113,7 @@ def _rebuild_value(v, by_id: dict, stack: tuple):
     if _is_ref(v):
         return _rebuild(v, by_id, stack)
     if isinstance(v, list):
-        return [
-            _rebuild(i, by_id, stack) if _is_ref(i) else i for i in v
-        ]
+        return [_rebuild(i, by_id, stack) if _is_ref(i) else i for i in v]
     return v
 
 
@@ -2047,7 +2178,11 @@ def from_interchange(data, *, vocabulary=None) -> "Model":
             for v in _walk_refs(elem)
             if isinstance(v, dict) and "@id" in v
         }
-        roots = [e["@id"] for e in graph if isinstance(e, dict) and "@id" in e and e["@id"] not in referenced]
+        roots = [
+            e["@id"]
+            for e in graph
+            if isinstance(e, dict) and "@id" in e and e["@id"] not in referenced
+        ]
         if not roots:
             raise ValueError("Cannot determine root element of document")
         root_ref = roots[0]
@@ -2078,10 +2213,12 @@ def from_interchange(data, *, vocabulary=None) -> "Model":
             if elem_id in referenced or elem_id in inlined:
                 continue
             wrapped = _wrap_member("Package", elem)
-            members.append(wrapped if wrapped is not None
-                           else {"@id": elem_id})
-        by_id[root_ref] = {"@id": root_ref, "@type": "PackageBodyElement",
-                           "ownedRelationship": members}
+            members.append(wrapped if wrapped is not None else {"@id": elem_id})
+        by_id[root_ref] = {
+            "@id": root_ref,
+            "@type": "PackageBodyElement",
+            "ownedRelationship": members,
+        }
 
     root = _rebuild({"@id": root_ref}, by_id)
     relationships = root.get("ownedRelationship")
@@ -2115,8 +2252,7 @@ def _normalize_keys(elem, vocabs):
             if key == "@type" and isinstance(value, str):
                 out[key] = _strip_vocabulary(value, vocabs)
             else:
-                out[_strip_vocabulary(key, vocabs)] = \
-                    _normalize_keys(value, vocabs)
+                out[_strip_vocabulary(key, vocabs)] = _normalize_keys(value, vocabs)
         return out
     if isinstance(elem, list):
         return [_normalize_keys(item, vocabs) for item in elem]
@@ -2127,7 +2263,7 @@ def _strip_vocabulary(key, vocabs):
     if isinstance(key, str) and "#" in key:
         for vocab in vocabs:
             if key.startswith(vocab):
-                return key[len(vocab):]
+                return key[len(vocab) :]
     return key
 
 

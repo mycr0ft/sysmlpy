@@ -14,11 +14,19 @@
 # See docs/LSP.md for VS Code / Neovim wiring instructions.
 
 from sysmlpy.lsp.protocol import (
-    encode_message, read_message, ErrorCodes, SymbolKind,
+    encode_message,
+    read_message,
+    ErrorCodes,
+    SymbolKind,
 )
 from sysmlpy.lsp.server import Document, DocumentIndex, SysmlLanguageServer
 
 __all__ = [
-    "encode_message", "read_message", "ErrorCodes", "SymbolKind",
-    "Document", "DocumentIndex", "SysmlLanguageServer",
+    "encode_message",
+    "read_message",
+    "ErrorCodes",
+    "SymbolKind",
+    "Document",
+    "DocumentIndex",
+    "SysmlLanguageServer",
 ]

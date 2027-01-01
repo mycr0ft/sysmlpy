@@ -70,9 +70,7 @@ def test_action_parameters_lists_all_params_in_declaration_order():
 
 
 def test_inout_works_in_nested_action_usage():
-    model, issues = _only(
-        "package P { action def A { action sub { inout y; } } }"
-    )
+    model, issues = _only("package P { action def A { action sub { inout y; } } }")
     assert issues == []
     sub = model.find_one("sub")
     assert ("y", None) in sub.action_inputs

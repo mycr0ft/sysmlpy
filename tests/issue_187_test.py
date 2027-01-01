@@ -46,8 +46,9 @@ def test_unresolvable_reference_keeps_name_text():
             attribute plain : Real = 5;
         }
     }""")
-    values = [(a.name, a.get_value()) for p in model.packages[0].parts
-              for a in p.attributes]
+    values = [
+        (a.name, a.get_value()) for p in model.packages[0].parts for a in p.attributes
+    ]
     assert values == [("price", "nope"), ("plain", 5)]
 
 

@@ -4,6 +4,7 @@ Run from the repository root::
 
     python examples/requirement_satisfaction.py
 """
+
 from pathlib import Path
 
 import sysmlpy as sp
@@ -26,8 +27,10 @@ def main():
         print(f"{result.qualified_name:<{width}}  {state}")
     satisfied = [r for r in report.results if r.value is True]
     violated = [r for r in report.results if r.value is False]
-    print(f"\n{len(satisfied)} satisfied, {len(violated)} violated, "
-          f"{len(report.results) - len(satisfied) - len(violated)} unknown")
+    print(
+        f"\n{len(satisfied)} satisfied, {len(violated)} violated, "
+        f"{len(report.results) - len(satisfied) - len(violated)} unknown"
+    )
 
 
 if __name__ == "__main__":

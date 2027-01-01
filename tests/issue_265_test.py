@@ -46,12 +46,7 @@ def test_issue_265_grammar_g4_allows_expose_in_view_definition_body():
 
     import sysmlpy
 
-    g4 = (
-        Path(sysmlpy.__file__).parent
-        / "grammar"
-        / "antlr4"
-        / "SysMLv2Parser.g4"
-    )
+    g4 = Path(sysmlpy.__file__).parent / "grammar" / "antlr4" / "SysMLv2Parser.g4"
     text = g4.read_text()
     match = re.search(
         r"^viewDefinitionBodyItem\s*:.*?;", text, re.MULTILINE | re.DOTALL

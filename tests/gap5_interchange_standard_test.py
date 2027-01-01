@@ -153,9 +153,10 @@ def test_standard_types_are_kerml_qualified_grammar_shapes():
     shapes = [e["@type"] for e in document["@graph"]]
     assert all(isinstance(s, str) and s.startswith("kerml:") for s in shapes)
     unknown = sorted(
-        s[len("kerml:"):] for s in shapes
-        if s[len("kerml:"):] != "Root"
-        and getattr(grammar_classes, s[len("kerml:"):], None) is None
+        s[len("kerml:") :]
+        for s in shapes
+        if s[len("kerml:") :] != "Root"
+        and getattr(grammar_classes, s[len("kerml:") :], None) is None
     )
     assert unknown == [], f"types outside the shape vocabulary: {unknown}"
     assert shapes.count("kerml:Root") == 1
@@ -165,6 +166,7 @@ def test_element_ids_are_uuids():
     document = to_interchange(loads(CAMERA), standard=True)
 
     import uuid as _uuid
+
     for element in document["@graph"]:
         _uuid.UUID(element["elementId"])  # raises if it is not a UUID
 
@@ -191,11 +193,13 @@ def test_profile_keyword_selects_the_same_document():
     via_flag = to_interchange(model, standard=True)
 
     for alias in ("standard", "kerml", "interop"):
-        assert _graph_key(to_interchange(model, profile=alias)) == \
-            _graph_key(via_flag), alias
+        assert _graph_key(to_interchange(model, profile=alias)) == _graph_key(
+            via_flag
+        ), alias
     for alias in ("sysmlpy", "legacy", "private"):
-        assert document_profile(to_interchange(model, profile=alias)) == \
-            LEGACY_PROFILE, alias
+        assert (
+            document_profile(to_interchange(model, profile=alias)) == LEGACY_PROFILE
+        ), alias
 
 
 def test_unknown_profile_is_rejected():
@@ -214,8 +218,10 @@ def test_environment_variable_sets_the_default_profile(monkeypatch):
 
 def test_explicit_keyword_overrides_the_environment(monkeypatch):
     monkeypatch.setenv(PROFILE_ENV_VAR, "standard")
-    assert document_profile(
-        to_interchange(loads(CAMERA), standard=False)) == LEGACY_PROFILE
+    assert (
+        document_profile(to_interchange(loads(CAMERA), standard=False))
+        == LEGACY_PROFILE
+    )
 
 
 # ---------------------------------------------------------------------------

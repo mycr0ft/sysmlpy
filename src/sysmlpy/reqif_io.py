@@ -91,8 +91,7 @@ def _require_reqif_lib():
         from reqif.parser import ReqIFParser  # noqa: F401
     except ImportError as exc:  # pragma: no cover - environment guard
         raise ReqIFImportError(
-            "ReqIF support needs the optional 'reqif' package "
-            "(pip install reqif)"
+            "ReqIF support needs the optional 'reqif' package " "(pip install reqif)"
         ) from exc
     from reqif.parser import ReqIFParser
 
@@ -173,13 +172,9 @@ def reqif_import(path: str) -> str:
             text = ""
             foreign = ""
             if so_obj is not None:
-                chapter = _strip_xhtml(
-                    _attr_value(so_obj, names, "ReqIF.ChapterName")
-                )
+                chapter = _strip_xhtml(_attr_value(so_obj, names, "ReqIF.ChapterName"))
                 text = _strip_xhtml(_attr_value(so_obj, names, "ReqIF.Text"))
-                foreign = _strip_xhtml(
-                    _attr_value(so_obj, names, "ReqIF.ForeignID")
-                )
+                foreign = _strip_xhtml(_attr_value(so_obj, names, "ReqIF.ForeignID"))
             name = _slug(chapter or foreign or "", used_names)
             lines.append(pad + f"requirement {name} {{")
             if foreign:
@@ -266,18 +261,12 @@ def reqif_export(model: Any, path: str) -> str:
     )
     reqif_spec_object = importlib.import_module("reqif.models.reqif_spec_object")
     reqif_data_type = importlib.import_module("reqif.models.reqif_data_type")
-    reqif_spec_hierarchy = importlib.import_module(
-        "reqif.models.reqif_spec_hierarchy"
-    )
+    reqif_spec_hierarchy = importlib.import_module("reqif.models.reqif_spec_hierarchy")
     reqif_specification = importlib.import_module("reqif.models.reqif_specification")
     reqif_reqif_header = importlib.import_module("reqif.models.reqif_reqif_header")
-    reqif_namespace_info = importlib.import_module(
-        "reqif.models.reqif_namespace_info"
-    )
+    reqif_namespace_info = importlib.import_module("reqif.models.reqif_namespace_info")
     reqif_core_content = importlib.import_module("reqif.models.reqif_core_content")
-    reqif_req_if_content = importlib.import_module(
-        "reqif.models.reqif_req_if_content"
-    )
+    reqif_req_if_content = importlib.import_module("reqif.models.reqif_req_if_content")
     reqif_bundle = importlib.import_module("reqif.reqif_bundle")
     reqif_object_lookup = importlib.import_module("reqif.object_lookup")
     reqif_unparser = importlib.import_module("reqif.unparser")
@@ -310,8 +299,10 @@ def reqif_export(model: Any, path: str) -> str:
         ref = f"_sysmlpy-req-{index:04d}"
         spec_object_ref_by_id_obj[id(req)] = ref
         doc = getattr(req, "doc", None) or ""
-        value = f"<xhtml:div>{html.escape(doc)}</xhtml:div>" if doc else (
-            "<xhtml:div></xhtml:div>"
+        value = (
+            f"<xhtml:div>{html.escape(doc)}</xhtml:div>"
+            if doc
+            else ("<xhtml:div></xhtml:div>")
         )
         attribute = reqif_spec_object.SpecObjectAttribute(
             attribute_type=reqif_spec_object_type.SpecObjectAttributeType.XHTML,

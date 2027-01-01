@@ -36,8 +36,7 @@ SPECS = (":>> holder : Box", ": Box :>> holder")
 def _results(source, spec=""):
     model = sp.loads(source.replace("SPEC", spec))
     return {
-        r.qualified_name.split("::")[-1]: r
-        for r in sp.check_constraints(model).results
+        r.qualified_name.split("::")[-1]: r for r in sp.check_constraints(model).results
     }
 
 
@@ -51,9 +50,7 @@ def test_specialization_order_does_not_change_declared_type():
 def test_both_spellings_give_the_same_verdicts():
     verdicts = []
     for spec in SPECS:
-        verdicts.append(
-            {name: r.value for name, r in _results(SOURCE, spec).items()}
-        )
+        verdicts.append({name: r.value for name, r in _results(SOURCE, spec).items()})
     assert verdicts[0] == verdicts[1], verdicts
 
 
@@ -61,8 +58,7 @@ def test_istype_still_rejects_a_non_supertype():
     for spec in SPECS:
         results = _results(SOURCE, spec)
         assert results["wrong"].value is False, (spec, results["wrong"].value)
-        assert results["wrong2"].value is False, (
-            spec, results["wrong2"].value)
+        assert results["wrong2"].value is False, (spec, results["wrong2"].value)
 
 
 def test_redefinition_without_type_keeps_redefined_type():

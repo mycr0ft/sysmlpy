@@ -29,9 +29,7 @@ package P {
     ],
 )
 def test_redefined_parameter_direction(body, expected):
-    issues = sp.analyze(
-        sp.loads(SOURCE.replace("BODY", body)), style_checks=False
-    )
+    issues = sp.analyze(sp.loads(SOURCE.replace("BODY", body)), style_checks=False)
     codes = [issue.code for issue in issues.errors]
     assert codes.count("REDEFINITION_DIRECTION_CONFLICT") == expected
     assert codes == ["REDEFINITION_DIRECTION_CONFLICT"] * expected

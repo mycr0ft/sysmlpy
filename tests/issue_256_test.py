@@ -20,8 +20,7 @@ MODEL = """package P {
 }
 """
 
-QUALIFIED = MODEL.replace("c { isDuring(p) }",
-                          "c { OccurrenceFunctions::isDuring(p) }")
+QUALIFIED = MODEL.replace("c { isDuring(p) }", "c { OccurrenceFunctions::isDuring(p) }")
 
 
 def _results(text):
@@ -53,8 +52,10 @@ def test_arity_mismatch_names_the_declared_arity():
     # declaration rejects is now three arguments. What #256 guards is
     # unchanged: the message quotes the declared arity and names the
     # declaring package instead of blaming an unknown function.
-    for text in (MODEL.replace("isDuring(p)", "isDuring(p, p, p)"),
-                 QUALIFIED.replace("isDuring(p)", "isDuring(p, p, p)")):
+    for text in (
+        MODEL.replace("isDuring(p)", "isDuring(p, p, p)"),
+        QUALIFIED.replace("isDuring(p)", "isDuring(p, p, p)"),
+    ):
         for result in _results(text):
             assert result.error is not None
             assert "takes 1 argument(s)" in result.error
@@ -85,4 +86,3 @@ def test_model_calc_still_shadows_the_kernel_function():
 """
     results = _results(text)
     assert [(r.value, r.error) for r in results] == [(True, None), (False, None)]
-

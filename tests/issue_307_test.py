@@ -10,7 +10,7 @@
 import sysmlpy as sp
 from sysmlpy.evaluator import check_constraints
 
-SRC = '''package Demo {
+SRC = """package Demo {
   private import ScalarValues::*;
   private import IntegerFunctions::sum;
   part def Sensor { attribute level : Integer; }
@@ -22,7 +22,7 @@ SRC = '''package Demo {
   part def Other { part %s : Sensor { attribute :>> level = 9; } }
   part rack : Rack;
   constraint checkTotal { sum(rack.sensors.level) == 5 }
-}'''
+}"""
 
 
 def _sole(src):
@@ -32,20 +32,20 @@ def _sole(src):
 
 
 def test_sibling_definition_does_not_shadow_the_declaring_owner():
-    res = _sole(SRC % 'a')
+    res = _sole(SRC % "a")
     assert res.error is None, res.error
     assert res.passed, (res.value, res.error)
 
 
 def test_renaming_the_sibling_still_passes():
     # Control: the reporter's workaround, which must keep working.
-    res = _sole(SRC % 'a2')
+    res = _sole(SRC % "a2")
     assert res.passed, (res.value, res.error)
 
 
 def test_a_genuinely_unknown_name_is_still_reported():
     # Negative control: scope tightening must not silence unknown names.
     # Run without the sibling clash so the ambiguity mask is absent.
-    res = _sole((SRC % 'a2').replace('(a, b)', '(a, zz)'))
+    res = _sole((SRC % "a2").replace("(a, b)", "(a, zz)"))
     assert res.errored
-    assert 'zz' in (res.error or ''), res.error
+    assert "zz" in (res.error or ""), res.error

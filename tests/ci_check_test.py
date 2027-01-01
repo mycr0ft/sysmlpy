@@ -191,6 +191,7 @@ class TestCliCiCommand:
     @pytest.fixture
     def main(self):
         from sysmlpy.__main__ import main
+
         return main
 
     def test_clean_off_exit_0(self, tmp_path, main, capsys):
@@ -228,12 +229,13 @@ class TestCliCiCommand:
     def test_exclude_flag(self, tmp_path, main):
         _write(tmp_path, "a.sysml", CLEAN)
         _write(tmp_path, "b.sysml", SYNTAX_ERROR)
-        assert main(["ci", str(tmp_path), "--semantic", "off",
-                     "--exclude", "b.sysml"]) == 0
+        assert (
+            main(["ci", str(tmp_path), "--semantic", "off", "--exclude", "b.sysml"])
+            == 0
+        )
 
     def test_missing_dir_exit_2(self, tmp_path, main):
-        assert main(["ci", str(tmp_path / "nope"),
-                     "--semantic", "off"]) == 2
+        assert main(["ci", str(tmp_path / "nope"), "--semantic", "off"]) == 2
 
 
 class TestCheckResultDataclass:

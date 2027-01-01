@@ -24,113 +24,115 @@ class TestValidatorModule:
 
     def test_validate_conformant_length(self):
         """Test that metre is conformant to LengthValue."""
-        is_conformant, message = validate_unit_conformance('LengthValue', ureg.metre)
+        is_conformant, message = validate_unit_conformance("LengthValue", ureg.metre)
         assert is_conformant
-        assert 'conformant' in message
+        assert "conformant" in message
 
     def test_validate_conformant_mass(self):
         """Test that kilogram is conformant to MassValue."""
-        is_conformant, message = validate_unit_conformance('MassValue', ureg.kilogram)
+        is_conformant, message = validate_unit_conformance("MassValue", ureg.kilogram)
         assert is_conformant
 
     def test_validate_conformant_duration(self):
         """Test that second is conformant to DurationValue."""
-        is_conformant, message = validate_unit_conformance('DurationValue', ureg.second)
+        is_conformant, message = validate_unit_conformance("DurationValue", ureg.second)
         assert is_conformant
 
     def test_validate_conformant_force(self):
         """Test that newton is conformant to ForceValue."""
-        is_conformant, message = validate_unit_conformance('ForceValue', ureg.newton)
+        is_conformant, message = validate_unit_conformance("ForceValue", ureg.newton)
         assert is_conformant
 
     def test_validate_conformant_pressure(self):
         """Test that pascal is conformant to PressureValue."""
-        is_conformant, message = validate_unit_conformance('PressureValue', ureg.pascal)
+        is_conformant, message = validate_unit_conformance("PressureValue", ureg.pascal)
         assert is_conformant
 
     def test_validate_conformant_energy(self):
         """Test that joule is conformant to EnergyValue."""
-        is_conformant, message = validate_unit_conformance('EnergyValue', ureg.joule)
+        is_conformant, message = validate_unit_conformance("EnergyValue", ureg.joule)
         assert is_conformant
 
     def test_validate_conformant_power(self):
         """Test that watt is conformant to PowerValue."""
-        is_conformant, message = validate_unit_conformance('PowerValue', ureg.watt)
+        is_conformant, message = validate_unit_conformance("PowerValue", ureg.watt)
         assert is_conformant
 
     def test_validate_nonconformant_length_with_mass_unit(self):
         """Test that kilogram is NOT conformant to LengthValue."""
-        is_conformant, message = validate_unit_conformance('LengthValue', ureg.kilogram)
+        is_conformant, message = validate_unit_conformance("LengthValue", ureg.kilogram)
         assert not is_conformant
-        assert 'NOT conformant' in message
+        assert "NOT conformant" in message
 
     def test_validate_nonconformant_mass_with_length_unit(self):
         """Test that metre is NOT conformant to MassValue."""
-        is_conformant, message = validate_unit_conformance('MassValue', ureg.metre)
+        is_conformant, message = validate_unit_conformance("MassValue", ureg.metre)
         assert not is_conformant
 
     def test_validate_nonconformant_force_with_length_unit(self):
         """Test that metre is NOT conformant to ForceValue."""
-        is_conformant, message = validate_unit_conformance('ForceValue', ureg.metre)
+        is_conformant, message = validate_unit_conformance("ForceValue", ureg.metre)
         assert not is_conformant
 
     def test_validate_dimensionless_type(self):
         """Test that dimensionless units are conformant to dimensionless types."""
-        is_conformant, message = validate_unit_conformance('StrainValue', ureg.dimensionless)
+        is_conformant, message = validate_unit_conformance(
+            "StrainValue", ureg.dimensionless
+        )
         assert is_conformant
 
     def test_validate_unknown_type(self):
         """Test that unknown types are skipped (return conformant)."""
-        is_conformant, message = validate_unit_conformance('UnknownType', ureg.metre)
+        is_conformant, message = validate_unit_conformance("UnknownType", ureg.metre)
         assert is_conformant
-        assert 'Unknown ISQ type' in message
+        assert "Unknown ISQ type" in message
 
     def test_validate_with_quantity(self):
         """Test validation with a pint Quantity instead of just a unit."""
         quantity = 100 * ureg.metre
-        is_conformant, message = validate_quantity_conformance('LengthValue', quantity)
+        is_conformant, message = validate_quantity_conformance("LengthValue", quantity)
         assert is_conformant
 
     def test_validate_with_nonconformant_quantity(self):
         """Test validation with a non-conformant pint Quantity."""
         quantity = 100 * ureg.kilogram
-        is_conformant, message = validate_quantity_conformance('LengthValue', quantity)
+        is_conformant, message = validate_quantity_conformance("LengthValue", quantity)
         assert not is_conformant
 
     def test_get_expected_dimension_length(self):
         """Test getting expected dimension for LengthValue."""
-        dim = get_expected_dimension('LengthValue')
+        dim = get_expected_dimension("LengthValue")
         assert dim is not None
-        assert dim['[length]'] == 1
+        assert dim["[length]"] == 1
 
     def test_get_expected_dimension_force(self):
         """Test getting expected dimension for ForceValue."""
-        dim = get_expected_dimension('ForceValue')
+        dim = get_expected_dimension("ForceValue")
         assert dim is not None
-        assert dim['[length]'] == 1
-        assert dim['[mass]'] == 1
-        assert dim['[time]'] == -2
+        assert dim["[length]"] == 1
+        assert dim["[mass]"] == 1
+        assert dim["[time]"] == -2
 
     def test_get_expected_dimension_unknown(self):
         """Test getting expected dimension for unknown type."""
-        dim = get_expected_dimension('UnknownType')
+        dim = get_expected_dimension("UnknownType")
         assert dim is None
 
     def test_is_dimensionless_type_strain(self):
         """Test that StrainValue is dimensionless."""
-        assert is_dimensionless_type('StrainValue')
+        assert is_dimensionless_type("StrainValue")
 
     def test_is_dimensionless_type_reynolds_number(self):
         """Test that ReynoldsNumberValue is dimensionless."""
-        assert is_dimensionless_type('ReynoldsNumberValue')
+        assert is_dimensionless_type("ReynoldsNumberValue")
 
     def test_is_dimensionless_type_length(self):
         """Test that LengthValue is NOT dimensionless."""
-        assert not is_dimensionless_type('LengthValue')
+        assert not is_dimensionless_type("LengthValue")
 
     def test_is_dimensionless_type_unknown(self):
         """Test that unknown type returns False."""
-        assert not is_dimensionless_type('UnknownType')
+        assert not is_dimensionless_type("UnknownType")
 
 
 class TestDerivedUnits:
@@ -138,40 +140,40 @@ class TestDerivedUnits:
 
     def test_kilometre_conformant_to_length(self):
         """Test that kilometre is conformant to LengthValue."""
-        is_conformant, _ = validate_unit_conformance('LengthValue', ureg.kilometre)
+        is_conformant, _ = validate_unit_conformance("LengthValue", ureg.kilometre)
         assert is_conformant
 
     def test_millimetre_conformant_to_length(self):
         """Test that millimetre is conformant to LengthValue."""
-        is_conformant, _ = validate_unit_conformance('LengthValue', ureg.millimeter)
+        is_conformant, _ = validate_unit_conformance("LengthValue", ureg.millimeter)
         assert is_conformant
 
     def test_hour_conformant_to_duration(self):
         """Test that hour is conformant to DurationValue."""
-        is_conformant, _ = validate_unit_conformance('DurationValue', ureg.hour)
+        is_conformant, _ = validate_unit_conformance("DurationValue", ureg.hour)
         assert is_conformant
 
     def test_minute_conformant_to_duration(self):
         """Test that minute is conformant to DurationValue."""
-        is_conformant, _ = validate_unit_conformance('DurationValue', ureg.minute)
+        is_conformant, _ = validate_unit_conformance("DurationValue", ureg.minute)
         assert is_conformant
 
     def test_tonne_conformant_to_mass(self):
         """Test that tonne (metric ton) is conformant to MassValue."""
         # pint uses 'metric_ton' for tonne
-        is_conformant, _ = validate_unit_conformance('MassValue', ureg.metric_ton)
+        is_conformant, _ = validate_unit_conformance("MassValue", ureg.metric_ton)
         assert is_conformant
 
     def test_kilopascal_conformant_to_pressure(self):
         """Test that kilopascal is conformant to PressureValue."""
         kpa = 1000 * ureg.pascal
-        is_conformant, _ = validate_unit_conformance('PressureValue', kpa.units)
+        is_conformant, _ = validate_unit_conformance("PressureValue", kpa.units)
         assert is_conformant
 
     def test_megajoule_conformant_to_energy(self):
         """Test that megajoule is conformant to EnergyValue."""
         mj = 1e6 * ureg.joule
-        is_conformant, _ = validate_unit_conformance('EnergyValue', mj.units)
+        is_conformant, _ = validate_unit_conformance("EnergyValue", mj.units)
         assert is_conformant
 
 
@@ -181,13 +183,13 @@ class TestISQTypeCoverage:
     def test_base_quantities_covered(self):
         """Test that all 7 ISQ base quantities are covered."""
         base_types = [
-            'LengthValue',
-            'MassValue',
-            'DurationValue',
-            'ThermodynamicTemperatureValue',
-            'ElectricCurrentValue',
-            'LuminousIntensityValue',
-            'AmountOfSubstanceValue',
+            "LengthValue",
+            "MassValue",
+            "DurationValue",
+            "ThermodynamicTemperatureValue",
+            "ElectricCurrentValue",
+            "LuminousIntensityValue",
+            "AmountOfSubstanceValue",
         ]
         for base_type in base_types:
             assert base_type in ISQ_TYPE_DIMENSIONS, f"{base_type} not covered"
@@ -195,13 +197,13 @@ class TestISQTypeCoverage:
     def test_mechanics_quantities_covered(self):
         """Test that key mechanics quantities are covered."""
         mechanics_types = [
-            'ForceValue',
-            'PressureValue',
-            'EnergyValue',
-            'PowerValue',
-            'MomentumValue',
-            'TorqueValue',
-            'MassDensityValue',
+            "ForceValue",
+            "PressureValue",
+            "EnergyValue",
+            "PowerValue",
+            "MomentumValue",
+            "TorqueValue",
+            "MassDensityValue",
         ]
         for mech_type in mechanics_types:
             assert mech_type in ISQ_TYPE_DIMENSIONS, f"{mech_type} not covered"
@@ -209,12 +211,12 @@ class TestISQTypeCoverage:
     def test_thermodynamics_quantities_covered(self):
         """Test that key thermodynamics quantities are covered."""
         thermo_types = [
-            'TemperatureValue',
-            'TemperatureDifferenceValue',
-            'HeatCapacityValue',
-            'EntropyValue',
-            'EnthalpyValue',
-            'ThermalConductivityValue',
+            "TemperatureValue",
+            "TemperatureDifferenceValue",
+            "HeatCapacityValue",
+            "EntropyValue",
+            "EnthalpyValue",
+            "ThermalConductivityValue",
         ]
         for thermo_type in thermo_types:
             assert thermo_type in ISQ_TYPE_DIMENSIONS, f"{thermo_type} not covered"
@@ -222,12 +224,12 @@ class TestISQTypeCoverage:
     def test_electromagnetism_quantities_covered(self):
         """Test that key electromagnetism quantities are covered."""
         em_types = [
-            'ElectricChargeValue',
-            'ElectricPotentialValue',
-            'ResistanceValue',
-            'CapacitanceValue',
-            'MagneticFluxValue',
-            'InductanceValue',
+            "ElectricChargeValue",
+            "ElectricPotentialValue",
+            "ResistanceValue",
+            "CapacitanceValue",
+            "MagneticFluxValue",
+            "InductanceValue",
         ]
         for em_type in em_types:
             assert em_type in ISQ_TYPE_DIMENSIONS, f"{em_type} not covered"
@@ -246,43 +248,44 @@ class TestAttributeValidation:
         from sysmlpy.validator import validate_unit_conformance
 
         # Simulate what would happen if an attribute typed as 'mass' got a length value
-        is_conformant, message = validate_unit_conformance('MassValue', ureg.metre)
+        is_conformant, message = validate_unit_conformance("MassValue", ureg.metre)
         assert not is_conformant
-        assert 'NOT conformant' in message
+        assert "NOT conformant" in message
 
     def test_validation_logic_with_conformant_unit(self):
         """Test that validation would pass for conformant unit on typed attribute."""
         from sysmlpy.validator import validate_unit_conformance
 
         # Simulate what would happen if an attribute typed as 'mass' got a mass value
-        is_conformant, message = validate_unit_conformance('MassValue', ureg.kilogram)
+        is_conformant, message = validate_unit_conformance("MassValue", ureg.kilogram)
         assert is_conformant
-        assert 'conformant' in message
-
-
+        assert "conformant" in message
 
 
 def sysmlpy_loads(text):
     import sysmlpy
+
     return sysmlpy.loads(text)
+
 
 from sysmlpy import analyze
 
 import importlib.util
-_diagramboxes_available = importlib.util.find_spec(
-    "diagramboxes") is not None
+
+_diagramboxes_available = importlib.util.find_spec("diagramboxes") is not None
 
 
 @pytest.mark.skipif(
     not _diagramboxes_available,
     reason="state-machine well-formedness checks need sim -> boxes_view "
-           "(pip install -e ~/boxes) — analyze() skips them otherwise",
+    "(pip install -e ~/boxes) — analyze() skips them otherwise",
 )
 class TestStateMachineWellFormedness:
     """Goal 9: OCL well-formedness for ``state def`` machines."""
 
     def _codes(self, model):
         from sysmlpy import analyze
+
         return [i.code for i in analyze(model)]
 
     def test_clean_machine_has_no_state_issues(self):
@@ -313,8 +316,9 @@ class TestStateMachineWellFormedness:
             }
         }
         """)
-        issues = [i for i in analyze(model)
-                  if i.code == "UNRESOLVED_TRANSITION_ENDPOINT"]
+        issues = [
+            i for i in analyze(model) if i.code == "UNRESOLVED_TRANSITION_ENDPOINT"
+        ]
         assert len(issues) == 1
         assert issues[0].severity == "error"
         assert "'t1'" in issues[0].message
@@ -343,8 +347,7 @@ class TestStateMachineWellFormedness:
             }
         }
         """)
-        assert [i for i in analyze(model)
-                if i.code == "NO_INITIAL_STATE"] == []
+        assert [i for i in analyze(model) if i.code == "NO_INITIAL_STATE"] == []
 
     def test_unreachable_state_warning(self):
         model = sysmlpy_loads("""
@@ -375,8 +378,7 @@ class TestStateMachineWellFormedness:
             }
         }
         """)
-        assert [i for i in analyze(model)
-                if i.code == "UNREACHABLE_STATE"] == []
+        assert [i for i in analyze(model) if i.code == "UNREACHABLE_STATE"] == []
 
     def test_composite_states_resolve_qualified(self):
         """Region-internal and cross-region bare references resolve; a
@@ -397,9 +399,11 @@ class TestStateMachineWellFormedness:
             }
         }
         """)
-        bad = [i for i in analyze(model)
-               if i.code in ("UNRESOLVED_TRANSITION_ENDPOINT",
-                             "UNREACHABLE_STATE")]
+        bad = [
+            i
+            for i in analyze(model)
+            if i.code in ("UNRESOLVED_TRANSITION_ENDPOINT", "UNREACHABLE_STATE")
+        ]
         assert bad == []
 
 
@@ -408,6 +412,7 @@ class TestTriggerPayloadResolution:
 
     def _codes(self, model):
         from sysmlpy import analyze
+
         return [i.code for i in analyze(model)]
 
     def test_undeclared_bare_payload_errors(self):
@@ -420,8 +425,7 @@ class TestTriggerPayloadResolution:
             }
         }
         """)
-        issues = [i for i in analyze(model)
-                  if i.code == "UNRESOLVED_TRIGGER_PAYLOAD"]
+        issues = [i for i in analyze(model) if i.code == "UNRESOLVED_TRIGGER_PAYLOAD"]
         assert len(issues) == 1
         assert issues[0].severity == "error"
         assert "'Nada'" in issues[0].message
@@ -437,8 +441,7 @@ class TestTriggerPayloadResolution:
             }
         }
         """)
-        issues = [i for i in analyze(model)
-                  if i.code == "UNRESOLVED_TRIGGER_PAYLOAD"]
+        issues = [i for i in analyze(model) if i.code == "UNRESOLVED_TRIGGER_PAYLOAD"]
         assert len(issues) == 1
         assert "'Bogus'" in issues[0].message
 
@@ -453,8 +456,9 @@ class TestTriggerPayloadResolution:
             }
         }
         """)
-        assert [i for i in analyze(model)
-                if i.code == "UNRESOLVED_TRIGGER_PAYLOAD"] == []
+        assert [
+            i for i in analyze(model) if i.code == "UNRESOLVED_TRIGGER_PAYLOAD"
+        ] == []
 
     def test_library_payload_resolves(self):
         """Library-typed payloads (ScalarValues::Real) are references
@@ -468,8 +472,9 @@ class TestTriggerPayloadResolution:
             }
         }
         """)
-        assert [i for i in analyze(model)
-                if i.code == "UNRESOLVED_TRIGGER_PAYLOAD"] == []
+        assert [
+            i for i in analyze(model) if i.code == "UNRESOLVED_TRIGGER_PAYLOAD"
+        ] == []
 
 
 class TestRequirementCoverageChecks:
@@ -477,6 +482,7 @@ class TestRequirementCoverageChecks:
 
     def _codes(self, model):
         from sysmlpy import analyze
+
         return [i.code for i in analyze(model)]
 
     def test_uncovered_requirement_usage_warns(self):
@@ -486,8 +492,7 @@ class TestRequirementCoverageChecks:
             requirement r1 : R;
         }
         """)
-        issues = [i for i in analyze(model)
-                  if i.code == "REQUIREMENT_UNCOVERED"]
+        issues = [i for i in analyze(model) if i.code == "REQUIREMENT_UNCOVERED"]
         assert len(issues) == 1
         assert issues[0].severity == "warning"
         assert "'M::r1'" in issues[0].message
@@ -498,8 +503,7 @@ class TestRequirementCoverageChecks:
             requirement def Category;
         }
         """)
-        assert [i for i in analyze(model)
-                if i.code == "REQUIREMENT_UNCOVERED"] == []
+        assert [i for i in analyze(model) if i.code == "REQUIREMENT_UNCOVERED"] == []
 
     def test_satisfied_and_verified_is_clean(self):
         model = sysmlpy_loads("""
@@ -516,8 +520,7 @@ class TestRequirementCoverageChecks:
             }
         }
         """)
-        assert [i for i in analyze(model)
-                if i.code == "REQUIREMENT_UNCOVERED"] == []
+        assert [i for i in analyze(model) if i.code == "REQUIREMENT_UNCOVERED"] == []
 
     def test_partial_coverage_not_flagged(self):
         """Satisfied but unverified is project progress, not an error."""
@@ -531,8 +534,7 @@ class TestRequirementCoverageChecks:
             }
         }
         """)
-        assert [i for i in analyze(model)
-                if i.code == "REQUIREMENT_UNCOVERED"] == []
+        assert [i for i in analyze(model) if i.code == "REQUIREMENT_UNCOVERED"] == []
 
 
 class TestTraceTargets:
@@ -550,8 +552,7 @@ class TestTraceTargets:
             part w : P;
         }
         """)
-        issues = [i for i in analyze(model)
-                  if i.code == "UNRESOLVED_TRACE_TARGET"]
+        issues = [i for i in analyze(model) if i.code == "UNRESOLVED_TRACE_TARGET"]
         assert len(issues) == 1
         assert issues[0].severity == "error"
         assert "'Rea1'" in issues[0].message
@@ -567,9 +568,11 @@ class TestTraceTargets:
             }
         }
         """)
-        assert [i for i in analyze(model)
-                if i.code in ("UNRESOLVED_TRACE_TARGET",
-                              "TRACE_TARGET_NOT_REQUIREMENT")] == []
+        assert [
+            i
+            for i in analyze(model)
+            if i.code in ("UNRESOLVED_TRACE_TARGET", "TRACE_TARGET_NOT_REQUIREMENT")
+        ] == []
 
     def test_non_requirement_target_warns(self):
         model = sysmlpy_loads("""
@@ -581,8 +584,7 @@ class TestTraceTargets:
             }
         }
         """)
-        issues = [i for i in analyze(model)
-                  if i.code == "TRACE_TARGET_NOT_REQUIREMENT"]
+        issues = [i for i in analyze(model) if i.code == "TRACE_TARGET_NOT_REQUIREMENT"]
         assert len(issues) == 1
         assert issues[0].severity == "warning"
         assert "Part" in issues[0].message
@@ -592,6 +594,7 @@ class TestTraceTargets:
         in Goal 2 coverage reports; the validator now errors on it and
         the report stays as the user wrote it."""
         from sysmlpy.traceability import extract_traceability
+
         model = sysmlpy_loads("""
         package M {
             requirement def Real;
@@ -602,8 +605,7 @@ class TestTraceTargets:
             part w : P;
         }
         """)
-        issues = [i for i in analyze(model)
-                  if i.code == "UNRESOLVED_TRACE_TARGET"]
+        issues = [i for i in analyze(model) if i.code == "UNRESOLVED_TRACE_TARGET"]
         assert len(issues) == 1  # the validator flags it
         # (report content is Goal 2's domain — unchanged by the check)
         report = extract_traceability(model)
@@ -622,8 +624,7 @@ class TestVerifyTargets:
             }
         }
         """)
-        issues = [i for i in analyze(model)
-                  if i.code == "UNRESOLVED_VERIFY_TARGET"]
+        issues = [i for i in analyze(model) if i.code == "UNRESOLVED_VERIFY_TARGET"]
         assert len(issues) == 1
         assert issues[0].severity == "error"
         assert "'bad1'" in issues[0].message
@@ -638,16 +639,14 @@ class TestVerifyTargets:
             verification v1;
         }
         """)
-        assert [i for i in analyze(model)
-                if i.code == "UNRESOLVED_VERIFY_TARGET"] == []
+        assert [i for i in analyze(model) if i.code == "UNRESOLVED_VERIFY_TARGET"] == []
 
 
 class TestConnectorDirections:
     """Goal 9 batch 4: connection-end direction compatibility."""
 
     def _direction_issues(self, model):
-        return [i for i in analyze(model)
-                if i.code == "CONNECTOR_DIRECTION_MISMATCH"]
+        return [i for i in analyze(model) if i.code == "CONNECTOR_DIRECTION_MISMATCH"]
 
     def test_out_to_out_warns(self):
         model = sysmlpy_loads("""
@@ -759,8 +758,9 @@ class TestNestedSatisfyCoverage:
             part v : Vehicle;
         }
         """)
-        assert [i.code for i in analyze(model)
-                if i.code == "REQUIREMENT_UNCOVERED"] == []
+        assert [
+            i.code for i in analyze(model) if i.code == "REQUIREMENT_UNCOVERED"
+        ] == []
         tr = sysmlpy_extract_traceability(model)
         top = tr.by_name("top")
         assert top is not None
@@ -778,8 +778,7 @@ class TestSatisfyParts:
             satisfy top by nosuchpart;
         }
         """)
-        issues = [i for i in analyze(model)
-                  if i.code == "UNRESOLVED_SATISFY_PART"]
+        issues = [i for i in analyze(model) if i.code == "UNRESOLVED_SATISFY_PART"]
         assert len(issues) == 1
         assert issues[0].severity == "error"
         assert "nosuchpart" in issues[0].message
@@ -792,8 +791,7 @@ class TestSatisfyParts:
             }
         }
         """)
-        issues = [i for i in analyze(model)
-                  if i.code == "UNRESOLVED_SATISFY_PART"]
+        issues = [i for i in analyze(model) if i.code == "UNRESOLVED_SATISFY_PART"]
         assert len(issues) == 1
 
     def test_resolved_by_part_clean(self):
@@ -804,16 +802,14 @@ class TestSatisfyParts:
             satisfy top by v;
         }
         """)
-        assert [i for i in analyze(model)
-                if i.code == "UNRESOLVED_SATISFY_PART"] == []
+        assert [i for i in analyze(model) if i.code == "UNRESOLVED_SATISFY_PART"] == []
 
 
 class TestDeepChainDirections:
     """Goal 9 batch 5: >=3-segment connection-end chains."""
 
     def _issues(self, model):
-        return [i for i in analyze(model)
-                if i.code == "CONNECTOR_DIRECTION_MISMATCH"]
+        return [i for i in analyze(model) if i.code == "CONNECTOR_DIRECTION_MISMATCH"]
 
     def test_deep_chain_out_out_warns(self):
         model = sysmlpy_loads("""
@@ -860,8 +856,7 @@ class TestPortOwnedChainSegments:
     """Goal 9 batch 6: chains through port typings (a.p1.bus.pb)."""
 
     def _issues(self, model):
-        return [i for i in analyze(model)
-                if i.code == "CONNECTOR_DIRECTION_MISMATCH"]
+        return [i for i in analyze(model) if i.code == "CONNECTOR_DIRECTION_MISMATCH"]
 
     def test_deep_via_port_out_out_warns(self):
         model = sysmlpy_loads("""
@@ -914,8 +909,7 @@ class TestUnresolvedConnectorEnd:
     """Goal 9 batch 6: unresolvable connection-end chains."""
 
     def _issues(self, model):
-        return [i for i in analyze(model)
-                if i.code == "UNRESOLVED_CONNECTOR_END"]
+        return [i for i in analyze(model) if i.code == "UNRESOLVED_CONNECTOR_END"]
 
     def test_unknown_middle_segment(self):
         model = sysmlpy_loads("""
@@ -991,8 +985,7 @@ class TestSatisfySubjectType:
     """Goal 9 batch 6: subject type vs by-part type compatibility."""
 
     def _issues(self, model):
-        return [i for i in analyze(model)
-                if i.code == "SATISFY_SUBJECT_TYPE_MISMATCH"]
+        return [i for i in analyze(model) if i.code == "SATISFY_SUBJECT_TYPE_MISMATCH"]
 
     def test_unrelated_types_warn(self):
         model = sysmlpy_loads("""
@@ -1058,8 +1051,7 @@ class TestConnectorEndTypeCompatibility:
     """
 
     def _issues(self, model):
-        return [i for i in analyze(model)
-                if i.code == "CONNECTOR_END_TYPE_MISMATCH"]
+        return [i for i in analyze(model) if i.code == "CONNECTOR_END_TYPE_MISMATCH"]
 
     def test_unrelated_port_defs_flagged(self):
         model = sysmlpy_loads("""

@@ -135,9 +135,7 @@ class MockRepository:
         """Element payloads carried by the most recent commit POST."""
         for body in reversed(self.bodies):
             if body.get("@type") == "Commit":
-                return [
-                    change["payload"] for change in body.get("change", [])
-                ]
+                return [change["payload"] for change in body.get("change", [])]
         return []
 
     def commit_bodies(self):
@@ -406,7 +404,8 @@ def test_parse_options_accepts_both_value_spellings():
 
 def test_parse_options_quotes_names():
     options, positional = parse_options(
-        '--name="with space"', command="sysml_load",
+        '--name="with space"',
+        command="sysml_load",
         value_options=(("--name", "name"),),
     )
     assert options["name"] == "with space"
@@ -427,7 +426,8 @@ def test_parse_options_rejects_unknown_option():
 def test_parse_options_requires_a_value():
     with pytest.raises(CommandError) as caught:
         parse_options(
-            "--project", command="sysml_publish",
+            "--project",
+            command="sysml_publish",
             value_options=(("--project", "project"),),
         )
     assert "needs a value" in str(caught.value)
@@ -576,13 +576,9 @@ def test_publish_derived_flag_sends_qualified_names(commands, repository):
     assert payloads[2]["qualifiedName"] == "Cookbook::Camera::lens"
 
 
-def test_publish_without_derived_flag_sends_no_qualified_names(
-    commands, repository
-):
+def test_publish_without_derived_flag_sends_no_qualified_names(commands, repository):
     commands.publish("Camera")
-    assert all(
-        "qualifiedName" not in payload for payload in repository.payloads()
-    )
+    assert all("qualifiedName" not in payload for payload in repository.payloads())
 
 
 def test_publish_reports_the_commit(client, recorder, repository, model):
@@ -774,9 +770,7 @@ def test_run_rejects_unknown_commands(commands):
 
 
 def test_command_layer_imports_no_ipython():
-    source = Path(
-        sysmlpy.repo_commands.__file__
-    ).read_text(encoding="utf-8")
+    source = Path(sysmlpy.repo_commands.__file__).read_text(encoding="utf-8")
     assert "import IPython" not in source
     assert "from IPython" not in source
     assert "ipython_magic" not in source

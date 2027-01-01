@@ -259,24 +259,51 @@ class TestFullRoundTrip:
         reimported = tmp_path / "reimported.sysml"
 
         r1 = subprocess.run(
-            [sys.executable, "-m", "sysmlpy", "reqif-import", str(SAMPLE),
-             "-o", str(sysml_text)],
-            capture_output=True, text=True, timeout=600,
+            [
+                sys.executable,
+                "-m",
+                "sysmlpy",
+                "reqif-import",
+                str(SAMPLE),
+                "-o",
+                str(sysml_text),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=600,
         )
         assert r1.returncode == 0, r1.stderr
 
         r2 = subprocess.run(
-            [sys.executable, "-m", "sysmlpy", "reqif-export", str(sysml_text),
-             "-o", str(reqif_out)],
-            capture_output=True, text=True, timeout=600,
+            [
+                sys.executable,
+                "-m",
+                "sysmlpy",
+                "reqif-export",
+                str(sysml_text),
+                "-o",
+                str(reqif_out),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=600,
         )
         assert r2.returncode == 0, r2.stderr
         assert reqif_out.exists()
 
         r3 = subprocess.run(
-            [sys.executable, "-m", "sysmlpy", "reqif-import", str(reqif_out),
-             "-o", str(reimported)],
-            capture_output=True, text=True, timeout=600,
+            [
+                sys.executable,
+                "-m",
+                "sysmlpy",
+                "reqif-import",
+                str(reqif_out),
+                "-o",
+                str(reimported),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=600,
         )
         assert r3.returncode == 0, r3.stderr
         assert "requirement" in reimported.read_text(encoding="utf-8")

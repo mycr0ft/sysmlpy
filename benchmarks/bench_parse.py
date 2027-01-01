@@ -25,16 +25,22 @@ Measured on the reference machine (2026-09): cold ≈ 8.4 s,
 cached ≈ 1.2 s, warm ≈ 1.2 s for the default model — the persistent
 cache removes ~85 % of the cold-start cost.
 """
+
 import os
 import subprocess
 import sys
 import tempfile
 import time
 
-MODEL_TEMPLATE = ("package Big {{ " + chr(10).join(
-    f"part def Comp{{i}} {{ attribute a{{i}} : Real := {{i}}; "
-    f"part def Sub{{i}} {{ attribute b : Boolean; }} }}"
-    for _ in range(1)) + " }}")
+MODEL_TEMPLATE = (
+    "package Big {{ "
+    + chr(10).join(
+        f"part def Comp{{i}} {{ attribute a{{i}} : Real := {{i}}; "
+        f"part def Sub{{i}} {{ attribute b : Boolean; }} }}"
+        for _ in range(1)
+    )
+    + " }}"
+)
 
 SCRIPT = """
 import sys, time
@@ -53,20 +59,25 @@ def model_text(parts: int) -> str:
     body = chr(10).join(
         f"part def Comp{i} {{ attribute a{i} : Real := {i}; "
         f"part def Sub{i} {{ attribute b : Boolean; }} }}"
-        for i in range(parts))
+        for i in range(parts)
+    )
     return "package Big { " + body + " }"
 
 
 def run_subprocess(model: str, cache_env: str) -> float:
-    script = SCRIPT.format(src=os.path.join(os.path.dirname(__file__),
-                                            "..", "src"),
-                           model=model)
+    script = SCRIPT.format(
+        src=os.path.join(os.path.dirname(__file__), "..", "src"), model=model
+    )
     env = dict(os.environ)
     env["SYSSMLPY_DFA_CACHE"] = cache_env
     t0 = time.perf_counter()
-    proc = subprocess.run([sys.executable, "-c", script],
-                          capture_output=True, text=True,
-                          timeout=600, env=env)
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        timeout=600,
+        env=env,
+    )
     elapsed = time.perf_counter() - t0
     assert proc.returncode == 0, proc.stderr[-500:]
     assert "True" in proc.stdout, proc.stdout
@@ -74,13 +85,13 @@ def run_subprocess(model: str, cache_env: str) -> float:
 
 
 def run_warm(model: str) -> float:
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__),
-                                    "..", "src"))
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
     env_backup = os.environ.get("SYSSMLPY_DFA_CACHE")
     os.environ["SYSSMLPY_DFA_CACHE"] = "off"
     try:
         from sysmlpy import parse
-        parse(model)                       # warm this process
+
+        parse(model)  # warm this process
         t0 = time.perf_counter()
         r = parse(model)
         t1 = time.perf_counter()
@@ -107,8 +118,10 @@ def main() -> None:
     print(f"cold   (fresh process, no cache):   {t_cold:7.3f}s")
     print(f"cached (fresh process, DFA cache): {t_cached:7.3f}s")
     print(f"warm   (second parse, same proc):  {t_warm:7.3f}s")
-    print(f"cold-start eliminated: "
-          f"{100 * (1 - t_cached / t_cold):.0f}% ({speedup:.1f}x faster)")
+    print(
+        f"cold-start eliminated: "
+        f"{100 * (1 - t_cached / t_cold):.0f}% ({speedup:.1f}x faster)"
+    )
 
 
 if __name__ == "__main__":

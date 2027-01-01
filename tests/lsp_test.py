@@ -18,8 +18,12 @@ import sys
 import pytest
 
 from sysmlpy.lsp import (
-    Document, DocumentIndex, SysmlLanguageServer,
-    encode_message, read_message, SymbolKind,
+    Document,
+    DocumentIndex,
+    SysmlLanguageServer,
+    encode_message,
+    read_message,
+    SymbolKind,
 )
 
 URI = "file:///tmp/lsp_demo.sysml"
@@ -85,10 +89,17 @@ class Client:
         return resp["result"]["capabilities"]
 
     def open(self, text, uri=URI, version=1):
-        return self.notify("textDocument/didOpen", {
-            "textDocument": {"uri": uri, "text": text,
-                             "version": version, "languageId": "sysml"},
-        })
+        return self.notify(
+            "textDocument/didOpen",
+            {
+                "textDocument": {
+                    "uri": uri,
+                    "text": text,
+                    "version": version,
+                    "languageId": "sysml",
+                },
+            },
+        )
 
     def diagnostics(self):
         return self.server.indexes[URI].diagnostics
@@ -102,15 +113,20 @@ class Client:
 class TestFraming:
 
     def test_round_trip(self):
-        payload = {"jsonrpc": "2.0", "id": 7,
-                   "method": "textDocument/hover",
-                   "params": {"position": {"line": 0, "character": 3}}}
+        payload = {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "textDocument/hover",
+            "params": {"position": {"line": 0, "character": 3}},
+        }
         stream = io.BytesIO(encode_message(payload))
         assert read_message(stream) == payload
 
     def test_two_messages_sequential(self):
-        payloads = [{"jsonrpc": "2.0", "id": 1, "method": "a"},
-                    {"jsonrpc": "2.0", "id": 2, "method": "b"}]
+        payloads = [
+            {"jsonrpc": "2.0", "id": 1, "method": "a"},
+            {"jsonrpc": "2.0", "id": 2, "method": "b"},
+        ]
         blob = b"".join(encode_message(p) for p in payloads)
         stream = io.BytesIO(blob)
         assert read_message(stream) == payloads[0]
@@ -152,9 +168,10 @@ class TestLifecycle:
 
     def test_request_before_initialize_is_rejected(self):
         client = Client()
-        resp = client.request("textDocument/hover",
-                              {"textDocument": {"uri": URI},
-                               "position": {"line": 0, "character": 0}})
+        resp = client.request(
+            "textDocument/hover",
+            {"textDocument": {"uri": URI}, "position": {"line": 0, "character": 0}},
+        )
         assert resp["error"]["code"] == -32002
 
     def test_unknown_method_returns_error(self):
@@ -173,9 +190,10 @@ class TestLifecycle:
         client.initialize()
         resp = client.request("shutdown")
         assert resp["result"] is None
-        resp = client.request("textDocument/hover",
-                              {"textDocument": {"uri": URI},
-                               "position": {"line": 0, "character": 0}})
+        resp = client.request(
+            "textDocument/hover",
+            {"textDocument": {"uri": URI}, "position": {"line": 0, "character": 0}},
+        )
         assert resp["error"]["code"] == -32600
 
     def test_exit_sets_flag(self):
@@ -186,15 +204,18 @@ class TestLifecycle:
 
     def test_response_to_server_request_ignored(self):
         client = Client()
-        assert client.server.handle_message({"jsonrpc": "2.0", "id": 1,
-                                             "result": None}) == []
+        assert (
+            client.server.handle_message({"jsonrpc": "2.0", "id": 1, "result": None})
+            == []
+        )
 
     def test_request_without_open_document(self):
         client = Client()
         client.initialize()
-        resp = client.request("textDocument/hover",
-                              {"textDocument": {"uri": URI},
-                               "position": {"line": 0, "character": 0}})
+        resp = client.request(
+            "textDocument/hover",
+            {"textDocument": {"uri": URI}, "position": {"line": 0, "character": 0}},
+        )
         assert resp["result"] is None
 
 
@@ -213,8 +234,9 @@ class TestDiagnostics:
         # IMPLICIT_LIBRARY_IMPORT warnings are expected (no explicit imports)
         codes = {d["code"] for d in diags}
         assert "syntax" not in codes
-        assert all(d["severity"] == 2 for d in diags if
-                   d["code"] == "IMPLICIT_LIBRARY_IMPORT")
+        assert all(
+            d["severity"] == 2 for d in diags if d["code"] == "IMPLICIT_LIBRARY_IMPORT"
+        )
 
     def test_syntax_error_range(self):
         client = Client()
@@ -228,15 +250,20 @@ class TestDiagnostics:
         assert d["source"] == "sysmlpy"
 
     def test_semantic_error_located_in_text(self):
-        text = ("package P {\n"
-                "    part def V { attribute a : Real := 1; }\n"
-                "    attribute b : Boolean := a > missing;\n"
-                "}\n")
+        text = (
+            "package P {\n"
+            "    part def V { attribute a : Real := 1; }\n"
+            "    attribute b : Boolean := a > missing;\n"
+            "}\n"
+        )
         client = Client()
         client.initialize()
         client.open(text)
-        errs = [d for d in client.diagnostics()
-                if d["severity"] == 1 and d["code"] != "syntax"]
+        errs = [
+            d
+            for d in client.diagnostics()
+            if d["severity"] == 1 and d["code"] != "syntax"
+        ]
         assert errs
         # the unresolved 'missing' should highlight the name on line 2
         target = [d for d in errs if "missing" in d["message"]]
@@ -248,11 +275,15 @@ class TestDiagnostics:
         client.initialize()
         client.open("package P { part def V; }", version=1)
         before = len(client.diagnostics())
-        client.notify("textDocument/didChange", {
-            "textDocument": {"uri": URI, "version": 2},
-            "contentChanges": [{"text":
-                                "package P {\n  part def V {\n    oops\n}\n"}],
-        })
+        client.notify(
+            "textDocument/didChange",
+            {
+                "textDocument": {"uri": URI, "version": 2},
+                "contentChanges": [
+                    {"text": "package P {\n  part def V {\n    oops\n}\n"}
+                ],
+            },
+        )
         after = client.diagnostics()
         assert any(d["code"] == "syntax" for d in after)
 
@@ -260,8 +291,7 @@ class TestDiagnostics:
         client = Client()
         client.initialize()
         client.open(MODEL_TEXT)
-        pubs = client.notify("textDocument/didClose",
-                             {"textDocument": {"uri": URI}})
+        pubs = client.notify("textDocument/didClose", {"textDocument": {"uri": URI}})
         assert pubs and pubs[0]["method"] == "textDocument/publishDiagnostics"
         assert pubs[0]["params"]["diagnostics"] == []
         assert URI not in client.server.docs
@@ -286,9 +316,10 @@ class TestHover:
         client.initialize()
         client.open(MODEL_TEXT)
         line, ch = col_of(MODEL_TEXT, "Vehicle", line=1)
-        resp = client.request("textDocument/hover",
-                              {"textDocument": {"uri": URI},
-                               "position": {"line": line, "character": ch}})
+        resp = client.request(
+            "textDocument/hover",
+            {"textDocument": {"uri": URI}, "position": {"line": line, "character": ch}},
+        )
         hover = resp["result"]
         assert hover is not None
         value = hover["contents"]["value"]
@@ -301,9 +332,10 @@ class TestHover:
         client.initialize()
         client.open(MODEL_TEXT)
         line, ch = col_of(MODEL_TEXT, "mass", line=2)
-        resp = client.request("textDocument/hover",
-                              {"textDocument": {"uri": URI},
-                               "position": {"line": line, "character": ch}})
+        resp = client.request(
+            "textDocument/hover",
+            {"textDocument": {"uri": URI}, "position": {"line": line, "character": ch}},
+        )
         value = resp["result"]["contents"]["value"]
         assert "`mass`" in value
         assert "Real" in value
@@ -313,19 +345,20 @@ class TestHover:
         client = Client()
         client.initialize()
         client.open(MODEL_TEXT)
-        resp = client.request("textDocument/hover",
-                              {"textDocument": {"uri": URI},
-                               "position": {"line": 0, "character": 0}})
+        resp = client.request(
+            "textDocument/hover",
+            {"textDocument": {"uri": URI}, "position": {"line": 0, "character": 0}},
+        )
         assert resp["result"] is None
 
     def test_hover_unknown_name_returns_none(self):
         client = Client()
         client.initialize()
         client.open(MODEL_TEXT)
-        resp = client.request("textDocument/hover",
-                              {"textDocument": {"uri": URI},
-                               "position": {"line": 2,
-                                            "character": 200}})
+        resp = client.request(
+            "textDocument/hover",
+            {"textDocument": {"uri": URI}, "position": {"line": 2, "character": 200}},
+        )
         assert resp["result"] is None
 
 
@@ -337,9 +370,10 @@ class TestDefinition:
         client.open(MODEL_TEXT)
         # hovering the usage name 'wheels' jumps to its own declaration
         line, ch = col_of(MODEL_TEXT, "wheels", line=3)
-        resp = client.request("textDocument/definition",
-                              {"textDocument": {"uri": URI},
-                               "position": {"line": line, "character": ch}})
+        resp = client.request(
+            "textDocument/definition",
+            {"textDocument": {"uri": URI}, "position": {"line": line, "character": ch}},
+        )
         loc = resp["result"]
         assert loc is not None
         assert loc["range"]["start"]["line"] == 3
@@ -351,9 +385,10 @@ class TestDefinition:
         # hovering the type name 'Wheel' (in 'wheels: Wheel[4]') jumps to
         # its 'part def Wheel' declaration on line 5
         line, ch = col_of(MODEL_TEXT, "Wheel[4]", line=3)
-        resp = client.request("textDocument/definition",
-                              {"textDocument": {"uri": URI},
-                               "position": {"line": line, "character": ch}})
+        resp = client.request(
+            "textDocument/definition",
+            {"textDocument": {"uri": URI}, "position": {"line": line, "character": ch}},
+        )
         loc = resp["result"]
         assert loc is not None
         assert loc["range"]["start"]["line"] == 5
@@ -363,9 +398,10 @@ class TestDefinition:
         client.initialize()
         client.open(MODEL_TEXT)
         line, ch = col_of(MODEL_TEXT, "Vehicle", line=1)
-        resp = client.request("textDocument/definition",
-                              {"textDocument": {"uri": URI},
-                               "position": {"line": line, "character": ch}})
+        resp = client.request(
+            "textDocument/definition",
+            {"textDocument": {"uri": URI}, "position": {"line": line, "character": ch}},
+        )
         loc = resp["result"]
         assert loc is not None
         assert loc["range"]["start"]["line"] == 1
@@ -377,8 +413,9 @@ class TestDocumentSymbol:
         client = Client()
         client.initialize()
         client.open(MODEL_TEXT)
-        symbols = client.request("textDocument/documentSymbol",
-                                 {"textDocument": {"uri": URI}})["result"]
+        symbols = client.request(
+            "textDocument/documentSymbol", {"textDocument": {"uri": URI}}
+        )["result"]
         names = [s["name"] for s in symbols]
         assert "VehicleSpec" in names
         pkg = symbols[0]
@@ -395,8 +432,9 @@ class TestDocumentSymbol:
         client = Client()
         client.initialize()
         client.open(MODEL_TEXT)
-        symbols = client.request("textDocument/documentSymbol",
-                                 {"textDocument": {"uri": URI}})["result"]
+        symbols = client.request(
+            "textDocument/documentSymbol", {"textDocument": {"uri": URI}}
+        )["result"]
         pkg = symbols[0]
         vehicle = next(c for c in pkg["children"] if c["name"] == "Vehicle")
         assert vehicle["kind"] == SymbolKind.CLASS
@@ -410,9 +448,10 @@ class TestCompletion:
         client = Client()
         client.initialize()
         client.open(MODEL_TEXT)
-        resp = client.request("textDocument/completion",
-                              {"textDocument": {"uri": URI},
-                               "position": {"line": 0, "character": 0}})
+        resp = client.request(
+            "textDocument/completion",
+            {"textDocument": {"uri": URI}, "position": {"line": 0, "character": 0}},
+        )
         labels = [i["label"] for i in resp["result"]]
         assert "package" in labels and "part" in labels
         assert "Vehicle" in labels and "radius" in labels
@@ -421,9 +460,10 @@ class TestCompletion:
         client = Client()
         client.initialize()
         client.open(MODEL_TEXT)
-        resp = client.request("textDocument/completion",
-                              {"textDocument": {"uri": URI},
-                               "position": {"line": 0, "character": 0}})
+        resp = client.request(
+            "textDocument/completion",
+            {"textDocument": {"uri": URI}, "position": {"line": 0, "character": 0}},
+        )
         kw = next(i for i in resp["result"] if i["label"] == "package")
         assert kw["kind"] == 14  # Keyword
 
@@ -458,17 +498,31 @@ class TestStdioServe:
 
     def test_full_session_over_pipe(self):
         msgs = [
-            {"jsonrpc": "2.0", "id": 1, "method": "initialize",
-             "params": {"capabilities": {}}},
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {"capabilities": {}},
+            },
             {"jsonrpc": "2.0", "method": "initialized", "params": {}},
-            {"jsonrpc": "2.0", "method": "textDocument/didOpen",
-             "params": {"textDocument": {"uri": URI, "text": MODEL_TEXT,
-                                         "version": 1}}},
-            {"jsonrpc": "2.0", "id": 2, "method": "textDocument/hover",
-             "params": {"textDocument": {"uri": URI},
-                        "position": dict(zip(("line", "character"),
-                                             col_of(MODEL_TEXT, "mass",
-                                                    line=2)))}},
+            {
+                "jsonrpc": "2.0",
+                "method": "textDocument/didOpen",
+                "params": {
+                    "textDocument": {"uri": URI, "text": MODEL_TEXT, "version": 1}
+                },
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "textDocument/hover",
+                "params": {
+                    "textDocument": {"uri": URI},
+                    "position": dict(
+                        zip(("line", "character"), col_of(MODEL_TEXT, "mass", line=2))
+                    ),
+                },
+            },
             {"jsonrpc": "2.0", "id": 3, "method": "shutdown"},
             {"jsonrpc": "2.0", "method": "exit"},
         ]
@@ -476,14 +530,16 @@ class TestStdioServe:
         by_id = {r.get("id"): r for r in responses if "id" in r}
         assert by_id[1]["result"]["capabilities"]["hoverProvider"] is True
         assert "mass" in by_id[2]["result"]["contents"]["value"]
-        assert any(r.get("method") == "textDocument/publishDiagnostics"
-                   for r in responses)
+        assert any(
+            r.get("method") == "textDocument/publishDiagnostics" for r in responses
+        )
         # EOF after exit — loop terminated cleanly
 
     def _run(self, msgs):
         inp = io.BytesIO(framed(msgs))
         out = io.BytesIO()
         from sysmlpy.lsp.stdio import serve
+
         serve(inp, out)
         out.seek(0)
         responses = []
@@ -508,19 +564,29 @@ class TestSubprocess:
     def test_python_m_sysmlpy_lsp(self):
         """Drive the real stdio server end-to-end in a subprocess."""
         msgs = [
-            {"jsonrpc": "2.0", "id": 1, "method": "initialize",
-             "params": {"capabilities": {}}},
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {"capabilities": {}},
+            },
             {"jsonrpc": "2.0", "method": "initialized", "params": {}},
-            {"jsonrpc": "2.0", "method": "textDocument/didOpen",
-             "params": {"textDocument": {"uri": URI, "text": MODEL_TEXT,
-                                         "version": 1}}},
+            {
+                "jsonrpc": "2.0",
+                "method": "textDocument/didOpen",
+                "params": {
+                    "textDocument": {"uri": URI, "text": MODEL_TEXT, "version": 1}
+                },
+            },
             {"jsonrpc": "2.0", "id": 2, "method": "shutdown"},
             {"jsonrpc": "2.0", "method": "exit"},
         ]
         blob = b"".join(encode_message(m) for m in msgs)
         proc = subprocess.run(
             [sys.executable, "-m", "sysmlpy.lsp"],
-            input=blob, capture_output=True, timeout=_LSP_SUBPROCESS_TIMEOUT,
+            input=blob,
+            capture_output=True,
+            timeout=_LSP_SUBPROCESS_TIMEOUT,
         )
         assert proc.returncode == 0, proc.stderr.decode()[-500:]
         stream = io.BytesIO(proc.stdout)
@@ -534,13 +600,14 @@ class TestSubprocess:
                 break
             if "id" in msg:
                 results[msg["id"]] = msg
-        assert results[1]["result"]["capabilities"][
-            "documentSymbolProvider"] is True
+        assert results[1]["result"]["capabilities"]["documentSymbolProvider"] is True
 
     def test_version_flag(self):
         proc = subprocess.run(
             [sys.executable, "-m", "sysmlpy.lsp", "--version"],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True,
+            text=True,
+            timeout=60,
         )
         assert proc.returncode == 0
         assert proc.stdout.strip()

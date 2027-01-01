@@ -51,10 +51,7 @@ def test_select_collect_sum_chain():
 
 
 def test_sum_zero_arg_and_size():
-    model = _model(
-        "  attribute total = xs->sum();\n"
-        "  attribute n = xs->size();\n"
-    )
+    model = _model("  attribute total = xs->sum();\n" "  attribute n = xs->size();\n")
     vals = collect_values(model)
     assert vals["P::total"] == 6
     assert vals["P::n"] == 3
@@ -100,29 +97,24 @@ def test_collection_literal_of_expressions():
 
 
 def test_scalar_wrapper_is_singleton_sequence():
-    model = _model(
-        "  attribute one : Integer = 42;\n"
-        "  attribute n = one->size();\n"
-    )
+    model = _model("  attribute one : Integer = 42;\n" "  attribute n = one->size();\n")
     vals = collect_values(model)
     assert vals["P::n"] == 1
 
 
 def test_lambda_comparison_results_in_list():
-    model = _model(
-        "  attribute flags = xs->collect "
-        "{ in x : Integer; x > 1 };\n"
-    )
+    model = _model("  attribute flags = xs->collect " "{ in x : Integer; x > 1 };\n")
     vals = collect_values(model)
     assert vals["P::flags"] == [False, True, True]
 
 
 def test_chain_result_feeds_constraint():
-    model = loads(MODEL_HEAD
-                  + "  attribute total = xs->select { in x : Integer; x > 1 }"
-                    "->collect { in y : Integer; y * 2 }->sum();\n"
-                  + "  assert constraint c { total == 10 };\n"
-                  + MODEL_TAIL)
+    model = loads(
+        MODEL_HEAD + "  attribute total = xs->select { in x : Integer; x > 1 }"
+        "->collect { in y : Integer; y * 2 }->sum();\n"
+        + "  assert constraint c { total == 10 };\n"
+        + MODEL_TAIL
+    )
     report = check_constraints(model)
     assert report.failed == []
     assert len(report.passed) == 1
@@ -132,8 +124,7 @@ def test_chain_result_feeds_constraint():
 def test_expression_evaluation_direct():
     assert evaluate_expression("(1, 2, 3)") == [1, 2, 3]
     assert evaluate_expression("(1, 2, 3)->sum()") == 6
-    assert evaluate_expression(
-        "(1, 2, 3)->select { in x : Integer; x > 1 }") == [2, 3]
+    assert evaluate_expression("(1, 2, 3)->select { in x : Integer; x > 1 }") == [2, 3]
 
 
 def test_unknown_sequence_operation_is_reported():

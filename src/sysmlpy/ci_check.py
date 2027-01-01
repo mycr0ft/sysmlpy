@@ -86,9 +86,9 @@ class CheckFinding:
     """One finding from the parse or semantic gate."""
 
     file: str
-    level: str          # "error" | "warning"
-    stage: str          # "parse" | "semantic"
-    code: str           # e.g. "PARSE", "UNDEFINED_SYMBOL"
+    level: str  # "error" | "warning"
+    stage: str  # "parse" | "semantic"
+    code: str  # e.g. "PARSE", "UNDEFINED_SYMBOL"
     message: str
     known_limitation: bool = False
 
@@ -110,7 +110,7 @@ class CheckResult:
     files_checked: int = 0
     findings: List[CheckFinding] = field(default_factory=list)
     duration_s: float = 0.0
-    semantic_mode: str = "off"       # "off" | "advisory" | "strict"
+    semantic_mode: str = "off"  # "off" | "advisory" | "strict"
     exit_code: int = 0
 
     @property
@@ -119,7 +119,9 @@ class CheckResult:
 
     @property
     def semantic_errors(self) -> List[CheckFinding]:
-        return [f for f in self.findings if f.stage == "semantic" and f.level == "error"]
+        return [
+            f for f in self.findings if f.stage == "semantic" and f.level == "error"
+        ]
 
     @property
     def structural_errors(self) -> List[CheckFinding]:
@@ -128,7 +130,9 @@ class CheckResult:
 
     @property
     def semantic_warnings(self) -> List[CheckFinding]:
-        return [f for f in self.findings if f.stage == "semantic" and f.level == "warning"]
+        return [
+            f for f in self.findings if f.stage == "semantic" and f.level == "warning"
+        ]
 
     def as_dict(self) -> dict:
         return {
@@ -147,19 +151,24 @@ class CheckResult:
     def as_text(self) -> str:
         """Human-readable report (stdout for the CLI/Action)."""
         lines: List[str] = []
-        mode = {"off": "off", "advisory": "advisory (non-blocking)",
-                f"structural": "structural (unresolved endpoints block)",
-                f"strict": "strict (blocking)"}[self.semantic_mode]
-        lines.append(f"sysmlpy ci: {self.files_checked} file(s), "
-                     f"semantics {mode}")
+        mode = {
+            "off": "off",
+            "advisory": "advisory (non-blocking)",
+            f"structural": "structural (unresolved endpoints block)",
+            f"strict": "strict (blocking)",
+        }[self.semantic_mode]
+        lines.append(f"sysmlpy ci: {self.files_checked} file(s), " f"semantics {mode}")
         for f in self.findings:
             flag = "  [known analyzer limitation]" if f.known_limitation else ""
-            lines.append(f"{f.file}: {f.level}: {f.stage}: {f.code}: "
-                         f"{f.message}{flag}")
+            lines.append(
+                f"{f.file}: {f.level}: {f.stage}: {f.code}: " f"{f.message}{flag}"
+            )
         lines.append("")
-        lines.append(f"summary: {len(self.parse_failures)} parse failure(s), "
-                     f"{len(self.semantic_errors)} semantic error(s), "
-                     f"{len(self.semantic_warnings)} semantic warning(s)")
+        lines.append(
+            f"summary: {len(self.parse_failures)} parse failure(s), "
+            f"{len(self.semantic_errors)} semantic error(s), "
+            f"{len(self.semantic_warnings)} semantic warning(s)"
+        )
         verdict = {0: "PASS", 1: "FAIL", 2: "ERROR"}[self.exit_code]
         lines.append(f"result: {verdict}")
         return "\n".join(lines)
@@ -208,12 +217,14 @@ def _parse_one(path: Path) -> Optional[str]:
     """
     if path.suffix == ".kerml":
         from sysmlpy.kerml import parse_file
+
         try:
             parse_file(str(path))
             return None
         except Exception as e:  # KerMLSyntaxError and any parse failure
             return str(e)
     import sysmlpy
+
     try:
         sysmlpy.loads(path.read_text(encoding="utf-8"))
         return None
@@ -230,6 +241,7 @@ def _analyze_one(path: Path, library: Optional[str]) -> List[CheckFinding]:
     try:
         if path.suffix == ".kerml":
             from sysmlpy.kerml import parse_to_dict
+
             model = parse_to_dict(path.read_text(encoding="utf-8"))
             # KerML symbol resolution is out of scope for the semantic
             # gate: the analyzer's checks are SysML-model-shaped.
@@ -241,19 +253,26 @@ def _analyze_one(path: Path, library: Optional[str]) -> List[CheckFinding]:
         result = analyze(model, **kw)
         for issue in result:
             known = issue.code in KNOWN_LIMITED_CLASSES
-            findings.append(CheckFinding(
-                file=str(path),
-                level=issue.severity,
-                stage="semantic",
-                code=issue.code,
-                message=issue.message,
-                known_limitation=known,
-            ))
+            findings.append(
+                CheckFinding(
+                    file=str(path),
+                    level=issue.severity,
+                    stage="semantic",
+                    code=issue.code,
+                    message=issue.message,
+                    known_limitation=known,
+                )
+            )
     except Exception as e:  # analysis crashed: report, don't kill the run
-        findings.append(CheckFinding(
-            file=str(path), level="error", stage="semantic",
-            code="ANALYZER_CRASH", message=str(e)[:300],
-        ))
+        findings.append(
+            CheckFinding(
+                file=str(path),
+                level="error",
+                stage="semantic",
+                code="ANALYZER_CRASH",
+                message=str(e)[:300],
+            )
+        )
     return findings
 
 
@@ -282,7 +301,8 @@ def run_check(
     """
     if semantic not in ("off", "advisory", "structural", "strict"):
         raise ValueError(
-            f"semantic must be off/advisory/structural/strict, got {semantic!r}")
+            f"semantic must be off/advisory/structural/strict, got {semantic!r}"
+        )
 
     started = time.time()
     result = CheckResult(semantic_mode=semantic)
@@ -290,19 +310,29 @@ def run_check(
     files = discover_files(paths, exclude=exclude)
     if not files:
         result.exit_code = 2
-        result.findings.append(CheckFinding(
-            file="-", level="error", stage="parse", code="NO_FILES",
-            message=f"No SysML/KerML files found under "
-                    f"{', '.join(str(p) for p in paths)}",
-        ))
+        result.findings.append(
+            CheckFinding(
+                file="-",
+                level="error",
+                stage="parse",
+                code="NO_FILES",
+                message=f"No SysML/KerML files found under "
+                f"{', '.join(str(p) for p in paths)}",
+            )
+        )
         result.duration_s = time.time() - started
         return result
     if len(files) > max_files:
         result.exit_code = 2
-        result.findings.append(CheckFinding(
-            file="-", level="error", stage="parse", code="TOO_MANY_FILES",
-            message=f"{len(files)} files exceeds max_files={max_files}",
-        ))
+        result.findings.append(
+            CheckFinding(
+                file="-",
+                level="error",
+                stage="parse",
+                code="TOO_MANY_FILES",
+                message=f"{len(files)} files exceeds max_files={max_files}",
+            )
+        )
         result.duration_s = time.time() - started
         return result
 
@@ -311,10 +341,15 @@ def run_check(
         err = _parse_one(path)
         result.files_checked += 1
         if err is not None:
-            result.findings.append(CheckFinding(
-                file=str(path), level="error", stage="parse",
-                code="PARSE", message=err,
-            ))
+            result.findings.append(
+                CheckFinding(
+                    file=str(path),
+                    level="error",
+                    stage="parse",
+                    code="PARSE",
+                    message=err,
+                )
+            )
             continue  # no point analyzing an unparseable file
         # ---- semantic gate ----
         if semantic == "off":

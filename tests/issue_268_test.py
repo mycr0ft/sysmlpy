@@ -39,9 +39,7 @@ def test_issue_268_rendering_name_accessor():
 
 
 def test_issue_268_rendering_name_qualified_reference():
-    child = _render_child(
-        "package P { view def V3 { render A::B::g; } }"
-    )
+    child = _render_child("package P { view def V3 { render A::B::g; } }")
     assert child.rendering_name == "g"
     assert child.rendering_path == "A::B::g"
 
@@ -58,9 +56,7 @@ def test_issue_268_standalone_dump_matches_model_line():
     src = "package P { view def V3 { render g; } }"
     child = _render_child(src)
     model_line = [
-        line.strip()
-        for line in sp.loads(src).dump().splitlines()
-        if "render" in line
+        line.strip() for line in sp.loads(src).dump().splitlines() if "render" in line
     ]
     assert model_line == [child.dump()], model_line
 

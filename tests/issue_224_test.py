@@ -57,8 +57,7 @@ package P {
     satisfy other by device;
 }
 """))
-    entry = next(trace for trace in report.requirements
-                 if trace.name == "other")
+    entry = next(trace for trace in report.requirements if trace.name == "other")
     assert entry.status == "partial"
     assert entry.satisfied_by
 
@@ -75,7 +74,6 @@ package P {
     satisfy External::review by device;
 }
 """))
-    entry = next(trace for trace in report.requirements
-                 if trace.name == "review")
+    entry = next(trace for trace in report.requirements if trace.name == "review")
     assert entry.qualified_name == "External::review"
     assert entry.satisfied_by

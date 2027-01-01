@@ -19,6 +19,7 @@ from sysmlpy.semantic import LibrarySymbolIndex, SemanticAnalyzer
 
 import pytest
 
+
 # one cold index + load pass for the whole module (the caches are the
 # point of issue #34 — clearing per test would repurchase the 80 s index
 # pass every test)
@@ -47,18 +48,23 @@ def test_issue34_unit_short_names_resolve():
 
 
 def test_issue34_bogus_names_stay_false():
-    assert LibrarySymbolIndex.exists_in_loaded_model(
-        "DefinitelyNotALibrarySymbol") is False
+    assert (
+        LibrarySymbolIndex.exists_in_loaded_model("DefinitelyNotALibrarySymbol")
+        is False
+    )
     # and the cache makes the repeat exact and instant
-    assert LibrarySymbolIndex.exists_in_loaded_model(
-        "DefinitelyNotALibrarySymbol") is False
+    assert (
+        LibrarySymbolIndex.exists_in_loaded_model("DefinitelyNotALibrarySymbol")
+        is False
+    )
 
 
 def test_issue34_facade_typing_no_noise():
     # the facade resolves through the loaded model (the ISQ facade
     # re-exports ISQBase members; only truth decides)
     model, _codes = _analyze_text(
-        "package P { private import ISQ::*; attribute a : LengthValue; }")
+        "package P { private import ISQ::*; attribute a : LengthValue; }"
+    )
     # typing noise for the facade-resolved member must not appear;
     # the import-chain visibility warning needs the persisted-table
     # follow-up (plan step 6) and stays out of this pin's guarantees
@@ -87,8 +93,9 @@ def test_issue34_library_lookups_need_no_model_load():
     assert LibrarySymbolIndex.exists_in_loaded_model("LengthValue") is True
     assert LibrarySymbolIndex.exists_in_loaded_model("ISQ::mass") is True
     assert LibrarySymbolIndex.exists_in_loaded_model("Nope::nope") is False
-    assert LibrarySymbolIndex._loaded_models == {}, \
-        "facts index answers without loading a library model"
+    assert (
+        LibrarySymbolIndex._loaded_models == {}
+    ), "facts index answers without loading a library model"
 
 
 def test_issue34_fingerprint_is_lexical_no_index_pass():
@@ -104,6 +111,7 @@ def test_issue34_fingerprint_is_lexical_no_index_pass():
     fp = LibrarySymbolIndex._fingerprint_for(None)
     # SI's unit members: the declared name and its SHORT name in `<>`
     assert "kilogram" in fp and "kg" in fp
-    assert "LengthValue" in fp          # ISQBase declares it
-    assert LibrarySymbolIndex._cache is None, \
-        "fingerprint built without the .kerml index pass"
+    assert "LengthValue" in fp  # ISQBase declares it
+    assert (
+        LibrarySymbolIndex._cache is None
+    ), "fingerprint built without the .kerml index pass"

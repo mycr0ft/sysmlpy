@@ -48,7 +48,9 @@ from sysmlpy.api import (
     SysMLAPITimeoutError,
 )
 from sysmlpy.interchange import (
-    document_profile, elements_to_interchange, from_interchange,
+    document_profile,
+    elements_to_interchange,
+    from_interchange,
 )
 
 # ----------------------------------------------------------------------
@@ -194,7 +196,9 @@ def _ref_id(value):
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
 
-    def log_message(self, format, *args, **kwargs):  # noqa: A002,A003 - stdlib signature
+    def log_message(
+        self, format, *args, **kwargs
+    ):  # noqa: A002,A003 - stdlib signature
         pass
 
     @property
@@ -378,9 +382,7 @@ class _Handler(BaseHTTPRequestHandler):
                 branch_id = _ref_id(project.get("defaultBranch"))
                 target = branches.get(branch_id)
                 if target is None:
-                    return self._send(
-                        404, {"message": f"branch {branch_id} not found"}
-                    )
+                    return self._send(404, {"message": f"branch {branch_id} not found"})
                 body = body or {}
                 commit_id = str(uuid.uuid4())
                 commit = {
@@ -388,8 +390,7 @@ class _Handler(BaseHTTPRequestHandler):
                     "identifier": commit_id,
                     "owningProject": {"identifier": project_id},
                     "previousCommit": (
-                        [target["head"]]
-                        if isinstance(target.get("head"), dict) else []
+                        [target["head"]] if isinstance(target.get("head"), dict) else []
                     ),
                     "created": datetime.now(timezone.utc).isoformat(),
                     "change": body.get("change", []),
@@ -399,7 +400,8 @@ class _Handler(BaseHTTPRequestHandler):
                 store.elements[commit_id] = [
                     change["payload"]
                     for change in commit["change"]
-                    if isinstance(change, dict) and isinstance(change.get("payload"), dict)
+                    if isinstance(change, dict)
+                    and isinstance(change.get("payload"), dict)
                 ]
                 return self._send(201, commit)
             return self._send(405, {"message": "method not allowed"})
@@ -437,20 +439,20 @@ class _Handler(BaseHTTPRequestHandler):
                         if str(element.get("@type", "")).split(":")[-1] == wanted
                     ]
                 if query.get("excludeUsed", "").lower() in ("1", "true"):
-                    elements = [
-                        element for element in elements if element.get("owner")
-                    ]
+                    elements = [element for element in elements if element.get("owner")]
                 return self._send(200, elements)
             element_id = segments[5]
             for element in elements:
-                if element_id in (element.get("identifier"), element.get("@id"),
-                                  element.get("elementId")):
+                if element_id in (
+                    element.get("identifier"),
+                    element.get("@id"),
+                    element.get("elementId"),
+                ):
                     return self._send(200, element)
             return self._send(404, {"message": f"element {element_id} not found"})
         if what == "roots":
             known = {
-                element.get("identifier") or element.get("@id")
-                for element in elements
+                element.get("identifier") or element.get("@id") for element in elements
             }
             roots = [
                 element
@@ -464,8 +466,7 @@ class _Handler(BaseHTTPRequestHandler):
         element_id = segments[5]
         direction = query.get("direction", "both")
         known = {
-            element.get("identifier") or element.get("@id")
-            for element in elements
+            element.get("identifier") or element.get("@id") for element in elements
         }
         if element_id not in known:
             return self._send(404, {"message": f"element {element_id} not found"})
@@ -546,7 +547,9 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._send(204)
             return self._send(405, {"message": "method not allowed"})
         if segments[4] != "results":
-            return self._send(404, {"message": f"unsupported query resource {segments[4]}"})
+            return self._send(
+                404, {"message": f"unsupported query resource {segments[4]}"}
+            )
         if method != "GET":
             return self._send(405, {"message": "method not allowed"})
         commit_id = query.get("commitId") or self._head_commit(project_id)
@@ -566,8 +569,7 @@ class _Handler(BaseHTTPRequestHandler):
         constraint = where or {}
         if isinstance(constraint.get("filter"), dict):
             constraint = constraint["filter"]
-        return [element for element in elements
-                if self._satisfies(element, constraint)]
+        return [element for element in elements if self._satisfies(element, constraint)]
 
     def _satisfies(self, element, constraint):
         """Evaluate the constraint subset the client can emit."""
@@ -575,8 +577,10 @@ class _Handler(BaseHTTPRequestHandler):
             return True
         operator = constraint.get("operator")
         if operator in ("and", "or"):
-            results = [self._satisfies(element, part)
-                       for part in (constraint.get("constraint") or [])]
+            results = [
+                self._satisfies(element, part)
+                for part in (constraint.get("constraint") or [])
+            ]
             if not results:
                 return True
             return all(results) if operator == "and" else any(results)
@@ -741,15 +745,20 @@ def test_list_and_get_commit_expose_change_payloads(client):
 
     assert commit["owningProject"] == {"identifier": PROJECT_ID}
     assert commit["change"][0]["identity"]["@type"] == "DataIdentity"
-    assert commit["change"][0]["payload"] == {"@type": "PartDefinition", "name": "Camera"}
+    assert commit["change"][0]["payload"] == {
+        "@type": "PartDefinition",
+        "name": "Camera",
+    }
 
 
 def test_get_commit_changes_reads_data_version_records(client):
     changes = client.get_changes(PROJECT_ID, COMMIT_ID)
 
     assert [change["identifier"] for change in changes] == [CHANGE_ID]
-    assert changes[0]["identity"] == {"identifier": IDENTITY_ID,
-                                     "@type": "DataIdentity"}
+    assert changes[0]["identity"] == {
+        "identifier": IDENTITY_ID,
+        "@type": "DataIdentity",
+    }
 
     one = client.get_change(PROJECT_ID, COMMIT_ID, CHANGE_ID)
     assert one == changes[0]
@@ -818,7 +827,9 @@ def test_get_elements_passes_query_parameters_through(client, server):
 
     assert part_definitions == [ELEMENTS[1]]
     record = _wanted(
-        server.store.requests, "GET", f"/projects/{PROJECT_ID}/commits/{COMMIT_ID}/elements"
+        server.store.requests,
+        "GET",
+        f"/projects/{PROJECT_ID}/commits/{COMMIT_ID}/elements",
     )
     assert record["query"] == {"type": "PartDefinition"}
 
@@ -844,14 +855,18 @@ def test_get_relationships_and_project_usage(client, server):
         "FeatureTyping",
     }
     record = _wanted(
-        server.store.requests, "GET",
+        server.store.requests,
+        "GET",
         f"/projects/{PROJECT_ID}/commits/{COMMIT_ID}/elements/{CAMERA_ID}/relationships",
     )
     assert record["query"] == {"direction": "both"}
 
-    assert client.get_relationships(
-        PROJECT_ID, COMMIT_ID, CAMERA_ID, direction="out"
-    )[0]["@type"] == "OwningMembership"
+    assert (
+        client.get_relationships(PROJECT_ID, COMMIT_ID, CAMERA_ID, direction="out")[0][
+            "@type"
+        ]
+        == "OwningMembership"
+    )
     with pytest.raises(ValueError):
         client.get_relationships(PROJECT_ID, COMMIT_ID, CAMERA_ID, direction="sideways")
     with pytest.raises(ValueError):
@@ -868,7 +883,9 @@ def test_query_elements_posts_query_request(client, server):
     )
 
     assert [element["identifier"] for element in part_definitions] == [CAMERA_ID]
-    record = _wanted(server.store.requests, "POST", f"/projects/{PROJECT_ID}/query-results")
+    record = _wanted(
+        server.store.requests, "POST", f"/projects/{PROJECT_ID}/query-results"
+    )
     # ``defaultingCommitId`` component resolves to the ``commitId`` query key.
     assert record["query"] == {"commitId": COMMIT_ID}
     assert record["body"] == {
@@ -890,11 +907,15 @@ def test_query_elements_posts_query_request(client, server):
 
 def test_query_elements_sends_select_as_string_array(client, server):
     client.query_elements(
-        PROJECT_ID, "PartDefinition", select=["identifier", "declaredName"],
+        PROJECT_ID,
+        "PartDefinition",
+        select=["identifier", "declaredName"],
         name="selected",
     )
 
-    record = _wanted(server.store.requests, "POST", f"/projects/{PROJECT_ID}/query-results")
+    record = _wanted(
+        server.store.requests, "POST", f"/projects/{PROJECT_ID}/query-results"
+    )
     body = record["body"]
     assert body["name"] == "selected"
     assert body["select"] == ["identifier", "declaredName"]
@@ -907,16 +928,27 @@ def test_query_elements_passes_composite_constraint_through(client, server):
         "@type": "CompositeConstraint",
         "operator": "and",
         "constraint": [
-            {"@type": "PrimitiveConstraint", "operator": "=",
-             "property": "@type", "value": ["PartDefinition"]},
-            {"@type": "PrimitiveConstraint", "operator": "=",
-             "property": "declaredName", "value": ["Camera"]},
+            {
+                "@type": "PrimitiveConstraint",
+                "operator": "=",
+                "property": "@type",
+                "value": ["PartDefinition"],
+            },
+            {
+                "@type": "PrimitiveConstraint",
+                "operator": "=",
+                "property": "declaredName",
+                "value": ["Camera"],
+            },
         ],
     }
-    assert [element["identifier"] for element in
-            client.query_elements(PROJECT_ID, where)] == [CAMERA_ID]
+    assert [
+        element["identifier"] for element in client.query_elements(PROJECT_ID, where)
+    ] == [CAMERA_ID]
 
-    record = _wanted(server.store.requests, "POST", f"/projects/{PROJECT_ID}/query-results")
+    record = _wanted(
+        server.store.requests, "POST", f"/projects/{PROJECT_ID}/query-results"
+    )
     assert record["body"]["where"] == where
 
 
@@ -938,22 +970,27 @@ def test_saved_query_lifecycle(client, server):
     assert created["where"]["value"] == ["PartUsage"]
 
     assert client.get_query(PROJECT_ID, query_id)["name"] == "usages"
-    assert [element["identifier"] for element in
-            client.query_results(PROJECT_ID, query_id)] == [LENS_ID]
-    assert [element["identifier"] for element in
-            client.query_results(PROJECT_ID, QUERY_ID)] == [CAMERA_ID]
+    assert [
+        element["identifier"] for element in client.query_results(PROJECT_ID, query_id)
+    ] == [LENS_ID]
+    assert [
+        element["identifier"] for element in client.query_results(PROJECT_ID, QUERY_ID)
+    ] == [CAMERA_ID]
 
     record = _wanted(
-        server.store.requests, "GET",
+        server.store.requests,
+        "GET",
         f"/projects/{PROJECT_ID}/queries/{QUERY_ID}/results",
     )
     assert record["query"] == {}
-    assert client.query_results(
-        PROJECT_ID, QUERY_ID, commit_id=COMMIT_ID
-    ) == [ELEMENTS[1]]
+    assert client.query_results(PROJECT_ID, QUERY_ID, commit_id=COMMIT_ID) == [
+        ELEMENTS[1]
+    ]
 
     client.delete_query(PROJECT_ID, query_id)
-    assert [query["identifier"] for query in client.list_queries(PROJECT_ID)] == [QUERY_ID]
+    assert [query["identifier"] for query in client.list_queries(PROJECT_ID)] == [
+        QUERY_ID
+    ]
 
 
 def test_tag_lifecycle(client, server):
@@ -1070,13 +1107,13 @@ def test_elements_to_interchange_wraps_canonical_payloads():
 
     assert document_profile(document) == "standard"
     identifiers = {
-        element.get("@id") or element.get("elementId")
-        for element in document["@graph"]
+        element.get("@id") or element.get("elementId") for element in document["@graph"]
     }
     assert PACKAGE_ID in identifiers
     assert CAMERA_ID in identifiers
     memberships = [
-        element for element in document["@graph"]
+        element
+        for element in document["@graph"]
         if element["@type"] == "kerml:OwningMembership"
     ]
     assert len(memberships) == 2  # Cookbook → Camera, Camera → lens
@@ -1084,9 +1121,7 @@ def test_elements_to_interchange_wraps_canonical_payloads():
 
 def test_elements_to_interchange_accepts_every_payload_shape():
     as_dict = elements_to_interchange({"elements": ELEMENTS})
-    as_data_version = elements_to_interchange(
-        {"payload": {"elements": ELEMENTS}}
-    )
+    as_data_version = elements_to_interchange({"payload": {"elements": ELEMENTS}})
     as_list = elements_to_interchange(ELEMENTS)
     already = elements_to_interchange(as_dict)
 
@@ -1129,7 +1164,9 @@ def test_environment_configuration_and_trailing_slash(server, monkeypatch):
     assert configured.base_url == server.base_url
     assert configured.token == TOKEN
     assert "token" in repr(configured)
-    assert [project["identifier"] for project in configured.list_projects()] == [PROJECT_ID]
+    assert [project["identifier"] for project in configured.list_projects()] == [
+        PROJECT_ID
+    ]
 
 
 def test_invalid_configuration_is_rejected():
@@ -1166,8 +1203,8 @@ def test_client_module_imports_only_the_standard_library():
 
     assert imported, "expected the module to import its stdlib dependencies"
     model_imports = [
-        name
-        for name in imported
-        if name == "sysmlpy" or name.startswith("sysmlpy.")
+        name for name in imported if name == "sysmlpy" or name.startswith("sysmlpy.")
     ]
-    assert model_imports == [], f"api.py must not import the model stack: {model_imports}"
+    assert (
+        model_imports == []
+    ), f"api.py must not import the model stack: {model_imports}"

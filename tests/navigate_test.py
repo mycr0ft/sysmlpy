@@ -99,6 +99,7 @@ def test_model_packages_nonempty(model):
 
 def test_model_packages_are_packages(model):
     from sysmlpy import Package
+
     for p in model.packages:
         assert isinstance(p, Package)
         assert p.sysml_type == "package"
@@ -230,6 +231,7 @@ def test_find_by_type_part_class(model):
 
 def test_find_deprecated_type_still_works(model):
     import warnings
+
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
         result = model.find(type="action")
@@ -522,4 +524,3 @@ def test_view_usage_dump_round_trips():
     out = m.dump()
     assert "view ExampleView" in out
     assert "attribute exampleAttribute" in out
-

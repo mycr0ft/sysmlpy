@@ -45,9 +45,7 @@ package P {
 
 def model(*bodies):
     """The issue's model with one ``assert constraint`` per body."""
-    extra = "".join(
-        "    assert constraint { %s }\n" % body for body in bodies
-    )
+    extra = "".join("    assert constraint { %s }\n" % body for body in bodies)
     return loads(MODEL % extra)
 
 
@@ -141,8 +139,7 @@ class TestLocalAttributeContrast:
         assert alias.value is True
 
     def test_both_spellings_return_the_same_value(self):
-        assert calc_value("readValue(proxy)") == \
-            calc_value("readValue(rack.sensor)")
+        assert calc_value("readValue(proxy)") == calc_value("readValue(rack.sensor)")
 
     def test_navigation_through_the_alias_sees_the_redefined_value(self):
         """``proxy.reading`` is the bound instance's 9, not Sensor's 3."""

@@ -52,8 +52,7 @@ package Q {
 def _results(source):
     model = sp.loads(source)
     return {
-        r.qualified_name.split("::")[-1]: r
-        for r in sp.check_constraints(model).results
+        r.qualified_name.split("::")[-1]: r for r in sp.check_constraints(model).results
     }
 
 
@@ -66,8 +65,7 @@ def test_this_is_accepted_as_occurrence_argument():
 def test_this_in_navigation_chain_evaluates():
     results = _results(CHAIN_SOURCE)
     for name in ("chainArg", "nested", "identity"):
-        assert results[name].value is True, (
-            name, results[name].error)
+        assert results[name].value is True, (name, results[name].error)
         assert results[name].error is None, results[name].error
 
 

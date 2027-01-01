@@ -36,6 +36,7 @@ Public API:
     parse_file(path)          → parse a .kerml file
     parse_to_dict(source)     → visitor-dict (name-keyed, SysML-shaped)
 """
+
 from __future__ import annotations
 
 import os
@@ -60,22 +61,26 @@ class _ErrorListener(ErrorListener):
     def syntaxError(self, recognizer, offendingSymbol, line, column, msg, e):
         self.errors.append(f"Syntax error at {line}:{column}: {msg}")
 
-    def reportAmbiguity(self, recognizer, dfa, startIndex, stopIndex,
-                        exact, ambigAlts, configs):
+    def reportAmbiguity(
+        self, recognizer, dfa, startIndex, stopIndex, exact, ambigAlts, configs
+    ):
         pass
 
-    def reportAttemptingFullContext(self, recognizer, dfa, startIndex,
-                                    stopIndex, conflictingAlts, configs):
+    def reportAttemptingFullContext(
+        self, recognizer, dfa, startIndex, stopIndex, conflictingAlts, configs
+    ):
         pass
 
-    def reportContextSensitivity(self, recognizer, dfa, startIndex,
-                                 stopIndex, prediction, configs):
+    def reportContextSensitivity(
+        self, recognizer, dfa, startIndex, stopIndex, prediction, configs
+    ):
         pass
 
 
 def _make_parser(content):
     """Lexer/parser pair bound to this thread's KerML prediction tables."""
     from sysmlpy.recognizers import thread_classes
+
     lexer_class, parser_class = thread_classes("kerml")
     lexer = lexer_class(InputStream(content))
     stream = CommonTokenStream(lexer)
@@ -92,6 +97,7 @@ def parse(source, prediction_mode="sll"):
     # parser under its own key/file, so a warm process restores the
     # prediction structures instead of paying ~11 s on Occurrences.kerml.
     from sysmlpy import dfa_cache as _dfa_cache
+
     _dfa_cache.maybe_load("kerml")
 
     lexer = KerMLLexer(InputStream(source))
@@ -125,4 +131,5 @@ def parse_to_dict(source):
     classifiers/features carry their KerML metaclass names as "name".
     """
     from sysmlpy.kerml.kerml_visitor import parse_to_dict as _to_dict
+
     return _to_dict(source)

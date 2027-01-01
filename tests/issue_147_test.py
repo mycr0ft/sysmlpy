@@ -6,6 +6,7 @@ prefixes it could find via ``symtab.lookup``, which misses library
 namespaces, so the first segment was chain-checked as a feature of the
 context type and failed INCOMPATIBLE_FEATURE_CHAIN.
 """
+
 import sysmlpy
 
 

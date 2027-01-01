@@ -80,19 +80,24 @@ def test_preserved_comment_does_not_swallow_the_next_operand():
 
 
 # --- 3. ternary re-spacing must be idempotent ------------------------------
-@pytest.mark.parametrize("text,expected", [
-    ("ifx>0?1.0else2.0", "if x>0 ? 1.0 else 2.0"),
-    ("if passing ? 1 else 2", "if passing ? 1 else 2"),
-    ("if  passing  ? 1 else 2", "if passing ? 1 else 2"),
-])
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("ifx>0?1.0else2.0", "if x>0 ? 1.0 else 2.0"),
+        ("if passing ? 1 else 2", "if passing ? 1 else 2"),
+        ("if  passing  ? 1 else 2", "if passing ? 1 else 2"),
+    ],
+)
 def test_ternary_respacing_is_idempotent(text, expected):
     assert _respace_ternary_glue(text) == expected
     assert _respace_ternary_glue(expected) == expected
 
 
 def test_ternary_round_trip_keeps_single_spaces():
-    src = ("package P { attribute passing : Boolean; "
-           "attribute x : Integer = if passing ? 1 else 2; }")
+    src = (
+        "package P { attribute passing : Boolean; "
+        "attribute x : Integer = if passing ? 1 else 2; }"
+    )
     _, first, second = _roundtrip(src)
     line = [ln for ln in first.splitlines() if "if " in ln][0]
     assert "if passing ? 1 else 2" in line

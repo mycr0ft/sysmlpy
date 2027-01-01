@@ -13,9 +13,7 @@ def _round_trip(source: str) -> str:
 
 def test_use_case_definition_keeps_body_members():
     """#89: a ``caseBody`` member such as ``use case leg;`` must survive."""
-    out = _round_trip(
-        "package P { use case def Trip { use case leg; action plan; } }"
-    )
+    out = _round_trip("package P { use case def Trip { use case leg; action plan; } }")
     assert "use case leg;" in out
     assert "action plan;" in out
 
@@ -77,15 +75,11 @@ def test_requirement_usage_in_action_body():
 
 def test_requirement_usage_in_nested_action_body():
     """#92: the same member inside a nested action usage body."""
-    out = _round_trip(
-        "package P { action def A { action run { requirement r2; } } }"
-    )
+    out = _round_trip("package P { action def A { action run { requirement r2; } } }")
     assert "requirement r2;" in out
 
 
 def test_requirement_usage_in_state_do_action_body():
     """#92: requirements survive inside ``do action`` bodies of state defs."""
-    out = _round_trip(
-        "package P { state def S { do action run { requirement r3; } } }"
-    )
+    out = _round_trip("package P { state def S { do action run { requirement r3; } } }")
     assert "requirement r3;" in out

@@ -52,26 +52,36 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
 CASES = REPO / "tests" / "fixtures" / "reference_crosscheck"
-RELEASE = Path(os.environ.get("SYSMLPY_RELEASE_TREE",
-                              Path.home() / "proj/third_party/SysML-v2-Release"))
-OS_REFERENCE = Path.home() / "proj" / "third_party" / "OpenSysML-reference" / "bin" / "sysml"
+RELEASE = Path(
+    os.environ.get(
+        "SYSMLPY_RELEASE_TREE", Path.home() / "proj/third_party/SysML-v2-Release"
+    )
+)
+OS_REFERENCE = (
+    Path.home() / "proj" / "third_party" / "OpenSysML-reference" / "bin" / "sysml"
+)
 OS_WORKTREE = Path.home() / "proj" / "third_party" / "OpenSysML" / "bin" / "sysml"
 # Durable default: ~/proj/sysml_ref_implementation_check provisions both the
 # interpreter and the `sysml` kernelspec (see that project's README); the old
 # scratch location survives only as a fallback.
 CHECKER_ROOT = Path.home() / "proj" / "sysml_ref_implementation_check"
-JUPYTER_PATH_HINT = Path(os.environ.get(
-    "SYSMLPY_REFERENCE_KERNELS",
-    CHECKER_ROOT / "env/share/jupyter"))
+JUPYTER_PATH_HINT = Path(
+    os.environ.get("SYSMLPY_REFERENCE_KERNELS", CHECKER_ROOT / "env/share/jupyter")
+)
 REFERENCE_PYTHON_PROBE = (
-    CHECKER_ROOT / "env/bin/python",
-    Path.home() / ".hermes/cache/scratch/sysmlenv/bin/python",
-) if os.environ.get("SYSMLPY_REFERENCE_PYTHON_PROBE", "1") != "0" else ()
+    (
+        CHECKER_ROOT / "env/bin/python",
+        Path.home() / ".hermes/cache/scratch/sysmlenv/bin/python",
+    )
+    if os.environ.get("SYSMLPY_REFERENCE_PYTHON_PROBE", "1") != "0"
+    else ()
+)
 # The reference kernel resolves through the SysML v2 API service it is
 # configured for; recorded here so a result that silently depended on the
 # network can be recognized later.
-REFERENCE_API = os.environ.get("ISYSML_API_BASE_PATH",
-                              "http://sysml2.intercax.com:9000")
+REFERENCE_API = os.environ.get(
+    "ISYSML_API_BASE_PATH", "http://sysml2.intercax.com:9000"
+)
 
 _CLEAN = {"status": "clean", "diags": []}
 
@@ -84,6 +94,7 @@ def _diag(level, message):
 # sysmlpy
 # --------------------------------------------------------------------------
 
+
 def sysmlpy_verdict(files, cwd: Path | None = None):
     from sysmlpy.project import load_files
     import sysmlpy
@@ -94,10 +105,15 @@ def sysmlpy_verdict(files, cwd: Path | None = None):
         model = load_files(paths)
         issues = sysmlpy.analyze(model, style_checks=False)
     except Exception as exc:  # noqa: BLE001 - surfaced, not swallowed
-        return {"status": "crash", "diags": [_diag("error", f"{type(exc).__name__}: {exc}")],
-                "secs": round(time.time() - t0, 2)}
-    diags = [_diag(i.severity, f"{i.code}: {getattr(i, 'message', '')}".strip())
-             for i in issues]
+        return {
+            "status": "crash",
+            "diags": [_diag("error", f"{type(exc).__name__}: {exc}")],
+            "secs": round(time.time() - t0, 2),
+        }
+    diags = [
+        _diag(i.severity, f"{i.code}: {getattr(i, 'message', '')}".strip())
+        for i in issues
+    ]
     if any(d["level"] == "error" for d in diags):
         status = "error"
     elif diags:
@@ -111,9 +127,13 @@ def sysmlpy_verdict(files, cwd: Path | None = None):
 # OpenSysML
 # --------------------------------------------------------------------------
 
+
 def opensysml_binary():
-    for candidate in (Path(os.environ["OPENSYSML_BIN"]) if os.environ.get("OPENSYSML_BIN") else None,
-                      OS_REFERENCE, OS_WORKTREE):
+    for candidate in (
+        Path(os.environ["OPENSYSML_BIN"]) if os.environ.get("OPENSYSML_BIN") else None,
+        OS_REFERENCE,
+        OS_WORKTREE,
+    ):
         if candidate and Path(candidate).is_file():
             return Path(candidate)
     return None
@@ -121,7 +141,8 @@ def opensysml_binary():
 
 _OS_DIAG_RE = re.compile(
     r"^(?P<file>\S+?):(?P<line>\d+):(?P<col>\d+):\s+"
-    r"(?P<level>error|warning)\[(?P<code>[^\]]+)\]:\s*(?P<message>.*)$")
+    r"(?P<level>error|warning)\[(?P<code>[^\]]+)\]:\s*(?P<message>.*)$"
+)
 
 
 def opensysml_verdict(files, cwd: Path | None = None):
@@ -130,8 +151,13 @@ def opensysml_verdict(files, cwd: Path | None = None):
         return {"status": "unavailable", "diags": []}
     t0 = time.time()
     try:
-        run = subprocess.run([str(binary), "-validate", *files], capture_output=True,
-                             text=True, timeout=180, cwd=str(cwd) if cwd else None)
+        run = subprocess.run(
+            [str(binary), "-validate", *files],
+            capture_output=True,
+            text=True,
+            timeout=180,
+            cwd=str(cwd) if cwd else None,
+        )
     except subprocess.TimeoutExpired:
         return {"status": "timeout", "diags": [], "secs": 180}
     out = (run.stdout or "") + (run.stderr or "")
@@ -140,9 +166,13 @@ def opensysml_verdict(files, cwd: Path | None = None):
         stripped = line.strip()
         match = _OS_DIAG_RE.match(stripped)
         if match:
-            diags.append(_diag(match.group("level"),
-                               f"{match.group('file')}:{match.group('line')}: "
-                               f"{match.group('code')}: {match.group('message')}"))
+            diags.append(
+                _diag(
+                    match.group("level"),
+                    f"{match.group('file')}:{match.group('line')}: "
+                    f"{match.group('code')}: {match.group('message')}",
+                )
+            )
             continue
         if stripped.startswith(("ERROR", "WARNING")):
             level = "error" if stripped.startswith("ERROR") else "warning"
@@ -161,19 +191,28 @@ def opensysml_verdict(files, cwd: Path | None = None):
     else:
         status = "error"
         diags.append(_diag("error", "no verdict printed"))
-    version = subprocess.run([str(binary), "-version"], capture_output=True,
-                             text=True).stdout.strip().splitlines()
-    return {"status": status, "diags": diags, "secs": round(time.time() - t0, 2),
-            "version": version[0][:80] if version else "unknown"}
+    version = (
+        subprocess.run([str(binary), "-version"], capture_output=True, text=True)
+        .stdout.strip()
+        .splitlines()
+    )
+    return {
+        "status": status,
+        "diags": diags,
+        "secs": round(time.time() - t0, 2),
+        "version": version[0][:80] if version else "unknown",
+    }
 
 
 # --------------------------------------------------------------------------
 # Reference implementation (Jupyter kernel)
 # --------------------------------------------------------------------------
 
-_DIAG_RE = re.compile(r"^(ERROR|WARNING):(.*?)(?:\s*\(([^()]*?) line : (\d+) column : (\d+)\))?\s*$")
+_DIAG_RE = re.compile(
+    r"^(ERROR|WARNING):(.*?)(?:\s*\(([^()]*?) line : (\d+) column : (\d+)\))?\s*$"
+)
 _PACKAGE_RE = re.compile(r"\b(?:Package|Part|Requirement|Library Package)\s+\w+")
-_REFERENCE_SNIPPET = r'''
+_REFERENCE_SNIPPET = r"""
 import json, os, sys, time
 from jupyter_client.manager import KernelManager
 
@@ -222,7 +261,7 @@ for case, files, cwd in payload["cases"]:
             pass
     results[case] = rows
 json.dump(results, open(sys.argv[2], "w"))
-'''
+"""
 
 
 def reference_python():
@@ -234,8 +273,9 @@ def reference_python():
     for python in candidates:
         if not python or not Path(python).exists():
             continue
-        probe = subprocess.run([str(python), "-c", "import jupyter_client"],
-                               capture_output=True)
+        probe = subprocess.run(
+            [str(python), "-c", "import jupyter_client"], capture_output=True
+        )
         if probe.returncode == 0:
             return Path(python)
     return None
@@ -244,7 +284,9 @@ def reference_python():
 def reference_available():
     if reference_python() is None:
         return False, "no interpreter with jupyter_client"
-    kernel_dirs = [Path(p) for p in os.environ.get("JUPYTER_PATH", "").split(os.pathsep) if p]
+    kernel_dirs = [
+        Path(p) for p in os.environ.get("JUPYTER_PATH", "").split(os.pathsep) if p
+    ]
     kernel_dirs.append(JUPYTER_PATH_HINT)
     for root in kernel_dirs:
         if (root / "kernels" / "sysml" / "kernel.json").is_file():
@@ -258,27 +300,41 @@ def reference_verdicts(cases, timeout=180):
     if not ok:
         return None, why
     python = reference_python()
-    runtime_dir = Path(os.environ.get("JUPYTER_RUNTIME_DIR")
-                       or Path.home() / ".cache" / "sysmlpy-crosscheck-runtime")
+    runtime_dir = Path(
+        os.environ.get("JUPYTER_RUNTIME_DIR")
+        or Path.home() / ".cache" / "sysmlpy-crosscheck-runtime"
+    )
     runtime_dir.mkdir(parents=True, exist_ok=True)
     work = Path(os.environ.get("TMPDIR") or "/tmp") / "sysmlpy-crosscheck"
     work.mkdir(parents=True, exist_ok=True)
-    driver, payload, answer = work / "driver.py", work / "payload.json", work / "answer.json"
+    driver, payload, answer = (
+        work / "driver.py",
+        work / "payload.json",
+        work / "answer.json",
+    )
     driver.write_text(_REFERENCE_SNIPPET)
-    payload.write_text(json.dumps({
-        "cases": [[case, files, str(cwd)] for case, files, cwd in cases],
-        "kernel": os.environ.get("SYSMLPY_REFERENCE_KERNEL", "sysml"),
-        "runtime_dir": str(runtime_dir),
-        "timeout": timeout,
-    }))
+    payload.write_text(
+        json.dumps(
+            {
+                "cases": [[case, files, str(cwd)] for case, files, cwd in cases],
+                "kernel": os.environ.get("SYSMLPY_REFERENCE_KERNEL", "sysml"),
+                "runtime_dir": str(runtime_dir),
+                "timeout": timeout,
+            }
+        )
+    )
     env = dict(os.environ)
     kernel_dirs = [p for p in os.environ.get("JUPYTER_PATH", "").split(os.pathsep) if p]
     kernel_dirs.append(str(JUPYTER_PATH_HINT))
     env["JUPYTER_PATH"] = os.pathsep.join(kernel_dirs)
     env.setdefault("JUPYTER_RUNTIME_DIR", str(runtime_dir))
-    run = subprocess.run([str(python), str(driver), str(payload), str(answer)],
-                         capture_output=True, text=True, timeout=timeout * (len(cases) + 1) + 120,
-                         env=env)
+    run = subprocess.run(
+        [str(python), str(driver), str(payload), str(answer)],
+        capture_output=True,
+        text=True,
+        timeout=timeout * (len(cases) + 1) + 120,
+        env=env,
+    )
     if not answer.is_file():
         return None, f"reference driver failed: {run.stderr[-400:]}"
     return json.loads(answer.read_text()), "ok"
@@ -309,6 +365,7 @@ def reference_file_verdict(raw):
 # Driver
 # --------------------------------------------------------------------------
 
+
 def discover_cases(names):
     if names:
         found = []
@@ -322,8 +379,14 @@ def discover_cases(names):
 
 
 def corpus_files(limit=None):
-    roots = [p for p in (RELEASE / "sysml" / "src" / "training",
-                         RELEASE / "sysml" / "src" / "examples") if p.is_dir()]
+    roots = [
+        p
+        for p in (
+            RELEASE / "sysml" / "src" / "training",
+            RELEASE / "sysml" / "src" / "examples",
+        )
+        if p.is_dir()
+    ]
     files = []
     for root in roots:
         for path in sorted(root.rglob("*.sysml")):
@@ -344,8 +407,11 @@ def run(case_dirs, backends, json_out=None, timeout=180, quiet=False):
         if files:
             cases.append((directory.name, files, directory))
 
-    report = {"generated": time.strftime("%Y-%m-%dT%H:%M:%S"),
-              "reference_api": REFERENCE_API, "cases": {}}
+    report = {
+        "generated": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "reference_api": REFERENCE_API,
+        "cases": {},
+    }
 
     reference_raw, reference_note = (None, "not requested")
     if "reference" in backends:
@@ -359,7 +425,9 @@ def run(case_dirs, backends, json_out=None, timeout=180, quiet=False):
     for name, files, directory in cases:
         entry = {"files": {}, "opensysml": None}
         for filename in files:
-            entry["files"][filename] = {"sysmlpy": sysmlpy_verdict([filename], directory)}
+            entry["files"][filename] = {
+                "sysmlpy": sysmlpy_verdict([filename], directory)
+            }
         if "opensysml" in backends:
             verdict = opensysml_verdict(files, directory)
             entry["opensysml"] = verdict
@@ -370,8 +438,13 @@ def run(case_dirs, backends, json_out=None, timeout=180, quiet=False):
             for filename in files:
                 raw = rows.get(filename)
                 entry["files"][filename]["reference"] = (
-                    reference_file_verdict(raw) if raw else
-                    {"status": "crash", "diags": [_diag("error", "no kernel output")]})
+                    reference_file_verdict(raw)
+                    if raw
+                    else {
+                        "status": "crash",
+                        "diags": [_diag("error", "no kernel output")],
+                    }
+                )
         report["cases"][name] = entry
 
         if not quiet:
@@ -384,7 +457,9 @@ def run(case_dirs, backends, json_out=None, timeout=180, quiet=False):
                     if row["sysmlpy"]["status"] != row["reference"]["status"]:
                         disagreements += 1
                         cells.append("DISAGREE")
-                first = (row["sysmlpy"]["diags"] or [{"message": ""}])[0]["message"][:80]
+                first = (row["sysmlpy"]["diags"] or [{"message": ""}])[0]["message"][
+                    :80
+                ]
                 print(f"   {filename:<14} {'  '.join(cells):<46} {first}")
             if entry["opensysml"] is not None:
                 print(f"   {'(open sysml)':<14} {entry['opensysml']['status']}")
@@ -395,10 +470,14 @@ def run(case_dirs, backends, json_out=None, timeout=180, quiet=False):
         if not quiet:
             print(f"-> {json_out}")
     if not quiet:
-        ran = ", ".join(sorted(b for b in backends if b != "reference" or reference_raw is not None))
-        print(f"backends: {ran or 'none'}"
-              + (f" | reference: {reference_note}" if "reference" in backends else "")
-              + f" | disagreements: {disagreements}")
+        ran = ", ".join(
+            sorted(b for b in backends if b != "reference" or reference_raw is not None)
+        )
+        print(
+            f"backends: {ran or 'none'}"
+            + (f" | reference: {reference_note}" if "reference" in backends else "")
+            + f" | disagreements: {disagreements}"
+        )
     return report
 
 
@@ -406,13 +485,17 @@ def record(report, target):
     """Write the pinned expectations file, carrying over existing reasons."""
     target = Path(target)
     previous = json.loads(target.read_text()) if target.is_file() else {}
-    reasons = {(d["case"], d.get("file")): d.get("why", "UNEXPLAINED")
-               for d in previous.get("divergences", [])}
+    reasons = {
+        (d["case"], d.get("file")): d.get("why", "UNEXPLAINED")
+        for d in previous.get("divergences", [])
+    }
     doc = {
-        "_note": ("Measured verdicts for the cross-check fixtures. Regenerate with "
-                  "`scripts/crosscheck.py --record` after confirming any change is a real "
-                  "improvement, then explain every divergence in `divergences`; the test "
-                  "fails while a divergence still says UNEXPLAINED."),
+        "_note": (
+            "Measured verdicts for the cross-check fixtures. Regenerate with "
+            "`scripts/crosscheck.py --record` after confirming any change is a real "
+            "improvement, then explain every divergence in `divergences`; the test "
+            "fails while a divergence still says UNEXPLAINED."
+        ),
         "versions": {
             "sysmlpy": _sysmlpy_version(),
             "reference_release": _release_version(),
@@ -424,23 +507,30 @@ def record(report, target):
         "divergences": [],
     }
     for case, entry in report["cases"].items():
-        pinned = {"opensysml": (entry.get("opensysml") or {}).get("status"), "files": {}}
+        pinned = {
+            "opensysml": (entry.get("opensysml") or {}).get("status"),
+            "files": {},
+        }
         for filename, row in entry["files"].items():
             pinned["files"][filename] = {
                 "sysmlpy": row["sysmlpy"]["status"],
-                "sysmlpy_codes": sorted(d["message"].split(":")[0] for d in row["sysmlpy"]["diags"]),
+                "sysmlpy_codes": sorted(
+                    d["message"].split(":")[0] for d in row["sysmlpy"]["diags"]
+                ),
             }
             if "reference" in row:
                 pinned["files"][filename]["reference"] = row["reference"]["status"]
                 if row["sysmlpy"]["status"] != row["reference"]["status"]:
-                    doc["divergences"].append({
-                        "case": case,
-                        "file": filename,
-                        "sysmlpy": row["sysmlpy"]["status"],
-                        "reference": row["reference"]["status"],
-                        "opensysml": pinned["opensysml"],
-                        "why": reasons.get((case, filename), "UNEXPLAINED"),
-                    })
+                    doc["divergences"].append(
+                        {
+                            "case": case,
+                            "file": filename,
+                            "sysmlpy": row["sysmlpy"]["status"],
+                            "reference": row["reference"]["status"],
+                            "opensysml": pinned["opensysml"],
+                            "why": reasons.get((case, filename), "UNEXPLAINED"),
+                        }
+                    )
         doc["cases"][case] = pinned
     target.write_text(json.dumps(doc, indent=1) + "\n")
     return target
@@ -451,11 +541,13 @@ def _sysmlpy_version():
     # behind the code being cross-checked.
     try:
         import sysmlpy
+
         return str(sysmlpy.__version__)
     except Exception:  # noqa: BLE001
         pass
     try:
         from importlib.metadata import version
+
         return version("sysmlpy")
     except Exception:  # noqa: BLE001
         return "unknown"
@@ -463,11 +555,21 @@ def _sysmlpy_version():
 
 def _release_version():
     try:
-        run = subprocess.run(["git", "describe", "--always", "--dirty"], cwd=str(RELEASE),
-                             capture_output=True, text=True, timeout=30)
+        run = subprocess.run(
+            ["git", "describe", "--always", "--dirty"],
+            cwd=str(RELEASE),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         sha = run.stdout.strip()
-        run = subprocess.run(["git", "log", "-1", "--format=%cs"], cwd=str(RELEASE),
-                             capture_output=True, text=True, timeout=30)
+        run = subprocess.run(
+            ["git", "log", "-1", "--format=%cs"],
+            cwd=str(RELEASE),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         return f"SysML-v2-Release {sha} ({run.stdout.strip()})" if sha else "unknown"
     except Exception:  # noqa: BLE001
         return "unknown"
@@ -476,15 +578,27 @@ def _release_version():
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("cases", nargs="*", help="case directory names or paths")
-    parser.add_argument("--backends", default="sysmlpy,opensysml,reference",
-                        help="comma-separated: sysmlpy,opensysml,reference")
-    parser.add_argument("--corpus", action="store_true",
-                        help="run self-contained SysML-v2-Release files instead of cases")
+    parser.add_argument(
+        "--backends",
+        default="sysmlpy,opensysml,reference",
+        help="comma-separated: sysmlpy,opensysml,reference",
+    )
+    parser.add_argument(
+        "--corpus",
+        action="store_true",
+        help="run self-contained SysML-v2-Release files instead of cases",
+    )
     parser.add_argument("--limit", type=int, help="cap the corpus run")
     parser.add_argument("--json", dest="json_out", help="write the full report here")
-    parser.add_argument("--record", nargs="?", const=str(CASES / "expectations.json"),
-                        help="rewrite the pinned expectations file (default: %(const)s)")
-    parser.add_argument("--timeout", type=int, default=180, help="per-cell kernel timeout")
+    parser.add_argument(
+        "--record",
+        nargs="?",
+        const=str(CASES / "expectations.json"),
+        help="rewrite the pinned expectations file (default: %(const)s)",
+    )
+    parser.add_argument(
+        "--timeout", type=int, default=180, help="per-cell kernel timeout"
+    )
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args(argv)
 
@@ -512,15 +626,22 @@ def main(argv=None):
         report = run(case_dirs, backends, args.json_out, args.timeout, args.quiet)
 
     if "reference" in backends and report.get("reference_note") not in (None, "ok"):
-        print(f"reference backend unavailable: {report['reference_note']}", file=sys.stderr)
+        print(
+            f"reference backend unavailable: {report['reference_note']}",
+            file=sys.stderr,
+        )
     if args.record:
         written = record(report, args.record)
         print(f"recorded -> {written}")
         for item in json.loads(Path(written).read_text())["divergences"]:
-            print(f"   divergence {item['case']}/{item['file']}: "
-                  f"sysmlpy={item['sysmlpy']} reference={item['reference']} why={item['why'][:60]}")
-    if not any(b in backends for b in ("sysmlpy", "opensysml")) and \
-            report.get("reference_note") == "not requested":
+            print(
+                f"   divergence {item['case']}/{item['file']}: "
+                f"sysmlpy={item['sysmlpy']} reference={item['reference']} why={item['why'][:60]}"
+            )
+    if (
+        not any(b in backends for b in ("sysmlpy", "opensysml"))
+        and report.get("reference_note") == "not requested"
+    ):
         return 2
     return 1 if report.get("disagreements") else 0
 

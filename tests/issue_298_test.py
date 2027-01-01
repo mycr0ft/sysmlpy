@@ -46,6 +46,7 @@ def _results(src):
 
 # -- (a) the quantity literal resolves -------------------------------------
 
+
 def test_one_literal_is_a_dimensionless_quantity():
     model = sp.loads(MODEL)
     value = sp.evaluate_expression("1 [one]", model=model)
@@ -68,21 +69,30 @@ def test_one_literal_in_a_constraint_body_compares_with_a_number():
         " private import MeasurementReferences::*;"
         " attribute a = 1 [one];"
         " constraint c { a == 1 [one] }"
-        "}")["c"]
+        "}"
+    )["c"]
     assert (r.value, r.error, r.reason) == (True, None, None), (
-        r.value, r.error, r.reason)
+        r.value,
+        r.error,
+        r.reason,
+    )
 
 
 # -- (b) the reported model's direct constraint ---------------------------
+
 
 def test_reported_direct_constraint_passes():
     r = _results(MODEL)["direct"]
     assert r.expression_text == "whole == 1", r.expression_text
     assert (r.value, r.error, r.reason) == (True, None, None), (
-        r.value, r.error, r.reason)
+        r.value,
+        r.error,
+        r.reason,
+    )
 
 
 # -- (c) the reported model's scaled constraint ---------------------------
+
 
 def test_reported_scaled_constraint_passes():
     """``scaled`` evaluates in full; nothing is deferred to a follow-up.
@@ -97,7 +107,10 @@ def test_reported_scaled_constraint_passes():
     r = _results(MODEL)["scaled"]
     assert r.expression_text == "full == whole", r.expression_text
     assert (r.value, r.error, r.reason) == (True, None, None), (
-        r.value, r.error, r.reason)
+        r.value,
+        r.error,
+        r.reason,
+    )
 
 
 def test_conversion_over_one_is_registered_as_a_scaled_unit():
@@ -109,13 +122,15 @@ def test_conversion_over_one_is_registered_as_a_scaled_unit():
 
 # -- (d) negative controls -------------------------------------------------
 
+
 def test_unknown_unit_is_still_rejected():
     r = _results(
         "package P {"
         " private import MeasurementReferences::*;"
         " attribute bad = 1 [not_a_unit];"
         " constraint c { bad == 1 }"
-        "}")["c"]
+        "}"
+    )["c"]
     assert r.value is None, (r.value, r.error)
     assert r.reason == ConstraintResult.EVALUATION_ERROR, r.reason
     assert "Unknown unit 'not_a_unit'" in r.error, r.error
@@ -130,7 +145,8 @@ def test_one_does_not_make_a_conversionless_unit_actionable():
         " attribute z = 5 [zz];"
         " attribute w = 1 [one];"
         " constraint c { z == w }"
-        "}")["c"]
+        "}"
+    )["c"]
     assert r.value is None, (r.value, r.error)
     assert r.reason == ConstraintResult.UNSUPPORTED_EVALUATION, r.reason
     assert "actionable conversion" in r.error, r.error

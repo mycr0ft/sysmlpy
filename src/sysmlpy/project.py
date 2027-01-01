@@ -263,6 +263,7 @@ def _extract_imports(content: str) -> list[str]:
     try:
         from sysmlpy.antlr_parser import _make_parser
         from sysmlpy.antlr.SysMLv2Lexer import SysMLv2Lexer
+
         _lexer, token_stream, _parser = _make_parser(content)
         token_stream.fill()
         tokens = token_stream.tokens
@@ -271,9 +272,9 @@ def _extract_imports(content: str) -> list[str]:
 
     from antlr4.Token import Token
 
-    visible = [t for t in tokens
-               if t.type != Token.EOF
-               and t.channel == Token.DEFAULT_CHANNEL]
+    visible = [
+        t for t in tokens if t.type != Token.EOF and t.channel == Token.DEFAULT_CHANNEL
+    ]
 
     NAME_TYPES = frozenset((SysMLv2Lexer.IDENTIFIER, SysMLv2Lexer.STRING))
     COLON_COLON = SysMLv2Lexer.COLON_COLON
@@ -324,7 +325,7 @@ def _find_import_file(
     """
     # Strip quotes from import name for file matching
     clean_name = import_name.replace("'", "")
-    
+
     # Convert qualified name to potential file name patterns
     # e.g., 'SystemGateway::Types' could be in Types.sysml or SystemGatewayTypes.sysml
     parts = clean_name.split("::")
@@ -361,14 +362,10 @@ def _defines_package(content: str, package_name: str) -> bool:
     # Match: package <name> {  (name can be identifier or quoted string)
     if package_name.startswith("'"):
         # Quoted name – match exactly including quotes
-        pattern = _re.compile(
-            r'\bpackage\s+' + _re.escape(package_name) + r'\s*\{'
-        )
+        pattern = _re.compile(r"\bpackage\s+" + _re.escape(package_name) + r"\s*\{")
     else:
         # Unquoted name – use word boundary
-        pattern = _re.compile(
-            r'\bpackage\s+' + _re.escape(package_name) + r'\s*\{'
-        )
+        pattern = _re.compile(r"\bpackage\s+" + _re.escape(package_name) + r"\s*\{")
     return bool(pattern.search(content))
 
 

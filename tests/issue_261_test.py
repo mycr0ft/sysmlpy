@@ -50,7 +50,10 @@ def _single(src):
 def test_issue_261_kilo_prefix_converts():
     r = _single(_BASE % "kilo")
     assert (r.value, r.error, r.reason) == (True, None, None), (
-        r.value, r.error, r.reason)
+        r.value,
+        r.error,
+        r.reason,
+    )
 
 
 def test_issue_261_unknown_prefix_stays_unevaluable():

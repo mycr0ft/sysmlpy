@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """kerml.py parser battery: parse() over syntax cases + the full
 .kerml corpus."""
+
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from _bootstrap import boot, corpus_or_none, kernel_library_dir, \
-    parse_texts_parallel  # noqa: E402
+from _bootstrap import (
+    boot,
+    corpus_or_none,
+    kernel_library_dir,
+    parse_texts_parallel,
+)  # noqa: E402
 
 boot()
 
@@ -17,7 +22,6 @@ from sysmlpy.kerml.kerml import parse, KerMLSyntaxError  # noqa: E402
 def main() -> None:
     PASS, FAIL = [], []
 
-
     def check(name, cond, detail=""):
         if cond:
             PASS.append(name)
@@ -25,7 +29,6 @@ def main() -> None:
         else:
             FAIL.append(name)
             print(f"  FAIL  {name}  [{detail}]")
-
 
     print("== kerml.parse: syntax ==")
     cases_ok = [
@@ -54,21 +57,29 @@ def main() -> None:
     print()
     print("== corpus: parse() over the OMG + bundled .kerml tree ==")
     REPO = corpus_or_none()
-    roots = [] if REPO is None else [
-        REPO / "kerml/src/examples", REPO / "sysml.library/Kernel Libraries",
-        kernel_library_dir(),
-    ]
+    roots = (
+        []
+        if REPO is None
+        else [
+            REPO / "kerml/src/examples",
+            REPO / "sysml.library/Kernel Libraries",
+            kernel_library_dir(),
+        ]
+    )
     if not roots:
-        print("  SKIP  OMG corpus unavailable (no local copy, clone failed); "
-              "set SYSML2_RELEASE_DIR or clone "
-              "Systems-Modeling/SysML-v2-Release")
+        print(
+            "  SKIP  OMG corpus unavailable (no local copy, clone failed); "
+            "set SYSML2_RELEASE_DIR or clone "
+            "Systems-Modeling/SysML-v2-Release"
+        )
     ok = total = 0
     if roots:
         items = []
         for root in roots:
             for fp in sorted(root.rglob("*.kerml")):
-                items.append((str(fp),
-                              fp.read_text(encoding="utf-8", errors="replace")))
+                items.append(
+                    (str(fp), fp.read_text(encoding="utf-8", errors="replace"))
+                )
         total = len(items)
         for fp_str, res in parse_texts_parallel(items, parse):
             if res is not None:
@@ -78,8 +89,11 @@ def main() -> None:
                 ok += 1
     check(f"corpus parse ({ok}/{total})", ok == total, f"{ok}/{total}")
     if total:
-        check("bundled kernel library included in corpus sweep", total > 100,
-              f"{total} files")
+        check(
+            "bundled kernel library included in corpus sweep",
+            total > 100,
+            f"{total} files",
+        )
 
     print()
     print(f"RESULT: {len(PASS)} passed, {len(FAIL)} failed")

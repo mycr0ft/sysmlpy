@@ -79,8 +79,7 @@ def check_traverse_callback(callback):
     if any(p.kind == p.VAR_POSITIONAL for p in params):
         return
     positional = [
-        p for p in params
-        if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)
+        p for p in params if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)
     ]
     if len(positional) >= 2:
         return
@@ -107,7 +106,8 @@ class Searchable:
     def _children_of_type(self, *sysml_types):
         """Return direct children whose ``sysml_type`` is in *sysml_types*."""
         return [
-            c for c in getattr(self, "children", [])
+            c
+            for c in getattr(self, "children", [])
             if getattr(c, "sysml_type", None) in sysml_types
         ]
 
@@ -244,7 +244,9 @@ class Searchable:
     # Search methods
     # ------------------------------------------------------------------
 
-    def find(self, name=None, *, sysml_type=None, type=None, recursive=True) -> "list[Searchable]":
+    def find(
+        self, name=None, *, sysml_type=None, type=None, recursive=True
+    ) -> "list[Searchable]":
         """Find model elements by name and/or SysML type.
 
         Parameters
@@ -287,9 +289,11 @@ class Searchable:
         """
         if type is not None and sysml_type is None:
             import warnings
+
             warnings.warn(
                 "find(type=...) is deprecated; use find(sysml_type=...) instead",
-                DeprecationWarning, stacklevel=2
+                DeprecationWarning,
+                stacklevel=2,
             )
             sysml_type = type
 
@@ -314,7 +318,9 @@ class Searchable:
 
             # --- recurse ---
             if recursive and hasattr(child, "find"):
-                results.extend(child.find(name=name, sysml_type=sysml_type, recursive=True))
+                results.extend(
+                    child.find(name=name, sysml_type=sysml_type, recursive=True)
+                )
 
         return results
 
@@ -339,9 +345,11 @@ class Searchable:
         """
         if type is not None and sysml_type is None:
             import warnings
+
             warnings.warn(
                 "all(type=...) is deprecated; use all(sysml_type=...) instead",
-                DeprecationWarning, stacklevel=2
+                DeprecationWarning,
+                stacklevel=2,
             )
             sysml_type = type
         return self.find(sysml_type=sysml_type, recursive=recursive)
@@ -364,9 +372,11 @@ class Searchable:
         """
         if type is not None and sysml_type is None:
             import warnings
+
             warnings.warn(
                 "find_one(type=...) is deprecated; use find_one(sysml_type=...) instead",
-                DeprecationWarning, stacklevel=2
+                DeprecationWarning,
+                stacklevel=2,
             )
             sysml_type = type
         results = self.find(name, sysml_type=sysml_type)
@@ -407,7 +417,9 @@ class Searchable:
             type = sysml_type
 
         results = []
-        for child in list(getattr(self, "children", []) or []) + list(self._search_extras()):
+        for child in list(getattr(self, "children", []) or []) + list(
+            self._search_extras()
+        ):
             match = name is None or getattr(child, "name", None) == name
             if match and type is not None:
                 if isinstance(type, str):
@@ -432,7 +444,9 @@ class Searchable:
         """
         if depth == 0:
             check_traverse_callback(callback)
-        for child in list(getattr(self, "children", []) or []) + list(self._search_extras()):
+        for child in list(getattr(self, "children", []) or []) + list(
+            self._search_extras()
+        ):
             callback(child, depth)
             walk = getattr(child, "traverse", None)
             if walk is not None:
@@ -453,7 +467,7 @@ class Searchable:
     def __contains__(self, item) -> bool:
         """True if item is a direct child, or if a string matches any child's name."""
         if isinstance(item, str):
-            return any(getattr(c, 'name', None) == item for c in self.children)
+            return any(getattr(c, "name", None) == item for c in self.children)
         return item in self.children
 
     # ------------------------------------------------------------------
@@ -472,6 +486,7 @@ class Searchable:
         nearest declared ancestor.
         """
         from sysmlpy.interchange import stable_ids  # lazy: avoids cycles
+
         root = self
         hops = 0
         while getattr(root, "parent", None) is not None and hops < 64:
@@ -485,15 +500,19 @@ class Searchable:
 
     def _repr_html_(self) -> str:
         """Jupyter-friendly collapsible HTML tree."""
+
         def _render(elem, depth=0):
-            name = getattr(elem, 'name', '?')
-            stype = getattr(elem, 'sysml_type', type(elem).__name__)
-            is_def = getattr(elem, 'is_definition', False)
+            name = getattr(elem, "name", "?")
+            stype = getattr(elem, "sysml_type", type(elem).__name__)
+            is_def = getattr(elem, "is_definition", False)
             badge = f'<code style="color:#888;font-size:0.8em">{stype}{"_def" if is_def else ""}</code>'
-            children = getattr(elem, 'children', [])
+            children = getattr(elem, "children", [])
             if children:
-                inner = ''.join(_render(c, depth + 1) for c in children)
-                return (f'<details open><summary>{badge} <b>{name}</b></summary>'
-                        f'<div style="margin-left:1em">{inner}</div></details>')
-            return f'<div>{badge} {name}</div>'
+                inner = "".join(_render(c, depth + 1) for c in children)
+                return (
+                    f"<details open><summary>{badge} <b>{name}</b></summary>"
+                    f'<div style="margin-left:1em">{inner}</div></details>'
+                )
+            return f"<div>{badge} {name}</div>"
+
         return f'<div style="font-family:monospace">{_render(self)}</div>'

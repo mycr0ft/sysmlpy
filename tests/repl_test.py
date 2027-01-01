@@ -21,7 +21,6 @@ import pytest
 
 from sysmlpy.repl import ReplSession, run_repl, _balanced
 
-
 # ---------------------------------------------------------------------------
 # session
 # ---------------------------------------------------------------------------
@@ -59,9 +58,9 @@ class TestSession:
         assert r.ok
         pkg = s.model.children[0]
         names = [c.name for c in pkg.children]
-        assert "A" in names          # preserved
+        assert "A" in names  # preserved
         assert names.count("B") == 1  # replaced, not duplicated
-        assert "x" in names          # added
+        assert "x" in names  # added
         assert any("replaced" in ln for ln in r.lines)
 
     def test_find_elements(self):
@@ -95,18 +94,21 @@ def drive(lines, files=()):
     def outp(text):
         out.append(text)
 
-    s = run_repl(session=None if not files else None,
-                 input_func=inp, output=outp, banner=False)
+    s = run_repl(
+        session=None if not files else None, input_func=inp, output=outp, banner=False
+    )
     return out, s
 
 
 class TestCommands:
     def _session(self):
         s = ReplSession()
-        s.submit("package Demo { "
-                 "part def Wheel { attribute diameter : Real = 16.0; } "
-                 "part def Bike { attribute wheels : Integer = 2; } "
-                 "}")
+        s.submit(
+            "package Demo { "
+            "part def Wheel { attribute diameter : Real = 16.0; } "
+            "part def Bike { attribute wheels : Integer = 2; } "
+            "}"
+        )
         return s
 
     def _drive(self, s, lines):
@@ -144,22 +146,22 @@ class TestCommands:
 
     def test_set_and_eval_binding(self):
         s = self._session()
-        out = self._drive(s, ["%set d = 2.0", "%eval diameter * wheels",
-                              "%quit"])
+        out = self._drive(s, ["%set d = 2.0", "%eval diameter * wheels", "%quit"])
         assert any("= 32.0" in ln or ln.strip() == "= 32.0" for ln in out)
 
     def test_calc(self):
         s = ReplSession()
-        s.submit("package C { calc def add { in x; in y; "
-                 "return : Real = x + y; } }")
+        s.submit("package C { calc def add { in x; in y; " "return : Real = x + y; } }")
         out = self._drive(s, ["%calc add 10, 20", "%quit"])
         assert any("= 30" in ln for ln in out)
 
     def test_check(self):
         s = ReplSession()
-        s.submit("package C { part def P { attribute mass : Real = 1200; "
-                 "constraint c1 { mass > 1000 } "
-                 "constraint c2 { mass > 5000 } } }")
+        s.submit(
+            "package C { part def P { attribute mass : Real = 1200; "
+            "constraint c1 { mass > 1000 } "
+            "constraint c2 { mass > 5000 } } }"
+        )
         out = self._drive(s, ["%check", "%quit"])
         assert any("c1" in ln for ln in out)
         assert any("c2" in ln for ln in out)
@@ -169,13 +171,14 @@ class TestCommands:
         # boxes_view (private diagramboxes pkg): skip when absent
         pytest.importorskip("diagramboxes")
         s = ReplSession()
-        s.submit("package M { state def SM { "
-                 "entry; then idle; "
-                 "state idle; state running; "
-                 "transition first idle accept Go then running; "
-                 "transition first running then done; } }")
-        out = self._drive(s, ["%sim", "%state", "%send Go", "%step",
-                              "%quit"])
+        s.submit(
+            "package M { state def SM { "
+            "entry; then idle; "
+            "state idle; state running; "
+            "transition first idle accept Go then running; "
+            "transition first running then done; } }"
+        )
+        out = self._drive(s, ["%sim", "%state", "%send Go", "%step", "%quit"])
         assert any("state: 'idle'" in ln for ln in out)
         assert any("'running'" in ln for ln in out)
 
@@ -220,8 +223,8 @@ class TestCommands:
         assert any("Demo::" in ln and "::diameter" in ln for ln in out)
         # no UUID segment leaks into the displayed path
         import re as _re
-        assert not any(
-            _re.search(r"[0-9a-f]{8}-[0-9a-f]{4}", ln) for ln in out)
+
+        assert not any(_re.search(r"[0-9a-f]{8}-[0-9a-f]{4}", ln) for ln in out)
 
     def test_help_lists_commands(self):
         s = ReplSession()

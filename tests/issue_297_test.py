@@ -72,13 +72,11 @@ def _values(model, monkeypatch, tree):
 
 def _namespaces(values):
     """The anonymous namespace prefixes reached by the collected keys."""
-    return sorted({key.split("::")[0] for key in values
-                   if key.startswith("__anon")})
+    return sorted({key.split("::")[0] for key in values if key.startswith("__anon")})
 
 
 @pytest.mark.parametrize("source", [PACKAGE_LESS, PACKAGE_LESS_TWO])
-def test_package_less_source_has_one_anonymous_namespace(source,
-                                                         monkeypatch):
+def test_package_less_source_has_one_anonymous_namespace(source, monkeypatch):
     model = sp.loads(source)
     # The synthetic root package is nameless; that is the trigger.
     assert [getattr(child, "name", None) for child in model.children] == [None]
@@ -97,8 +95,7 @@ def test_a_package_less_body_keeps_every_member(monkeypatch):
     assert {"__anon1::A::x", "__anon1::B::y"} <= set(values)
 
 
-@pytest.mark.parametrize(
-    "name", ["DecisionTest.sysml", "ControlNodeTest.sysml"])
+@pytest.mark.parametrize("name", ["DecisionTest.sysml", "ControlNodeTest.sysml"])
 def test_the_corpus_files_keep_their_member_count(name, monkeypatch):
     source = (SIMPLE / name).read_text(encoding="utf-8")
     model = sp.loads(source)

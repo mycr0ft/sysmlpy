@@ -26,7 +26,6 @@ import pytest
 
 from sysmlpy import loads
 
-
 MODEL = """
 package P {
   part def A;
@@ -47,8 +46,11 @@ package P {
 
 
 def _one(model, cls, name=None):
-    found = [e for e in model.children[0].children
-             if type(e).__name__ == cls and (name is None or e.name == name)]
+    found = [
+        e
+        for e in model.children[0].children
+        if type(e).__name__ == cls and (name is None or e.name == name)
+    ]
     assert found, [(type(e).__name__, e.name) for e in model.children[0].children]
     return found[0]
 
@@ -61,24 +63,25 @@ def test_issue23_dependency_endpoints():
 
 
 def test_issue23_dependency_multi_client():
-    model = loads("package P { part def A; part def B; "
-                  "dependency d from A, B to B; }")
+    model = loads(
+        "package P { part def A; part def B; " "dependency d from A, B to B; }"
+    )
     dep = _one(model, "Dependency", "d")
     assert dep.clients == ["A", "B"]
     assert dep.suppliers == ["B"]
 
 
 def test_issue23_dependency_unnamed():
-    model = loads("package P { part def A; part def B; "
-                  "dependency A to B; }")
+    model = loads("package P { part def A; part def B; " "dependency A to B; }")
     dep = _one(model, "Dependency", None)
     assert dep.clients == ["A"]
     assert dep.suppliers == ["B"]
 
 
 def test_issue23_dependency_endpoints_resolve():
-    model = loads("package P { part def A; part def B; "
-                  "part a : A; dependency d from a to A; }")
+    model = loads(
+        "package P { part def A; part def B; " "part a : A; dependency d from a to A; }"
+    )
     dep = _one(model, "Dependency", "d")
     # `a` names exactly one element (the usage), `A` exactly one (the
     # definition) — both resolve; ambiguous names would return nothing.
@@ -94,9 +97,11 @@ def test_issue23_allocation_endpoints():
 
 
 def test_issue23_allocation_anonymous_nary():
-    model = loads("package P { part def A; part def B; part def C; "
-                  "part a : A; part c1 : C; part c2 : C; "
-                  "allocate (a, c1, c2); }")
+    model = loads(
+        "package P { part def A; part def B; part def C; "
+        "part a : A; part c1 : C; part c2 : C; "
+        "allocate (a, c1, c2); }"
+    )
     al = _one(model, "Allocation", None)
     assert al.source == ["a", "c1", "c2"]
     assert al.target == []
@@ -105,8 +110,7 @@ def test_issue23_allocation_anonymous_nary():
 def test_issue23_satisfy_requirement_and_satisfying():
     model = loads(MODEL)
     t = model.find_one("T")
-    sat = [c for c in t.children
-           if getattr(c, "requirement", None) == "R"]
+    sat = [c for c in t.children if getattr(c, "requirement", None) == "R"]
     assert sat, [(type(c).__name__, getattr(c, "name", None)) for c in t.children]
     assert sat[0].satisfying == ["S"]
 
@@ -137,12 +141,14 @@ def test_issue23_verification_case_verified_requirements():
     model = loads(MODEL)
     v = model.find_one("V")
     assert v.verified_requirements == ["R"], v.verified_requirements
-    assert any(type(c).__name__ == "Verify" and c.requirement == "R"
-               for c in v.children), [type(c).__name__ for c in v.children]
+    assert any(
+        type(c).__name__ == "Verify" and c.requirement == "R" for c in v.children
+    ), [type(c).__name__ for c in v.children]
 
 
 def test_issue23_traceability_verified_by():
     from sysmlpy import traceability
+
     model = loads(MODEL)
     report = traceability.extract_traceability(model)
     trace = report.by_name("R")
@@ -152,6 +158,7 @@ def test_issue23_traceability_verified_by():
 
 def test_issue23_dump_round_trip_unaffected():
     import sysmlpy
+
     model = loads(MODEL)
     dump = model.dump()
     again = sysmlpy.parse(dump)[0]

@@ -27,7 +27,7 @@ def _result(template=None, replace=None):
     source = TEMPLATE if template is None else template
     if replace is not None:
         source = source.replace("reading", replace)
-    result, = check_constraints(sp.loads(source)).results
+    (result,) = check_constraints(sp.loads(source)).results
     return result
 
 
@@ -54,8 +54,9 @@ def test_both_spellings_agree():
 
 
 def test_typed_base_attribute_agrees():
-    template = TEMPLATE.replace("attribute raw;",
-                               "attribute raw : ScalarValues::Integer;")
+    template = TEMPLATE.replace(
+        "attribute raw;", "attribute raw : ScalarValues::Integer;"
+    )
     result = _result(template)
 
     assert result.value is None

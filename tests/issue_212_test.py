@@ -53,8 +53,9 @@ def _find_named(node, name):
     return found
 
 
-def _comment_definition(body, identification=None, locale=None,
-                        force_keyword=False, annotations=None):
+def _comment_definition(
+    body, identification=None, locale=None, force_keyword=False, annotations=None
+):
     """Build the dictionary shape ``CommentSysML`` consumes."""
     return {
         "name": "CommentSysML",
@@ -69,7 +70,8 @@ def _comment_definition(body, identification=None, locale=None,
 def test_load_grammar_carries_comment_locale():
     """The visitor must hand the locale tag to the grammar object."""
     tree = sysmlpy.load_grammar(
-        'package P { part x; comment note about x locale "fr" /* Bonjour */ }')
+        'package P { part x; comment note about x locale "fr" /* Bonjour */ }'
+    )
     comments = _find_named(tree, "CommentSysML")
     assert len(comments) == 1
     assert comments[0]["locale"] == "fr"
@@ -115,14 +117,17 @@ def test_anonymous_comment_without_locale_is_unchanged():
 
 
 def test_named_comment_locale_precedes_body():
-    dumped = _dump('package P { part def T { comment note locale "fr" /* Bonjour */ } }')
+    dumped = _dump(
+        'package P { part def T { comment note locale "fr" /* Bonjour */ } }'
+    )
     assert 'comment note locale "fr" /* Bonjour */' in dumped
 
 
 def test_force_keyword_comment_keeps_locale():
     """Issue #179's rebuilt-body marker plus a locale tag (object level)."""
-    comment = CommentSysML(_comment_definition(
-        "/* Bonjour */", locale="fr", force_keyword=True))
+    comment = CommentSysML(
+        _comment_definition("/* Bonjour */", locale="fr", force_keyword=True)
+    )
     assert comment.locale == "fr"
     assert comment.dump() == 'comment locale "fr" /* Bonjour */'
     definition = comment.get_definition()

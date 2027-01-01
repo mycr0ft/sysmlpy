@@ -27,6 +27,7 @@ Usage::
 
     python benchmarks/profile_parse.py [parts]
 """
+
 import cProfile
 import io
 import os
@@ -38,7 +39,8 @@ def model_text(parts: int) -> str:
     body = chr(10).join(
         f"part def Comp{i} {{ attribute a{i} : Real := {i}; "
         f"part def Sub{i} {{ attribute b : Boolean; }} }}"
-        for i in range(parts))
+        for i in range(parts)
+    )
     return "package Big { " + body + " }"
 
 
@@ -46,12 +48,11 @@ def main() -> None:
     parts = int(sys.argv[1]) if len(sys.argv) > 1 else 300
     model = model_text(parts)
     os.environ["SYSSMLPY_DFA_CACHE"] = "off"
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__),
-                                    "..", "src"))
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
     from sysmlpy import parse
     from sysmlpy.antlr_visitor import parse_to_dict
 
-    parse(model)                      # warm the in-process DFA caches
+    parse(model)  # warm the in-process DFA caches
 
     pr = cProfile.Profile()
     pr.enable()

@@ -18,6 +18,7 @@ the text:
 
 ``use case def`` bodies use a different route and always kept the text.
 """
+
 import sysmlpy
 
 
@@ -89,8 +90,9 @@ def test_included_use_case_reference_form_round_trips():
 
 
 def test_included_use_case_resolves_to_distinct_use_case():
-    source = ("package P { package Q { use case u; } "
-              "part def B { include use case u; } }")
+    source = (
+        "package P { package Q { use case u; } " "part def B { include use case u; } }"
+    )
     model = sysmlpy.loads(source)
     assert len(model.find("u")) == 2
     once, twice = _load_dump_reload(source)
@@ -100,6 +102,5 @@ def test_included_use_case_resolves_to_distinct_use_case():
 
 def test_included_use_case_has_no_diagnostic():
     source = "package P { part def B { include use case u; } }"
-    codes = [i.code for i in
-             sysmlpy.analyze(sysmlpy.loads(source), style_checks=False)]
+    codes = [i.code for i in sysmlpy.analyze(sysmlpy.loads(source), style_checks=False)]
     assert codes == []

@@ -15,13 +15,14 @@ under /home/jfox/proj/sysml-distilled/reproduced/.
 
 All model text is the user's own work.
 """
+
 import os
 import subprocess
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from sysmlpy.boxes_view import (            # noqa: E402
+from sysmlpy.boxes_view import (  # noqa: E402
     as_interconnection_view_boxes,
     render_interconnection_view_boxes,
     render_interconnection_view_boxes_svg,
@@ -59,20 +60,35 @@ def main():
     with open(base + ".svg", "w") as f:
         f.write(svg)
     # sanity checks: every expected element string present in the SVG
-    expected = ("vehicle", "tank", "engine", "fuelLevel", "telematicsUnit",
-                "supply", "demand", "feed : FuelLine", "levelSignal",
-                "+ power : Real", "+ ratio : Real")
+    expected = (
+        "vehicle",
+        "tank",
+        "engine",
+        "fuelLevel",
+        "telematicsUnit",
+        "supply",
+        "demand",
+        "feed : FuelLine",
+        "levelSignal",
+        "+ power : Real",
+        "+ ratio : Real",
+    )
     missing = [t for t in expected if t not in svg]
     assert not missing, f"missing in svg: {missing}"
     subprocess.run(
-        ["inkscape", base + ".svg", "--export-type=png",
-         "--export-filename=" + base + ".png"],
-        check=True, capture_output=True)
+        [
+            "inkscape",
+            base + ".svg",
+            "--export-type=png",
+            "--export-filename=" + base + ".png",
+        ],
+        check=True,
+        capture_output=True,
+    )
     # verify the diagram content model as well
     d = as_interconnection_view_boxes(MODEL)
     names = {n.name for n in d.nodes}
-    assert names == {"vehicle", "tank", "engine", "fuelLevel",
-                     "telematicsUnit"}, names
+    assert names == {"vehicle", "tank", "engine", "fuelLevel", "telematicsUnit"}, names
     vehicle = next(n for n in d.nodes if n.name == "vehicle")
     tank = next(n for n in d.nodes if n.name == "tank")
     assert tank.parent is vehicle

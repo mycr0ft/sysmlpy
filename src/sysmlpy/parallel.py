@@ -22,6 +22,7 @@ table, the protocol and the thread comparison.
 Use threads instead only when workers must share in-memory model objects
 (e.g. a long-lived LSP holding one :class:`~sysmlpy.definition.Model`).
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -64,6 +65,7 @@ def _init_worker() -> None:
     """Install the warm DFA cache once per child, before the first task."""
     try:
         from sysmlpy import dfa_cache
+
         dfa_cache.load_dfa_cache()
     except Exception:
         pass
@@ -97,6 +99,7 @@ def _parse_one(args):
     path, result, include_text = args
     try:
         import sysmlpy
+
         with open(path, "r", encoding="utf-8") as f:
             source = f.read()
         model = sysmlpy.loads(source)
@@ -104,12 +107,15 @@ def _parse_one(args):
             payload = model.dump()
         elif result == "dict":
             from sysmlpy.antlr_parser import parse
+
             payload = repr(parse(source, include_text=include_text))
         elif result == "summary":
-            payload = repr({
-                "members": len(getattr(model, "children", []) or []),
-                "name": getattr(model, "name", None),
-            })
+            payload = repr(
+                {
+                    "members": len(getattr(model, "children", []) or []),
+                    "name": getattr(model, "name", None),
+                }
+            )
         else:
             raise ValueError(f"unknown result kind: {result!r}")
         return FileResult(path, True, payload, None)
@@ -117,9 +123,13 @@ def _parse_one(args):
         return FileResult(path, False, None, f"{type(exc).__name__}: {exc}")
 
 
-def parse_files(paths: Iterable[str], workers: Optional[int] = None,
-                result: str = "dump", include_text: bool = False,
-                chunksize: int = 1) -> List[FileResult]:
+def parse_files(
+    paths: Iterable[str],
+    workers: Optional[int] = None,
+    result: str = "dump",
+    include_text: bool = False,
+    chunksize: int = 1,
+) -> List[FileResult]:
     """Parse every path in a process pool, preserving input order.
 
     ``result`` selects the payload: ``"dump"`` (round-trip SysML text),
@@ -136,17 +146,22 @@ def parse_files(paths: Iterable[str], workers: Optional[int] = None,
         _init_worker()
         return [_parse_one(t) for t in tasks]
     from concurrent.futures import ProcessPoolExecutor
+
     ctx = _pool_context()
     initializer = None if ctx is not None else _init_worker
     if ctx is not None:
-        _warm_parent()          # children inherit it through fork
-    with ProcessPoolExecutor(max_workers=workers, mp_context=ctx,
-                             initializer=initializer) as pool:
+        _warm_parent()  # children inherit it through fork
+    with ProcessPoolExecutor(
+        max_workers=workers, mp_context=ctx, initializer=initializer
+    ) as pool:
         return list(pool.map(_parse_one, tasks, chunksize=chunksize))
 
 
-def dump_hashes(paths: Sequence[str], workers: Optional[int] = None,
-                algorithms: Sequence[str] = ("sha1",)) -> Dict[str, Any]:
+def dump_hashes(
+    paths: Sequence[str],
+    workers: Optional[int] = None,
+    algorithms: Sequence[str] = ("sha1",),
+) -> Dict[str, Any]:
     """``{path: {algo: hexdigest}}`` for ``loads()`` + ``dump()``.
 
     This is the shape a CI determinism gate wants: hash the serialized model

@@ -3,6 +3,7 @@
 Generated from the OMG KerML textual-notation KEBNF; see kerml.py for
 provenance and the corpus-correction notes.
 """
+
 from sysmlpy.kerml.bridge import (
     KerMLSource,
     KerMLUnit,

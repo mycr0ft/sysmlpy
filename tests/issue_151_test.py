@@ -5,9 +5,9 @@ traceability report listed the part as a verified requirement. The verify
 check now rejects resolved targets whose kind is not RequirementDefinition or
 RequirementUsage with INVALID_VERIFY_TARGET.
 """
+
 import sysmlpy
 from sysmlpy.traceability import extract_traceability
-
 
 SRC_PART = """package P {
     part x;

@@ -34,9 +34,13 @@ import io
 from typing import Any, Dict, List
 
 __all__ = [
-    "tabular_view_to_csv", "data_value_tabular_to_csv",
-    "relationship_matrix_to_csv", "write_xlsx",
-    "import_values_csv", "import_values_xlsx", "parse_value_literal",
+    "tabular_view_to_csv",
+    "data_value_tabular_to_csv",
+    "relationship_matrix_to_csv",
+    "write_xlsx",
+    "import_values_csv",
+    "import_values_xlsx",
+    "parse_value_literal",
 ]
 
 
@@ -84,26 +88,33 @@ def parse_value_literal(raw: str) -> Any:
 def tabular_view_to_csv(model, focus=None, columns=None) -> str:
     """Tabular View (Name/Type/Kind/Parent/…) as CSV text."""
     from sysmlpy.plantuml import as_tabular_view
-    return as_tabular_view(model, focus=focus, output_format="csv",
-                           columns=columns)
+
+    return as_tabular_view(model, focus=focus, output_format="csv", columns=columns)
 
 
 def data_value_tabular_to_csv(model, focus=None, include_units=True) -> str:
     """Data Value Tabular View (Element/Attribute/Value/Unit/…) as CSV."""
     from sysmlpy.plantuml import as_data_value_tabular_view
-    return as_data_value_tabular_view(model, focus=focus,
-                                      output_format="csv",
-                                      include_units=include_units)
+
+    return as_data_value_tabular_view(
+        model, focus=focus, output_format="csv", include_units=include_units
+    )
 
 
-def relationship_matrix_to_csv(model, focus=None, row_type=None,
-                               col_type=None, symmetric=True) -> str:
+def relationship_matrix_to_csv(
+    model, focus=None, row_type=None, col_type=None, symmetric=True
+) -> str:
     """Relationship Matrix View as CSV."""
     from sysmlpy.plantuml import as_relationship_matrix_view
-    return as_relationship_matrix_view(model, focus=focus,
-                                       row_type=row_type, col_type=col_type,
-                                       symmetric=symmetric,
-                                       output_format="csv")
+
+    return as_relationship_matrix_view(
+        model,
+        focus=focus,
+        row_type=row_type,
+        col_type=col_type,
+        symmetric=symmetric,
+        output_format="csv",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -120,11 +131,13 @@ def _require_openpyxl():
             "install with: pip install 'sysmlpy[xlsx]' (or pip install openpyxl)"
         ) from None
     import openpyxl
+
     return openpyxl
 
 
-def write_xlsx(model, path, include=("tabular", "data_value", "matrix"),
-               focus=None) -> str:
+def write_xlsx(
+    model, path, include=("tabular", "data_value", "matrix"), focus=None
+) -> str:
     """Write tabular views into an Excel workbook (one sheet per view).
 
     *include* selects sheets: ``"tabular"``, ``"data_value"``,
@@ -151,8 +164,10 @@ def write_xlsx(model, path, include=("tabular", "data_value", "matrix"),
     wrote_any = False
     for key in include:
         if key not in sheet_sources:
-            raise ValueError(f"Unknown sheet kind: {key!r} — expected one "
-                             f"of {sorted(sheet_sources)}")
+            raise ValueError(
+                f"Unknown sheet kind: {key!r} — expected one "
+                f"of {sorted(sheet_sources)}"
+            )
         rows = list(csv.reader(io.StringIO(sheet_sources[key]())))
         if not rows:
             continue
@@ -218,22 +233,18 @@ def _rows_to_bindings(rows: List[List[Any]]) -> Dict[str, Any]:
 
     bindings: Dict[str, Any] = {}
     for lineno, row in enumerate(rows[1:], start=2):
-        if not row or all(c is None or str(c).strip() == ""
-                          for c in row):
+        if not row or all(c is None or str(c).strip() == "" for c in row):
             continue  # blank row
         raw_value = row[col["value"]] if col["value"] < len(row) else None
         raw_value = str(raw_value).strip() if raw_value is not None else ""
         if not raw_value:
-            raise ValueError(f"Row {lineno}: missing value for "
-                             f"{row[:2]!r}")
+            raise ValueError(f"Row {lineno}: missing value for " f"{row[:2]!r}")
         if "unit" in col and col["unit"] < len(row) and row[col["unit"]]:
             raw_value = f"{raw_value} {str(row[col['unit']]).strip()}"
         value = parse_value_literal(raw_value)
         if "attr" in col:
-            attr = str(row[col["attr"]]).strip() \
-                if col["attr"] < len(row) else ""
-            base = str(row[col["name"]]).strip() \
-                if col["name"] < len(row) else ""
+            attr = str(row[col["attr"]]).strip() if col["attr"] < len(row) else ""
+            base = str(row[col["name"]]).strip() if col["name"] < len(row) else ""
             name = f"{base}::{attr}" if base and attr else (attr or base)
         else:
             name = str(row[col["name"]]).strip()

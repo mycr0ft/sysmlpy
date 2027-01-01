@@ -7,6 +7,7 @@ The grammar puts ``INDIVIDUAL`` on ``occurrenceDefinitionPrefix``
 ``basicDefinitionPrefix``, so the flag was never read and
 ``individual requirement def R;`` dumps without ``individual``.
 """
+
 import sysmlpy
 
 
@@ -16,17 +17,20 @@ def _dump(source):
 
 def test_individual_requirement_definition_round_trips():
     assert _dump("package P { individual requirement def R; }") == (
-        "package P { individual requirement def R; }")
+        "package P { individual requirement def R; }"
+    )
 
 
 def test_individual_part_definition_round_trips():
     assert _dump("package P { individual part def R; }") == (
-        "package P { individual part def R; }")
+        "package P { individual part def R; }"
+    )
 
 
 def test_individual_with_prefix_metadata_round_trips():
     assert _dump("package P { individual #M requirement def R; }") == (
-        "package P { individual #M requirement def R; }")
+        "package P { individual #M requirement def R; }"
+    )
 
 
 def test_individual_survives_two_rounds():
@@ -36,4 +40,5 @@ def test_individual_survives_two_rounds():
 
 def test_plain_requirement_definition_is_not_individual():
     assert _dump("package P { requirement def R; }") == (
-        "package P { requirement def R; }")
+        "package P { requirement def R; }"
+    )

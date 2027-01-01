@@ -152,8 +152,16 @@ class SysMLAPIError(Exception):
             print(exc.status_code, exc.url, exc.payload)
     """
 
-    def __init__(self, message, *, status_code=None, method=None, url=None,
-                 body=None, payload=None):
+    def __init__(
+        self,
+        message,
+        *,
+        status_code=None,
+        method=None,
+        url=None,
+        body=None,
+        payload=None,
+    ):
         super().__init__(message)
         self.status_code = status_code
         #: Alias for callers that think in ``response.status``.
@@ -265,8 +273,7 @@ class SysMLAPIClient:
     client can be shared freely.
     """
 
-    def __init__(self, base_url=None, token=None, *, timeout=30.0,
-                 user_agent=None):
+    def __init__(self, base_url=None, token=None, *, timeout=30.0, user_agent=None):
         resolved_base = base_url
         if resolved_base is None:
             for name in _BASE_URL_ENV_ALIASES:
@@ -280,9 +287,7 @@ class SysMLAPIClient:
             raise ValueError(f"base_url must be a URL string, got {resolved_base!r}")
         self.base_url = resolved_base.strip().rstrip("/")
         if "://" not in self.base_url:
-            raise ValueError(
-                f"base_url must include a scheme, got {self.base_url!r}"
-            )
+            raise ValueError(f"base_url must include a scheme, got {self.base_url!r}")
 
         resolved_token = token
         if resolved_token is None:
@@ -344,20 +349,26 @@ class SysMLAPIClient:
             if isinstance(reason, (_socket.timeout, TimeoutError)):
                 raise SysMLAPITimeoutError(
                     f"{method} {url} timed out after {self.timeout:g}s",
-                    method=method, url=url,
+                    method=method,
+                    url=url,
                 ) from exc
             raise SysMLAPIConnectionError(
-                f"{method} {url} failed: {reason}", method=method, url=url,
+                f"{method} {url} failed: {reason}",
+                method=method,
+                url=url,
             ) from exc
         except (_socket.timeout, TimeoutError) as exc:
             raise SysMLAPITimeoutError(
                 f"{method} {url} timed out after {self.timeout:g}s",
-                method=method, url=url,
+                method=method,
+                url=url,
             ) from exc
         except OSError as exc:
             # Connection refused/reset can also arrive bare from urllib.
             raise SysMLAPIConnectionError(
-                f"{method} {url} failed: {exc}", method=method, url=url,
+                f"{method} {url} failed: {exc}",
+                method=method,
+                url=url,
             ) from exc
         return self._decode(method, url, status, raw)
 
@@ -385,8 +396,12 @@ class SysMLAPIClient:
         else:
             error_cls = SysMLAPIError
         return error_cls(
-            message, status_code=exc.code, method=method, url=url,
-            body=text, payload=payload,
+            message,
+            status_code=exc.code,
+            method=method,
+            url=url,
+            body=text,
+            payload=payload,
         )
 
     @staticmethod
@@ -399,7 +414,10 @@ class SysMLAPIClient:
         except ValueError:
             raise SysMLAPIError(
                 f"{method} {url} returned a non-JSON body",
-                status_code=status, method=method, url=url, body=text,
+                status_code=status,
+                method=method,
+                url=url,
+                body=text,
             ) from None
 
     # ------------------------------------------------------------------
@@ -504,10 +522,7 @@ class SysMLAPIClient:
         """
         if isinstance(elements, dict):
             elements = [elements]
-        changes = [
-            {"@type": "DataVersion", "payload": element}
-            for element in elements
-        ]
+        changes = [{"@type": "DataVersion", "payload": element} for element in elements]
         return self.create_commit(project_id, changes)
 
     def head_commit(self, project_id, branch_id=None):
@@ -519,15 +534,15 @@ class SysMLAPIClient:
         project = None
         if branch_id is None:
             project = self.get_project(project_id)
-            branch_id = _ref_id(project.get("defaultBranch")
-                                or project.get("default_branch"))
+            branch_id = _ref_id(
+                project.get("defaultBranch") or project.get("default_branch")
+            )
             if not branch_id:
                 raise SysMLAPIError(
                     f"project {project_id} declares no defaultBranch",
-                    url=self._url(
-                        f"/projects/{_quote(project_id)}"
-                    ),
-                    method="GET", payload=project,
+                    url=self._url(f"/projects/{_quote(project_id)}"),
+                    method="GET",
+                    payload=project,
                 )
         branch = self.get_branch(project_id, branch_id)
         commit_id = _ref_id(branch.get("head"))
@@ -537,7 +552,8 @@ class SysMLAPIClient:
                 url=self._url(
                     f"/projects/{_quote(project_id)}/branches/{_quote(branch_id)}"
                 ),
-                method="GET", payload=branch,
+                method="GET",
+                payload=branch,
             )
         return commit_id
 
@@ -580,8 +596,11 @@ class SysMLAPIClient:
         ``TagRequest`` requires both members and names the target
         ``taggedCommit``, an ``Identified`` reference (``{"@id": …}``).
         """
-        tag = {"@type": "Tag", "name": _require(name, "name"),
-               "taggedCommit": {"@id": _require(commit_id, "commit_id")}}
+        tag = {
+            "@type": "Tag",
+            "name": _require(name, "name"),
+            "taggedCommit": {"@id": _require(commit_id, "commit_id")},
+        }
         path = f"/projects/{_quote(_require(project_id, 'project_id'))}/tags"
         return self._request("POST", path, body=tag)
 
@@ -618,8 +637,7 @@ class SysMLAPIClient:
         )
         return self._request("GET", path) or []
 
-    def get_relationships(self, project_id, commit_id, element_id,
-                          direction="both"):
+    def get_relationships(self, project_id, commit_id, element_id, direction="both"):
         """``GET …/elements/{eid}/relationships`` — relationships of an element.
 
         ``direction`` is one of ``"in"``, ``"out"`` or ``"both"``, matching the
@@ -627,16 +645,14 @@ class SysMLAPIClient:
         """
         if direction not in ("in", "out", "both"):
             raise ValueError(
-                "direction must be 'in', 'out' or 'both', "
-                f"got {direction!r}"
+                "direction must be 'in', 'out' or 'both', " f"got {direction!r}"
             )
         path = (
             f"/projects/{_quote(_require(project_id, 'project_id'))}"
             f"/commits/{_quote(_require(commit_id, 'commit_id'))}"
             f"/elements/{_quote(_require(element_id, 'element_id'))}/relationships"
         )
-        return self._request("GET", path,
-                             params={"direction": direction}) or []
+        return self._request("GET", path, params={"direction": direction}) or []
 
     def get_project_usage(self, project_id, commit_id, element_id):
         """``GET …/elements/{eid}/projectUsage`` — the derived project reference."""
@@ -693,8 +709,9 @@ class SysMLAPIClient:
             body["where"] = constraint
         return body
 
-    def query_elements(self, project_id, where=None, *, select=None,
-                       name="query", commit_id=None):
+    def query_elements(
+        self, project_id, where=None, *, select=None, name="query", commit_id=None
+    ):
         """``POST /projects/{p}/query-results`` — run an ad-hoc element query.
 
         The body is the spec's ``QueryRequest``: ``name`` (required by the
@@ -708,11 +725,12 @@ class SysMLAPIClient:
         matching element payloads.
         """
         body = self._query_body(name, where, select)
-        path = (f"/projects/{_quote(_require(project_id, 'project_id'))}"
-                "/query-results")
-        return self._request(
-            "POST", path, body=body, params={"commitId": commit_id}
-        ) or []
+        path = (
+            f"/projects/{_quote(_require(project_id, 'project_id'))}" "/query-results"
+        )
+        return (
+            self._request("POST", path, body=body, params={"commitId": commit_id}) or []
+        )
 
     # ------------------------------------------------------------------
     # saved queries

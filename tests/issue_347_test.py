@@ -15,10 +15,10 @@ import sysmlpy as sp
 
 BARE = "package P { attribute a; attribute b; bind a = b; }"
 NAMED = "package P { attribute a; attribute b; binding eq bind a = b; }"
-NESTED_PACKAGE = (
-    "package Outer { package P { attribute a; attribute b; bind a = b; } }"
+NESTED_PACKAGE = "package Outer { package P { attribute a; attribute b; bind a = b; } }"
+DEF_BODY_CONTROL = (
+    "package P { part def Box { attribute a; attribute b; bind a = b; } }"
 )
-DEF_BODY_CONTROL = "package P { part def Box { attribute a; attribute b; bind a = b; } }"
 PLAIN_CONTROL = "package P { attribute a; attribute b; }"
 
 

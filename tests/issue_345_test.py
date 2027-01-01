@@ -38,7 +38,7 @@ def _verdict(tmp_path, sources):
         path.write_text(source)
         paths.append(path)
     model = sp.load_files(paths)
-    result, = check_constraints(model).results
+    (result,) = check_constraints(model).results
     assert result.qualified_name == "C::isOne"
     return result
 

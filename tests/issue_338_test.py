@@ -29,8 +29,11 @@ package P {
 
 
 def _flags(source):
-    return [issue for issue in sp.analyze(sp.loads(source), style_checks=False)
-            if issue.code == CODE]
+    return [
+        issue
+        for issue in sp.analyze(sp.loads(source), style_checks=False)
+        if issue.code == CODE
+    ]
 
 
 def test_nested_member_does_not_shadow_import():
@@ -62,8 +65,7 @@ package Q { part def Rack { part sample : P::Device; } }
 
 def test_control_compatible_import_is_still_accepted():
     """Nothing to report when the imported ``sample`` is a ``Device``."""
-    assert _flags(
-        """
+    assert _flags("""
 package Q { part def Rack { part sample : P::Device; } }
 package Lib { part def Other; part sample : Device; }
 package P {
@@ -72,14 +74,12 @@ package P {
   calc def check { in d : Device; return : Device = d; }
   analysis a { r = check(sample); }
 }
-"""
-    ) == []
+""") == []
 
 
 def test_control_nested_member_is_not_visible_at_all():
     """``Q::Rack::sample`` cannot be named from ``P``: no silent inheritance."""
-    flags = _flags(
-        """
+    flags = _flags("""
 package Q { part def Rack { part sample : P::Device; } }
 package Lib { part def Other; }
 package P {
@@ -88,7 +88,6 @@ package P {
   calc def check { in d : Device; return : Device = d; }
   analysis a { r = check(sample); }
 }
-"""
-    )
+""")
 
     assert [issue.code for issue in flags] == []

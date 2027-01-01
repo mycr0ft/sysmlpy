@@ -5,6 +5,7 @@
 set for the definition and the redefinition ``attribute :>> a`` inside a
 usage of ``R`` reported UNDEFINED_SYMBOL. The part-def equivalent was clean.
 """
+
 import sysmlpy
 
 

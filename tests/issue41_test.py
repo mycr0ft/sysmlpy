@@ -89,7 +89,12 @@ def test_no_silent_drop_in_a_mixed_body():
     dump = model.dump()
     names = [type(c).__name__ for c in _owner(src).children]
     assert "Succession" in names
-    for marker in ("attribute x : Real;", "first a then b;", "ref r : Real;", "item it;"):
+    for marker in (
+        "attribute x : Real;",
+        "first a then b;",
+        "ref r : Real;",
+        "item it;",
+    ):
         assert marker in dump, marker
     again, warns = parse(dump)
     assert again is not None, warns

@@ -20,6 +20,7 @@ def count_views(node):
     here = type(node).__name__ == "ViewUsageContext"
     return here + sum(count_views(c) for c in getattr(node, "children", None) or ())
 
+
 PREFIX = """
 package ExampleX {
     private import ScalarValues::Boolean;
@@ -33,8 +34,10 @@ VIEW = "    view panelX : LayoutX { attribute :>> enabledX default false; }\n"
 ARRANGEMENTS = {
     "top": PREFIX + VIEW + "}\n",
     "nested": PREFIX + "    part def HostX {\n" + VIEW + "    }\n}\n",
-    "mixed": PREFIX + "    part def HostX {\n        part peerX;\n"
-                      + VIEW + "    }\n}\n",
+    "mixed": PREFIX
+    + "    part def HostX {\n        part peerX;\n"
+    + VIEW
+    + "    }\n}\n",
     "item": PREFIX + "    item def CrateX {\n" + VIEW + "    }\n}\n",
 }
 

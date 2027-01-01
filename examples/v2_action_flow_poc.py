@@ -16,13 +16,14 @@ Renders:
   figv2_actionflow.svg — SVG (converted to .png by inkscape)
 under /home/jfox/proj/sysml-distilled/reproduced/.
 """
+
 import os
 import subprocess
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from sysmlpy.boxes_view import (            # noqa: E402
+from sysmlpy.boxes_view import (  # noqa: E402
     as_action_flow_view_boxes,
     render_action_flow_view_boxes,
     render_action_flow_view_boxes_svg,
@@ -64,17 +65,24 @@ def main():
     with open(os.path.join(OUT_DIR, "figv2_actionflow.svg"), "w") as fp:
         fp.write(svg)
     subprocess.run(
-        ["inkscape",
-         os.path.join(OUT_DIR, "figv2_actionflow.svg"),
-         "--export-type=png",
-         "--export-filename=" + os.path.join(OUT_DIR, "figv2_actionflow.png"),
-         "-w", "1200"],
+        [
+            "inkscape",
+            os.path.join(OUT_DIR, "figv2_actionflow.svg"),
+            "--export-type=png",
+            "--export-filename=" + os.path.join(OUT_DIR, "figv2_actionflow.png"),
+            "-w",
+            "1200",
+        ],
         check=False,
     )
-    print("nodes:", len(d.nodes), "octagons:",
-          len([n for n in d.nodes if getattr(n, "chamfer", 0)]),
-          "diamonds:", len([a for a in d.activities
-                            if getattr(a, "filled", False)]))
+    print(
+        "nodes:",
+        len(d.nodes),
+        "octagons:",
+        len([n for n in d.nodes if getattr(n, "chamfer", 0)]),
+        "diamonds:",
+        len([a for a in d.activities if getattr(a, "filled", False)]),
+    )
 
 
 main()

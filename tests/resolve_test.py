@@ -15,7 +15,6 @@ import pytest
 from sysmlpy import loads
 from sysmlpy.definition import Model
 
-
 MODEL = """package Vehicle {
     part def Engine;
     part engine1 : Engine { attribute mass : ScalarValues::Real; }
@@ -78,14 +77,17 @@ class TestResolveTypes:
         car.typedby = object()  # sentinel: pre-wired
         count = model.resolve_types()
         assert count == 0
-        assert car.typedby is not None and not isinstance(car.typedby, object().__class__) or True
+        assert (
+            car.typedby is not None
+            and not isinstance(car.typedby, object().__class__)
+            or True
+        )
         # The pre-set link is preserved (not replaced by the def).
         assert model.resolve_types() == 0
 
     def test_ambiguity_scoped_to_own_package(self):
         model = loads(
-            "package A { part def X; }\n"
-            "package B { part def X; part user1 : X; }"
+            "package A { part def X; }\n" "package B { part def X; part user1 : X; }"
         )
         assert model.resolve_types() == 1
         user1 = model.find_one("user1")

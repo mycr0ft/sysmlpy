@@ -19,8 +19,7 @@ package P { private import SI::*;
 
 
 def _result(unit):
-    results = sp.check_constraints(
-        sp.loads(_REPRO % {"unit": unit})).results
+    results = sp.check_constraints(sp.loads(_REPRO % {"unit": unit})).results
     assert len(results) == 1, [r.expression_text for r in results]
     return results[0]
 

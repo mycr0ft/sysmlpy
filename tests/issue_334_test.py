@@ -28,8 +28,9 @@ package P {
 
 
 def _flags(model):
-    return [issue for issue in sp.analyze(model, style_checks=False)
-            if issue.code == CODE]
+    return [
+        issue for issue in sp.analyze(model, style_checks=False) if issue.code == CODE
+    ]
 
 
 def test_import_outranks_unrelated_package_on_every_run(tmp_path):
@@ -76,16 +77,14 @@ package P {
 
 def test_control_enclosing_body_member_still_wins():
     """A real body-local declaration still shadows the import (#315)."""
-    model = sp.loads(
-        """
+    model = sp.loads("""
 package Types { part def A; part def B; }
 package P {
   private import Types::*;
   calc def f { in arg : A; return : A = arg; }
   analysis example { part x : Types::B; y = f(x); }
 }
-"""
-    )
+""")
 
     flags = _flags(model)
 

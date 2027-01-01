@@ -6,6 +6,7 @@ gives the use the enclosing attribute's namespace and reports the name as
 unresolved.  Expected: the input resolves inside its predicate; a genuine typo
 is still reported.
 """
+
 import sysmlpy as sp
 
 SOURCE = """
@@ -20,8 +21,11 @@ package P {
 
 
 def _unresolved(text):
-    return [i.reference for i in sp.analyze(sp.loads(text), style_checks=False)
-            if i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER"]
+    return [
+        i.reference
+        for i in sp.analyze(sp.loads(text), style_checks=False)
+        if i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER"
+    ]
 
 
 def test_predicate_input_resolves_locally():
@@ -50,4 +54,3 @@ def test_binder_type_is_still_checked():
     """Only the binder name is local; a bad declared type is still a typo."""
     text = SOURCE.replace("in candidateX;", "in candidateX : TypoType;")
     assert _unresolved(text) == ["TypoType"]
-

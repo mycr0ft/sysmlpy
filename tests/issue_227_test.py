@@ -37,7 +37,7 @@ def test_issue_227_local_declaration_initializer_is_not_a_result():
 
 
 def test_issue_227_explicit_result_expression_still_decides():
-    r, = _result(_REPRO % {"expr": """
+    (r,) = _result(_REPRO % {"expr": """
     assert constraint { attribute flag = true; true }"""})
     assert (r.value, r.error) == (True, None)
 
@@ -45,10 +45,10 @@ def test_issue_227_explicit_result_expression_still_decides():
 def test_issue_227_plain_result_expression_unchanged():
     """Negative control: an ordinary result expression is untouched by
     the lookup change."""
-    r, = _result(_REPRO % {"expr": """
+    (r,) = _result(_REPRO % {"expr": """
     assert constraint { true }"""})
     assert (r.value, r.error) == (True, None)
 
-    r, = _result(_REPRO % {"expr": """
+    (r,) = _result(_REPRO % {"expr": """
     assert constraint { false }"""})
     assert (r.value, r.error) == (False, None)

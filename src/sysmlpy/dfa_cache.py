@@ -47,8 +47,8 @@ import threading
 import warnings
 from typing import Any, Dict, Optional, Tuple
 
-_CACHE_PROTOCOL = 4          # stable across Python 3.8+; avoids protocol drift
-_MAX_CACHE_BYTES = 256 * 1024 * 1024   # refuse absurd cache files on load
+_CACHE_PROTOCOL = 4  # stable across Python 3.8+; avoids protocol drift
+_MAX_CACHE_BYTES = 256 * 1024 * 1024  # refuse absurd cache files on load
 
 #: Grammar families with their own parser/lexer pair and cache file.
 #  Each target is keyed by its own serialized ATNs, so a SysML grammar
@@ -59,8 +59,8 @@ _TARGETS = ("sysml", "kerml")
 # RLock: stats()/set_dfa_cache() re-enter while held
 _lock = threading.RLock()
 _state: Dict[str, Any] = {
-    "enabled": None,        # None = not overridden by set_dfa_cache()
-    "directory": None,      # None = default (env/XDG/~/.cache/sysmlpy)
+    "enabled": None,  # None = not overridden by set_dfa_cache()
+    "directory": None,  # None = default (env/XDG/~/.cache/sysmlpy)
     #: per-target load/save bookkeeping, see ``_tstate``
     "targets": {},
     #: targets whose parser actually ran in this process (exit-hook scope)
@@ -76,7 +76,7 @@ def _tstate(target: str = "sysml") -> Dict[str, Any]:
             states[target] = {
                 "load_attempted": False,
                 "loaded": False,
-                "file_states": 0,     # DFA states in the cache file at load
+                "file_states": 0,  # DFA states in the cache file at load
                 "save_attempted": False,
                 "saved": False,
                 "saved_states": 0,
@@ -107,15 +107,25 @@ def _env_value() -> str:
 
 
 def _env_disabled() -> bool:
-    return _env_value().lower() in (
-        "0", "off", "false", "no", "disable", "disabled")
+    return _env_value().lower() in ("0", "off", "false", "no", "disable", "disabled")
 
 
 def _env_directory() -> Optional[str]:
     val = _env_value()
     if val and val.lower() not in (
-            "0", "off", "false", "no", "disable", "disabled", "on", "1",
-            "true", "yes", "enable", "enabled"):
+        "0",
+        "off",
+        "false",
+        "no",
+        "disable",
+        "disabled",
+        "on",
+        "1",
+        "true",
+        "yes",
+        "enable",
+        "enabled",
+    ):
         return val
     return None
 
@@ -128,8 +138,9 @@ def is_enabled() -> bool:
     return not _env_disabled()
 
 
-def set_dfa_cache(enabled: Optional[bool] = None,
-                  directory: Optional[str] = None) -> Dict[str, Any]:
+def set_dfa_cache(
+    enabled: Optional[bool] = None, directory: Optional[str] = None
+) -> Dict[str, Any]:
     """Configure the persistent DFA cache.
 
     Parameters
@@ -151,8 +162,7 @@ def set_dfa_cache(enabled: Optional[bool] = None,
             _state["enabled"] = bool(enabled)
         if directory is not None:
             _state["directory"] = directory
-        return {"enabled": is_enabled(),
-                "directory": _cache_directory()}
+        return {"enabled": is_enabled(), "directory": _cache_directory()}
 
 
 def _cache_directory() -> str:
@@ -164,7 +174,8 @@ def _cache_directory() -> str:
     if env_dir:
         return env_dir
     root = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser(
-        os.path.join("~", ".cache"))
+        os.path.join("~", ".cache")
+    )
     return os.path.join(root, "sysmlpy")
 
 
@@ -188,8 +199,7 @@ def cache_key(target: str = "sysml") -> str:
     for part in parts:
         # serializedATN() is a list of ints — pickle gives a stable
         # byte form for both lists and strings
-        h.update(hashlib.sha1(
-            pickle.dumps(part, protocol=_CACHE_PROTOCOL)).digest())
+        h.update(hashlib.sha1(pickle.dumps(part, protocol=_CACHE_PROTOCOL)).digest())
         h.update(b"\x00")
     return h.hexdigest()
 
@@ -197,6 +207,7 @@ def cache_key(target: str = "sysml") -> str:
 def _sysmlpy_version() -> str:
     try:
         import sysmlpy
+
         return getattr(sysmlpy, "__version__", "unknown")
     except Exception:
         return "unknown"
@@ -210,8 +221,9 @@ def cache_file(target: str = "sysml") -> str:
     with its name (``dfa-kerml-<key>.pkl``).
     """
     prefix = "dfa" if target == "sysml" else "dfa-" + target
-    return os.path.join(_cache_directory(),
-                        "%s-%s.pkl" % (prefix, cache_key(target)[:16]))
+    return os.path.join(
+        _cache_directory(), "%s-%s.pkl" % (prefix, cache_key(target)[:16])
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -224,11 +236,13 @@ def _target_classes(target: str = "sysml") -> Tuple[type, type]:
     if target == "kerml":
         from sysmlpy.kerml.KerMLLexer import KerMLLexer as _Lexer
         from sysmlpy.kerml.KerMLParser import KerMLParser as _Parser
+
         return _Parser, _Lexer
     # NB: ``sysmlpy.antlr`` is a namespace package whose submodule names
     # shadow the class names — import the classes from their modules
     from sysmlpy.antlr.SysMLv2Lexer import SysMLv2Lexer as _Lexer
     from sysmlpy.antlr.SysMLv2Parser import SysMLv2Parser as _Parser
+
     return _Parser, _Lexer
 
 
@@ -242,9 +256,11 @@ def _target_modules(target: str = "sysml") -> Tuple[Any, Any]:
     if target == "kerml":
         import sysmlpy.kerml.KerMLLexer as _Lmod
         import sysmlpy.kerml.KerMLParser as _Pmod
+
         return _Pmod, _Lmod
     import sysmlpy.antlr.SysMLv2Lexer as _Lmod
     import sysmlpy.antlr.SysMLv2Parser as _Pmod
+
     return _Pmod, _Lmod
 
 
@@ -256,8 +272,7 @@ def _serialized_atn(module: Any, cls: type) -> Any:
     fn = getattr(cls, "serializedATN", None)
     if callable(fn):
         return fn()
-    raise AttributeError(
-        f"{getattr(cls, '__name__', cls)} exposes no serializedATN()")
+    raise AttributeError(f"{getattr(cls, '__name__', cls)} exposes no serializedATN()")
 
 
 def _classes() -> Tuple[type, type]:
@@ -274,10 +289,10 @@ def _payload(target: str = "sysml") -> Tuple[Any, ...]:
     """
     P, L = _target_classes(target)
     from sysmlpy import recognizers as _recognizers
+
     tables = _recognizers.current_payload(target)
     if tables is None:
-        return (P.atn, P.decisionsToDFA, P.sharedContextCache,
-                L.atn, L.decisionsToDFA)
+        return (P.atn, P.decisionsToDFA, P.sharedContextCache, L.atn, L.decisionsToDFA)
     dfa_p, ctx_p, dfa_l = tables
     return (P.atn, dfa_p, ctx_p, L.atn, dfa_l)
 
@@ -382,8 +397,7 @@ def _rebind_empty_contexts(payload: Tuple[Any, ...]) -> Tuple[Any, ...]:
                     context = getattr(cfg, "context", None)
                     if context is not None:
                         cfg.context = fix(context)
-                    cfg.semanticContext = fix_sem(
-                        getattr(cfg, "semanticContext", None))
+                    cfg.semanticContext = fix_sem(getattr(cfg, "semanticContext", None))
                 predicates = getattr(state, "predicates", None)
                 if predicates:
                     # antlr4 >= 4.10 stores PredPrediction objects here
@@ -402,10 +416,15 @@ def _rebind_empty_contexts(payload: Tuple[Any, ...]) -> Tuple[Any, ...]:
                         else:
                             alt, pred = entry
                             fixed_preds.append(
-                                (alt,
-                                 live_none
-                                 if isinstance(pred, type(live_none))
-                                 else pred))
+                                (
+                                    alt,
+                                    (
+                                        live_none
+                                        if isinstance(pred, type(live_none))
+                                        else pred
+                                    ),
+                                )
+                            )
                     state.predicates = fixed_preds
     return (payload[0], payload[1], rebuilt, payload[3], payload[4])
 
@@ -422,11 +441,11 @@ def _install(payload: Tuple[Any, ...], target: str = "sysml") -> None:
     # Parsers already bound to the superseded tables must rebuild: their ATN
     # object is no longer the installed one, so their DFAs are stale.
     from sysmlpy import recognizers as _recognizers
+
     _recognizers.invalidate(target)
 
 
-def load_dfa_cache(path: Optional[str] = None,
-                   target: str = "sysml") -> bool:
+def load_dfa_cache(path: Optional[str] = None, target: str = "sysml") -> bool:
     """Try to install a persisted DFA cache.  Returns True on success.
 
     Safe to call repeatedly (loads at most once per process per target)
@@ -471,13 +490,15 @@ def load_dfa_cache(path: Optional[str] = None,
             state["load_attempted"] = True
             warnings.warn(
                 f"DFA cache load failed ({type(exc).__name__}: {exc}); "
-                f"parsing continues without it", stacklevel=3)
+                f"parsing continues without it",
+                stacklevel=3,
+            )
             return False
 
 
-def save_dfa_cache(path: Optional[str] = None,
-                   target: str = "sysml",
-                   force: bool = False) -> bool:
+def save_dfa_cache(
+    path: Optional[str] = None, target: str = "sysml", force: bool = False
+) -> bool:
     """Persist one target's (warm) DFA cache.  Returns True when written.
 
     Never raises; failures degrade to a one-time warning.  Skipped when
@@ -524,7 +545,9 @@ def save_dfa_cache(path: Optional[str] = None,
     except Exception as exc:
         warnings.warn(
             f"DFA cache save failed ({type(exc).__name__}: {exc}); "
-            f"parsing continues without it", stacklevel=3)
+            f"parsing continues without it",
+            stacklevel=3,
+        )
         return False
 
 
@@ -569,11 +592,13 @@ def _register_atexit() -> None:
             return
         _state["atexit_registered"] = True
     import atexit
+
     atexit.register(_save_all_used)
 
 
 def _save_all_used() -> None:
     import warnings as _warnings
+
     with _lock:
         used = sorted(_state.get("used", ()))
     for target in used:
@@ -597,6 +622,7 @@ def reset_for_tests() -> None:
         if isinstance(_state.get("used"), set):
             _state["used"].clear()
     from sysmlpy import recognizers as _recognizers
+
     _recognizers.reset()
 
 

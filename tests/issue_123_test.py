@@ -7,14 +7,17 @@ semantic pass walked expecting ``.children``; nothing matched, so
 The fix scans the verification-body grammar definitions for
 ``VerifyRequirementUsage`` nodes instead.
 """
+
 import sysmlpy
 import sysmlpy.semantic as semantic
 
 
 def _codes(source):
     model = sysmlpy.loads(source)
-    return [getattr(issue, "code", "") for issue in
-            semantic.analyze(model, style_checks=False)]
+    return [
+        getattr(issue, "code", "")
+        for issue in semantic.analyze(model, style_checks=False)
+    ]
 
 
 GOOD = """
@@ -47,8 +50,9 @@ def test_defined_target_is_resolved():
 
 def test_undefined_target_is_reported():
     codes = _codes(BAD)
-    assert [c for c in codes if "VERIFY" in c], (
-        "issue #123: verify NotARequirement; produced no diagnostic")
+    assert [
+        c for c in codes if "VERIFY" in c
+    ], "issue #123: verify NotARequirement; produced no diagnostic"
 
 
 def test_case_body_grammar_walk_does_not_raise():

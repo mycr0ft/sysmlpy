@@ -53,10 +53,11 @@ def test_four_ends_stay_nary():
 
 def test_nary_survives_two_save_cycles():
     for statement in (
-            "interface (aX, bX, cX);",
-            "interface (aX, bX, cX, dX);",
-            "interface quadX connect (aX, bX, cX, dX);",
-            "interface (aX, bX);"):
+        "interface (aX, bX, cX);",
+        "interface (aX, bX, cX, dX);",
+        "interface quadX connect (aX, bX, cX, dX);",
+        "interface (aX, bX);",
+    ):
         first = _iface(statement)
         expected = _endpoints(first)
         text = first.dump()

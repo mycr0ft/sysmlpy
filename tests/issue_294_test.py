@@ -6,6 +6,7 @@ collects the results in order.  Before #294 the chain failed as soon as
 the first segment evaluated to a collection rather than a single
 occurrence, and a collection literal could not even hold occurrences.
 """
+
 import sysmlpy as sp
 from sysmlpy.evaluator import UnknownNameError
 

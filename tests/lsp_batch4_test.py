@@ -12,7 +12,10 @@ Covers:
 import pytest
 
 from sysmlpy.lsp import (
-    Document, DocumentIndex, SysmlLanguageServer, SymbolKind,
+    Document,
+    DocumentIndex,
+    SysmlLanguageServer,
+    SymbolKind,
 )
 
 URI = "file:///tmp/lsp_demo.sysml"
@@ -50,10 +53,17 @@ class Client:
         return resp["result"]["capabilities"]
 
     def open(self, text, uri=URI, version=1):
-        return self.notify("textDocument/didOpen", {
-            "textDocument": {"uri": uri, "text": text,
-                             "version": version, "languageId": "sysml"},
-        })
+        return self.notify(
+            "textDocument/didOpen",
+            {
+                "textDocument": {
+                    "uri": uri,
+                    "text": text,
+                    "version": version,
+                    "languageId": "sysml",
+                },
+            },
+        )
 
     def diagnostics(self):
         return self.server.indexes[URI].diagnostics
@@ -77,10 +87,13 @@ class TestIncrementalSync:
         return client.server.docs[URI].text
 
     def _change(self, client, version, *changes):
-        client.notify("textDocument/didChange", {
-            "textDocument": {"uri": URI, "version": version},
-            "contentChanges": list(changes),
-        })
+        client.notify(
+            "textDocument/didChange",
+            {
+                "textDocument": {"uri": URI, "version": version},
+                "contentChanges": list(changes),
+            },
+        )
 
     def test_change_capability_is_incremental(self):
         caps = Client().initialize()
@@ -89,117 +102,196 @@ class TestIncrementalSync:
     def test_range_insert(self):
         text = "package P { part def V; }"
         client = self._open(text)
-        self._change(client, 2, {
-            "range": {"start": {"line": 0, "character": 21},
-                      "end": {"line": 0, "character": 23}},
-            "text": "Vehicle;",
-        })
+        self._change(
+            client,
+            2,
+            {
+                "range": {
+                    "start": {"line": 0, "character": 21},
+                    "end": {"line": 0, "character": 23},
+                },
+                "text": "Vehicle;",
+            },
+        )
         assert self.server_text(client) == "package P { part def Vehicle; }"
-        assert not [d for d in client.diagnostics()
-                    if d["code"] == "syntax"]
+        assert not [d for d in client.diagnostics() if d["code"] == "syntax"]
 
     def test_range_delete(self):
         client = self._open("package P { part def Vehicle; }")
-        self._change(client, 2, {
-            "range": {"start": {"line": 0, "character": 21},
-                      "end": {"line": 0, "character": 28}},
-            "text": "",
-        })
+        self._change(
+            client,
+            2,
+            {
+                "range": {
+                    "start": {"line": 0, "character": 21},
+                    "end": {"line": 0, "character": 28},
+                },
+                "text": "",
+            },
+        )
         assert self.server_text(client) == "package P { part def ; }"
 
     def test_range_replace(self):
         client = self._open("package P { part def Vehicle; }")
-        self._change(client, 2, {
-            "range": {"start": {"line": 0, "character": 21},
-                      "end": {"line": 0, "character": 28}},
-            "text": "Bike",
-        })
+        self._change(
+            client,
+            2,
+            {
+                "range": {
+                    "start": {"line": 0, "character": 21},
+                    "end": {"line": 0, "character": 28},
+                },
+                "text": "Bike",
+            },
+        )
         assert self.server_text(client) == "package P { part def Bike; }"
 
     def test_multiline_range_replace(self):
         text = "package P {\n  part def A;\n  part def B;\n}"
         client = self._open(text)
-        self._change(client, 2, {
-            "range": {"start": {"line": 1, "character": 2},
-                      "end": {"line": 2, "character": 13}},
-            "text": "part def C;",
-        })
+        self._change(
+            client,
+            2,
+            {
+                "range": {
+                    "start": {"line": 1, "character": 2},
+                    "end": {"line": 2, "character": 13},
+                },
+                "text": "part def C;",
+            },
+        )
         assert self.server_text(client) == "package P {\n  part def C;\n}"
 
     def test_full_change_without_range_still_works(self):
         client = self._open("package P { part def A; }")
-        client.notify("textDocument/didChange", {
-            "textDocument": {"uri": URI, "version": 2},
-            "contentChanges": [{"text": "package P { part def B; }"}],
-        })
+        client.notify(
+            "textDocument/didChange",
+            {
+                "textDocument": {"uri": URI, "version": 2},
+                "contentChanges": [{"text": "package P { part def B; }"}],
+            },
+        )
         assert self.server_text(client) == "package P { part def B; }"
 
     def test_mixed_full_then_incremental(self):
         client = self._open("package P { part def A; }")
-        self._change(client, 2,
-                     {"text": "package P { part def AB; }"},
-                     {"range": {"start": {"line": 0, "character": 23},
-                                "end": {"line": 0, "character": 23}},
-                      "text": "X"})
+        self._change(
+            client,
+            2,
+            {"text": "package P { part def AB; }"},
+            {
+                "range": {
+                    "start": {"line": 0, "character": 23},
+                    "end": {"line": 0, "character": 23},
+                },
+                "text": "X",
+            },
+        )
         assert self.server_text(client) == "package P { part def ABX; }"
 
     def test_sequential_incremental_edits(self):
         client = self._open("package P { part def A; }")
-        self._change(client, 2, {
-            "range": {"start": {"line": 0, "character": 21},
-                      "end": {"line": 0, "character": 22}},
-            "text": "B"})
-        self._change(client, 3, {
-            "range": {"start": {"line": 0, "character": 22},
-                      "end": {"line": 0, "character": 22}},
-            "text": "C"})
+        self._change(
+            client,
+            2,
+            {
+                "range": {
+                    "start": {"line": 0, "character": 21},
+                    "end": {"line": 0, "character": 22},
+                },
+                "text": "B",
+            },
+        )
+        self._change(
+            client,
+            3,
+            {
+                "range": {
+                    "start": {"line": 0, "character": 22},
+                    "end": {"line": 0, "character": 22},
+                },
+                "text": "C",
+            },
+        )
         assert self.server_text(client) == "package P { part def BC; }"
 
     def test_version_tracked_through_incremental(self):
         client = self._open("package P { part def A; }", version=1)
-        self._change(client, 7, {
-            "range": {"start": {"line": 0, "character": 21},
-                      "end": {"line": 0, "character": 22}},
-            "text": "B"})
+        self._change(
+            client,
+            7,
+            {
+                "range": {
+                    "start": {"line": 0, "character": 21},
+                    "end": {"line": 0, "character": 22},
+                },
+                "text": "B",
+            },
+        )
         assert client.server.docs[URI].version == 7
 
     def test_positions_clamped_beyond_eof(self):
         client = self._open("package P { part def A; }")
-        self._change(client, 3, {
-            "range": {"start": {"line": 99, "character": 0},
-                      "end": {"line": 99, "character": 5}},
-            "text": "X"})
+        self._change(
+            client,
+            3,
+            {
+                "range": {
+                    "start": {"line": 99, "character": 0},
+                    "end": {"line": 99, "character": 5},
+                },
+                "text": "X",
+            },
+        )
         # line 99 clamps to the (single) last line of the document
         assert self.server_text(client) == "Xge P { part def A; }"
 
     def test_negative_line_clamped(self):
         client = self._open("package P { part def A; }")
-        self._change(client, 3, {
-            "range": {"start": {"line": -4, "character": 0},
-                      "end": {"line": -4, "character": 0}},
-            "text": "Z"})
+        self._change(
+            client,
+            3,
+            {
+                "range": {
+                    "start": {"line": -4, "character": 0},
+                    "end": {"line": -4, "character": 0},
+                },
+                "text": "Z",
+            },
+        )
         assert self.server_text(client).startswith("Zpackage")
 
     def test_utf16_column_after_astral_char(self):
-        text = "package P { // \U0001F680\npart def A; }"
+        text = "package P { // \U0001f680\npart def A; }"
         client = self._open(text)
         # line 1: 'part def A; }' — insert 'B' after 'A' (col 9)
-        self._change(client, 2, {
-            "range": {"start": {"line": 1, "character": 10},
-                      "end": {"line": 1, "character": 10}},
-            "text": "B"})
+        self._change(
+            client,
+            2,
+            {
+                "range": {
+                    "start": {"line": 1, "character": 10},
+                    "end": {"line": 1, "character": 10},
+                },
+                "text": "B",
+            },
+        )
         assert "part def AB" in self.server_text(client)
 
     def test_document_apply_change_direct(self):
         doc = Document(URI, "hello\nworld")
-        doc.apply_change({"start": {"line": 1, "character": 0},
-                          "end": {"line": 1, "character": 5}}, "there")
+        doc.apply_change(
+            {"start": {"line": 1, "character": 0}, "end": {"line": 1, "character": 5}},
+            "there",
+        )
         assert doc.text == "hello\nthere"
         # UTF-16: an astral char counts as 2 units
-        doc2 = Document(URI, "a\U0001F680bc")
-        doc2.apply_change({"start": {"line": 0, "character": 3},
-                           "end": {"line": 0, "character": 5}}, "X")
-        assert doc2.text == "a\U0001F680X"
+        doc2 = Document(URI, "a\U0001f680bc")
+        doc2.apply_change(
+            {"start": {"line": 0, "character": 3}, "end": {"line": 0, "character": 5}},
+            "X",
+        )
+        assert doc2.text == "a\U0001f680X"
 
 
 # ---------------------------------------------------------------------------
@@ -217,14 +309,18 @@ class TestPositionTracking:
         "    part def Engine {\n"
         "        attribute weight : Real = nope;\n"
         "    }\n"
-        "}\n")
+        "}\n"
+    )
 
     def test_issue_on_second_duplicate_points_at_second(self):
         client = Client()
         client.initialize()
         client.open(self.DUP_TEXT)
-        errs = [d for d in client.diagnostics()
-                if d["severity"] == 1 and d["code"] != "syntax"]
+        errs = [
+            d
+            for d in client.diagnostics()
+            if d["severity"] == 1 and d["code"] != "syntax"
+        ]
         assert errs
         # must sit in the SECOND Engine block (line 5..6), never on the
         # first 'Engine' text hit (line 1) that the old heuristic used
@@ -245,15 +341,23 @@ class TestPositionTracking:
         for e in engs:
             assert e.element is not None
             assert index._element_locations[id(e.element)] == (
-                e.line, e.start_col, e.end_col)
+                e.line,
+                e.start_col,
+                e.end_col,
+            )
 
     def test_reference_fallback_locates_reference_name(self):
         doc = Document(URI, "package P { attribute a : Missing; }")
         index = DocumentIndex(doc)
         from sysmlpy.semantic import SemanticIssue
-        issue = SemanticIssue(severity="warning", code="X",
-                              message="thing", element=None,
-                              reference="Missing")
+
+        issue = SemanticIssue(
+            severity="warning",
+            code="X",
+            message="thing",
+            element=None,
+            reference="Missing",
+        )
         diag = index._semantic_diagnostic(issue)
         assert diag["range"]["start"]["line"] == 0
         assert diag["message"] == "thing"
@@ -262,8 +366,10 @@ class TestPositionTracking:
         doc = Document(URI, "package P { part def A; }")
         index = DocumentIndex(doc)
         from sysmlpy.semantic import SemanticIssue
-        issue = SemanticIssue(severity="warning", code="X",
-                              message="zzz", element=None, reference="")
+
+        issue = SemanticIssue(
+            severity="warning", code="X", message="zzz", element=None, reference=""
+        )
         diag = index._semantic_diagnostic(issue)
         assert diag["range"]["start"]["line"] == 0
 
@@ -274,8 +380,7 @@ class TestPositionTracking:
         client.initialize()
         client.open(self.DUP_TEXT)
         diags = client.diagnostics()
-        assert any(d["severity"] == 1 and d["code"] != "syntax"
-                   for d in diags)
+        assert any(d["severity"] == 1 and d["code"] != "syntax" for d in diags)
 
 
 # ---------------------------------------------------------------------------
@@ -290,8 +395,7 @@ class TestWorkspaceSymbol:
         client = Client()
         client.initialize()
         client.open(text)
-        syms = client.request("workspace/symbol",
-                              {"query": "Vehicle"})["result"]
+        syms = client.request("workspace/symbol", {"query": "Vehicle"})["result"]
         assert {s["name"] for s in syms} == {"Vehicle"}
         loc = syms[0]["location"]
         assert loc["uri"] == URI
@@ -302,8 +406,7 @@ class TestWorkspaceSymbol:
         client = Client()
         client.initialize()
         client.open(text)
-        syms = client.request("workspace/symbol",
-                              {"query": "veh"})["result"]
+        syms = client.request("workspace/symbol", {"query": "veh"})["result"]
         assert {s["name"] for s in syms} == {"Vehicle"}
 
     def test_empty_query_returns_all(self):
@@ -315,11 +418,9 @@ class TestWorkspaceSymbol:
         assert {s["name"] for s in syms} == {"P", "A", "B"}
 
     def test_scan_of_workspace_root(self, tmp_path):
-        (tmp_path / "a.sysml").write_text(
-            "package Lib { part def Pump; }")
+        (tmp_path / "a.sysml").write_text("package Lib { part def Pump; }")
         (tmp_path / "sub").mkdir()
-        (tmp_path / "sub" / "b.sysml").write_text(
-            "package More { item Tank; }")
+        (tmp_path / "sub" / "b.sysml").write_text("package More { item Tank; }")
         (tmp_path / "notes.txt").write_text("not sysml")
         client = Client()
         client.initialize(root=tmp_path)
@@ -331,43 +432,38 @@ class TestWorkspaceSymbol:
         assert any(u.endswith("b.sysml") for u in uris)
 
     def test_open_document_not_duplicated_by_root_scan(self, tmp_path):
-        (tmp_path / "open.sysml").write_text(
-            "package W { part def Alpha; }")
+        (tmp_path / "open.sysml").write_text("package W { part def Alpha; }")
         client = Client()
         client.initialize(root=tmp_path)
-        client.open("package W { part def Alpha; }",
-                    uri="file://" + str(tmp_path / "open.sysml"))
-        syms = client.request("workspace/symbol",
-                              {"query": "Alpha"})["result"]
+        client.open(
+            "package W { part def Alpha; }",
+            uri="file://" + str(tmp_path / "open.sysml"),
+        )
+        syms = client.request("workspace/symbol", {"query": "Alpha"})["result"]
         assert len(syms) == 1
 
     def test_cache_refreshed_after_change(self, tmp_path):
-        (tmp_path / "a.sysml").write_text(
-            "package Lib { part def Pump; }")
+        (tmp_path / "a.sysml").write_text("package Lib { part def Pump; }")
         client = Client()
         client.initialize(root=tmp_path)
         syms = client.request("workspace/symbol", {"query": ""})["result"]
         assert "Pump" in {s["name"] for s in syms}
-        (tmp_path / "a.sysml").write_text(
-            "package Lib { part def Valve; }")
-        client.open("package Lib { part def Zed; }",
-                    uri="file:///tmp/other.sysml")
+        (tmp_path / "a.sysml").write_text("package Lib { part def Valve; }")
+        client.open("package Lib { part def Zed; }", uri="file:///tmp/other.sysml")
         syms = client.request("workspace/symbol", {"query": ""})["result"]
         names = {s["name"] for s in syms}
         assert "Valve" in names
         assert "Zed" in names
-        assert "Pump" not in names   # stale cache was invalidated
+        assert "Pump" not in names  # stale cache was invalidated
 
     def test_no_root_and_no_docs_gives_empty(self):
         client = Client()
         client.initialize()
-        assert client.request("workspace/symbol",
-                              {"query": "x"})["result"] == []
+        assert client.request("workspace/symbol", {"query": "x"})["result"] == []
 
     def test_unparsable_root_file_skipped(self, tmp_path):
         (tmp_path / "bad.sysml").write_text("package Broken {")
-        (tmp_path / "good.sysml").write_text(
-            "package OK { part def P; }")
+        (tmp_path / "good.sysml").write_text("package OK { part def P; }")
         client = Client()
         client.initialize(root=tmp_path)
         syms = client.request("workspace/symbol", {"query": ""})["result"]
@@ -378,8 +474,7 @@ class TestWorkspaceSymbol:
         client = Client()
         client.initialize()
         client.open(text)
-        syms = client.request("workspace/symbol",
-                              {"query": "mass"})["result"]
+        syms = client.request("workspace/symbol", {"query": "mass"})["result"]
         assert len(syms) == 1
         assert syms[0]["containerName"] == "P::V"
 
@@ -402,23 +497,30 @@ class TestMemberCompletion:
         client.initialize()
         client.open(good)
         # simulate typing that breaks the expression
-        client.notify("textDocument/didChange", {
-            "textDocument": {"uri": URI, "version": 2},
-            "contentChanges": [{"text": broken}]})
+        client.notify(
+            "textDocument/didChange",
+            {
+                "textDocument": {"uri": URI, "version": 2},
+                "contentChanges": [{"text": broken}],
+            },
+        )
         lines = broken.splitlines()
         ch = lines[line].index(needle) + len(needle)
-        resp = client.request("textDocument/completion",
-                              {"textDocument": {"uri": URI},
-                               "position": {"line": line, "character": ch}})
+        resp = client.request(
+            "textDocument/completion",
+            {"textDocument": {"uri": URI}, "position": {"line": line, "character": ch}},
+        )
         return resp["result"]
 
     def test_member_completion_through_typed_part(self):
-        good = ("package F {\n"
-                "    part def Engine { attribute rpm : Real; }\n"
-                "    part def Vehicle { part engine : Engine; }\n"
-                "    part myCar : Vehicle;\n"
-                "    attribute x : Real = myCar;\n"
-                "}\n")
+        good = (
+            "package F {\n"
+            "    part def Engine { attribute rpm : Real; }\n"
+            "    part def Vehicle { part engine : Engine; }\n"
+            "    part myCar : Vehicle;\n"
+            "    attribute x : Real = myCar;\n"
+            "}\n"
+        )
         broken = good.replace("myCar;", "myCar.")
         items = self._req(good, broken, 4, "myCar.")
         labels = [i["label"] for i in items]
@@ -426,64 +528,75 @@ class TestMemberCompletion:
         assert "engine" in labels
 
     def test_member_completion_prefix_filter(self):
-        good = ("package F {\n"
-                "    part def Engine {\n"
-                "        attribute rpm : Real;\n"
-                "        attribute temp : Real;\n"
-                "    }\n"
-                "    part def Vehicle { part e : Engine; }\n"
-                "    part myCar : Vehicle;\n"
-                "    attribute y : Real = e.r;\n"
-                "}\n")
+        good = (
+            "package F {\n"
+            "    part def Engine {\n"
+            "        attribute rpm : Real;\n"
+            "        attribute temp : Real;\n"
+            "    }\n"
+            "    part def Vehicle { part e : Engine; }\n"
+            "    part myCar : Vehicle;\n"
+            "    attribute y : Real = e.r;\n"
+            "}\n"
+        )
         broken = good.replace("e.r;", "e.r")
         items = self._req(good, broken, 7, "e.r")
         labels = [i["label"] for i in items]
         assert labels == ["rpm"]
 
     def test_definition_member_completion(self):
-        good = ("package F {\n"
-                "    part def Engine { attribute rpm : Real; }\n"
-                "    part def Vehicle { part engine : Engine; }\n"
-                "    attribute z : Real = Engine;\n"
-                "}\n")
+        good = (
+            "package F {\n"
+            "    part def Engine { attribute rpm : Real; }\n"
+            "    part def Vehicle { part engine : Engine; }\n"
+            "    attribute z : Real = Engine;\n"
+            "}\n"
+        )
         broken = good.replace("Engine;", "Engine.")
         items = self._req(good, broken, 3, "Engine.")
         labels = [i["label"] for i in items]
         assert "rpm" in labels
 
     def test_unresolvable_base_falls_back_to_full_list(self):
-        good = ("package F {\n"
-                "    part def Engine { attribute rpm : Real; }\n"
-                "    attribute q : Real = ScalarValues::Real;\n"
-                "}\n")
+        good = (
+            "package F {\n"
+            "    part def Engine { attribute rpm : Real; }\n"
+            "    attribute q : Real = ScalarValues::Real;\n"
+            "}\n"
+        )
         broken = good.replace("ScalarValues::Real;", "ScalarValues.")
         items = self._req(good, broken, 2, "ScalarValues.")
         labels = [i["label"] for i in items]
-        assert "package" in labels   # keyword fallback
+        assert "package" in labels  # keyword fallback
         assert "Engine" in labels
 
     def test_no_dot_context_returns_full_list(self):
         # a fully valid document, cursor not after a dot
-        text = ("package F {\n"
-                "    part def Engine { attribute rpm : Real; }\n"
-                "    part def Vehicle { part engine : Engine; }\n"
-                "}\n")
+        text = (
+            "package F {\n"
+            "    part def Engine { attribute rpm : Real; }\n"
+            "    part def Vehicle { part engine : Engine; }\n"
+            "}\n"
+        )
         client = Client()
         client.initialize()
         client.open(text)
         ch = text.splitlines()[1].index("def")
-        resp = client.request("textDocument/completion",
-                              {"textDocument": {"uri": URI},
-                               "position": {"line": 1, "character": ch}})
+        resp = client.request(
+            "textDocument/completion",
+            {"textDocument": {"uri": URI}, "position": {"line": 1, "character": ch}},
+        )
         labels = [i["label"] for i in resp["result"]]
         assert "part" in labels and "Engine" in labels
 
     def test_member_items_carry_kind_and_detail(self):
-        good = ("package F {\n"
-                "    part def Engine { attribute rpm : Real; }\n"
-                "    part def Vehicle { part engine : Engine; }\n"
-                "    attribute z : Real = Engine;\n"
-                "}\n")
+        good = (
+            "package F {\n"
+            "    part def Engine { attribute rpm : Real; }\n"
+            "    part def Vehicle { part engine : Engine; }\n"
+            "    attribute z : Real = Engine;\n"
+            "}\n"
+        )
         broken = good.replace("Engine;", "Engine.")
         items = self._req(good, broken, 3, "Engine.")
         rpm = next(i for i in items if i["label"] == "rpm")
@@ -492,23 +605,30 @@ class TestMemberCompletion:
 
     def test_outline_degrades_but_completion_survives(self):
         # while broken, the outline is empty but member completion works
-        good = ("package F {\n"
-                "    part def Engine { attribute rpm : Real; }\n"
-                "    attribute z : Real = Engine;\n"
-                "}\n")
+        good = (
+            "package F {\n"
+            "    part def Engine { attribute rpm : Real; }\n"
+            "    attribute z : Real = Engine;\n"
+            "}\n"
+        )
         broken = good.replace("Engine;", "Engine.")
         client = Client()
         client.initialize()
         client.open(good)
         assert client.server.indexes[URI].symbols
-        client.notify("textDocument/didChange", {
-            "textDocument": {"uri": URI, "version": 2},
-            "contentChanges": [{"text": broken}]})
+        client.notify(
+            "textDocument/didChange",
+            {
+                "textDocument": {"uri": URI, "version": 2},
+                "contentChanges": [{"text": broken}],
+            },
+        )
         assert client.server.indexes[URI].symbols == []
         ch = broken.splitlines()[2].index("Engine.") + len("Engine.")
-        resp = client.request("textDocument/completion",
-                              {"textDocument": {"uri": URI},
-                               "position": {"line": 2, "character": ch}})
+        resp = client.request(
+            "textDocument/completion",
+            {"textDocument": {"uri": URI}, "position": {"line": 2, "character": ch}},
+        )
         assert "rpm" in [i["label"] for i in resp["result"]]
 
     def test_completion_backward_compatible_no_position(self):

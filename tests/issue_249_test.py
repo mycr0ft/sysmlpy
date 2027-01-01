@@ -29,8 +29,8 @@ from sysmlpy import loads
 
 def test_issue249_report_snippet_round_trip():
     model = loads(
-        "package P { part def A; part def B; #Tag { x = 1; } "
-        "dependency A to B; }")
+        "package P { part def A; part def B; #Tag { x = 1; } " "dependency A to B; }"
+    )
     dump = model.dump()
     assert "#Tag" in dump, dump
     assert "x = 1;" in dump, dump
@@ -52,9 +52,11 @@ def test_issue249_siblings_keep_the_tag_member():
     for src, sibling in (
         ("package P { #Tag { x = 1; } part def C; }", "part def C;"),
         ("package P { part def A; #Tag { x = 1; } ref r : A; }", "ref r : A;"),
-        ("package P { part def A; #Tag { x = 1; } "
-         "attribute a : ScalarValues::Integer; }",
-         "attribute a : ScalarValues::Integer;"),
+        (
+            "package P { part def A; #Tag { x = 1; } "
+            "attribute a : ScalarValues::Integer; }",
+            "attribute a : ScalarValues::Integer;",
+        ),
     ):
         model = loads(src)
         dump = model.dump()
@@ -79,8 +81,7 @@ def test_issue249_bare_typed_and_prefixed_typing_forms():
 def test_issue249_already_working_forms_unchanged():
     # regression guard for the pre-existing paths (#248 dependency form,
     # #25 in-body form): the package-level fix must not disturb them
-    model = loads(
-        "package P { part def A; part def B; #Tag dependency A to B; }")
+    model = loads("package P { part def A; part def B; #Tag dependency A to B; }")
     dump = model.dump()
     assert "#Tag dependency A to B;" in dump, dump
 

@@ -78,6 +78,7 @@ from dataclasses import dataclass, field
 
 from sysmlpy import _revision
 from sysmlpy.usage import ureg
+
 # Issue #290: inherited library features (``Items::Item::subparts``) are
 # resolved through the walk ``analyze()`` already uses, so the evaluator
 # does not grow a second supertype walk of its own.
@@ -87,6 +88,7 @@ from sysmlpy.semantic import (
     library_feature_type,
     library_supertype_closure,
 )
+
 # Issues #287/#295: occurrence start/end times and clock readings live in
 # a Timeline the caller binds per run; the evaluator only reads it.
 from sysmlpy.temporal import (
@@ -131,7 +133,7 @@ class UnsupportedExpressionError(EvaluationError):
 
 def _sqrt(x):
     if isinstance(x, ureg.Quantity):
-        return x ** 0.5
+        return x**0.5
     return math.sqrt(x)
 
 
@@ -199,31 +201,38 @@ _KERNEL_LIBRARY_FUNCTIONS = {
             1,
             "'isDuring' tests whether this performance happens during the "
             "input occurrence, but constraint evaluation carries no "
-            "occurrence start/end times to test containment with"),
+            "occurrence start/end times to test containment with",
+        ),
         "create": (
             1,
             "'create' starts an occurrence during this performance, which "
-            "mutates occurrence structure outside the evaluable subset"),
+            "mutates occurrence structure outside the evaluable subset",
+        ),
         "destroy": (
             1,
             "'destroy' ends an occurrence during this performance, which "
-            "mutates occurrence structure outside the evaluable subset"),
+            "mutates occurrence structure outside the evaluable subset",
+        ),
         "addNew": (
             2,
             "'addNew' inserts a new occurrence into a group, which mutates "
-            "occurrence structure outside the evaluable subset"),
+            "occurrence structure outside the evaluable subset",
+        ),
         "addNewAt": (
             3,
             "'addNewAt' inserts a new occurrence into an ordered group, "
-            "which mutates occurrence structure outside the evaluable subset"),
+            "which mutates occurrence structure outside the evaluable subset",
+        ),
         "removeOld": (
             2,
             "'removeOld' removes and destroys an occurrence, which mutates "
-            "occurrence structure outside the evaluable subset"),
+            "occurrence structure outside the evaluable subset",
+        ),
         "removeOldAt": (
             2,
             "'removeOldAt' removes and destroys an indexed occurrence, "
-            "which mutates occurrence structure outside the evaluable subset"),
+            "which mutates occurrence structure outside the evaluable subset",
+        ),
     },
 }
 
@@ -326,7 +335,6 @@ def _temporal_function(name):
     return None
 
 
-
 # ---------------------------------------------------------------------------
 # namespace tree
 # ---------------------------------------------------------------------------
@@ -346,15 +354,15 @@ class _Namespace:
         # inheritance pass needs the path to tell same-named definitions
         # in different packages apart (issue #328).
         self.type_path = ()
-        self.values = {}    # attr/calc name -> ("expr", dict) / ("calc", dict)
+        self.values = {}  # attr/calc name -> ("expr", dict) / ("calc", dict)
         self.value_types = {}  # attr/calc name -> bare declared type name
         self.children = {}  # sub-namespace name -> _Namespace
         # Instance materialization (gap 4): usage nodes carry the
         # multiplicity declared on the usage, the supertypes named with
         # ``:>``, and any ``= <feature reference>`` instance binding.
-        self.multiplicity = None   # (lower, upper) / upper None = unbounded
-        self.supertypes = ()       # tuples of name segments
-        self.instance_refs = {}    # feature name -> name-path tuple
+        self.multiplicity = None  # (lower, upper) / upper None = unbounded
+        self.supertypes = ()  # tuples of name segments
+        self.instance_refs = {}  # feature name -> name-path tuple
         # True when the node stands for an occurrence introduced by a
         # usage (``part p { ... }``): such a node is what ``this`` refers
         # to inside a constraint it owns (issue #208).  Definitions hold
@@ -409,9 +417,7 @@ def _defines_type(name):
     usage's declared name resolves through, so missing one leaves the
     type's members unreadable.
     """
-    return name == "Package" or (
-        isinstance(name, str) and name.endswith("Definition")
-    )
+    return name == "Package" or (isinstance(name, str) and name.endswith("Definition"))
 
 
 # Issue #290: derived composite collections every item and part
@@ -515,8 +521,7 @@ def _typing_name_paths(part):
         if not isinstance(members, list):
             continue
         for member in members:
-            rel = (member.get("ownedRelationship")
-                   if isinstance(member, dict) else None)
+            rel = member.get("ownedRelationship") if isinstance(member, dict) else None
             if not isinstance(rel, dict) or rel.get("name") != "Typings":
                 continue
             paths.extend(_qualname_paths(rel))
@@ -605,8 +610,7 @@ def _specialization_part(decl):
         if not isinstance(node, dict):
             return None
         part = node.get("specialization")
-        if isinstance(part, dict) and part.get("name") == \
-                "FeatureSpecializationPart":
+        if isinstance(part, dict) and part.get("name") == "FeatureSpecializationPart":
             return part
         node = node.get("declaration")
     return None
@@ -781,9 +785,23 @@ _NAME_PATH_RE = re.compile(r"^[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*$")
 # every level, so the table lets a reader step from an OwnedExpression
 # down to the PrimaryExpression that carries the grouping.
 _GROUPING_SPINE_KEYS = (
-    "expression", "implies", "or", "xor", "and", "equality",
-    "classification", "relational", "range", "additive", "multiplicitive",
-    "exponential", "unary", "extent", "primary", "operand", "base",
+    "expression",
+    "implies",
+    "or",
+    "xor",
+    "and",
+    "equality",
+    "classification",
+    "relational",
+    "range",
+    "additive",
+    "multiplicitive",
+    "exponential",
+    "unary",
+    "extent",
+    "primary",
+    "operand",
+    "base",
 )
 
 
@@ -918,8 +936,10 @@ def _literal_number(expr):
             continue
         if not isinstance(current, dict):
             continue
-        if str(current.get("name", "")).startswith("Literal") \
-                and current.get("value") is not None:
+        if (
+            str(current.get("name", "")).startswith("Literal")
+            and current.get("value") is not None
+        ):
             try:
                 return float(current["value"])
             except (TypeError, ValueError):
@@ -929,12 +949,30 @@ def _literal_number(expr):
 
 
 _SI_PREFIX_FACTORS = {
-    "quetta": 1e30, "ronna": 1e27, "yotta": 1e24, "zetta": 1e21,
-    "exa": 1e18, "peta": 1e15, "tera": 1e12, "giga": 1e9, "mega": 1e6,
-    "kilo": 1e3, "hecto": 1e2, "deka": 1e1, "deca": 1e1,
-    "deci": 1e-1, "centi": 1e-2, "milli": 1e-3,
-    "micro": 1e-6, "nano": 1e-9, "pico": 1e-12, "femto": 1e-15,
-    "atto": 1e-18, "zepto": 1e-21, "yocto": 1e-24, "ronto": 1e-27,
+    "quetta": 1e30,
+    "ronna": 1e27,
+    "yotta": 1e24,
+    "zetta": 1e21,
+    "exa": 1e18,
+    "peta": 1e15,
+    "tera": 1e12,
+    "giga": 1e9,
+    "mega": 1e6,
+    "kilo": 1e3,
+    "hecto": 1e2,
+    "deka": 1e1,
+    "deca": 1e1,
+    "deci": 1e-1,
+    "centi": 1e-2,
+    "milli": 1e-3,
+    "micro": 1e-6,
+    "nano": 1e-9,
+    "pico": 1e-12,
+    "femto": 1e-15,
+    "atto": 1e-18,
+    "zepto": 1e-21,
+    "yocto": 1e-24,
+    "ronto": 1e-27,
     "quecto": 1e-30,
 }
 
@@ -983,7 +1021,8 @@ def _conversion_factor(expr):
     call = re.fullmatch(
         rf"(?:\w+(?:::|\.))*rat\s*\(\s*(-?{_NUMBER_TOKEN})\s*,\s*"
         rf"(-?{_NUMBER_TOKEN})\s*\)",
-        text.strip())
+        text.strip(),
+    )
     if call:
         numerator, denominator = float(call.group(1)), float(call.group(2))
         if denominator == 0.0:
@@ -996,11 +1035,15 @@ def _conversion_factor(expr):
     tree = ast.parse(text.strip(), mode="eval")
 
     def reduce_node(node):
-        if isinstance(node, ast.Constant) and isinstance(
-                node.value, (int, float)) and not isinstance(node.value, bool):
+        if (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, (int, float))
+            and not isinstance(node.value, bool)
+        ):
             return float(node.value)
         if isinstance(node, ast.BinOp) and isinstance(
-                node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow)):
+            node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow)
+        ):
             left = reduce_node(node.left)
             right = reduce_node(node.right)
             if isinstance(node.op, ast.Add):
@@ -1015,9 +1058,8 @@ def _conversion_factor(expr):
                 return left / right
             if right == 0 or abs(right) > 64:
                 raise ValueError(text)
-            return left ** right
-        if isinstance(node, ast.UnaryOp) and isinstance(
-                node.op, (ast.USub, ast.UAdd)):
+            return left**right
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
             value = reduce_node(node.operand)
             return -value if isinstance(node.op, ast.USub) else value
         raise ValueError(text)
@@ -1145,8 +1187,8 @@ class _Collector:
 
     def __init__(self):
         self.root = _Namespace("", ())
-        self.types = {}        # bare type name -> _Namespace (definitions)
-        self.calcs = {}        # qname string -> (expr dict, scope namespaces)
+        self.types = {}  # bare type name -> _Namespace (definitions)
+        self.calcs = {}  # qname string -> (expr dict, scope namespaces)
         # (qname string, expr dict, scope namespaces,
         #  [(language, text), ...] textual representations)
         self.constraints = []
@@ -1199,12 +1241,13 @@ class _Collector:
         # intentionally not checked as pass/fail conditions.
         if name == "RequirementConstraintMember":
             kind = node.get("kind")
-            is_require = isinstance(kind, dict) and \
-                kind.get("requirement") == "require"
+            is_require = isinstance(kind, dict) and kind.get("requirement") == "require"
             if is_require:
                 child = node.get("ownedRelatedElement")
-                if isinstance(child, dict) and \
-                        child.get("name") == "RequirementConstraintUsage":
+                if (
+                    isinstance(child, dict)
+                    and child.get("name") == "RequirementConstraintUsage"
+                ):
                     self._handle_constraint(child, qname, scope)
 
         # Issue #280/#289: an import is a member of the namespace that
@@ -1222,8 +1265,11 @@ class _Collector:
         # form a new instance namespace so chains through the feature
         # (``vehicle.a.m0``) resolve in the instance's scope.
         usage_node = node.get("usage")
-        if name != "Usage" and isinstance(usage_node, dict) and \
-                usage_node.get("name") == "Usage":
+        if (
+            name != "Usage"
+            and isinstance(usage_node, dict)
+            and usage_node.get("name") == "Usage"
+        ):
             usage_decl = usage_node.get("declaration")
             self._handle_usage(usage_node, ns)
             dn = _declared_name(usage_decl)
@@ -1233,12 +1279,12 @@ class _Collector:
                 if target:
                     dn = target[-1]
             if dn is not None:
-                child = self._instance_child(ns, dn, qname, usage_decl,
-                                             kind=kind or name)
+                child = self._instance_child(
+                    ns, dn, qname, usage_decl, kind=kind or name
+                )
                 body = _usage_body(usage_node)
                 if isinstance(body, dict):
-                    self._walk_body(body, child, qname + (dn,),
-                                    [child] + scope)
+                    self._walk_body(body, child, qname + (dn,), [child] + scope)
             for key, value in node.items():
                 if key in ("usage", "name", "prefix"):
                     continue
@@ -1278,10 +1324,8 @@ class _Collector:
                 # identity test (issue #209).  A ``local :>> original``
                 # redefinition implies the same binding (issue #276) —
                 # only on usages, not on definitions.
-                child.alias = (
-                    _declaration_value_path(decl)
-                    or (None if is_definition else
-                        _redefinition_alias(decl, dn))
+                child.alias = _declaration_value_path(decl) or (
+                    None if is_definition else _redefinition_alias(decl, dn)
                 )
             if not child.redefines:
                 # Issue #320: a ``:>>`` redefinition renames the member
@@ -1304,7 +1348,8 @@ class _Collector:
                     # scope: the calc's own namespace first (body locals
                     # are visible), then the enclosing namespaces.
                     self.calcs["::".join(qname + (dn,))] = (
-                        expr, [child] + list(scope),
+                        expr,
+                        [child] + list(scope),
                         self._calc_parameters(body),
                         steps,
                     )
@@ -1315,7 +1360,8 @@ class _Collector:
                     # lets evaluation report that its result is
                     # undetermined instead of "no such calculation".
                     self.calcs["::".join(qname + (dn,))] = (
-                        None, [child] + list(scope),
+                        None,
+                        [child] + list(scope),
                         self._calc_parameters(body),
                         steps,
                     )
@@ -1331,8 +1377,11 @@ class _Collector:
         # instead of inheriting the enclosing element's path.
         action_body = node.get("body")
         performed = node.get("pau")
-        if isinstance(action_body, dict) and isinstance(performed, dict) \
-                and not isinstance(node.get("declaration"), dict):
+        if (
+            isinstance(action_body, dict)
+            and isinstance(performed, dict)
+            and not isinstance(node.get("declaration"), dict)
+        ):
             pdecl = performed.get("declaration")
             dn = _declared_name(pdecl) if isinstance(pdecl, dict) else None
             if dn is not None:
@@ -1342,8 +1391,7 @@ class _Collector:
                     child.parent = ns
                     ns.children[dn] = child
                 child.usage = True
-                self._walk_body(action_body, child, qname + (dn,),
-                                [child] + scope)
+                self._walk_body(action_body, child, qname + (dn,), [child] + scope)
                 for k, v in node.items():
                     if k not in ("body", "pau"):
                         self._walk(v, ns, qname, scope)
@@ -1397,8 +1445,7 @@ class _Collector:
         if child.alias is None:
             # ``= y`` binding (#209) and ``:>> y`` redefinition (#276)
             # both re-bind the member to the occurrence ``y`` names.
-            child.alias = (_declaration_value_path(decl)
-                           or _redefinition_alias(decl, dn))
+            child.alias = _declaration_value_path(decl) or _redefinition_alias(decl, dn)
         if not child.redefines:
             # Issue #320: ``part drive : Motor :>> motor`` renames the
             # inherited member instead of adding a second subpart.
@@ -1483,8 +1530,7 @@ class _Collector:
         seen = set()
         while ns is not None and id(ns) not in seen:
             seen.add(id(ns))
-            if name in ns.values or name in ns.children \
-                    or name in ns.instance_refs:
+            if name in ns.values or name in ns.children or name in ns.instance_refs:
                 return ns
             ns = ns.parent
         return None
@@ -1525,8 +1571,7 @@ class _Collector:
         if entry is not None and len(source) == 1:
             target_ns.values[name] = entry
             if source[0] in source_ns.value_types:
-                target_ns.value_types.setdefault(
-                    name, source_ns.value_types[source[0]])
+                target_ns.value_types.setdefault(name, source_ns.value_types[source[0]])
             return
         path = source_ns.instance_refs.get(source[0])
         if path is not None and len(source) == 1:
@@ -1556,13 +1601,18 @@ class _Collector:
                 name = node.get("name")
                 prefix = node.get("prefix")
                 direction = None
-                if isinstance(name, str) and name.endswith("Usage") \
-                        and isinstance(prefix, dict):
+                if (
+                    isinstance(name, str)
+                    and name.endswith("Usage")
+                    and isinstance(prefix, dict)
+                ):
                     # the visitor emits RefPrefix both as the prefix
                     # node itself and nested under a "RefPrefix" key
                     ref_prefix = prefix.get("RefPrefix")
-                    if not isinstance(ref_prefix, dict) \
-                            and prefix.get("name") == "RefPrefix":
+                    if (
+                        not isinstance(ref_prefix, dict)
+                        and prefix.get("name") == "RefPrefix"
+                    ):
                         ref_prefix = prefix
                     if isinstance(ref_prefix, dict):
                         d = ref_prefix.get("direction")
@@ -1581,11 +1631,13 @@ class _Collector:
                             completion = node.get("completion")
                             valuepart = (
                                 completion.get("valuepart")
-                                if isinstance(completion, dict) else None
+                                if isinstance(completion, dict)
+                                else None
                             )
                         default = (
                             _find_first(valuepart, "OwnedExpression")
-                            if isinstance(valuepart, dict) else None
+                            if isinstance(valuepart, dict)
+                            else None
                         )
                         params.append((dn, direction, default))
                 for v in node.values():
@@ -1633,12 +1685,12 @@ class _Collector:
     def _handle_usage(self, node, ns):
         completion = node.get("completion")
         valuepart = (
-            completion.get("valuepart")
-            if isinstance(completion, dict) else None
+            completion.get("valuepart") if isinstance(completion, dict) else None
         )
         expr = (
             _find_first(valuepart, "OwnedExpression")
-            if isinstance(valuepart, dict) else None
+            if isinstance(valuepart, dict)
+            else None
         )
         if expr is None:
             # Issue #229: analysis-body assignments (``x = 2;``,
@@ -1647,7 +1699,8 @@ class _Collector:
             node_valuepart = node.get("valuepart")
             expr = (
                 _find_first(node_valuepart, "OwnedExpression")
-                if isinstance(node_valuepart, dict) else None
+                if isinstance(node_valuepart, dict)
+                else None
             )
         dn = _declared_name(node.get("declaration"))
         decl = node.get("declaration")
@@ -1663,8 +1716,11 @@ class _Collector:
             for unit_key in _unit_registry_keys(short_name):
                 self._register_unit(unit_key, node)
                 tn = _specialization_type_name(node.get("declaration"))
-                if unit_key not in self.units and tn is not None \
-                        and tn.endswith("Unit"):
+                if (
+                    unit_key not in self.units
+                    and tn is not None
+                    and tn.endswith("Unit")
+                ):
                     # Declared unit without an actionable conversion: its
                     # name still belongs to the model, so it must never
                     # resolve to pint's coincidental stock symbol (#231).
@@ -1742,7 +1798,8 @@ class _Collector:
             valuepart = record["valuepart"]
             expr = (
                 _find_first(valuepart, "OwnedExpression")
-                if isinstance(valuepart, dict) else None
+                if isinstance(valuepart, dict)
+                else None
             )
             if expr is None:
                 continue
@@ -1808,8 +1865,7 @@ class _Collector:
             if _find_first(body, "OwnedExpression") is None:
                 return
         dn = _declared_name(node.get("declaration")) or self._anon_name()
-        self.constraints.append(
-            ("::".join(qname + (dn,)), expr, list(scope), textual))
+        self.constraints.append(("::".join(qname + (dn,)), expr, list(scope), textual))
 
     @staticmethod
     def _body_expression(body):
@@ -1991,13 +2047,11 @@ class _Collector:
             # occurrence, not a body local: not executed.
             return ("unsupported", "AssignmentNode")
         chain = decl.get("ownedRelationship1")
-        element = chain.get("memberElement") if isinstance(chain, dict) \
-            else None
+        element = chain.get("memberElement") if isinstance(chain, dict) else None
         names = element.get("names") if isinstance(element, dict) else None
         if not isinstance(names, list) or len(names) != 1:
             return ("unsupported", "AssignmentNode")
-        value = _find_first(decl.get("ownedRelationship2"),
-                            "OwnedExpression")
+        value = _find_first(decl.get("ownedRelationship2"), "OwnedExpression")
         if value is None:
             return ("unsupported", "AssignmentNode")
         return ("assign", names[0], value)
@@ -2016,8 +2070,7 @@ class _Collector:
         if not isinstance(variable, str) or not isinstance(collection, str):
             return ("unsupported", "ForLoopNode")
         nested = []
-        for item in _Collector._owned_items(node.get("body"),
-                                           "item", "items"):
+        for item in _Collector._owned_items(node.get("body"), "item", "items"):
             nested.extend(_Collector._action_body_steps(item))
         return ("for", variable.strip(), collection.strip(), tuple(nested))
 
@@ -2039,15 +2092,16 @@ class _Collector:
                 if not isinstance(item, dict):
                     continue
                 abi = item.get("item")
-                if not isinstance(abi, dict) or \
-                        abi.get("name") != "ActionBodyItem":
+                if not isinstance(abi, dict) or abi.get("name") != "ActionBodyItem":
                     continue
                 rel = abi.get("ownedRelationship")
-                rels = rel if isinstance(rel, list) else (
-                    [rel] if isinstance(rel, dict) else [])
+                rels = (
+                    rel
+                    if isinstance(rel, list)
+                    else ([rel] if isinstance(rel, dict) else [])
+                )
                 for r in rels:
-                    if isinstance(r, dict) and \
-                            r.get("name") == "TextualRepresentation":
+                    if isinstance(r, dict) and r.get("name") == "TextualRepresentation":
                         text = str(r.get("body") or "")
                         # Strip the /* */ comment markers the lexer keeps.
                         if text.startswith("/*") and text.endswith("*/"):
@@ -2116,8 +2170,12 @@ class _Occurrence:
 
 def _is_typed_valueless(node):
     """True for a typed usage that has no value and no instance binding."""
-    return bool(getattr(node, "usage", False) and node.type_name
-                and not node.values and not node.instance_refs)
+    return bool(
+        getattr(node, "usage", False)
+        and node.type_name
+        and not node.values
+        and not node.instance_refs
+    )
 
 
 def _is_unbound_attribute(node):
@@ -2134,8 +2192,7 @@ def _unbound_attribute_message(node):
     """Issue #243: identify the missing value instead of the structure."""
     name = getattr(node, "name", None) or "operand"
     type_name = node.type_name or "feature"
-    return (f"'{name}' is an unbound {type_name} — it has no value in "
-            "this context")
+    return f"'{name}' is an unbound {type_name} — it has no value in " "this context"
 
 
 # Kinds that declare the case subject — the occurrence a case is run
@@ -2155,25 +2212,39 @@ def _is_unbound_subject(node):
     reads a declared default (#291) — so this is deliberately narrower
     than "unbound feature".
     """
-    return (getattr(node, "kind", None) in _SUBJECT_KINDS
-            and node.usage and node.type_name
-            and not node.values and not node.instance_refs
-            and node.alias is None)
+    return (
+        getattr(node, "kind", None) in _SUBJECT_KINDS
+        and node.usage
+        and node.type_name
+        and not node.values
+        and not node.instance_refs
+        and node.alias is None
+    )
 
 
 def _unbound_subject_message(node):
     """Issue #318: report the unbound subject as a missing input."""
     name = getattr(node, "name", None) or "subject"
     type_name = node.type_name or "feature"
-    return (f"'{name}' is an unbound subject of type {type_name} — it has "
-            "no value in this context")
+    return (
+        f"'{name}' is an unbound subject of type {type_name} — it has "
+        "no value in this context"
+    )
 
 
 class _Evaluator:
     """Evaluate OwnedExpression dicts against a namespace scope."""
 
-    def __init__(self, scope, bindings=None, memo=None, types=None,
-                 calcs=None, units=None, timeline=None):
+    def __init__(
+        self,
+        scope,
+        bindings=None,
+        memo=None,
+        types=None,
+        calcs=None,
+        units=None,
+        timeline=None,
+    ):
         # scope: innermost-first list of _Namespace
         self.scope = list(scope)
         self.bindings = dict(bindings or {})
@@ -2218,7 +2289,8 @@ class _Evaluator:
             raise UnsupportedExpressionError(
                 f"Unit '{name}' is declared by the model without an "
                 "actionable conversion \u2014 not using pint's coincidental "
-                "stock symbol")
+                "stock symbol"
+            )
         if unit is None:
             try:
                 unit = ureg(name)
@@ -2272,13 +2344,11 @@ class _Evaluator:
                 # supports feature chains into that occurrence's
                 # structure; value bindings still cannot be chained.
                 binding = self.bindings[first]
-                node = binding.node if isinstance(binding, _Occurrence) \
-                    else None
+                node = binding.node if isinstance(binding, _Occurrence) else None
                 if node is not None:
                     return self._descend(node, rest, names)
                 raise UnknownNameError(
-                    f"Cannot chain into binding '{first}' "
-                    f"({'.'.join(names)})"
+                    f"Cannot chain into binding '{first}' " f"({'.'.join(names)})"
                 )
             return self.bindings[first]
         for ns in self.scope:
@@ -2347,9 +2417,7 @@ class _Evaluator:
         # feature such as ``vehicle`` in ``vehicle.a.m0``, which is not
         # in the element scope but is unique in the model.  Same
         # uniqueness rule as for values.
-        node_hits = [
-            ns for ns in self._all_namespaces() if first in ns.children
-        ]
+        node_hits = [ns for ns in self._all_namespaces() if first in ns.children]
         if len(node_hits) == 1:
             return self._descend(node_hits[0].children[first], rest, names)
         if len(node_hits) > 1:
@@ -2371,8 +2439,7 @@ class _Evaluator:
         # identifier — report the operation specifically.
         diagnosis = _unsupported_collection_diagnosis(first)
         if diagnosis:
-            raise UnsupportedExpressionError(
-                f"Unsupported evaluation: {diagnosis}")
+            raise UnsupportedExpressionError(f"Unsupported evaluation: {diagnosis}")
         raise UnknownNameError(
             f"Unknown name '{'.'.join(names)}' — available: "
             f"{sorted(self._available_names())}"
@@ -2468,7 +2535,8 @@ class _Evaluator:
                     break
                 if path[0] in ns.values:
                     node = self._node_for_path(
-                        ns.instance_refs.get(path[0]) or (), _seen)
+                        ns.instance_refs.get(path[0]) or (), _seen
+                    )
                     if node is not None:
                         break
         if node is None:
@@ -2477,10 +2545,7 @@ class _Evaluator:
             # the reference may point at a sibling instance outside the
             # current element scope (``vehicle::a.m0`` evaluated at
             # package level); accept it only when unambiguous
-            hits = [
-                ns for ns in self._all_namespaces()
-                if path[0] in ns.children
-            ]
+            hits = [ns for ns in self._all_namespaces() if path[0] in ns.children]
             if len(hits) == 1:
                 node = hits[0].children[path[0]]
         if node is None:
@@ -2612,8 +2677,11 @@ class _Evaluator:
             # Issue #345: ``part box : B::Box`` names its definition
             # outright, so the bare-name table (first registration wins)
             # must not decide which ``Box`` the feature set comes from.
-            tdef = (self.types.get(ns.type_name) if len(ns.type_path) < 2
-                    else _declared_type_namespace(ns, self.types))
+            tdef = (
+                self.types.get(ns.type_name)
+                if len(ns.type_path) < 2
+                else _declared_type_namespace(ns, self.types)
+            )
             if tdef is not None and tdef is not ns:
                 hit = self._find_inherited(tdef, seg, full_names, set())
                 if hit is not None:
@@ -2642,8 +2710,9 @@ class _Evaluator:
         names = []
         if ns.type_name:
             names.append(ns.type_name)
-        names.extend("::".join(str(part) for part in part_tuple)
-                     for part_tuple in ns.supertypes)
+        names.extend(
+            "::".join(str(part) for part in part_tuple) for part_tuple in ns.supertypes
+        )
         if ns.definition:
             base = implied_library_base(ns.kind)
             if base is not None:
@@ -2688,8 +2757,10 @@ class _Evaluator:
             # is a composite occurrence even when the collector recorded
             # it as a plain container (``ActionUsage`` usages such as
             # ``action job : Job`` do not set ``usage``).
-            composite = any(node.kind in _COLLECTION_OWNER_KINDS[seg]
-                            for node in (ns,) + tuple(defs))
+            composite = any(
+                node.kind in _COLLECTION_OWNER_KINDS[seg]
+                for node in (ns,) + tuple(defs)
+            )
         if not composite:
             return None
         if not self._inherits_collection(seg, ns, defs, libs):
@@ -2717,8 +2788,7 @@ class _Evaluator:
                     shadowed.add(target)
             for name, child in owner.children.items():
                 # a locally declared subpart shadows the inherited one
-                if name in seen or name in shadowed \
-                        or child.kind not in kinds:
+                if name in seen or name in shadowed or child.kind not in kinds:
                     continue
                 seen.add(name)
                 # Issue #312: a value binding fixes how many occurrences
@@ -2739,8 +2809,10 @@ class _Evaluator:
                     # another feature's binding already composes it
                     continue
                 present.add(id(child))
-                message = (f"'{'.'.join(str(n) for n in child.qname)}' "
-                           "is a structure, not a value")
+                message = (
+                    f"'{'.'.join(str(n) for n in child.qname)}' "
+                    "is a structure, not a value"
+                )
                 for _ in range(self._declared_count(child)):
                     items.append(_Occurrence(child, message))
         return items
@@ -2778,8 +2850,7 @@ class _Evaluator:
         if not isinstance(entry, tuple) or entry[0] not in ("expr", "calc"):
             return None
         try:
-            value = self._materialize_in(owner, entry,
-                                         owner.qname + (name,))
+            value = self._materialize_in(owner, entry, owner.qname + (name,))
         except UnknownNameError as exc:
             # A binding that names one occurrence (`= spare`) is a
             # structure in value position, exactly as in a collection
@@ -2803,8 +2874,10 @@ class _Evaluator:
             if isinstance(item, _Occurrence):
                 bound.append(item)
             elif isinstance(item, _Namespace):
-                message = (f"'{'.'.join(str(n) for n in item.qname)}' "
-                           "is a structure, not a value")
+                message = (
+                    f"'{'.'.join(str(n) for n in item.qname)}' "
+                    "is a structure, not a value"
+                )
                 bound.append(_Occurrence(item, message))
             else:
                 return None
@@ -2881,8 +2954,7 @@ class _Evaluator:
         if bounds is None:
             return
         lower, upper = bounds
-        path_text = "'" + ".".join(
-            str(n) for n in (full_names or ())) + "'"
+        path_text = "'" + ".".join(str(n) for n in (full_names or ())) + "'"
         if upper == 0:
             raise EvaluationError(
                 f"Feature '{seg}' has multiplicity 0 — "
@@ -2956,8 +3028,7 @@ class _Evaluator:
                 if i == len(rest) - 1:
                     return self._materialize_in(owner, payload, full_names)
                 value = self._materialize_in(owner, payload, full_names)
-                collected = self._collection_chain(
-                    value, rest[i + 1:], full_names)
+                collected = self._collection_chain(value, rest[i + 1 :], full_names)
                 if collected is not None:
                     return collected
                 raise UnknownNameError(
@@ -2966,8 +3037,7 @@ class _Evaluator:
                 )
             current = payload
         raise UnknownNameError(
-            f"'{'.'.join(str(n) for n in full_names)}' is a structure, "
-            "not a value"
+            f"'{'.'.join(str(n) for n in full_names)}' is a structure, " "not a value"
         )
 
     def _materialize(self, entry, full_names):
@@ -3007,8 +3077,7 @@ class _Evaluator:
         is why an unrelated definition's ``a`` made it ambiguous.
         Already-materialized ``("value", v)`` entries stay untouched.
         """
-        if owner is None or not isinstance(entry, tuple) or \
-                entry[0] == "value":
+        if owner is None or not isinstance(entry, tuple) or entry[0] == "value":
             return self._materialize(entry, full_names)
         payload = entry[1]
         key = ("lazy", id(payload), id(owner))
@@ -3076,9 +3145,7 @@ class _Evaluator:
             return math.inf
         if name == "LiteralNull":
             return None
-        raise UnsupportedExpressionError(
-            f"Unsupported expression construct: {name}"
-        )
+        raise UnsupportedExpressionError(f"Unsupported expression construct: {name}")
 
     def _eval_conditional(self, node):
         operator = node.get("operator")
@@ -3087,8 +3154,12 @@ class _Evaluator:
         # operand carries [condition, then-expression, else-expression]
         # (the visitor currently emits ternaries as glued text, so this
         # shape mainly arises from programmatically built dicts).
-        if isinstance(operator, list) and len(operator) >= 2 \
-                and isinstance(operand, list) and len(operand) >= 3:
+        if (
+            isinstance(operator, list)
+            and len(operator) >= 2
+            and isinstance(operand, list)
+            and len(operand) >= 3
+        ):
             cond = self.evaluate(operand[0])
             if not isinstance(cond, bool):
                 raise EvaluationError(
@@ -3109,9 +3180,7 @@ class _Evaluator:
     def _eval_chain(self, node, child_key):
         child = node.get(child_key)
         if not isinstance(child, dict):
-            raise EvaluationError(
-                f"Malformed {node.get('name')} (no {child_key})"
-            )
+            raise EvaluationError(f"Malformed {node.get('name')} (no {child_key})")
         ops = node.get("operation") or []
         first_op = ops[0].get("operator") if ops else None
         result = self._eval_operand(child, first_op)
@@ -3128,22 +3197,21 @@ class _Evaluator:
         # ExponentiationExpression carries its operators in paired
         # operator/operand lists instead of an operation list.
         if node.get("name") == "ExponentiationExpression":
-            for operator, operand in zip(node.get("operator") or [],
-                                         node.get("operand") or []):
-                result = _apply_binary(operator, result,
-                                       self.evaluate(operand))
+            for operator, operand in zip(
+                node.get("operator") or [], node.get("operand") or []
+            ):
+                result = _apply_binary(operator, result, self.evaluate(operand))
         # Issue #233: OrExpression/XorExpression/ImpliesExpression carry
         # their operators in the same paired operator/operand lists, with
         # an empty operation list — the loop above therefore evaluated
         # only the first operand and returned it as the whole chain's
         # result (`false or true` used to come out False, and
         # `false implies true` still evaluates only its first operand).
-        if node.get("name") in ("OrExpression", "XorExpression",
-                                "ImpliesExpression"):
-            for operator, operand in zip(node.get("operator") or [],
-                                         node.get("operand") or []):
-                result = _apply_binary(operator, result,
-                                       self.evaluate(operand))
+        if node.get("name") in ("OrExpression", "XorExpression", "ImpliesExpression"):
+            for operator, operand in zip(
+                node.get("operator") or [], node.get("operand") or []
+            ):
+                result = _apply_binary(operator, result, self.evaluate(operand))
         return result
 
     def _eval_operand(self, expr, operator=None):
@@ -3170,7 +3238,8 @@ class _Evaluator:
             if "is a structure, not a value" not in str(exc):
                 raise
             node = self._occurrence_node(
-                expr, check_multiplicity=operator in _IDENTITY_OPS)
+                expr, check_multiplicity=operator in _IDENTITY_OPS
+            )
             if node is None:
                 raise
             # Issue #232: an unbound typed attribute (declared but never
@@ -3188,7 +3257,8 @@ class _Evaluator:
                     missing = self._unbound_declaration(expr, node)
                     if missing is not None:
                         raise EvaluationError(
-                            _unbound_attribute_message(missing)) from exc
+                            _unbound_attribute_message(missing)
+                        ) from exc
                 raise
             occ = _Occurrence(node, str(exc))
             if _is_unbound_attribute(node):
@@ -3222,8 +3292,9 @@ class _Evaluator:
                 return None
             node = target
         if check_multiplicity:
-            self._check_multiplicity(node, names[-1], names,
-                                     owner=getattr(node, "parent", None))
+            self._check_multiplicity(
+                node, names[-1], names, owner=getattr(node, "parent", None)
+            )
         return node
 
     def _unbound_declaration(self, expr, node):
@@ -3286,9 +3357,7 @@ class _Evaluator:
                     # UNSUPPORTED_EVALUATION, do not rewrap as an error.
                     raise
                 except Exception as e:
-                    raise EvaluationError(
-                        f"Unknown unit '{unit_name}': {e}"
-                    ) from e
+                    raise EvaluationError(f"Unknown unit '{unit_name}': {e}") from e
         return value
 
     @staticmethod
@@ -3308,8 +3377,10 @@ class _Evaluator:
                     member = member.get("ownedRelationship")
                     if isinstance(member, list):
                         member = member[0] if member else None
-                if (isinstance(member, dict)
-                        and member.get("name") == "FeatureChainMember"):
+                if (
+                    isinstance(member, dict)
+                    and member.get("name") == "FeatureChainMember"
+                ):
                     me = member.get("memberElement")
                     if isinstance(me, dict):
                         qn = me.get("names")
@@ -3361,8 +3432,7 @@ class _Evaluator:
         try:
             if self._glue_depth > 8:
                 raise EvaluationError(
-                    f"Cannot evaluate glued expression {text!r} "
-                    "(recursion limit)"
+                    f"Cannot evaluate glued expression {text!r} " "(recursion limit)"
                 )
             stripped = text.strip()
             if _has_bare_question(stripped):
@@ -3395,15 +3465,19 @@ class _Evaluator:
             # into a single FeatureReferenceMember name; evaluate them
             # in scope here instead of reporting them unsupported.
             if not stripped.startswith('"') and (
-                    stripped.startswith("(") or "->" in stripped):
+                stripped.startswith("(") or "->" in stripped
+            ):
                 result = self._eval_sequence_expression(stripped)
                 if result is not None:
                     return result
-            if stripped.endswith("]") and "[" in stripped \
-                    and not stripped.startswith('"'):
+            if (
+                stripped.endswith("]")
+                and "[" in stripped
+                and not stripped.startswith('"')
+            ):
                 idx = stripped.index("[")
                 value_text = stripped[:idx].strip()
-                unit_text = stripped[idx + 1:-1].strip()
+                unit_text = stripped[idx + 1 : -1].strip()
                 if value_text and unit_text:
                     try:
                         value = self._eval_text_in_scope(value_text)
@@ -3417,8 +3491,7 @@ class _Evaluator:
                         # operand, not to the whole comparison — a
                         # boolean (e.g. `mass > 0 [kg]` glued as one
                         # FeatureReferenceMember) is not unitifiable.
-                        repaired = self._reglue_comparison(
-                            value_text, unit_text)
+                        repaired = self._reglue_comparison(value_text, unit_text)
                         if repaired is not None:
                             return repaired
             try:
@@ -3445,13 +3518,12 @@ class _Evaluator:
         if not matches:
             return None
         match = matches[-1]
-        left_text = value_text[:match.start()].strip()
-        right_text = value_text[match.end():].strip()
+        left_text = value_text[: match.start()].strip()
+        right_text = value_text[match.end() :].strip()
         if not left_text or not right_text:
             return None
         left = self._eval_text_in_scope(left_text)
-        right = self._apply_unit(
-            self._eval_text_in_scope(right_text), unit_text)
+        right = self._apply_unit(self._eval_text_in_scope(right_text), unit_text)
         return _apply_binary(match.group(0), left, right)
 
     def _eval_text_in_scope(self, text):
@@ -3477,22 +3549,19 @@ class _Evaluator:
                     f"Unsupported feature chain {rest_text!r}"
                 )
             chain.append(match.group(1))
-            rest = rest[match.end():].lstrip()
+            rest = rest[match.end() :].lstrip()
         expr = _parse_expression_text(head_text)
         node = self._occurrence_node(expr)
         if node is None:
             raise UnsupportedExpressionError(
-                f"Cannot navigate from a non-reference value "
-                f"({head_text})"
+                f"Cannot navigate from a non-reference value " f"({head_text})"
             )
         names = tuple(_occurrence_name_path(expr) or ()) + tuple(chain)
         value = self._descend(node, chain, names)
         if not rest:
             return value
         if rest[0] not in "+-*/<>=!&|?":
-            raise UnsupportedExpressionError(
-                f"Unsupported feature chain {rest_text!r}"
-            )
+            raise UnsupportedExpressionError(f"Unsupported feature chain {rest_text!r}")
         return self._eval_against_value(value, rest)
 
     def _eval_against_value(self, value, suffix):
@@ -3752,9 +3821,10 @@ class _Evaluator:
                             # value; preserve the occurrence reference so
                             # the calc body can chain into it.
                             occurrence = self._occurrence_node(oe)
-                            if occurrence is None \
-                                    or "is a structure, not a value" \
-                                    not in str(exc):
+                            if (
+                                occurrence is None
+                                or "is a structure, not a value" not in str(exc)
+                            ):
                                 raise
                             occ = _Occurrence(occurrence, str(exc))
                             if _is_unbound_attribute(occurrence):
@@ -3785,9 +3855,7 @@ class _Evaluator:
         if frag.startswith("if") and _has_bare_question(frag):
             value = self._eval_ternary_text(frag)
             if value is None:
-                raise EvaluationError(
-                    f"Cannot evaluate conditional fragment {frag!r}"
-                )
+                raise EvaluationError(f"Cannot evaluate conditional fragment {frag!r}")
             return value
         return self._eval_text_in_scope(frag)
 
@@ -3815,8 +3883,7 @@ class _Evaluator:
             # an operation qualified by any other package stays
             # unsupported rather than being silently evaluated.
             captured = _COLLECTION_FUNCTION_CAPTURE(name)
-            handler = (_SEQUENCE_OP_TABLE.get(captured)
-                       if captured is not None else None)
+            handler = _SEQUENCE_OP_TABLE.get(captured) if captured is not None else None
             if handler is None:
                 raise UnsupportedExpressionError(
                     f"Unsupported evaluation: sequence operation "
@@ -3841,8 +3908,9 @@ class _Evaluator:
         """Evaluate one collection-literal element (#263)."""
         text = text.strip()
         if ("(" in text or "->" in text) and (
-                _split_collection_literal(text) is not None
-                or _split_sequence_chain(text) is not None):
+            _split_collection_literal(text) is not None
+            or _split_sequence_chain(text) is not None
+        ):
             inner = self._eval_sequence_expression(text)
             if inner is not None:
                 return inner
@@ -3876,7 +3944,8 @@ class _Evaluator:
         base_text, index_text = split
         value = self._eval_sequence_base(base_text)
         return self._index_sequence(
-            value, self._eval_text_in_scope(index_text), index_text)
+            value, self._eval_text_in_scope(index_text), index_text
+        )
 
     def _index_sequence(self, value, index, index_text):
         """Select element *index* (one-based) of *value* (issue #302).
@@ -3891,20 +3960,24 @@ class _Evaluator:
             raise EvaluationError(
                 f"Sequence index operator '{operator}' requires a "
                 f"sequence operand, got {type(value).__name__}: "
-                f"{value!r}")
+                f"{value!r}"
+            )
         if isinstance(index, bool) or not isinstance(index, int):
             raise EvaluationError(
                 f"Sequence index operator '{operator}' requires an "
-                f"integer index, got {type(index).__name__}: {index!r}")
+                f"integer index, got {type(index).__name__}: {index!r}"
+            )
         if index < 1:
             raise EvaluationError(
                 f"Sequence index operator '{operator}' is one-based "
                 f"(KerML 1.0 \u00a77.4.9.3), so index {index} is out "
-                f"of range")
+                f"of range"
+            )
         if index > len(value):
             raise EvaluationError(
                 f"Sequence index operator '{operator}' is out of range "
-                f"for a sequence of {len(value)} element(s)")
+                f"for a sequence of {len(value)} element(s)"
+            )
         return value[index - 1]
 
     def _eval_lambda(self, body_text, element):
@@ -3924,20 +3997,26 @@ class _Evaluator:
             if m is None:
                 break
             names.append(m.group(1))
-            body = body[m.end():]
+            body = body[m.end() :]
         if not body:
             raise UnsupportedExpressionError(
-                "Unsupported evaluation: sequence lambda has an empty body")
+                "Unsupported evaluation: sequence lambda has an empty body"
+            )
         fragments = [f.strip() for f in _split_top_level(body, ";")]
         expr = fragments[-1] if fragments else body
         if not expr:
             raise UnsupportedExpressionError(
                 "Unsupported evaluation: sequence lambda has an empty "
-                "body expression")
+                "body expression"
+            )
         child = _Evaluator(
-            self.scope, bindings={n: element for n in names},
-            types=self.types, calcs=self.calcs, units=self.units,
-            timeline=self.timeline)
+            self.scope,
+            bindings={n: element for n in names},
+            types=self.types,
+            calcs=self.calcs,
+            units=self.units,
+            timeline=self.timeline,
+        )
         return child._eval_text_in_scope(expr)
 
     @staticmethod
@@ -3950,16 +4029,18 @@ class _Evaluator:
     def _op_select(self, value, arg):
         if arg is None:
             raise UnsupportedExpressionError(
-                "Unsupported evaluation: 'select' requires a lambda body")
-        return [it for it in self._sequence_items(value)
-                if self._eval_lambda(arg, it)]
+                "Unsupported evaluation: 'select' requires a lambda body"
+            )
+        return [it for it in self._sequence_items(value) if self._eval_lambda(arg, it)]
 
     def _op_reject(self, value, arg):
         if arg is None:
             raise UnsupportedExpressionError(
-                "Unsupported evaluation: 'reject' requires a lambda body")
-        return [it for it in self._sequence_items(value)
-                if not self._eval_lambda(arg, it)]
+                "Unsupported evaluation: 'reject' requires a lambda body"
+            )
+        return [
+            it for it in self._sequence_items(value) if not self._eval_lambda(arg, it)
+        ]
 
     def _op_forAll(self, value, arg):
         # Issue #324: ``xs->forAll { in x : T; p(x) }`` is true when the
@@ -3967,7 +4048,8 @@ class _Evaluator:
         # sequence) and false as soon as one element fails it.
         if arg is None:
             raise UnsupportedExpressionError(
-                "Unsupported evaluation: 'forAll' requires a lambda body")
+                "Unsupported evaluation: 'forAll' requires a lambda body"
+            )
         for it in self._sequence_items(value):
             outcome = self._eval_lambda(arg, it)
             if not outcome:
@@ -3977,14 +4059,15 @@ class _Evaluator:
     def _op_collect(self, value, arg):
         if arg is None:
             raise UnsupportedExpressionError(
-                "Unsupported evaluation: 'collect' requires a lambda body")
-        return [self._eval_lambda(arg, it)
-                for it in self._sequence_items(value)]
+                "Unsupported evaluation: 'collect' requires a lambda body"
+            )
+        return [self._eval_lambda(arg, it) for it in self._sequence_items(value)]
 
     def _op_sum(self, value, arg):
         if arg:
             raise UnsupportedExpressionError(
-                "Unsupported evaluation: 'sum' takes no arguments")
+                "Unsupported evaluation: 'sum' takes no arguments"
+            )
         items = self._sequence_items(value)
         if not items:
             return 0
@@ -3996,13 +4079,15 @@ class _Evaluator:
     def _op_size(self, value, arg):
         if arg:
             raise UnsupportedExpressionError(
-                "Unsupported evaluation: 'size' takes no arguments")
+                "Unsupported evaluation: 'size' takes no arguments"
+            )
         return len(self._sequence_items(value))
 
     def _op_first(self, value, arg):
         if arg:
             raise UnsupportedExpressionError(
-                "Unsupported evaluation: 'first' takes no arguments")
+                "Unsupported evaluation: 'first' takes no arguments"
+            )
         items = self._sequence_items(value)
         if not items:
             raise EvaluationError("'first' of an empty collection")
@@ -4011,7 +4096,8 @@ class _Evaluator:
     def _op_last(self, value, arg):
         if arg:
             raise UnsupportedExpressionError(
-                "Unsupported evaluation: 'last' takes no arguments")
+                "Unsupported evaluation: 'last' takes no arguments"
+            )
         items = self._sequence_items(value)
         if not items:
             raise EvaluationError("'last' of an empty collection")
@@ -4020,13 +4106,15 @@ class _Evaluator:
     def _op_isEmpty(self, value, arg):
         if arg:
             raise UnsupportedExpressionError(
-                "Unsupported evaluation: 'isEmpty' takes no arguments")
+                "Unsupported evaluation: 'isEmpty' takes no arguments"
+            )
         return not self._sequence_items(value)
 
     def _op_contains(self, value, arg):
         if arg is None or not arg.strip():
             raise UnsupportedExpressionError(
-                "Unsupported evaluation: 'contains' requires an argument")
+                "Unsupported evaluation: 'contains' requires an argument"
+            )
         return self._eval_text_in_scope(arg) in self._sequence_items(value)
 
     def _op_excludes(self, value, arg):
@@ -4047,13 +4135,15 @@ class _Evaluator:
             if len(args) != 2:
                 raise UnsupportedExpressionError(
                     f"Unsupported evaluation: '{name}' takes a collection "
-                    f"and an item argument, got {len(args)} arguments")
+                    f"and an item argument, got {len(args)} arguments"
+                )
             contained = args[1] in self._sequence_items(args[0])
             return not contained if name == "excludes" else contained
         if len(args) != 1:
             raise UnsupportedExpressionError(
                 f"Unsupported evaluation: '{name}' takes one collection "
-                f"argument, got {len(args)} arguments")
+                f"argument, got {len(args)} arguments"
+            )
         return handler(args[0], None)
 
     # -- user-defined calc invocation --------------------------------
@@ -4133,11 +4223,9 @@ class _Evaluator:
                 if not recursive:
                     continue
                 for qname, candidate in by_qname.items():
-                    if len(qname) <= len(prefix) or \
-                            qname[:len(prefix)] != prefix:
+                    if len(qname) <= len(prefix) or qname[: len(prefix)] != prefix:
                         continue
-                    if name in candidate.values or \
-                            name in candidate.children:
+                    if name in candidate.values or name in candidate.children:
                         return candidate
         return None
 
@@ -4157,13 +4245,15 @@ class _Evaluator:
                 if kind == "membership":
                     if segments == names:
                         return True
-                    if recursive and len(segments) > len(names) \
-                            and segments[:len(names)] == names:
+                    if (
+                        recursive
+                        and len(segments) > len(names)
+                        and segments[: len(names)] == names
+                    ):
                         return True
                     continue
                 depth = len(names)
-                if len(segments) <= depth or \
-                        segments[:depth] != names:
+                if len(segments) <= depth or segments[:depth] != names:
                     continue
                 if recursive or len(segments) == depth + 1:
                     return True
@@ -4208,13 +4298,25 @@ class _Evaluator:
                 "model to be invocable"
             )
         expr, scope, params, steps = _calc_entry(entry)
-        bindings = _bind_calc_args(params, args, scope, self.types,
-                                   self.calcs, self._calc_depth, name,
-                                   units=self.units,
-                                   timeline=self.timeline)
-        child = _Evaluator(scope, bindings=bindings, types=self.types,
-                           calcs=self.calcs, units=self.units,
-                           timeline=self.timeline)
+        bindings = _bind_calc_args(
+            params,
+            args,
+            scope,
+            self.types,
+            self.calcs,
+            self._calc_depth,
+            name,
+            units=self.units,
+            timeline=self.timeline,
+        )
+        child = _Evaluator(
+            scope,
+            bindings=bindings,
+            types=self.types,
+            calcs=self.calcs,
+            units=self.units,
+            timeline=self.timeline,
+        )
         child._calc_depth = self._calc_depth + 1
         if child._calc_depth > _CALC_RECURSION_LIMIT:
             raise EvaluationError(
@@ -4334,7 +4436,9 @@ class _Evaluator:
                 return _temporal_name(node)
             except (TypeError, TemporalError):
                 name = getattr(node, "name", None)
-                return name if isinstance(name, str) and name else "the given occurrence"
+                return (
+                    name if isinstance(name, str) and name else "the given occurrence"
+                )
         try:
             return _temporal_name(value)
         except (TypeError, TemporalError):
@@ -4465,7 +4569,7 @@ class _Evaluator:
         skeleton = []
         last = 0
         for start, end in regions:
-            value = self._eval_ternary_text(stripped[start + 1:end - 1])
+            value = self._eval_ternary_text(stripped[start + 1 : end - 1])
             if value is None:
                 return None
             name = f"__t{len(bindings)}"
@@ -4474,10 +4578,14 @@ class _Evaluator:
             skeleton.append(name)
             last = end
         skeleton.append(stripped[last:])
-        sub = _Evaluator(self.scope,
-                         bindings={**self.bindings, **bindings},
-                         types=self.types, calcs=self.calcs,
-                         units=self.units, timeline=self.timeline)
+        sub = _Evaluator(
+            self.scope,
+            bindings={**self.bindings, **bindings},
+            types=self.types,
+            calcs=self.calcs,
+            units=self.units,
+            timeline=self.timeline,
+        )
         sub._calc_depth = self._calc_depth
         try:
             expr_dict = _parse_expression_text("".join(skeleton))
@@ -4489,8 +4597,7 @@ class _Evaluator:
 def _looks_like_expression(text):
     """Heuristic: a "name" containing operators is glued expression text."""
     return isinstance(text, str) and (
-        (any(c in text for c in "+-*/%([<>?=!")
-         and not text.strip().startswith('"'))
+        (any(c in text for c in "+-*/%([<>?=!") and not text.strip().startswith('"'))
         or _split_type_test(text.strip()) is not None
     )
 
@@ -4622,7 +4729,7 @@ def _split_sequence_index(text):
                 close = _matching_paren(stripped, open_at)
                 if close == n - 1:
                     base = stripped[:i].strip()
-                    inner = stripped[open_at + 1:close].strip()
+                    inner = stripped[open_at + 1 : close].strip()
                     if base and inner:
                         found = (base, inner)
                 if close is not None:
@@ -4631,8 +4738,7 @@ def _split_sequence_index(text):
     return found
 
 
-_LAMBDA_PARAM_RE = re.compile(
-    r"^in\s+([A-Za-z_]\w*)\s*(?::\s*[^;{}]+)?;\s*", re.S)
+_LAMBDA_PARAM_RE = re.compile(r"^in\s+([A-Za-z_]\w*)\s*(?::\s*[^;{}]+)?;\s*", re.S)
 
 _SEQUENCE_OP_TABLE = {
     "select": "_op_select",
@@ -4658,7 +4764,8 @@ _SEQUENCE_OP_TABLE = {
 # package, so unrelated ``P::size(...)`` calls stay name-resolution
 # failures instead of being hijacked by the last segment.
 _COLLECTION_LIBRARY_QUALIFIERS = {
-    "SequenceFunctions", "CollectionFunctions",
+    "SequenceFunctions",
+    "CollectionFunctions",
     # Issue #324/#327: ``ControlFunctions`` also names the standard
     # sequence/collection control operations (``forAll``, ``select``,
     # ``exists``) in the Systems Library.
@@ -4672,8 +4779,7 @@ def _COLLECTION_FUNCTION_CAPTURE(func_name):
         return func_name
     if "::" in func_name:
         qualifier, _, last = func_name.rpartition("::")
-        if (qualifier in _COLLECTION_LIBRARY_QUALIFIERS
-                and last in _SEQUENCE_OP_TABLE):
+        if qualifier in _COLLECTION_LIBRARY_QUALIFIERS and last in _SEQUENCE_OP_TABLE:
             return last
     return None
 
@@ -4707,15 +4813,19 @@ def _unsupported_collection_diagnosis(text):
     # unknown base keeps its name-resolution failure (genuine unknown
     # name).
     if stripped.startswith("(") and stripped.endswith(")") and "," in stripped:
-        return (f"collection literal '{stripped}' — collection elements "
-                "are not materialized")
+        return (
+            f"collection literal '{stripped}' — collection elements "
+            "are not materialized"
+        )
     if "{" not in stripped:
         return None
     if ops:
         listed = ", ".join(f"'{op}'" for op in ops)
-        return (f"sequence operation(s) {listed} with lambda bodies "
-                f"({stripped!r}) — collection elements are not "
-                "materialized")
+        return (
+            f"sequence operation(s) {listed} with lambda bodies "
+            f"({stripped!r}) — collection elements are not "
+            "materialized"
+        )
     return None
 
 
@@ -4755,7 +4865,7 @@ def _split_grouped_navigation(text):
             depth -= 1
             if depth == 0:
                 head = text[1:i].strip()
-                rest = text[i + 1:].strip()
+                rest = text[i + 1 :].strip()
                 if not head or not rest.startswith("."):
                     return None
                 return head, rest
@@ -4803,7 +4913,7 @@ def _has_bare_question(text):
                     i += 1
                 i += 1
         elif c == "?":
-            nxt = text[i + 1:i + 2]
+            nxt = text[i + 1 : i + 2]
             if nxt in (".", "?"):
                 i += 2
                 continue
@@ -4830,7 +4940,7 @@ def _find_bare_question(text, start, end=None):
                     i += 1
                 i += 1
         elif depth == 0 and c == "?":
-            nxt = text[i + 1:i + 2]
+            nxt = text[i + 1 : i + 2]
             if nxt in (".", "?"):
                 i += 2
                 continue
@@ -4884,12 +4994,11 @@ def _split_ternary(text):
         return None
     cond = s[2:qi]
     for ei in _top_level_occurrences(s, "else", qi + 1):
-        then_part = s[qi + 1:ei].strip()
-        else_part = s[ei + 4:].strip()
+        then_part = s[qi + 1 : ei].strip()
+        else_part = s[ei + 4 :].strip()
         if not then_part or not else_part:
             continue
-        if _fragment_ok(cond) and _fragment_ok(then_part) \
-                and _fragment_ok(else_part):
+        if _fragment_ok(cond) and _fragment_ok(then_part) and _fragment_ok(else_part):
             return cond, then_part, else_part
     return None
 
@@ -4907,8 +5016,11 @@ def _respace_ternary_glue(text):
     Returns the spaced text, or ``None`` when *text* is not a glued
     ternary.
     """
-    if not isinstance(text, str) or not text.startswith("if") \
-            or not _has_bare_question(text):
+    if (
+        not isinstance(text, str)
+        or not text.startswith("if")
+        or not _has_bare_question(text)
+    ):
         return None
     parts = _split_ternary(text)
     if parts is None:
@@ -4926,8 +5038,11 @@ def _fragment_ok(text):
     the preceding identifier, so a plain re-parse cannot see them)."""
     if _expression_parses(text):
         return True
-    return text.startswith("if") and _has_bare_question(text) \
+    return (
+        text.startswith("if")
+        and _has_bare_question(text)
         and _split_ternary(text) is not None
+    )
 
 
 def _paren_ternary_regions(text):
@@ -4956,7 +5071,7 @@ def _paren_ternary_regions(text):
         elif c == ")":
             depth = max(0, depth - 1)
             if depth == 0 and open_idx >= 0:
-                inner = text[open_idx + 1:i].strip()
+                inner = text[open_idx + 1 : i].strip()
                 if inner.startswith("if") and _has_bare_question(inner):
                     regions.append((open_idx, i + 1))
                 open_idx = -1
@@ -4973,8 +5088,9 @@ def _expression_parses(text):
         return False
 
 
-def _bind_calc_args(params, args, scope, types, calcs, depth, calc_name,
-                    units=None, timeline=None):
+def _bind_calc_args(
+    params, args, scope, types, calcs, depth, calc_name, units=None, timeline=None
+):
     """Bind invocation arguments to ``in`` parameters positionally.
 
     Unbound parameters fall back to their declared default value
@@ -4991,14 +5107,20 @@ def _bind_calc_args(params, args, scope, types, calcs, depth, calc_name,
         )
     for (pname, _direction, _default), value in zip(in_params, args):
         bindings[pname] = value
-    for pname, _direction, default_expr in in_params[len(args):]:
+    for pname, _direction, default_expr in in_params[len(args) :]:
         if default_expr is None:
             raise EvaluationError(
                 f"calc '{calc_name}': missing value for parameter "
                 f"'{pname}' (and no declared default)"
             )
-        tmp = _Evaluator(scope, bindings=dict(bindings), types=types,
-                         calcs=calcs, units=units, timeline=timeline)
+        tmp = _Evaluator(
+            scope,
+            bindings=dict(bindings),
+            types=types,
+            calcs=calcs,
+            units=units,
+            timeline=timeline,
+        )
         tmp._calc_depth = depth + 1
         bindings[pname] = tmp.evaluate(default_expr)
     return bindings
@@ -5083,8 +5205,7 @@ def _conversion_member_records(usage_node):
         if not isinstance(usage, dict) or not usage.get("declaration"):
             continue
         completion = usage.get("completion")
-        vp = completion.get("valuepart") \
-            if isinstance(completion, dict) else None
+        vp = completion.get("valuepart") if isinstance(completion, dict) else None
         if isinstance(vp, dict):
             record = dict(usage)
             record["valuepart"] = vp
@@ -5125,8 +5246,7 @@ def _apply_identity(operator, left, right):
         # Issue #243: comparing an unbound typed attribute with a value
         # is undecidable — name the missing value instead of calling the
         # feature an "occurrence".
-        if isinstance(side, _Occurrence) and getattr(side, "unbound",
-                                                     False):
+        if isinstance(side, _Occurrence) and getattr(side, "unbound", False):
             raise EvaluationError(
                 _unbound_attribute_message(side.node)
                 + ", so the comparison is undecidable"
@@ -5142,8 +5262,7 @@ def _apply_identity(operator, left, right):
         # holds) the comparison is undecidable — an error surfaced as an
         # unknown verdict, never a silent False/True.  Bound occurrences
         # keep the issue #209 identity comparison.
-        if getattr(left, "unbound", False) or getattr(right, "unbound",
-                                                      False):
+        if getattr(left, "unbound", False) or getattr(right, "unbound", False):
             if left_node is right_node:
                 same = True
             else:
@@ -5173,11 +5292,9 @@ def _apply_binary(operator, left, right):
             if operator == "%":
                 return left % right
             if operator in ("**", "^"):
-                return left ** right
+                return left**right
         except Exception as e:
-            raise EvaluationError(
-                f"{left!r} {operator} {right!r}: {e}"
-            ) from e
+            raise EvaluationError(f"{left!r} {operator} {right!r}: {e}") from e
     if operator in _CMP_OPS:
         try:
             if operator in ("==", "==="):
@@ -5299,9 +5416,7 @@ class ConstraintReport:
                 status = "FAIL"
             else:
                 status = "ERROR"
-            lines.append(
-                f"- [{status}] {r.qualified_name}: {r.expression_text}"
-            )
+            lines.append(f"- [{status}] {r.qualified_name}: {r.expression_text}")
             if r.error:
                 lines.append(f"    {r.error}")
         return "\n".join(lines)
@@ -5335,6 +5450,7 @@ def _expression_text(expr_dict):
     """Human-readable text of an expression dict (via its grammar class)."""
     try:
         import sysmlpy.grammar.classes as gc
+
         cls = getattr(gc, expr_dict.get("name", ""), None)
         if cls is not None:
             return cls(expr_dict).dump()
@@ -5429,13 +5545,15 @@ def _append_merged_members(source, members):
             if _tree_declared_names(child_tree) <= root_names:
                 continue
             return False
-        members.append({
-            "name": "PackageMember",
-            "ownedRelatedElement": {
-                "name": "DefinitionElement",
-                "ownedRelatedElement": child_tree,
-            },
-        })
+        members.append(
+            {
+                "name": "PackageMember",
+                "ownedRelatedElement": {
+                    "name": "DefinitionElement",
+                    "ownedRelatedElement": child_tree,
+                },
+            }
+        )
         covered.add(name)
     return True
 
@@ -5496,6 +5614,7 @@ def _tree_root_dict(source):
 def _parse_root_dict(model):
     """Raw, faithful parser dictionary for the model (dump + re-parse)."""
     from sysmlpy import load_grammar
+
     try:
         text = model.dump()
     except ValueError:
@@ -5588,8 +5707,7 @@ def _scan_metadata_applications(root):
             typed = _grammar_names(node, "OwnedFeatureTyping")
             target = _grammar_names(node, "Annotation")
             if typed and target:
-                features.append((typed.rpartition("::")[2],
-                                 target.rpartition("::")[2]))
+                features.append((typed.rpartition("::")[2], target.rpartition("::")[2]))
     applied = {}
     for definition, comment in features:
         element = comments.get(comment)
@@ -5643,11 +5761,14 @@ def collect_values(model, bindings=None, timeline=None):
     bindings = bindings or {}
     out = {}
     for ns, qname in _iter_namespaces(collector.root):
-        evaluator = _Evaluator(_namespace_scope(ns), bindings=bindings,
-                               types=collector.types,
-                               calcs=collector.calcs,
-                               units=collector.units,
-                               timeline=timeline)
+        evaluator = _Evaluator(
+            _namespace_scope(ns),
+            bindings=bindings,
+            types=collector.types,
+            calcs=collector.calcs,
+            units=collector.units,
+            timeline=timeline,
+        )
         for name in ns.values:
             if name in ns.instance_refs:
                 # a re-binding (``part a : T = s1``) names a structure,
@@ -5754,8 +5875,10 @@ def _imported_type_namespace(ns, name, root):
                 if kind == "membership" and names[-1] != name:
                     continue
                 if by_qname is None:
-                    by_qname = {tuple(other.qname): other
-                                for other, _qname in _iter_namespaces(root)}
+                    by_qname = {
+                        tuple(other.qname): other
+                        for other, _qname in _iter_namespaces(root)
+                    }
                 if kind == "membership":
                     target = by_qname.get(tuple(names[:-1]))
                 else:
@@ -5795,8 +5918,11 @@ def _declared_type_namespace(ns, types):
         if imported is not None:
             return imported
     if path:
-        matches = [other for other, _qname in _iter_namespaces(_namespace_root(ns))
-                   if other.qname[-len(path):] == path]
+        matches = [
+            other
+            for other, _qname in _iter_namespaces(_namespace_root(ns))
+            if other.qname[-len(path) :] == path
+        ]
         if len(matches) == 1:
             return matches[0]
     return types.get(name) if name else None
@@ -5883,13 +6009,13 @@ def _inherited_requirement_constraints(collector):
                 continue
             if _namespace_contains(owner, usage):
                 continue
-            extra.append(("::".join(usage.qname + (label,)), expr,
-                          [usage] + outer, textual))
+            extra.append(
+                ("::".join(usage.qname + (label,)), expr, [usage] + outer, textual)
+            )
     return extra
 
 
-def evaluate_expression(expr, model=None, element=None, bindings=None,
-                        timeline=None):
+def evaluate_expression(expr, model=None, element=None, bindings=None, timeline=None):
     """Evaluate a standalone SysML expression against a model scope.
 
     Parameters
@@ -5913,11 +6039,14 @@ def evaluate_expression(expr, model=None, element=None, bindings=None,
     if model is not None:
         collector = _collect_model(model)
         scope = _scope_chain_for(collector, element) if element else [collector.root]
-        evaluator = _Evaluator(scope, bindings=bindings,
-                               types=collector.types,
-                               calcs=collector.calcs,
-                               units=collector.units,
-                               timeline=timeline)
+        evaluator = _Evaluator(
+            scope,
+            bindings=bindings,
+            types=collector.types,
+            calcs=collector.calcs,
+            units=collector.units,
+            timeline=timeline,
+        )
     else:
         evaluator = _Evaluator([], bindings=bindings, timeline=timeline)
     expr_dict = _parse_expression_text(expr)
@@ -5935,8 +6064,7 @@ def _calc_entry(entry):
     return expression, scope, params, steps
 
 
-def evaluate_calculation(model, calc_name, bindings=None, args=None,
-                         timeline=None):
+def evaluate_calculation(model, calc_name, bindings=None, args=None, timeline=None):
     """Evaluate a named ``calc def`` result expression.
 
     ``args`` binds the calc's ``in`` parameters positionally (declared
@@ -5952,18 +6080,30 @@ def evaluate_calculation(model, calc_name, bindings=None, args=None,
                 break
     if entry is None:
         raise UnknownNameError(
-            f"No calculation named '{calc_name}' — found: "
-            f"{sorted(collector.calcs)}"
+            f"No calculation named '{calc_name}' — found: " f"{sorted(collector.calcs)}"
         )
     expr, scope, params, steps = _calc_entry(entry)
-    call_bindings = _bind_calc_args(params, args, scope, collector.types,
-                                    collector.calcs, 0, calc_name,
-                                    collector.units, timeline=timeline)
+    call_bindings = _bind_calc_args(
+        params,
+        args,
+        scope,
+        collector.types,
+        collector.calcs,
+        0,
+        calc_name,
+        collector.units,
+        timeline=timeline,
+    )
     if bindings:
         call_bindings.update(bindings)
-    evaluator = _Evaluator(scope, bindings=call_bindings,
-                           types=collector.types, calcs=collector.calcs,
-                           units=collector.units, timeline=timeline)
+    evaluator = _Evaluator(
+        scope,
+        bindings=call_bindings,
+        types=collector.types,
+        calcs=collector.calcs,
+        units=collector.units,
+        timeline=timeline,
+    )
     return evaluator._evaluate_calc_body(expr, steps, calc_name)
 
 
@@ -5984,14 +6124,16 @@ def check_constraints(model, bindings=None, timeline=None):
     entries.extend(_inherited_requirement_constraints(collector))
     for qname, expr, scope, textual in entries:
         results.append(
-            _constraint_result(collector, qname, expr, scope, textual,
-                               bindings, timeline)
+            _constraint_result(
+                collector, qname, expr, scope, textual, bindings, timeline
+            )
         )
     return ConstraintReport(results=results)
 
 
-def _constraint_result(collector, qname, expr, scope, textual,
-                       bindings=None, timeline=None):
+def _constraint_result(
+    collector, qname, expr, scope, textual, bindings=None, timeline=None
+):
     """One :class:`ConstraintResult`; never raises (issue #278).
 
     The report is a sum of independent results, so the recovery path
@@ -6002,8 +6144,9 @@ def _constraint_result(collector, qname, expr, scope, textual,
     """
     result = ConstraintResult(qualified_name=qname)
     try:
-        _fill_constraint_result(result, collector, expr, scope, textual,
-                                bindings, timeline)
+        _fill_constraint_result(
+            result, collector, expr, scope, textual, bindings, timeline
+        )
     except Exception as e:  # defect in evaluation or in recovery itself
         result.value = None
         result.error = f"{type(e).__name__}: {e}"
@@ -6028,7 +6171,8 @@ def _metadata_annotation_for(collector, scope):
     if definition is None:
         return None
     for text in getattr(collector, "metadata_applications", {}).get(
-            definition.name, ()):
+        definition.name, ()
+    ):
         segs = [part for part in text.split("::") if part]
         # The annotation names the element from the metadata usage's own
         # scope, so search outward from the definition's namespace: a plain
@@ -6047,8 +6191,9 @@ def _metadata_annotation_for(collector, scope):
     return None
 
 
-def _fill_constraint_result(result, collector, expr, scope, textual,
-                            bindings=None, timeline=None):
+def _fill_constraint_result(
+    result, collector, expr, scope, textual, bindings=None, timeline=None
+):
     """Populate ``result`` in place; may raise (caught by the caller)."""
     # Issue #262: the constraint's own namespace joins the scope
     # chain, so locally-declared names resolve in the constraint's
@@ -6061,10 +6206,14 @@ def _fill_constraint_result(result, collector, expr, scope, textual,
         scope = _scope_chain_for(collector, result.qualified_name)
     except Exception:
         pass
-    evaluator = _Evaluator(scope, bindings=bindings,
-                           types=collector.types,
-                           calcs=collector.calcs,
-                           units=collector.units, timeline=timeline)
+    evaluator = _Evaluator(
+        scope,
+        bindings=bindings,
+        types=collector.types,
+        calcs=collector.calcs,
+        units=collector.units,
+        timeline=timeline,
+    )
     # Issue #322: a metadata definition's constraint sees the element its
     # application annotates; issue #323: with no application there is no
     # such binding, and the operand is reported as missing input.
@@ -6085,8 +6234,7 @@ def _fill_constraint_result(result, collector, expr, scope, textual,
             # Issue #227: no result expression — the honest verdict is
             # unknown, not silent success.
             result.error = (
-                "constraint body has no result expression \u2014 "
-                "verdict is unknown"
+                "constraint body has no result expression \u2014 " "verdict is unknown"
             )
             result.reason = ConstraintResult.NO_RESULT_EXPRESSION
         return
@@ -6182,8 +6330,7 @@ def _unbound_body_reference(evaluator, expr, name):
             # the cited name belongs to the declaration rather than to
             # the resolved occurrence.
             declaration = evaluator._unbound_declaration(node, occurrence)
-            if declaration is not None and \
-                    getattr(declaration, "name", None) == name:
+            if declaration is not None and getattr(declaration, "name", None) == name:
                 return declaration
         for value in node.values():
             if isinstance(value, dict):
@@ -6198,6 +6345,7 @@ def _parse_expression_text(expr):
     import sys
     from sysmlpy import load_grammar
     from sysmlpy.antlr_parser import SysMLSyntaxError
+
     wrapper = (
         "package __eval__ { part __p__ { attribute __e : Real := "
         + expr.strip().rstrip(";")
@@ -6211,9 +6359,7 @@ def _parse_expression_text(expr):
         try:
             d = load_grammar(wrapper)
         except SysMLSyntaxError as e:
-            raise EvaluationError(
-                f"Cannot parse expression {expr!r}: {e}"
-            ) from e
+            raise EvaluationError(f"Cannot parse expression {expr!r}: {e}") from e
     finally:
         sys.setrecursionlimit(old_limit)
     oe = _find_first(d, "OwnedExpression")

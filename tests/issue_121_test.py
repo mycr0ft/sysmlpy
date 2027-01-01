@@ -4,6 +4,7 @@
 ``effect_member.children`` is a *list*, so the guard never held and the
 ``do act_go`` text was discarded even though ``dump()`` kept it.
 """
+
 import sysmlpy
 
 SOURCE = """

@@ -22,7 +22,6 @@ from sysmlpy import (
 )
 from sysmlpy.formatting import classtree
 
-
 BROKEN_PATH = "tests/sysmlv2/validation/valid/Import_Visibility_Valid.sysml"
 
 
@@ -84,6 +83,7 @@ def test_load_partial_clean_returns_model_type():
     RootNamespace grammar object) — matching the docstring."""
     from sysmlpy import Model
     from sysmlpy.definition import Model as ModelDef
+
     m = load_partial("package P { part def E; part e1 : E; }")
     assert isinstance(m, ModelDef)
     assert "part def E" in m.dump()

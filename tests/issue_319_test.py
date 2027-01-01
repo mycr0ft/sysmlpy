@@ -24,9 +24,11 @@ package P {
 }
 """
 
-TWO_SUBPARTS = SRC.replace("part itemA;", "part itemA; part itemB;").replace(
-    "size(target.subparts) == 1", "size(target.subparts) == 2").replace(
-    "countParts(target) == 1", "countParts(target) == 2")
+TWO_SUBPARTS = (
+    SRC.replace("part itemA;", "part itemA; part itemB;")
+    .replace("size(target.subparts) == 1", "size(target.subparts) == 2")
+    .replace("countParts(target) == 1", "countParts(target) == 2")
+)
 
 
 def test_issue_319_direct_navigation_sees_the_bound_occurrence():

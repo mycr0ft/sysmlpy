@@ -31,11 +31,15 @@ def undefined(model):
 
 
 def undefined_refs(model):
-    return [issue.reference for issue in sysmlpy.analyze(model, style_checks=False)
-            if issue.code == "UNDEFINED_SYMBOL"]
+    return [
+        issue.reference
+        for issue in sysmlpy.analyze(model, style_checks=False)
+        if issue.code == "UNDEFINED_SYMBOL"
+    ]
 
 
 # ---------------------------------------------------------------- #70
+
 
 def multiple_typing_source(kind, types, features):
     body = " ".join(f"attribute :>> {name};" for name in features)
@@ -46,18 +50,21 @@ def multiple_typing_source(kind, types, features):
     }}"""
 
 
-@pytest.mark.parametrize("kind, types, features, want", [
-    ("view", "LeftX, RightX", (), []),
-    ("part", "LeftX", ("firstX",), []),
-    ("part", "RightX", ("secondX",), []),
-    ("part", "LeftX, RightX", ("firstX", "secondX"), []),
-    ("part", "RightX, LeftX", ("firstX", "secondX"), []),
-    ("part", "LeftX : RightX", ("firstX", "secondX"), []),
-    # control: a misspelled type is still undefined, first or second
-    ("part", "LeftX, MissingX", ("firstX",), ["MissingX"]),
-    # control: a feature no declared type provides is still undefined
-    ("part", "LeftX, RightX", ("absentX",), ["absentX"]),
-])
+@pytest.mark.parametrize(
+    "kind, types, features, want",
+    [
+        ("view", "LeftX, RightX", (), []),
+        ("part", "LeftX", ("firstX",), []),
+        ("part", "RightX", ("secondX",), []),
+        ("part", "LeftX, RightX", ("firstX", "secondX"), []),
+        ("part", "RightX, LeftX", ("firstX", "secondX"), []),
+        ("part", "LeftX : RightX", ("firstX", "secondX"), []),
+        # control: a misspelled type is still undefined, first or second
+        ("part", "LeftX, MissingX", ("firstX",), ["MissingX"]),
+        # control: a feature no declared type provides is still undefined
+        ("part", "LeftX, RightX", ("absentX",), ["absentX"]),
+    ],
+)
 def test_70_multiple_typing(kind, types, features, want):
     source = multiple_typing_source(kind, types, features)
     assert undefined_refs(sysmlpy.loads(source)) == want
@@ -77,10 +84,13 @@ def test_70_dump_round_trip():
 
 # ---------------------------------------------------------------- #71
 
+
 def port_definition_count(tree):
     here = type(tree).__name__ == "PortDefinitionContext"
-    return here + sum(port_definition_count(child)
-                      for child in (getattr(tree, "children", None) or []))
+    return here + sum(
+        port_definition_count(child)
+        for child in (getattr(tree, "children", None) or [])
+    )
 
 
 def nested_port_source(body):
@@ -91,18 +101,24 @@ DECL = "port def BusX { out item dataX : DataX; }"
 USE = "part nodeX { port pX : BusX; }"
 
 
-@pytest.mark.parametrize("label, body, want_undef", [
-    ("package", DECL + USE, []),
-    ("part-definition", "part def HostX {" + DECL + USE + "}", []),
-    ("part-usage", "part hostX {" + DECL + USE + "}", []),
-    ("use-before-declaration", "part hostX {" + USE + DECL + "}", []),
-    ("only-member", "part hostX {" + DECL + "}", []),
-    ("mixed-members", "part hostX { attribute otherX; " + DECL + USE + "}", []),
-    # controls: a misspelled port type, and a declaration scoped to the body
-    ("typo", "part hostX {" + DECL + USE.replace("BusX", "MissingX") + "}",
-     ["MissingX"]),
-    ("sibling", "part hostX {" + DECL + "}" + USE, ["BusX"]),
-])
+@pytest.mark.parametrize(
+    "label, body, want_undef",
+    [
+        ("package", DECL + USE, []),
+        ("part-definition", "part def HostX {" + DECL + USE + "}", []),
+        ("part-usage", "part hostX {" + DECL + USE + "}", []),
+        ("use-before-declaration", "part hostX {" + USE + DECL + "}", []),
+        ("only-member", "part hostX {" + DECL + "}", []),
+        ("mixed-members", "part hostX { attribute otherX; " + DECL + USE + "}", []),
+        # controls: a misspelled port type, and a declaration scoped to the body
+        (
+            "typo",
+            "part hostX {" + DECL + USE.replace("BusX", "MissingX") + "}",
+            ["MissingX"],
+        ),
+        ("sibling", "part hostX {" + DECL + "}" + USE, ["BusX"]),
+    ],
+)
 def test_71_nested_port_definition_survives(label, body, want_undef):
     source = nested_port_source(body)
     model = sysmlpy.loads(source)
@@ -111,8 +127,9 @@ def test_71_nested_port_definition_survives(label, body, want_undef):
     assert port_definition_count(parse(source)) == 1, label
     assert len([x for x in model.find("BusX") if x.is_definition]) == 1, label
     assert port_definition_count(parse(saved)) == 1, label
-    assert len([x for x in sysmlpy.loads(saved).find("BusX")
-                if x.is_definition]) == 1, label
+    assert (
+        len([x for x in sysmlpy.loads(saved).find("BusX") if x.is_definition]) == 1
+    ), label
     assert undefined_refs(model) == want_undef, label
 
 
@@ -121,8 +138,9 @@ def test_71_reloaded_structure_keeps_members():
     reloaded = sysmlpy.loads(model.dump())
     hosts = reloaded.find("hostX")
     assert hosts
-    bus = [child for child in hosts[0].children
-           if getattr(child, "name", None) == "BusX"]
+    bus = [
+        child for child in hosts[0].children if getattr(child, "name", None) == "BusX"
+    ]
     assert bus, "BusX is not a child of hostX after reload"
     assert "dataX" in [getattr(child, "name", None) for child in bus[0].children]
 
@@ -143,19 +161,20 @@ def conjugated_source(roots, local, name):
         }}"""
 
 
-@pytest.mark.parametrize("label, roots, local, name, want", [
-    ("local", "", "port def BusX;", "BusX", []),
-    ("quoted", "", "port def 'Data Bus';", "'Data Bus'", []),
-    ("explicit", LIBRARY, "private import NetX::BusX;", "BusX", []),
-    ("wildcard", LIBRARY, "private import NetX::*;", "BusX", []),
-    ("qualified", LIBRARY, "", "NetX::BusX", []),
-    # controls: a library port definition without an import, and an
-    # undeclared one, are reported as written, conjugation operator included
-    ("no import", LIBRARY, "", "BusX",
-     [("aX", "BusX"), ("bX", "~BusX")]),
-    ("undeclared", "", "", "MissingX",
-     [("aX", "MissingX"), ("bX", "~MissingX")]),
-])
+@pytest.mark.parametrize(
+    "label, roots, local, name, want",
+    [
+        ("local", "", "port def BusX;", "BusX", []),
+        ("quoted", "", "port def 'Data Bus';", "'Data Bus'", []),
+        ("explicit", LIBRARY, "private import NetX::BusX;", "BusX", []),
+        ("wildcard", LIBRARY, "private import NetX::*;", "BusX", []),
+        ("qualified", LIBRARY, "", "NetX::BusX", []),
+        # controls: a library port definition without an import, and an
+        # undeclared one, are reported as written, conjugation operator included
+        ("no import", LIBRARY, "", "BusX", [("aX", "BusX"), ("bX", "~BusX")]),
+        ("undeclared", "", "", "MissingX", [("aX", "MissingX"), ("bX", "~MissingX")]),
+    ],
+)
 def test_72_conjugated_port_typing(label, roots, local, name, want):
     model = sysmlpy.loads(conjugated_source(roots, local, name))
     before = sorted(undefined(model))
@@ -178,8 +197,11 @@ def test_72_conjugation_flag(round_trip):
     if round_trip:
         model = sysmlpy.loads(model.dump())
     node = model.find("NodeX")[0]
-    ports = {port.name: port for port in node.children
-             if getattr(port, "name", None) in ("aX", "bX")}
+    ports = {
+        port.name: port
+        for port in node.children
+        if getattr(port, "name", None) in ("aX", "bX")
+    }
     assert set(ports) == {"aX", "bX"}
     assert ports["aX"].typed_by_name == "BusX"
     assert bool(ports["aX"].conjugated) is False
@@ -207,21 +229,24 @@ WAREHOUSE = """package WarehouseX {
 }"""
 
 
-@pytest.mark.parametrize("label, base, member, typing, local, want", [
-    ("direct", "", "parcelsX", "", "part shelvesX [*] : ShelfX;", []),
-    ("inherited", ":> StoreX", "parcelsX", "", "", []),
-    ("explicit", ":> StoreX", "parcelsX", ": ShelfX", "", []),
-    # the nearest redefinition decides the feature's type
-    ("narrowed type", ":> ChilledX", "coldBinsX", "", "", []),
-    # a redefinition may add members of its own
-    ("added member", ":> ExtendedX", "extraBinsX", "", "", []),
-    # a usage may declare the feature itself
-    ("local declaration", "", "parcelsX", "", "part shelvesX [*] : ShelfX;", []),
-    # controls
-    ("typo", ":> StoreX", "missingX", "", "", ["missingX"]),
-    ("other subtype", ":> StoreX", "coldBinsX", "", "", ["coldBinsX"]),
-    ("unrelated", "", "parcelsX", "", "", ["shelvesX", "parcelsX"]),
-])
+@pytest.mark.parametrize(
+    "label, base, member, typing, local, want",
+    [
+        ("direct", "", "parcelsX", "", "part shelvesX [*] : ShelfX;", []),
+        ("inherited", ":> StoreX", "parcelsX", "", "", []),
+        ("explicit", ":> StoreX", "parcelsX", ": ShelfX", "", []),
+        # the nearest redefinition decides the feature's type
+        ("narrowed type", ":> ChilledX", "coldBinsX", "", "", []),
+        # a redefinition may add members of its own
+        ("added member", ":> ExtendedX", "extraBinsX", "", "", []),
+        # a usage may declare the feature itself
+        ("local declaration", "", "parcelsX", "", "part shelvesX [*] : ShelfX;", []),
+        # controls
+        ("typo", ":> StoreX", "missingX", "", "", ["missingX"]),
+        ("other subtype", ":> StoreX", "coldBinsX", "", "", ["coldBinsX"]),
+        ("unrelated", "", "parcelsX", "", "", ["shelvesX", "parcelsX"]),
+    ],
+)
 def test_73_inherited_feature_scope(label, base, member, typing, local, want):
     source = (
         WAREHOUSE.replace("BASE", base)

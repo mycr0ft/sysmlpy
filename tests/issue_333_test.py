@@ -14,8 +14,7 @@ def _flat(text):
 
 
 NAMED_LOOP = (
-    "package P { action def A { "
-    "action repeatStep while true { action step; } } }"
+    "package P { action def A { " "action repeatStep while true { action step; } } }"
 )
 
 

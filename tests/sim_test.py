@@ -105,8 +105,7 @@ class TestExtraction:
         assert triggers["done"] is None
 
     def test_unknown_focus_raises(self):
-        with pytest.raises(SimulationError,
-                           match="(?i)no state machine named"):
+        with pytest.raises(SimulationError, match="(?i)no state machine named"):
             build_state_machine(sysmlpy.loads(CRUISE), focus="Nope")
 
     def test_no_machine_raises(self):
@@ -183,8 +182,8 @@ class TestFiring:
 
     def test_guard_evaluated_against_model_values(self):
         sim = _sim()
-        sim.send("Engage")           # key := true
-        sim.send("SpeedOK")          # -> holding
+        sim.send("Engage")  # key := true
+        sim.send("SpeedOK")  # -> holding
         # speed := 30 in the model: Off (speed <= 5) must NOT fire
         assert sim.send("Off") is False
         sim.set_value("speed", 5)
@@ -210,7 +209,8 @@ class TestFiring:
         # FUTURE.md item 1 reproducer, verbatim: a step in a state that
         # waits for a message used to fire the message transition as
         # though the message had arrived, then cascade.
-        sim = _sim("""
+        sim = _sim(
+            """
         package P {
             attribute def msg_x;
             state def M {
@@ -220,17 +220,20 @@ class TestFiring:
                 transition t first waiting accept msg_x then done;
             }
         }
-        """, focus="M")
+        """,
+            focus="M",
+        )
         assert sim.state == "waiting"
         assert sim.step() is False
         assert sim.state == "waiting"
-        assert sim.log[-1].trigger == "msg_x"   # the log names it
+        assert sim.log[-1].trigger == "msg_x"  # the log names it
         assert "send()" in sim.log[-1].note
         assert sim.send("msg_x") is True
         assert sim.state == "done"
 
     def test_step_refuses_signal_even_when_guard_holds(self):
-        sim = _sim("""
+        sim = _sim(
+            """
         package P {
             attribute def msg_x;
             attribute speed : Real = 80;
@@ -241,7 +244,9 @@ class TestFiring:
                 transition t first waiting accept msg_x when speed > 5 then done;
             }
         }
-        """, focus="M")
+        """,
+            focus="M",
+        )
         assert sim.step() is False
         assert sim.state == "waiting"
         assert sim.send("msg_x") is True
@@ -260,7 +265,7 @@ class TestFiring:
         """)
         (transition,) = sim.descriptor.transitions
         assert transition.trigger.startswith("after")
-        assert transition.trigger != "s"   # not the unit name
+        assert transition.trigger != "s"  # not the unit name
         assert sim.step() is True
         assert sim.state == "op"
 
@@ -319,9 +324,11 @@ class TestInspection:
     def test_set_value_changes_guard_results(self):
         sim = _sim()
         sim.send("Engage")
-        sim.send("SpeedOK")          # -> holding
-        assert sim.available() == [("Decel", "speed > 40", False),
-                                   ("Off", "speed <= 5", False)]
+        sim.send("SpeedOK")  # -> holding
+        assert sim.available() == [
+            ("Decel", "speed > 40", False),
+            ("Off", "speed <= 5", False),
+        ]
         sim.set_value("speed", 70)
         avail = sim.available()
         assert (avail[0][0], avail[0][2]) == ("Decel", True)
@@ -342,7 +349,7 @@ class TestLogging:
 
     def test_effect_logged_when_present(self):
         sim = _sim()
-        sim.send("Engage")           # do logState
+        sim.send("Engage")  # do logState
         assert sim.log[-1].effects == ["logState"]
 
     def test_effect_send_form_surfaces_as_text(self):
@@ -476,20 +483,20 @@ class TestCompositeRegions:
     def test_region_transitions_run_inside(self):
         sim = StateSimulator(sysmlpy.loads(self.MODEL))
         assert sim.send("Go") is True
-        assert sim.state == "b.warmup"        # entry point
+        assert sim.state == "b.warmup"  # entry point
         assert sim.send("Spun") is True
-        assert sim.state == "b.running"       # region-internal
+        assert sim.state == "b.running"  # region-internal
         assert sim.send("Halt") is True
         assert sim.state == "b.warmup"
 
     def test_composite_transition_applies_from_any_substate(self):
         sim = StateSimulator(sysmlpy.loads(self.MODEL))
         sim.send("Go")
-        assert sim.send("Stop") is True       # from b.warmup
+        assert sim.send("Stop") is True  # from b.warmup
         assert sim.state == "a"
         sim.send("Go")
-        assert sim.send("Spun") is True       # now in b.running
-        assert sim.send("Stop") is True       # still exits
+        assert sim.send("Spun") is True  # now in b.running
+        assert sim.send("Stop") is True  # still exits
         assert sim.state == "a"
 
     def test_nested_composites_qualify(self):
@@ -530,8 +537,9 @@ class TestCompositeRegions:
         """)
         md = build_state_machine(model)
         assert md.initial == "comp.c1"
-        assert ("entering composite 'comp' at its initial substate "
-                "'comp.c1'") in md.notes
+        assert (
+            "entering composite 'comp' at its initial substate " "'comp.c1'"
+        ) in md.notes
         sim = StateSimulator(model)
         assert sim.state == "comp.c1"
         assert sim.send("Flip") is True
@@ -570,26 +578,30 @@ class TestTUI:
     def test_headless_drive_via_input_func(self):
         lines = iter(["set key=true", "Engage", "q"])
         out = []
-        result = run_tui(sysmlpy.loads(CRUISE),
-                         input_func=lambda _p="": next(lines),
-                         output=out.append)
+        result = run_tui(
+            sysmlpy.loads(CRUISE),
+            input_func=lambda _p="": next(lines),
+            output=out.append,
+        )
         assert result.state == "engaged"
         joined = "\n".join(o for o in out if isinstance(o, str))
         assert "current: 'engaged'" in joined
 
     def test_headless_eof_snapshot(self):
         out = []
-        sim = run_tui(sysmlpy.loads(CRUISE),
-                      input_func=lambda _p="": None,
-                      output=out.append)
+        sim = run_tui(
+            sysmlpy.loads(CRUISE), input_func=lambda _p="": None, output=out.append
+        )
         assert sim is not None
         assert sim.state == "off"
 
     def test_run_tui_reports_simulation_error(self):
         out = []
-        result = run_tui(sysmlpy.loads("package P { part def Q; }"),
-                         input_func=lambda _p="": None,
-                         output=out.append)
+        result = run_tui(
+            sysmlpy.loads("package P { part def Q; }"),
+            input_func=lambda _p="": None,
+            output=out.append,
+        )
         assert result is None
         assert any("contains no state" in o for o in out)
 
@@ -770,9 +782,9 @@ class TestHistoryPseudostates:
     def test_history_resumes_last_substate(self):
         sim = StateSimulator(sysmlpy.loads(HISTORY))
         assert sim.state == "C.C1"
-        assert sim.send("Deeper") is True   # -> C.C2
-        assert sim.send("Leave") is True    # -> Outside
-        assert sim.send("Return") is True   # -> C.C2 via history
+        assert sim.send("Deeper") is True  # -> C.C2
+        assert sim.send("Leave") is True  # -> Outside
+        assert sim.send("Return") is True  # -> C.C2 via history
         assert sim.state == "C.C2"
         assert sim.log[-1].to_state == "C.C2"
         assert "resumed" in sim.log[-1].note
@@ -793,7 +805,7 @@ class TestHistoryPseudostates:
 
     def test_shallow_vs_deep_history(self):
         shallow = StateSimulator(sysmlpy.loads(DEEP))
-        shallow.send("Dive")   # -> C.Inner.Deep2
+        shallow.send("Dive")  # -> C.Inner.Deep2
         shallow.send("Leave")  # -> Outside
         assert shallow.send("Return") is True
         assert shallow.state == "C.Inner.Deep1"  # Inner's initial
@@ -815,8 +827,10 @@ class TestHistoryPseudostates:
     def test_untyped_state_named_h_is_a_state(self):
         # ``state h;`` (no HistoryUsage typing) is a real state — the
         # name convention applies to bare *references* only
-        text = ("package P { state def M { state h; state S; "
-                "transition t first h accept R then S; } }")
+        text = (
+            "package P { state def M { state h; state S; "
+            "transition t first h accept R then S; } }"
+        )
         md = build_state_machine(sysmlpy.loads(text))
         assert "h" in md.states
         assert md.history_markers == {}
@@ -927,11 +941,9 @@ class TestParallelRegions:
         # Outer's regions: r1 (leaf a) and r2 (its nested parallel
         # Inner enters with both x and y co-active; the primary slot
         # tracks x)
-        assert sim.state == ("Outer.r1.a", "Outer.r2.Inner.x",
-                             "Outer.r2.Inner.y")
+        assert sim.state == ("Outer.r1.a", "Outer.r2.Inner.x", "Outer.r2.Inner.y")
         assert sim.send("Tick") is True
-        assert sim.state == ("Outer.r1.a2", "Outer.r2.Inner.x",
-                             "Outer.r2.Inner.y")
+        assert sim.state == ("Outer.r1.a2", "Outer.r2.Inner.x", "Outer.r2.Inner.y")
         assert sim.send("Tock") is True
         assert sim.state == ("Outer.r1.a2", "Outer.r2.Inner.y")
         assert sim.send("Finish") is True

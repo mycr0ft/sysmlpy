@@ -32,8 +32,16 @@ from sysmlpy import loads, parse
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VARIABILITY_MODEL = os.path.join(
-    REPO_ROOT, "..", "third_party", "SysML-v2-Release", "sysml", "src",
-    "examples", "Variability Examples", "VehicleVariabilityModel.sysml")
+    REPO_ROOT,
+    "..",
+    "third_party",
+    "SysML-v2-Release",
+    "sysml",
+    "src",
+    "examples",
+    "Variability Examples",
+    "VehicleVariabilityModel.sysml",
+)
 
 
 def test_issue25_keywordless_variants_are_elements():
@@ -46,8 +54,7 @@ def test_issue25_keywordless_variants_are_elements():
   }
 }""")
     e = model.find_one("E")
-    variants = [(c.name, c.is_variant, type(c).__name__)
-                for c in e.children]
+    variants = [(c.name, c.is_variant, type(c).__name__) for c in e.children]
     assert ("'six cyl'", True, "Reference") in variants, variants
     assert ("automatic", True, "Reference") in variants, variants
     assert ("manual", True, "Part") in variants, variants
@@ -74,14 +81,18 @@ def test_issue25_keywordless_variant_round_trip():
     assert str(again).strip() == dump.strip()
     e2 = again.find_one("E")
     assert [(c.name, c.is_variant) for c in e2.children] == [
-        ("'six cyl'", True), ("automatic", True)]
+        ("'six cyl'", True),
+        ("automatic", True),
+    ]
 
 
 def test_issue25_enum_values_are_children():
     model = loads("package P { enum def Color { a; enum b; } }")
     color = model.find_one("Color")
     assert [(c.name, c.keyword) for c in color.children] == [
-        ("a", None), ("b", "enum")], color.children
+        ("a", None),
+        ("b", "enum"),
+    ], color.children
     # serialization is untouched (the grammar body carries the values)
     dump = model.dump()
     assert "a;" in dump and "enum b;" in dump, dump
@@ -141,7 +152,9 @@ def test_issue25_kindless_plain_forms_still_work():
     model = loads("package P { part def D { ref plain; abstract z2; } }")
     d = model.find_one("D")
     assert [(c.name, type(c).__name__) for c in d.children] == [
-        ("plain", "Reference"), ("z2", "Reference")]
+        ("plain", "Reference"),
+        ("z2", "Reference"),
+    ]
     dump = model.dump()
     assert "ref plain;" in dump and "abstract z2;" in dump, dump
 
@@ -157,12 +170,13 @@ def test_issue25_omg_variability_corpus():
     model, _issues = parse(src)
     assert model is not None, _issues[:3]
     named = model.find()
-    variant_refs = [c for c in named
-                    if getattr(c, "variant_reference", None)]
-    assert "'4cylEngine'" in [c.name for c in variant_refs], \
-        [c.name for c in variant_refs]
-    assert {"'6cylEngine'", "manualTransmission", "automaticTransmission"} \
-        <= {c.name for c in variant_refs}
+    variant_refs = [c for c in named if getattr(c, "variant_reference", None)]
+    assert "'4cylEngine'" in [c.name for c in variant_refs], [
+        c.name for c in variant_refs
+    ]
+    assert {"'6cylEngine'", "manualTransmission", "automaticTransmission"} <= {
+        c.name for c in variant_refs
+    }
     # the `variant` keyword re-emits for the keyword-less members and the
     # file re-parses (pre-existing, out of #25: assert-constraint
     # expression bodies glue on the first dump and are captured as
@@ -175,5 +189,9 @@ def test_issue25_omg_variability_corpus():
     assert model2 is not None
     named2 = model2.find()
     refs2 = {c.name for c in named2 if getattr(c, "variant_reference", None)}
-    assert {"'4cylEngine'", "'6cylEngine'", "manualTransmission",
-            "automaticTransmission"} <= refs2
+    assert {
+        "'4cylEngine'",
+        "'6cylEngine'",
+        "manualTransmission",
+        "automaticTransmission",
+    } <= refs2

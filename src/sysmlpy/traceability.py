@@ -165,9 +165,7 @@ class TraceabilityReport:
             ver = ", ".join(t.verified_by) if t.verified_by else "—"
             subj = t.subject[0] if t.subject else "—"
             name = t.qualified_name or t.name
-            lines.append(
-                f"| {name} | {t.status} | {sat} | {ver} | {subj} |"
-            )
+            lines.append(f"| {name} | {t.status} | {sat} | {ver} | {subj} |")
         cov = self.coverage()
         lines.append("")
         lines.append(
@@ -176,6 +174,7 @@ class TraceabilityReport:
             f"({cov['coverage_ratio']:.0%})"
         )
         from sysmlpy.mdtables import pretty_markdown_tables
+
         return pretty_markdown_tables("\n".join(lines))
 
     def to_text(self) -> str:
@@ -339,8 +338,11 @@ def _resolve_in_scope(ref: str, element):
         resolved = node
         for part in parts:
             resolved = next(
-                (child for child in getattr(resolved, "children", None) or []
-                 if getattr(child, "name", None) == part),
+                (
+                    child
+                    for child in getattr(resolved, "children", None) or []
+                    if getattr(child, "name", None) == part
+                ),
                 None,
             )
             if resolved is None:
@@ -439,7 +441,9 @@ def _lookup_trace(ref: str, traces_by_name: dict, declared_qnames: set):
     return trace
 
 
-def _extract_satisfy_edges(obj, traces_by_name, report_reqs, qnames=None, declared_qnames=None):
+def _extract_satisfy_edges(
+    obj, traces_by_name, report_reqs, qnames=None, declared_qnames=None
+):
     """Attach satisfy edges (grammar SatisfyRequirementUsage) to traces."""
     grammar = getattr(obj, "grammar", None)
     if grammar is None or grammar.__class__.__name__ != "SatisfyRequirementUsage":
@@ -463,8 +467,7 @@ def _extract_satisfy_edges(obj, traces_by_name, report_reqs, qnames=None, declar
     if resolved is not None and not _is_requirement_kind(resolved):
         return
     trace = (
-        traces_by_name.get(_qualified_name(resolved))
-        if resolved is not None else None
+        traces_by_name.get(_qualified_name(resolved)) if resolved is not None else None
     )
     if trace is None:
         # The requirement lives outside this model (or is forward-declared);
@@ -539,7 +542,11 @@ def extract_traceability(model) -> TraceabilityReport:
         if name is None:
             ordinal = anon_ordinals.get(qualified, 0) + 1
             anon_ordinals[qualified] = ordinal
-            qualified = f"{qualified}(anonymous-{ordinal})" if qualified else f"anonymous-{ordinal}"
+            qualified = (
+                f"{qualified}(anonymous-{ordinal})"
+                if qualified
+                else f"anonymous-{ordinal}"
+            )
         trace = RequirementTrace(
             name=name,
             qualified_name=qualified,
@@ -652,13 +659,11 @@ def as_traceability_matrix_view(
     if focus is not None:
         focus_names = [focus] if isinstance(focus, str) else list(focus)
         reqs = [
-            t for t in reqs
-            if t.name in focus_names or t.qualified_name in focus_names
+            t for t in reqs if t.name in focus_names or t.qualified_name in focus_names
         ]
     if elements:
         element_names = {
-            e if isinstance(e, str) else getattr(e, "name", str(e))
-            for e in elements
+            e if isinstance(e, str) else getattr(e, "name", str(e)) for e in elements
         }
 
         def _matches(subject: str) -> bool:
@@ -666,10 +671,7 @@ def as_traceability_matrix_view(
             # the short name they see in the model.
             return subject in element_names or _last_segment(subject) in element_names
 
-        reqs = [
-            t for t in reqs
-            if any(_matches(s) for s in t.satisfied_by)
-        ]
+        reqs = [t for t in reqs if any(_matches(s) for s in t.satisfied_by)]
 
     def _sat(t):
         return ", ".join(t.satisfied_by) or "—"
@@ -691,6 +693,7 @@ def as_traceability_matrix_view(
                 cells.append(text)
             lines.append("| " + " | ".join(cells) + " |")
         from sysmlpy.mdtables import pretty_markdown_tables
+
         return pretty_markdown_tables("\n".join(lines))
 
     if output_format == "html":
@@ -712,9 +715,7 @@ def as_traceability_matrix_view(
         if show_text:
             head += "<th>Text</th>"
         return (
-            '<table border="1">\n' + head + "</tr>\n"
-            + "\n".join(rows)
-            + "\n</table>"
+            '<table border="1">\n' + head + "</tr>\n" + "\n".join(rows) + "\n</table>"
         )
 
     if output_format == "plantuml":

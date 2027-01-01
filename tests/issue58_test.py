@@ -47,9 +47,7 @@ def test_keywords_inside_a_conditional_are_not_offered_as_references():
         attribute nX : ScalarValues::Integer = if true ? 1 else ATypeX.metadata;
     }"""
     issues = sysmlpy.analyze(sysmlpy.loads(source), style_checks=False)
-    assert [
-        issue.reference for issue in issues if issue.code == UNRESOLVED
-    ] == []
+    assert [issue.reference for issue in issues if issue.code == UNRESOLVED] == []
 
 
 def test_an_undeclared_name_inside_a_conditional_is_still_reported():
@@ -58,6 +56,6 @@ def test_an_undeclared_name_inside_a_conditional_is_still_reported():
         attribute nX : ScalarValues::Integer = if true ? 1 else missingX;
     }"""
     issues = sysmlpy.analyze(sysmlpy.loads(source), style_checks=False)
-    assert [
-        issue.reference for issue in issues if issue.code == UNRESOLVED
-    ] == ["missingX"]
+    assert [issue.reference for issue in issues if issue.code == UNRESOLVED] == [
+        "missingX"
+    ]

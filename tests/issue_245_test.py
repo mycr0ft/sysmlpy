@@ -29,8 +29,10 @@ _NO_RESULT = "package P { assert constraint { attribute flag = true; } }"
 
 
 def _model(init="", body="m > 0"):
-    src = (f"package P {{ part def W {{ attribute m : ScalarValues::Real "
-           f"{init}; constraint c {{ {body} }} }} }}")
+    src = (
+        f"package P {{ part def W {{ attribute m : ScalarValues::Real "
+        f"{init}; constraint c {{ {body} }} }} }}"
+    )
     return src
 
 
@@ -51,8 +53,11 @@ class TestReasonCodesExposed:
             ConstraintResult.UNCLASSIFIED,
         ]
         assert codes == [
-            "MISSING_INPUT", "UNSUPPORTED_EVALUATION", "EVALUATION_ERROR",
-            "NO_RESULT_EXPRESSION", "UNCLASSIFIED",
+            "MISSING_INPUT",
+            "UNSUPPORTED_EVALUATION",
+            "EVALUATION_ERROR",
+            "NO_RESULT_EXPRESSION",
+            "UNCLASSIFIED",
         ]
 
     def test_default_reason_is_none(self):
@@ -74,8 +79,10 @@ class TestReasonClassification:
         assert r.reason is None and r.error is None
 
     def test_unsupported_textual_body(self):
-        r = _one("package P { part def W { constraint c { "
-                 'rep language "English" /* m > 0 */ } } }')
+        r = _one(
+            "package P { part def W { constraint c { "
+            'rep language "English" /* m > 0 */ } } }'
+        )
         assert r.errored is True
         assert r.reason == ConstraintResult.UNSUPPORTED_EVALUATION
         assert "not machine-evaluable" in r.error
@@ -83,6 +90,7 @@ class TestReasonClassification:
     def test_unsupported_expression_error(self, monkeypatch):
         def boom(self, expr):
             raise UnsupportedExpressionError("no dice")
+
         monkeypatch.setattr(sp.evaluator._Evaluator, "evaluate", boom)
         r = _one(_model(init=":= 1.0", body="m > 0"))
         assert r.errored is True
@@ -104,16 +112,17 @@ class TestReasonClassification:
         """An undeclared free name is not a *declared* input; the
         stable code stays EVALUATION_ERROR (bindings may still supply
         it, but the model itself is wrong)."""
-        r = _one("package P { part def W { constraint c { q > 0 } } }",
-                 bindings=None)
+        r = _one("package P { part def W { constraint c { q > 0 } } }", bindings=None)
         assert r.errored is True
         assert r.reason == ConstraintResult.EVALUATION_ERROR
 
     def test_external_failure_is_unclassified(self, monkeypatch):
         """A non-sysmlpy exception leaves the failure classifiable only
         as UNCLASSIFIED — the honest fallback."""
+
         def boom(self, expr):
             raise ValueError("simulated external failure")
+
         monkeypatch.setattr(sp.evaluator._Evaluator, "evaluate", boom)
         r = _one(_model(init=":= 1.0", body="m > 0"))
         assert r.errored is True
@@ -133,8 +142,14 @@ class TestVerdictsPreserved:
 
 class TestReportSerialization:
     def test_to_json_includes_reason(self):
-        rep = ConstraintReport(results=[ConstraintResult(
-            qualified_name="A::c", error="oops",
-            reason=ConstraintResult.MISSING_INPUT)])
+        rep = ConstraintReport(
+            results=[
+                ConstraintResult(
+                    qualified_name="A::c",
+                    error="oops",
+                    reason=ConstraintResult.MISSING_INPUT,
+                )
+            ]
+        )
         (entry,) = rep.to_json()["constraints"]
         assert entry["reason"] == "MISSING_INPUT"

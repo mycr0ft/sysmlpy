@@ -27,8 +27,7 @@ def test_step7_kerml_namespace_table_has_members():
 
 
 def test_step7_kernel_namespaces_resolve():
-    for qn, member in (("ScalarValues", "Integer"),
-                       ("Collections", "Collection")):
+    for qn, member in (("ScalarValues", "Integer"), ("Collections", "Collection")):
         table = LibrarySymbolIndex.library_namespace_table(qn)
         assert table is not None, qn
         assert member in table._symbols, (qn, sorted(table._symbols)[:8])
@@ -44,8 +43,10 @@ def test_step7_kerml_members_are_symbol_stand_ins():
 def test_step7_exists_in_loaded_model_answers_for_kerml():
     assert LibrarySymbolIndex.exists_in_loaded_model("VectorOf") is True
     assert LibrarySymbolIndex.exists_in_loaded_model("VectorValue") is True
-    assert LibrarySymbolIndex.exists_in_loaded_model(
-        "DefinitelyNotALibrarySymbol") is False
+    assert (
+        LibrarySymbolIndex.exists_in_loaded_model("DefinitelyNotALibrarySymbol")
+        is False
+    )
 
 
 def test_step7_nested_kerml_member_is_found():

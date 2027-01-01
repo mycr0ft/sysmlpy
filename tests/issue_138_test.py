@@ -34,16 +34,14 @@ def _errors(model):
 
 
 def test_requirement_in_action_body_is_findable():
-    model = _model(
-        """
+    model = _model("""
         package P {
             requirement def Top;
             action def A {
                 requirement r1;
             }
         }
-        """
-    )
+        """)
     assert _errors(model) == []
 
     assert [node.name for node in model.find("r1")] == ["r1"]
@@ -53,8 +51,7 @@ def test_requirement_in_action_body_is_findable():
 
 
 def test_requirement_in_do_action_body_is_findable():
-    model = _model(
-        """
+    model = _model("""
         package P {
             requirement def Top;
             state def S {
@@ -63,8 +60,7 @@ def test_requirement_in_do_action_body_is_findable():
                 }
             }
         }
-        """
-    )
+        """)
     assert _errors(model) == []
 
     assert [node.name for node in model.find("run")] == ["run"]
@@ -76,8 +72,7 @@ def test_requirement_in_do_action_body_is_findable():
 
 
 def test_entry_and_exit_actions_are_children_too():
-    model = _model(
-        """
+    model = _model("""
         package P {
             state def S {
                 entry action start;
@@ -85,8 +80,7 @@ def test_entry_and_exit_actions_are_children_too():
                 exit action stop;
             }
         }
-        """
-    )
+        """)
     assert _errors(model) == []
 
     state = model.find("S")[0]
@@ -96,8 +90,7 @@ def test_entry_and_exit_actions_are_children_too():
 
 
 def test_extract_traceability_walks_nested_requirement():
-    model = _model(
-        """
+    model = _model("""
         package P {
             requirement def Top;
             action def A {
@@ -109,8 +102,7 @@ def test_extract_traceability_walks_nested_requirement():
                 }
             }
         }
-        """
-    )
+        """)
 
     found = {trace.name for trace in sysmlpy.extract_traceability(model).requirements}
     assert {"r1", "r2", "Top"} <= found

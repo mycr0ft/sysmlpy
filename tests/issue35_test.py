@@ -52,12 +52,11 @@ def test_keys_and_files_are_per_target():
     assert k_sysml != k_kerml, "ATN digests differ per grammar"
     # the SysML file keeps its historical name (existing caches stay valid)
     assert dfa_cache.cache_file("sysml").endswith("dfa-%s.pkl" % k_sysml[:16])
-    assert dfa_cache.cache_file("kerml").endswith(
-        "dfa-kerml-%s.pkl" % k_kerml[:16])
+    assert dfa_cache.cache_file("kerml").endswith("dfa-kerml-%s.pkl" % k_kerml[:16])
 
 
 def test_kerml_save_then_load_in_process(tmp_path):
-    kerml.parse(KERML_SRC)          # warm some DFA states
+    kerml.parse(KERML_SRC)  # warm some DFA states
     assert dfa_cache.save_dfa_cache(target="kerml") is True
     assert dfa_cache.stats("kerml")["saved"] is True
     dfa_cache.reset_for_tests()
@@ -86,8 +85,9 @@ def test_disabled_flag_skips_kerml_cache():
 
 def test_kerml_parse_never_raises_on_cache_errors(monkeypatch):
     # a broken cache_file must not break the parse (speed only)
-    monkeypatch.setattr(dfa_cache, "cache_file",
-                        lambda *a, **k: "/proc/impossible/dir/x.pkl")
+    monkeypatch.setattr(
+        dfa_cache, "cache_file", lambda *a, **k: "/proc/impossible/dir/x.pkl"
+    )
     with pytest.warns(UserWarning, match="DFA cache"):
         dfa_cache.save_dfa_cache(target="kerml")
     kerml.parse(KERML_SRC)
@@ -117,8 +117,9 @@ for path in files:
     kerml.parse(path.read_text(encoding="utf-8"))
 print(json.dumps({{"files": len(files)}}))
 """
-    proc = subprocess.run([sys.executable, "-c", script],
-                          capture_output=True, text=True, timeout=900)
+    proc = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, timeout=900
+    )
     assert proc.returncode == 0, proc.stderr[-800:]
     files = [f for f in os.listdir(tmp_path) if f.startswith("dfa-kerml-")]
     assert files, "kerml cache written"
@@ -127,10 +128,12 @@ print(json.dumps({{"files": len(files)}}))
     assert size > 4 * 1024 * 1024, f"cache file only {size} bytes"
 
     # and a second process loads it instead of re-deriving
-    script2 = script.replace('"files": len(files)',
-                             '"files": len(files), "loaded": '
-                             'dfa_cache.stats("kerml")["loaded"]')
-    proc2 = subprocess.run([sys.executable, "-c", script2],
-                           capture_output=True, text=True, timeout=900)
+    script2 = script.replace(
+        '"files": len(files)',
+        '"files": len(files), "loaded": ' 'dfa_cache.stats("kerml")["loaded"]',
+    )
+    proc2 = subprocess.run(
+        [sys.executable, "-c", script2], capture_output=True, text=True, timeout=900
+    )
     assert proc2.returncode == 0, proc2.stderr[-800:]
     assert '"loaded": true' in proc2.stdout, proc2.stdout[-300:]

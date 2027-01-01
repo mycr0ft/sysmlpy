@@ -6,7 +6,6 @@ Created on Fri Jun 30 23:23:31 2023
 @author: mycr0ft
 """
 
-
 # import os
 
 # os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -25,12 +24,12 @@ def _is_uuid(s: str) -> bool:
     """Return True if *s* looks like an auto-generated UUID4 string."""
     if not isinstance(s, str) or len(s) != 36:
         return False
-    parts = s.split('-')
+    parts = s.split("-")
     if len(parts) != 5:
         return False
     lengths = [8, 4, 4, 4, 12]
     return all(
-        len(p) == n and all(c in '0123456789abcdef' for c in p.lower())
+        len(p) == n and all(c in "0123456789abcdef" for c in p.lower())
         for p, n in zip(parts, lengths)
     )
 
@@ -111,9 +110,12 @@ def _resolve_names_to_elements(obj, names):
             cur = list(_walk_children_at_depth(root, anchor_depth))
             ok = True
             for seg in segments:
-                nxt = [c for e in cur
-                       for c in getattr(e, "children", None) or []
-                       if getattr(c, "name", None) == seg]
+                nxt = [
+                    c
+                    for e in cur
+                    for c in getattr(e, "children", None) or []
+                    if getattr(c, "name", None) == seg
+                ]
                 if not nxt:
                     ok = False
                     break
@@ -126,8 +128,7 @@ def _resolve_names_to_elements(obj, names):
         """Children of *root_el* that sit *depth* namespaces down."""
         cur = [root_el]
         for _ in range(depth):
-            cur = [c for e in cur
-                   for c in getattr(e, "children", None) or []]
+            cur = [c for e in cur for c in getattr(e, "children", None) or []]
         return cur
 
     out = []
@@ -135,15 +136,14 @@ def _resolve_names_to_elements(obj, names):
         if not name:
             continue
         if "::" in name or "." in name:
-            segments = [seg for part in name.split("::")
-                        for seg in part.split(".")
-                        if seg]
+            segments = [
+                seg for part in name.split("::") for seg in part.split(".") if seg
+            ]
             candidates = _try_path(segments)
             if len(candidates) == 1:
                 out.append(candidates[0])
             continue
-        matches = [el for el in _walk(root)
-                   if getattr(el, "name", None) == name]
+        matches = [el for el in _walk(root) if getattr(el, "name", None) == name]
         if len(matches) == 1:
             out.append(matches[0])
             continue
@@ -171,7 +171,7 @@ def _allocation_definition_end_types(root):
         for fs in spec.get("specialization") or []:
             typedby = (fs.get("ownedRelationship") or {}).get("typedby") or {}
             for tr in typedby.get("ownedRelationship") or []:
-                ftype = ((tr.get("ownedRelationship") or {}).get("type") or {})
+                ftype = (tr.get("ownedRelationship") or {}).get("type") or {}
                 names = (ftype.get("type") or {}).get("names")
                 if isinstance(names, list) and names:
                     return "::".join(str(n) for n in names)
@@ -197,7 +197,8 @@ def _allocation_definition_end_types(root):
         if node is None:
             return
         if type(node).__name__ == "Allocation" and getattr(
-                node, "is_definition", False):
+            node, "is_definition", False
+        ):
             grammar = getattr(node, "grammar", None)
             definition = getattr(grammar, "definition", None)
             if definition is not None:
@@ -210,19 +211,22 @@ def _allocation_definition_end_types(root):
                     cur = stack.pop(0)
                     if isinstance(cur, dict):
                         if cur.get("name") == "EndFeatureUsage":
-                            decl_decl = ((((cur.get("usage") or {})
-                                           .get("declaration") or {})
-                                          .get("declaration") or {}))
+                            decl_decl = (
+                                (cur.get("usage") or {}).get("declaration") or {}
+                            ).get("declaration") or {}
                             spec = decl_decl.get("specialization")
-                            end_name = (((decl_decl.get("identification")
-                                          or {}).get("declaredName"))
-                                        or _end_name(spec))
+                            end_name = (
+                                (decl_decl.get("identification") or {}).get(
+                                    "declaredName"
+                                )
+                            ) or _end_name(spec)
                             end_type = _end_type(spec)
                             if end_name and end_type:
                                 triples.append((node, end_name, end_type))
                             continue
-                        stack.extend(v for v in cur.values()
-                                     if isinstance(v, (dict, list)))
+                        stack.extend(
+                            v for v in cur.values() if isinstance(v, (dict, list))
+                        )
                     elif isinstance(cur, list):
                         stack.extend(cur)
         for child in getattr(node, "children", None) or []:
@@ -236,37 +240,39 @@ def _definition_end_element(root, name):
     """The element typed by definition end *name*, when exactly one
     allocation definition under *root* declares it and exactly one element
     carries the end's type name."""
-    triples = [t for t in _allocation_definition_end_types(root)
-               if t[1] == name]
+    triples = [t for t in _allocation_definition_end_types(root) if t[1] == name]
     if len(triples) != 1:
         return None
     _, _, end_type = triples[0]
     if "::" in end_type or "." in end_type:
-        segments = [seg for part in end_type.split("::")
-                    for seg in part.split(".")
-                    if seg]
+        segments = [
+            seg for part in end_type.split("::") for seg in part.split(".") if seg
+        ]
         # Mirror _try_path: the author's scope already sits inside the
         # top-level package, so the type may omit it — try anchored at
         # depth 1 before failing over to the fully-qualified form.
         for anchor_depth in (1, 0):
             cur = [root]
             for _ in range(anchor_depth):
-                cur = [c for e in cur
-                       for c in getattr(e, "children", None) or []]
+                cur = [c for e in cur for c in getattr(e, "children", None) or []]
             ok = True
             for seg in segments:
-                cur = [c for e in cur
-                       for c in getattr(e, "children", None) or []
-                       if getattr(c, "name", None) == seg]
+                cur = [
+                    c
+                    for e in cur
+                    for c in getattr(e, "children", None) or []
+                    if getattr(c, "name", None) == seg
+                ]
                 if not cur:
                     ok = False
                     break
             if ok and len(cur) == 1:
                 return cur[0]
         return None
-    matches = [el for el in
-               (e for e in _tree_walk(root)
-                if getattr(e, "name", None) == end_type)]
+    matches = [
+        el
+        for el in (e for e in _tree_walk(root) if getattr(e, "name", None) == end_type)
+    ]
     return matches[0] if len(matches) == 1 else None
 
 
@@ -308,10 +314,12 @@ def _multiplicity_dict(text):
                 return None
         return {
             "name": "MultiplicityExpressionMember",
-            "ownedRelatedElement": [{
-                "name": "MultiplicityRelatedElement",
-                "ownedRelatedElement": literal,
-            }],
+            "ownedRelatedElement": [
+                {
+                    "name": "MultiplicityRelatedElement",
+                    "ownedRelatedElement": literal,
+                }
+            ],
         }
 
     parts = raw.split("..") if ".." in raw else [raw]
@@ -322,20 +330,29 @@ def _multiplicity_dict(text):
         "name": "MultiplicityPart",
         "isOrdered": False,
         "isNonunique": False,
-        "ownedRelationship": [{
-            "name": "OwnedMultiplicity",
-            "ownedRelatedElement": [{
-                "name": "MultiplicityRange",
-                "ownedRelationship": members,
-            }],
-        }],
+        "ownedRelationship": [
+            {
+                "name": "OwnedMultiplicity",
+                "ownedRelatedElement": [
+                    {
+                        "name": "MultiplicityRange",
+                        "ownedRelationship": members,
+                    }
+                ],
+            }
+        ],
     }
 
 
-def _interface_end_body_item(name, type_name=None, multiplicity=None,
-                             reference=None, is_ordered=False,
-                             is_nonunique=False,
-                             body_item_name="InterfaceBodyItem"):
+def _interface_end_body_item(
+    name,
+    type_name=None,
+    multiplicity=None,
+    reference=None,
+    is_ordered=False,
+    is_nonunique=False,
+    body_item_name="InterfaceBodyItem",
+):
     """Body-item dict for one interface end (issue #29).
 
     The shape is the visitor's own (``InterfaceBodyItem →
@@ -347,60 +364,73 @@ def _interface_end_body_item(name, type_name=None, multiplicity=None,
     """
     specializations = []
     if type_name:
-        specializations.append({
-            "name": "FeatureSpecialization",
-            "ownedRelationship": {
-                "name": "Typings",
-                "typedby": {
-                    "name": "TypedBy",
-                    "ownedRelationship": [{
-                        "name": "FeatureTyping",
-                        "ownedRelationship": {
-                            "name": "OwnedFeatureTyping",
-                            "type": {
-                                "name": "FeatureType",
-                                "type": {
-                                    "name": "QualifiedName",
-                                    "names": [type_name],
+        specializations.append(
+            {
+                "name": "FeatureSpecialization",
+                "ownedRelationship": {
+                    "name": "Typings",
+                    "typedby": {
+                        "name": "TypedBy",
+                        "ownedRelationship": [
+                            {
+                                "name": "FeatureTyping",
+                                "ownedRelationship": {
+                                    "name": "OwnedFeatureTyping",
+                                    "type": {
+                                        "name": "FeatureType",
+                                        "type": {
+                                            "name": "QualifiedName",
+                                            "names": [type_name],
+                                        },
+                                        "ownedRelatedElement": [],
+                                    },
                                 },
-                                "ownedRelatedElement": [],
-                            },
-                        },
-                    }],
+                            }
+                        ],
+                    },
+                    "ownedRelationship": [],
                 },
-                "ownedRelationship": [],
-            },
-        })
+            }
+        )
     if reference:
         segments = [s for s in str(reference).split(".") if s]
         if segments:
-            chainings = [{
-                "name": "OwnedFeatureChaining",
-                "chainingFeature": {
-                    "name": "QualifiedName",
-                    "names": [seg],
-                },
-            } for seg in segments[1:]]
-            specializations.append({
-                "name": "FeatureSpecialization",
-                "ownedRelationship": {
-                    "name": "References",
-                    "ownedRelationship": [{
-                        "name": "OwnedReferenceSubsetting",
-                        "referencedFeature": {
-                            "name": "QualifiedName",
-                            "names": [segments[0]],
-                        },
-                        "ownedRelatedElement": [{
-                            "name": "OwnedFeatureChain",
-                            "feature": {
-                                "name": "FeatureChain",
-                                "ownedRelationship": chainings,
-                            },
-                        }],
-                    }],
-                },
-            })
+            chainings = [
+                {
+                    "name": "OwnedFeatureChaining",
+                    "chainingFeature": {
+                        "name": "QualifiedName",
+                        "names": [seg],
+                    },
+                }
+                for seg in segments[1:]
+            ]
+            specializations.append(
+                {
+                    "name": "FeatureSpecialization",
+                    "ownedRelationship": {
+                        "name": "References",
+                        "ownedRelationship": [
+                            {
+                                "name": "OwnedReferenceSubsetting",
+                                "referencedFeature": {
+                                    "name": "QualifiedName",
+                                    "names": [segments[0]],
+                                },
+                                "ownedRelatedElement": [
+                                    {
+                                        "name": "OwnedFeatureChain",
+                                        "feature": {
+                                            "name": "FeatureChain",
+                                            "ownedRelationship": chainings,
+                                        },
+                                    }
+                                ],
+                            }
+                        ],
+                    },
+                }
+            )
 
     multiplicity_dict = _multiplicity_dict(multiplicity)
     if multiplicity_dict is not None:
@@ -419,35 +449,43 @@ def _interface_end_body_item(name, type_name=None, multiplicity=None,
                     "declaredShortName": None,
                     "declaredName": name,
                 },
-                "specialization": {
-                    "name": "FeatureSpecializationPart",
-                    "specialization": specializations,
-                    "multiplicity": multiplicity_dict,
-                    "specialization2": [],
-                    "multiplicity2": None,
-                } if (specializations or multiplicity_dict) else None,
+                "specialization": (
+                    {
+                        "name": "FeatureSpecializationPart",
+                        "specialization": specializations,
+                        "multiplicity": multiplicity_dict,
+                        "specialization2": [],
+                        "multiplicity2": None,
+                    }
+                    if (specializations or multiplicity_dict)
+                    else None
+                ),
             },
         },
         "completion": None,
     }
     return {
         "name": body_item_name,
-        "ownedRelationship": [{
-            "name": "InterfaceOccurrenceUsageMember",
-            "prefix": None,
-            "ownedRelatedElement": [{
-                "name": "InterfaceOccurrenceUsageElement",
-                "element": {
-                    "name": "DefaultInterfaceEnd",
-                    "direction": None,
-                    "isAbstract": None,
-                    "isVariation": None,
-                    "isEnd": "end",
-                    "keyword": None,
-                    "usage": end_usage,
-                },
-            }],
-        }],
+        "ownedRelationship": [
+            {
+                "name": "InterfaceOccurrenceUsageMember",
+                "prefix": None,
+                "ownedRelatedElement": [
+                    {
+                        "name": "InterfaceOccurrenceUsageElement",
+                        "element": {
+                            "name": "DefaultInterfaceEnd",
+                            "direction": None,
+                            "isAbstract": None,
+                            "isVariation": None,
+                            "isEnd": "end",
+                            "keyword": None,
+                            "usage": end_usage,
+                        },
+                    }
+                ],
+            }
+        ],
     }
 
 
@@ -463,10 +501,12 @@ def _metadata_member_dict(md):
     return {
         "name": "NonOccurrenceUsageMember",
         "prefix": None,
-        "ownedRelatedElement": [{
-            "name": "NonOccurrenceUsageElement",
-            "ownedRelatedElement": grammar.get_definition(),
-        }],
+        "ownedRelatedElement": [
+            {
+                "name": "NonOccurrenceUsageElement",
+                "ownedRelatedElement": grammar.get_definition(),
+            }
+        ],
     }
 
 
@@ -478,8 +518,11 @@ def _inject_annotations(package, annotations):
     Without this, every annotation with a body vanished from ``dump()`` — the
     model kept it, the text did not (issue #42).
     """
-    members = [_metadata_member_dict(md) for md in (annotations or [])
-               if not getattr(md, "is_prefix", False)]
+    members = [
+        _metadata_member_dict(md)
+        for md in (annotations or [])
+        if not getattr(md, "is_prefix", False)
+    ]
     members = [m for m in members if m is not None]
     if not members:
         return package
@@ -556,10 +599,12 @@ def _inject_annotations(package, annotations):
     if "ownedRelatedElement" in body:
         # DefinitionBody: members are DefinitionBodyItems around a member list
         for member in members:
-            body["ownedRelatedElement"].append({
-                "name": "DefinitionBodyItem",
-                "ownedRelationship": [member],
-            })
+            body["ownedRelatedElement"].append(
+                {
+                    "name": "DefinitionBodyItem",
+                    "ownedRelationship": [member],
+                }
+            )
     else:
         body.setdefault("ownedRelationship", []).extend(members)
     return package
@@ -588,15 +633,17 @@ def _metadata_from_feature(mf):
     if typing is None:
         offt = getattr(mf, "ownedFeatureTyping", None)
         typing = getattr(getattr(offt, "type", None), "type", None)
-    qn = getattr(getattr(getattr(typing, "type", None), "type", None),
-                 "names", None)
+    qn = getattr(getattr(getattr(typing, "type", None), "type", None), "names", None)
     if qn:
         md._typed_by_name = "::".join(qn)
     # The grammar stores the `about` clauses as `.annotations`
     # (`ownedRelationship_about` in the dict); read both spellings so
     # caller-built dicts work too.
-    about = (getattr(mf, "annotations", None)
-             or getattr(mf, "ownedRelationship_about", None) or [])
+    about = (
+        getattr(mf, "annotations", None)
+        or getattr(mf, "ownedRelationship_about", None)
+        or []
+    )
     for ann in about:
         target = getattr(ann, "annotatedElement", None)
         if target is None:
@@ -615,8 +662,7 @@ def _metadata_from_feature(mf):
             raw_val = bf.get("value") or bf.get("text") or ""
         else:
             bname = getattr(bf, "name", None)
-            raw_val = (getattr(bf, "value", None)
-                       or getattr(bf, "text", None) or "")
+            raw_val = getattr(bf, "value", None) or getattr(bf, "text", None) or ""
         if not bname:
             continue
         val = raw_val.strip().rstrip(";").strip()
@@ -674,9 +720,8 @@ def _resolve_name_from_specialization(specialization):
             # one OwnedFeatureChain per remaining segment. Collect every
             # segment in order and resolve to the last one.
             segments = []
-            qn = (
-                getattr(child, "redefinedFeature", None)
-                or getattr(child, "referencedFeature", None)
+            qn = getattr(child, "redefinedFeature", None) or getattr(
+                child, "referencedFeature", None
             )
             if qn is not None and getattr(qn, "names", None):
                 segments.extend(qn.names)
@@ -693,6 +738,7 @@ def _resolve_name_from_specialization(specialization):
         # First chain resolved; stop looking further.
         return None
     return None
+
 
 # Load custom US Customary unit definitions
 _us_customary_path = os.path.join(os.path.dirname(__file__), "us_customary_units.txt")
@@ -839,8 +885,7 @@ class Usage(Searchable):
         Returns the children built from ``variant part/attribute/...``
         members — empty for a non-variation element.
         """
-        return [c for c in (self.children or [])
-                if getattr(c, "is_variant", False)]
+        return [c for c in (self.children or []) if getattr(c, "is_variant", False)]
 
     def variant_types(self):
         """The types referenced by this variation's variants (0.99.0).
@@ -855,13 +900,13 @@ class Usage(Searchable):
         while getattr(root, "parent", None) is not None:
             root = root.parent
         for v in self.variants():
-            for name in ([getattr(v, "_typed_by_name", None)]
-                         + list(getattr(v, "_specializes_names", []) or [])):
+            for name in [getattr(v, "_typed_by_name", None)] + list(
+                getattr(v, "_specializes_names", []) or []
+            ):
                 if not name:
                     continue
                 if hasattr(root, "find"):
-                    out.extend(n for n in root.find(name=name)
-                               if n is not v)
+                    out.extend(n for n in root.find(name=name) if n is not v)
         return out
 
     @property
@@ -907,38 +952,49 @@ class Usage(Searchable):
         # turned into ``doc``, and a ``doc`` keeps its position among the
         # members.  A doc set programmatically (no annotation record)
         # keeps the legacy leading position.
-        annotations = getattr(self, '_body_annotations', None) or []
+        annotations = getattr(self, "_body_annotations", None) or []
         if annotations:
-            body_item_name = ("InterfaceBodyItem"
-                              if type(getattr(self.grammar, 'body', None)).__name__ == "InterfaceBody"
-                              else "DefinitionBodyItem")
+            body_item_name = (
+                "InterfaceBodyItem"
+                if type(getattr(self.grammar, "body", None)).__name__ == "InterfaceBody"
+                else "DefinitionBodyItem"
+            )
             body = _merge_annotations(
-                body, annotations,
-                lambda sc: _annotation_body_item(sc, body_item_name))
-        elif getattr(self, 'doc', None):
+                body, annotations, lambda sc: _annotation_body_item(sc, body_item_name)
+            )
+        elif getattr(self, "doc", None):
             doc_dict = {
                 "name": "Documentation",
                 "body": "/* %s */" % self.doc,
                 "identification": None,
                 "ownedRelationship": [],
             }
-            body_item_name = ("InterfaceBodyItem"
-                              if type(getattr(self.grammar, 'body', None)).__name__ == "InterfaceBody"
-                              else "DefinitionBodyItem")
-            body.insert(0, {
-                "name": body_item_name,
-                "ownedRelationship": [{
-                    "name": "DefinitionMember",
-                    "prefix": None,
-                    "ownedRelatedElement": [{
-                        "name": "DefinitionElement",
-                        "ownedRelatedElement": {
-                            "name": "AnnotatingElement",
-                            "ownedRelatedElement": doc_dict,
-                        },
-                    }],
-                }],
-            })
+            body_item_name = (
+                "InterfaceBodyItem"
+                if type(getattr(self.grammar, "body", None)).__name__ == "InterfaceBody"
+                else "DefinitionBodyItem"
+            )
+            body.insert(
+                0,
+                {
+                    "name": body_item_name,
+                    "ownedRelationship": [
+                        {
+                            "name": "DefinitionMember",
+                            "prefix": None,
+                            "ownedRelatedElement": [
+                                {
+                                    "name": "DefinitionElement",
+                                    "ownedRelatedElement": {
+                                        "name": "AnnotatingElement",
+                                        "ownedRelatedElement": doc_dict,
+                                    },
+                                }
+                            ],
+                        }
+                    ],
+                },
+            )
 
         # Interface ends (v0.96.1, issue #29): ends are first-class children
         # now — a parsed end serializes from its child, which carries the
@@ -947,42 +1003,51 @@ class Usage(Searchable):
         # emitted the name only, so `end e1 : PD;` degraded to `end e1;`.
         body_item_name = (
             "InterfaceBodyItem"
-            if type(getattr(self.grammar, 'body', None)).__name__ == "InterfaceBody"
-            else "DefinitionBodyItem")
+            if type(getattr(self.grammar, "body", None)).__name__ == "InterfaceBody"
+            else "DefinitionBodyItem"
+        )
         end_targets = {
             conn[0]: conn[1]
-            for conn in (getattr(self, 'iface_connections', None) or [])
+            for conn in (getattr(self, "iface_connections", None) or [])
             if len(conn) >= 2 and conn[1]
         }
         covered = set()
         for child in self.children:
             if type(child).__name__ != "InterfaceEnd":
                 continue
-            covered.add(getattr(child, 'name', None))
-            body.append(_interface_end_body_item(
-                getattr(child, 'name', None),
-                getattr(child, 'typed_by_name', None),
-                getattr(child, 'multiplicity', None),
-                getattr(child, 'reference', None),
-                getattr(child, 'is_ordered', False),
-                getattr(child, 'is_nonunique', False),
-                body_item_name=body_item_name,
-            ))
+            covered.add(getattr(child, "name", None))
+            body.append(
+                _interface_end_body_item(
+                    getattr(child, "name", None),
+                    getattr(child, "typed_by_name", None),
+                    getattr(child, "multiplicity", None),
+                    getattr(child, "reference", None),
+                    getattr(child, "is_ordered", False),
+                    getattr(child, "is_nonunique", False),
+                    body_item_name=body_item_name,
+                )
+            )
         # Issue #65: declaration-form ends (`connect a to b`, `connect (a, b, c)`)
         # already appear in the declaration part; synthesizing them as body ends
         # duplicated them with the declaration text as the `::>` target
         # (`end p ::> [1] a.p;`), which does not reparse.
-        decl_ends = list(getattr(self, '_declaration_ends', None) or [])
-        all_ends = list(getattr(self, 'ends', None) or [])
+        decl_ends = list(getattr(self, "_declaration_ends", None) or [])
+        all_ends = list(getattr(self, "ends", None) or [])
         skip_from = (len(all_ends) - len(decl_ends)) if decl_ends else len(all_ends)
         for pos, (end_name, end_type, end_mult) in enumerate(all_ends):
             if pos >= skip_from:
                 continue
             if end_name in covered:
                 continue
-            body.append(_interface_end_body_item(
-                end_name, end_type, end_mult, end_targets.get(end_name),
-                body_item_name=body_item_name))
+            body.append(
+                _interface_end_body_item(
+                    end_name,
+                    end_type,
+                    end_mult,
+                    end_targets.get(end_name),
+                    body_item_name=body_item_name,
+                )
+            )
 
         if len(body) > 0:
             # Issue #246: a `dependency` member of a definition body never
@@ -994,8 +1059,7 @@ class Usage(Searchable):
             # re-emit them with the rebuilt members (order among the
             # children-driven members is not preserved; a dependency is a
             # relationship, not an ordered child).
-            dep_items = _collect_dependency_body_items(
-                self.grammar, subgrammar)
+            dep_items = _collect_dependency_body_items(self.grammar, subgrammar)
             body.extend(item.get_definition() for item in dep_items)
             # Most usages (Part, Item, Attribute, ...) nest their body under
             # ``grammar.usage.completion.body.body`` (a DefinitionBody).  Prefixed
@@ -1003,31 +1067,31 @@ class Usage(Searchable):
             # (a ViewBody / ViewDefinitionBody) whose ``children`` are the
             # DefinitionBodyItem objects themselves.
             target = getattr(self.grammar, subgrammar, None)
-            if target is not None and hasattr(target, 'completion'):
+            if target is not None and hasattr(target, "completion"):
                 target.completion.body.body = DefinitionBody(
                     {"name": "DefinitionBody", "ownedRelatedElement": body}
                 )
-            elif target is not None and hasattr(target, 'body'):
+            elif target is not None and hasattr(target, "body"):
                 target.body = DefinitionBody(
                     {"name": "DefinitionBody", "ownedRelatedElement": body}
                 )
-            elif hasattr(self.grammar, 'body') and hasattr(
-                    self.grammar.body, 'items'):
+            elif hasattr(self.grammar, "body") and hasattr(self.grammar.body, "items"):
                 # InterfaceBody: items are InterfaceBodyItem objects
                 # (v0.96.1: dispatch on the item's own name instead of
                 # try/except-ing DefinitionBodyItem — the failed probe
                 # printed the name mismatch for every interface-body
                 # item on each dump).
                 from sysmlpy.grammar.classes import InterfaceBodyItem
+
                 self.grammar.body.items = []
                 for item in body:
                     if item.get("name") == "InterfaceBodyItem":
-                        self.grammar.body.items.append(
-                            InterfaceBodyItem(item))
+                        self.grammar.body.items.append(InterfaceBodyItem(item))
                     else:
-                        self.grammar.body.items.append(
-                            DefinitionBodyItem(item))
-            elif hasattr(self.grammar, 'body') and hasattr(self.grammar.body, 'children'):
+                        self.grammar.body.items.append(DefinitionBodyItem(item))
+            elif hasattr(self.grammar, "body") and hasattr(
+                self.grammar.body, "children"
+            ):
                 # Issue #163: a view `filter` member never reaches
                 # self.children (load_from_grammar skips empty-children body
                 # items), so rebuilding from children used to delete it
@@ -1040,7 +1104,8 @@ class Usage(Searchable):
                     preserved = []
                 else:
                     preserved = [
-                        item for item in self.grammar.body.children
+                        item
+                        for item in self.grammar.body.children
                         if type(item).__name__ == "ElementFilterMember"
                     ]
                 self.grammar.body.children = preserved + [
@@ -1077,8 +1142,11 @@ class Usage(Searchable):
 
         if child == "DefinitionBody":
             package = {
-                "name": "VariantUsageMember" if getattr(
-                    self, "is_variant", False) else "OccurrenceUsageMember",
+                "name": (
+                    "VariantUsageMember"
+                    if getattr(self, "is_variant", False)
+                    else "OccurrenceUsageMember"
+                ),
                 "prefix": None,
                 "ownedRelatedElement": [package],
             }
@@ -1147,14 +1215,18 @@ class Usage(Searchable):
         is present so callers can use the property as a plain string.
         """
         spec = None
-        g = getattr(self, 'grammar', None)
+        g = getattr(self, "grammar", None)
         if g is None:
             return ""
-        ud = getattr(g, 'usage', None)
-        if ud is not None and hasattr(ud, 'declaration') and ud.declaration is not None:
-            spec = getattr(ud.declaration, 'specialization', None) if not hasattr(ud.declaration, 'declaration') else getattr(ud.declaration.declaration, 'specialization', None)
+        ud = getattr(g, "usage", None)
+        if ud is not None and hasattr(ud, "declaration") and ud.declaration is not None:
+            spec = (
+                getattr(ud.declaration, "specialization", None)
+                if not hasattr(ud.declaration, "declaration")
+                else getattr(ud.declaration.declaration, "specialization", None)
+            )
         else:
-            d = getattr(g, 'declaration', None)
+            d = getattr(g, "declaration", None)
             if d is not None:
                 # Walk to the FeatureDeclaration: some grammars nest
                 # declaration -> declaration -> declaration (e.g.
@@ -1162,10 +1234,12 @@ class Usage(Searchable):
                 # FeatureDeclaration).
                 node = d
                 for _ in range(3):
-                    if node is None or hasattr(node, 'specialization'):
+                    if node is None or hasattr(node, "specialization"):
                         break
-                    node = getattr(node, 'declaration', None)
-                spec = getattr(node, 'specialization', None) if node is not None else None
+                    node = getattr(node, "declaration", None)
+                spec = (
+                    getattr(node, "specialization", None) if node is not None else None
+                )
         resolved = _resolve_name_from_specialization(spec)
         return resolved or ""
 
@@ -1178,7 +1252,7 @@ class Usage(Searchable):
         stays clean. The original sentinel is still reachable via
         ``self.name``.
         """
-        n = getattr(self, 'name', None)
+        n = getattr(self, "name", None)
         if n and not _is_uuid(n):
             return n
         rn = self.redefined_name
@@ -1200,7 +1274,7 @@ class Usage(Searchable):
         resolved definition object (only when set programmatically via
         ``set_typed_by`` or when a second resolution pass has run).
         """
-        return getattr(self, '_typed_by_name', None)
+        return getattr(self, "_typed_by_name", None)
 
     def _typedby_serialized_elsewhere(self):
         """True when ``self.typedby`` is already a member of the model tree.
@@ -1257,8 +1331,8 @@ class Usage(Searchable):
             Nested dict ready for serialization.
         """
         grammar_cls_name = type(self.grammar).__name__
-        is_def = grammar_cls_name.endswith('Definition')
-        
+        is_def = grammar_cls_name.endswith("Definition")
+
         if is_def:
             package = self.definition_dump(child)
         else:
@@ -1334,38 +1408,42 @@ class Usage(Searchable):
         is_def = self.is_definition
 
         # Suppress auto-generated UUID names (they are meaningless to callers)
-        name = getattr(self, 'name', None)
+        name = getattr(self, "name", None)
         if name and _is_uuid(name):
             name = None
 
         # Shortname from grammar when present — path differs by definition vs usage
         shortname = None
         try:
-            id_obj = getattr(self.grammar, 'usage', None)
+            id_obj = getattr(self.grammar, "usage", None)
             if id_obj:
-                id_obj = getattr(id_obj.declaration, 'declaration', None)
+                id_obj = getattr(id_obj.declaration, "declaration", None)
                 if id_obj:
-                    shortname = getattr(id_obj.identification, 'declaredShortName', None)
+                    shortname = getattr(
+                        id_obj.identification, "declaredShortName", None
+                    )
             if not shortname:
                 # Definition path: grammar.definition.declaration.identification.declaredShortName
-                def_obj = getattr(self.grammar, 'definition', None)
+                def_obj = getattr(self.grammar, "definition", None)
                 if def_obj:
-                    id_obj = getattr(def_obj, 'declaration', None)
+                    id_obj = getattr(def_obj, "declaration", None)
                     if id_obj:
-                        shortname = getattr(id_obj.identification, 'declaredShortName', None)
+                        shortname = getattr(
+                            id_obj.identification, "declaredShortName", None
+                        )
             if shortname:
-                shortname = shortname.strip('<').strip('>')
+                shortname = shortname.strip("<").strip(">")
         except (AttributeError, TypeError):
             shortname = None
 
         cls_name = self.__class__.__name__
         parts = []
         if is_def:
-            parts.append('definition=True')
+            parts.append("definition=True")
         if name:
-            parts.append(f'name={name!r}')
+            parts.append(f"name={name!r}")
         if shortname:
-            parts.append(f'shortname={shortname!r}')
+            parts.append(f"shortname={shortname!r}")
         return f"{cls_name}({', '.join(parts)})"
 
     def _set_name(self, name, short=False):
@@ -1537,9 +1615,9 @@ class Usage(Searchable):
 
     def _set_specializes(self, *parents):
         """Set specialization (`:>`) for definitions.
-        
+
         In SysML v2: `part def Car :> Vehicle;`
-        
+
         Args:
             *parents: One or more definition elements to specialize.
         """
@@ -1548,18 +1626,20 @@ class Usage(Searchable):
                 "Only definition elements can use specializes. "
                 "Use _set_subsets() for usage elements."
             )
-        
+
         names = [p.name for p in parents]
         relationships = []
         for name in names:
-            relationships.append({
-                "name": "OwnedSubclassification",
-                "superclassifier": {
-                    "name": "QualifiedName",
-                    "names": [name],
-                },
-            })
-        
+            relationships.append(
+                {
+                    "name": "OwnedSubclassification",
+                    "superclassifier": {
+                        "name": "QualifiedName",
+                        "names": [name],
+                    },
+                }
+            )
+
         package = {
             "name": "SubclassificationPart",
             "ownedRelationship": relationships,
@@ -1573,9 +1653,9 @@ class Usage(Searchable):
 
     def _set_subsets(self, *parents):
         """Set subsetting (`:>`) for usage elements.
-        
+
         In SysML v2: `part myEng :> eng;`
-        
+
         Args:
             *parents: One or more elements to subset.
         """
@@ -1584,19 +1664,21 @@ class Usage(Searchable):
                 "Definition elements cannot use subsets. "
                 "Use _set_specializes() for definitions."
             )
-        
-        names = [p.name if hasattr(p, 'name') else str(p) for p in parents]
+
+        names = [p.name if hasattr(p, "name") else str(p) for p in parents]
         relationships = []
         for name in names:
-            relationships.append({
-                "name": "OwnedSubsetting",
-                "subsettedFeature": {
-                    "name": "QualifiedName",
-                    "names": [name],
-                },
-                "ownedRelatedElement": [],
-            })
-        
+            relationships.append(
+                {
+                    "name": "OwnedSubsetting",
+                    "subsettedFeature": {
+                        "name": "QualifiedName",
+                        "names": [name],
+                    },
+                    "ownedRelatedElement": [],
+                }
+            )
+
         package = {
             "name": "Subsettings",
             "ownedRelationship": relationships,
@@ -1621,17 +1703,17 @@ class Usage(Searchable):
 
     def _set_redefines(self, parent):
         """Set redefinition (`:>>`) for usage elements.
-        
+
         In SysML v2: `attribute :>> mass = 100;`
-        
+
         Args:
             parent: The element being redefined.
         """
         if "definition" in self.grammar.__dict__:
             raise ValueError("Definition elements cannot use redefines.")
-        
-        name = parent.name if hasattr(parent, 'name') else str(parent)
-        
+
+        name = parent.name if hasattr(parent, "name") else str(parent)
+
         package = {
             "name": "OwnedRedefinition",
             "redefinedFeature": {
@@ -1710,20 +1792,20 @@ class Usage(Searchable):
         # Usage: has .declaration directly
 
         # First check if grammar has 'definition' (for definitions like PartDefinition)
-        defn = getattr(grammar, 'definition', None)
+        defn = getattr(grammar, "definition", None)
         if defn:
             # This type uses 'definition' (PartDefinition, etc.)
             # Get name from definition.declaration.identification.declaredName
             u_name = defn.declaration.identification.declaredName
 
             # Get body from definition.body
-            body = defn.body if hasattr(defn, 'body') else None
+            body = defn.body if hasattr(defn, "body") else None
 
             # body is DefinitionBody with .children
-            if body and hasattr(body, 'children') and body.children:
+            if body and hasattr(body, "children") and body.children:
                 children_list = []
                 for body_item in body.children:
-                    if body_item.__class__.__name__ == 'ViewRenderingMember':
+                    if body_item.__class__.__name__ == "ViewRenderingMember":
                         # Issue #81: a `render` member is its own payload
                         # container (ViewRenderingMember -> ViewRenderingUsage)
                         # and owns no BodyItem/Member/Element wrappers, so the
@@ -1731,37 +1813,43 @@ class Usage(Searchable):
                         # form was dropped from the model.
                         children_list.append(body_item)
                         continue
-                    if hasattr(body_item, 'children') and body_item.children:
+                    if hasattr(body_item, "children") and body_item.children:
                         member = body_item.children[0]
-                        if member.__class__.__name__ == 'VariantUsageMember':
+                        if member.__class__.__name__ == "VariantUsageMember":
                             # v0.99.0: mark the variant chain so the
                             # child loader sets is_variant (see the
                             # usage path below)
-                            for inner0 in (member.children or []):
+                            for inner0 in member.children or []:
                                 if inner0 is not None:
                                     _mark_variant_chain(inner0)
-                        if hasattr(member, 'children') and member.children:
+                        if hasattr(member, "children") and member.children:
                             inner = member.children[0]
                             _apply_member_visibility(member, inner)
                             # Handle DefinitionElement wrapping
-                            if inner.__class__.__name__ == 'DefinitionElement' and hasattr(inner, 'children') and inner.children:
+                            if (
+                                inner.__class__.__name__ == "DefinitionElement"
+                                and hasattr(inner, "children")
+                                and inner.children
+                            ):
                                 inner = inner.children[0]
-                            if hasattr(inner, 'children'):
+                            if hasattr(inner, "children"):
                                 children_list.append(inner)
                             else:
                                 children_list.append(inner)
-                    elif hasattr(body_item, 'ownedRelatedElement'):
+                    elif hasattr(body_item, "ownedRelatedElement"):
                         children_list.append(body_item)
                 children = children_list
             else:
                 children = []
-        elif hasattr(grammar, 'usage'):
+        elif hasattr(grammar, "usage"):
             # This is a usage (like PartUsage, ItemUsage)
             # Get name from grammar.usage.declaration.declaration.identification.declaredName
             usage = grammar.usage
-            if hasattr(usage, 'declaration') and hasattr(usage.declaration, 'declaration'):
+            if hasattr(usage, "declaration") and hasattr(
+                usage.declaration, "declaration"
+            ):
                 decl = usage.declaration.declaration
-                if hasattr(decl, 'identification') and decl.identification:
+                if hasattr(decl, "identification") and decl.identification:
                     u_name = decl.identification.declaredName
                 else:
                     u_name = None
@@ -1772,13 +1860,17 @@ class Usage(Searchable):
             # This mirrors the PartDefinition path: grammar.definition.body.children
             try:
                 body = usage.completion.body.body
-                if hasattr(body, 'children') and body.children:
+                if hasattr(body, "children") and body.children:
                     children_list = []
                     for body_item in body.children:
-                        if hasattr(body_item, 'children') and body_item.children:
+                        if hasattr(body_item, "children") and body_item.children:
                             member = body_item.children[0]
-                            mc = member.children if isinstance(member.children, list) else [member.children]
-                            if member.__class__.__name__ == 'VariantUsageMember':
+                            mc = (
+                                member.children
+                                if isinstance(member.children, list)
+                                else [member.children]
+                            )
+                            if member.__class__.__name__ == "VariantUsageMember":
                                 # v0.99.0: mark the flattened variant
                                 # chain so the dispatch sets is_variant
                                 for inner2 in mc:
@@ -1789,7 +1881,11 @@ class Usage(Searchable):
                                     continue
                                 _apply_member_visibility(member, inner)
                                 # Handle DefinitionElement wrapping
-                                if inner.__class__.__name__ == 'DefinitionElement' and hasattr(inner, 'children') and inner.children:
+                                if (
+                                    inner.__class__.__name__ == "DefinitionElement"
+                                    and hasattr(inner, "children")
+                                    and inner.children
+                                ):
                                     inner = inner.children[0]
                                 children_list.append(inner)
                     children = children_list
@@ -1797,7 +1893,7 @@ class Usage(Searchable):
                     children = []
             except AttributeError:
                 children = []
-        elif hasattr(grammar, 'declaration'):
+        elif hasattr(grammar, "declaration"):
             # This type uses 'declaration' directly (RequirementDefinition, UseCaseDefinition, some usages)
             decl = grammar.declaration
             u_name = None
@@ -1817,14 +1913,14 @@ class Usage(Searchable):
             node = decl
             hops = 0
             while node is not None and hops < 4:
-                ident = getattr(node, 'identification', None)
+                ident = getattr(node, "identification", None)
                 if isinstance(ident, list):
                     ident = ident[0] if ident else None
                 if ident is not None:
-                    u_name = getattr(ident, 'declaredName', None)
+                    u_name = getattr(ident, "declaredName", None)
                     if u_name is not None:
                         break
-                nxt = getattr(node, 'declaration', None)
+                nxt = getattr(node, "declaration", None)
                 if isinstance(nxt, list):
                     nxt = nxt[0] if nxt else None
                 node = nxt
@@ -1838,7 +1934,7 @@ class Usage(Searchable):
             # DefinitionBody).  Bodies that use ``items`` instead
             # (RequirementBody, CaseBody) are left untouched here.
             children = []
-            body = getattr(grammar, 'body', None)
+            body = getattr(grammar, "body", None)
             if body is None:
                 # Issue #359: a bare ``Usage`` grammar (the payload of
                 # ``SubjectUsage`` / ``ActorUsage``) carries its body under
@@ -1847,19 +1943,19 @@ class Usage(Searchable):
                 # assessUnit { out item sample; } }`` with no model children,
                 # so a later ``assessUnit.sample`` could not resolve even
                 # though the dump (grammar-driven) kept the member.
-                completion = getattr(grammar, 'completion', None)
+                completion = getattr(grammar, "completion", None)
                 if completion is not None:
-                    body = getattr(completion, 'body', None)
+                    body = getattr(completion, "body", None)
             # ``UsageBody`` nests its item list one level down (``body.body``
             # is the DefinitionBody that owns ``children``); reading
             # ``body.children`` alone left every connectionUsage body empty in
             # the public tree even when the grammar carried the members.
-            if body is not None and not hasattr(body, 'children'):
-                body = getattr(body, 'body', None)
-            if body is not None and hasattr(body, 'children') and body.children:
+            if body is not None and not hasattr(body, "children"):
+                body = getattr(body, "body", None)
+            if body is not None and hasattr(body, "children") and body.children:
                 children_list = []
                 for body_item in body.children:
-                    if body_item.__class__.__name__ == 'ViewRenderingMember':
+                    if body_item.__class__.__name__ == "ViewRenderingMember":
                         # Issue #81: a `render` member is its own payload
                         # container (ViewRenderingMember -> ViewRenderingUsage)
                         # and owns no BodyItem/Member/Element wrappers, so the
@@ -1867,7 +1963,10 @@ class Usage(Searchable):
                         # form was dropped from the model.
                         children_list.append(body_item)
                         continue
-                    if body_item.__class__.__name__ in ('Expose', 'ElementFilterMember'):
+                    if body_item.__class__.__name__ in (
+                        "Expose",
+                        "ElementFilterMember",
+                    ):
                         # Issues #266/#267: `expose x;` and `filter @f;` are
                         # body members whose payload (MembershipExpose /
                         # NamespaceExpose / OwnedExpression) owns no model
@@ -1877,28 +1976,31 @@ class Usage(Searchable):
                         # loader, as for ViewRenderingMember (Issue #81).
                         children_list.append(body_item)
                         continue
-                    if hasattr(body_item, 'children') and body_item.children:
+                    if hasattr(body_item, "children") and body_item.children:
                         member = body_item.children[0]
                         # View-body members like Expose carry their payload
                         # directly (Expose.children = [MembershipExpose])
                         # and have no model children of their own — treat a
                         # missing/payload member gracefully instead of
                         # raising AttributeError.
-                        if member.__class__.__name__ == 'VariantUsageMember':
+                        if member.__class__.__name__ == "VariantUsageMember":
                             # v0.99.0: variant members (see the usage
                             # path above)
-                            for inner2 in (getattr(member, 'children', None)
-                                           or []):
+                            for inner2 in getattr(member, "children", None) or []:
                                 if inner2 is not None:
                                     _mark_variant_chain(inner2)
-                        mc = getattr(member, 'children', None)
+                        mc = getattr(member, "children", None)
                         if not isinstance(mc, list):
                             mc = [mc] if mc is not None else []
                         for inner in mc:
                             _apply_member_visibility(member, inner)
                             if inner is None:
                                 continue
-                            if inner.__class__.__name__ == 'DefinitionElement' and hasattr(inner, 'children') and inner.children:
+                            if (
+                                inner.__class__.__name__ == "DefinitionElement"
+                                and hasattr(inner, "children")
+                                and inner.children
+                            ):
                                 inner = inner.children[0]
                             children_list.append(inner)
                 children = children_list
@@ -1917,19 +2019,19 @@ class Usage(Searchable):
         # covers part/item/port/action/... uniformly.
         grammar_body = None
 
-        defn = getattr(grammar, 'definition', None)
-        if defn is not None and hasattr(defn, 'body'):
+        defn = getattr(grammar, "definition", None)
+        if defn is not None and hasattr(defn, "body"):
             grammar_body = defn.body
         if grammar_body is None:
-            usage = getattr(grammar, 'usage', None)
+            usage = getattr(grammar, "usage", None)
             if usage is not None:
-                completion = getattr(usage, 'completion', None)
+                completion = getattr(usage, "completion", None)
                 if completion is not None:
-                    body = getattr(completion, 'body', None)
-                    grammar_body = getattr(body, 'body', None) if body else None
+                    body = getattr(completion, "body", None)
+                    grammar_body = getattr(body, "body", None) if body else None
         if grammar_body is None:
-            grammar_body = getattr(grammar, 'body', None)
-        if grammar_body is not None and hasattr(grammar_body, 'children'):
+            grammar_body = getattr(grammar, "body", None)
+        if grammar_body is not None and hasattr(grammar_body, "children"):
             for body_item in grammar_body.children:
                 try:
                     self._extract_doc_from_body_item(body_item)
@@ -1942,27 +2044,30 @@ class Usage(Searchable):
         # flag rides the tagged source-class object (set by the body
         # flatten when the member was a VariantUsageMember); the
         # variation/abstract flags come from the grammar prefixes.
-        if getattr(grammar, '_sysml_variant_member', False):
+        if getattr(grammar, "_sysml_variant_member", False):
             self.is_variant = True
-        _p = getattr(grammar, 'prefix', None)
-        _bp = getattr(_p, 'prefix', None)
-        _rp = getattr(_bp, 'prefix', None) if _bp is not None else None
+        _p = getattr(grammar, "prefix", None)
+        _bp = getattr(_p, "prefix", None)
+        _rp = getattr(_bp, "prefix", None) if _bp is not None else None
         for _holder in (_rp, _bp):
-            if getattr(_holder, 'isVariation', None) in ('variation', True):
+            if getattr(_holder, "isVariation", None) in ("variation", True):
                 self.is_variation = True
-            if getattr(_holder, 'isAbstract', None) in ('abstract', True):
+            if getattr(_holder, "isAbstract", None) in ("abstract", True):
                 self.is_abstract = True
 
         # Issue #25: `ref part r : X;` — the referential-use marker, from
         # the BasicUsagePrefix REF token (carried as `isReference`).
-        if getattr(_bp, 'isReference', None):
+        if getattr(_bp, "isReference", None):
             self.is_reference = True
 
         # Issue #24: `#M` prefix metadata carried on the occurrence prefix
         # (OccurrenceDefinitionPrefix / OccurrenceUsagePrefix both expose
         # `.prefixMetadata` as MetadataFeature grammar objects).
-        for mf in getattr(grammar, 'prefix', None).prefixMetadata \
-                if getattr(getattr(grammar, 'prefix', None), 'prefixMetadata', None) else []:
+        for mf in (
+            getattr(grammar, "prefix", None).prefixMetadata
+            if getattr(getattr(grammar, "prefix", None), "prefixMetadata", None)
+            else []
+        ):
             self._attach_metadata_feature(mf, is_prefix=True)
 
         return self
@@ -1976,12 +2081,12 @@ class Usage(Searchable):
         interleave it back where it was written.  ``self.doc`` keeps its
         legacy meaning (text of a ``doc`` member) for API consumers.
         """
-        annotations = getattr(self, '_body_annotations', None)
+        annotations = getattr(self, "_body_annotations", None)
         if annotations is None:
             annotations = self._body_annotations = []
         annotations.append((len(self.children), annotating))
-        if annotating.__class__.__name__ == 'Documentation':
-            text = _comment_body_to_text(getattr(annotating, 'body', ''))
+        if annotating.__class__.__name__ == "Documentation":
+            text = _comment_body_to_text(getattr(annotating, "body", ""))
             if text:
                 self.doc = text
 
@@ -1994,12 +2099,15 @@ class Usage(Searchable):
         """
         for child in children:
             # Handle different child types
-            if hasattr(child, 'definition'):
+            if hasattr(child, "definition"):
                 # It's a Definition (PartDefinition, ItemDefinition, etc.)
                 sc = child
             elif child.__class__.__name__ in (
-                "CalculationDefinition", "ConstraintDefinition",
-                "StateDefinition", "ActorMember", "StakeholderMember",
+                "CalculationDefinition",
+                "ConstraintDefinition",
+                "StateDefinition",
+                "ActorMember",
+                "StakeholderMember",
                 "SubjectMember",
                 "BindingConnector",
             ):
@@ -2018,10 +2126,10 @@ class Usage(Searchable):
                 # generic .children unwrap turned ``sc`` into a list (or an
                 # empty one) and the member never reached its dispatch.
                 sc = child
-            elif hasattr(child, 'children'):
+            elif hasattr(child, "children"):
                 # It's a StructureUsageElement or similar
-                sc = child.children if hasattr(child, 'children') else child
-            elif hasattr(child, 'declaration') or hasattr(child, 'usage'):
+                sc = child.children if hasattr(child, "children") else child
+            elif hasattr(child, "declaration") or hasattr(child, "usage"):
                 # A usage-shaped body member that owns no ``children`` of its
                 # own (DefaultReferenceUsage, ReferenceUsage, ConnectionUsage,
                 # …) — without this branch the member was ``continue``d away
@@ -2031,7 +2139,11 @@ class Usage(Searchable):
                 continue
 
             # Process the child
-            class_name = sc.__class__.__name__ if not hasattr(sc, '__class__') else sc.__class__.__name__
+            class_name = (
+                sc.__class__.__name__
+                if not hasattr(sc, "__class__")
+                else sc.__class__.__name__
+            )
             if class_name == "ViewRenderingMember":
                 # Issue #81: `render rendering name : Type :>> ... { ... }`
                 # and `render reference { ... }` inside a view body.  The
@@ -2169,8 +2281,9 @@ class Usage(Searchable):
                 # below; mirror that public shape so both spellings agree.
                 c = Occurrence()
                 c.grammar = sc
-                ident = getattr(getattr(sc, "declaration", None),
-                                "identification", None)
+                ident = getattr(
+                    getattr(sc, "declaration", None), "identification", None
+                )
                 name = getattr(ident, "declaredName", None)
                 if name:
                     c.name = name
@@ -2185,14 +2298,14 @@ class Usage(Searchable):
                 # DefaultReferenceUsage — dropped from the model (issue
                 # #19) whenever they shared a body with siblings.
                 c = Reference().load_from_grammar(sc)
-                c.member_prefix = getattr(child, '_member_visibility', None)
+                c.member_prefix = getattr(child, "_member_visibility", None)
                 c.parent = self
                 self.children.append(c)
             elif class_name == "ReferenceUsage":
                 # v0.79.1: nested `ref driver : Person;` inside part/item
                 # bodies was dropped from the object tree.
                 c = Reference().load_from_grammar(sc)
-                c.member_prefix = getattr(child, '_member_visibility', None)
+                c.member_prefix = getattr(child, "_member_visibility", None)
                 c.parent = self
                 self.children.append(c)
             elif class_name == "VariantReference":
@@ -2200,7 +2313,7 @@ class Usage(Searchable):
                 # variant member, an unnamed reference to the like-named
                 # feature.
                 c = Reference().load_from_grammar(sc)
-                c.member_prefix = getattr(child, '_member_visibility', None)
+                c.member_prefix = getattr(child, "_member_visibility", None)
                 c.parent = self
                 self.children.append(c)
             elif class_name == "AttributeDefinition":
@@ -2244,7 +2357,7 @@ class Usage(Searchable):
                 c.parent = self
                 self.children.append(c)
             elif class_name == "StructureUsageElement":
-                if hasattr(sc, 'children'):
+                if hasattr(sc, "children"):
                     inner = sc.children
                     if inner.__class__.__name__ == "PartUsage":
                         c = Part().load_from_grammar(inner)
@@ -2314,7 +2427,7 @@ class Usage(Searchable):
                 # satisfy / allocation usages live inside a BehaviorUsageElement
                 # when they appear in a definition body. The previous
                 # dispatch dropped the entire BehaviorUsageElement.
-                if hasattr(sc, 'children'):
+                if hasattr(sc, "children"):
                     inner = sc.children
                     inner_name = inner.__class__.__name__
                     c = _load_behavior_child(self, inner, inner_name)
@@ -2329,7 +2442,7 @@ class Usage(Searchable):
                 c.parent = self
                 self.children.append(c)
             elif class_name == "StructureDefinitionElement":
-                if hasattr(sc, 'children'):
+                if hasattr(sc, "children"):
                     inner = sc.children
                     if inner.__class__.__name__ == "PartDefinition":
                         c = Part(definition=True).load_from_grammar(inner)
@@ -2345,13 +2458,17 @@ class Usage(Searchable):
                         self.children.append(c)
             elif class_name == "Definition":
                 # Unwrap Definition to get the inner type
-                if hasattr(sc, 'body') and hasattr(sc.body, 'children') and sc.body.children:
+                if (
+                    hasattr(sc, "body")
+                    and hasattr(sc.body, "children")
+                    and sc.body.children
+                ):
                     for body_item in sc.body.children:
-                        if hasattr(body_item, 'children') and body_item.children:
+                        if hasattr(body_item, "children") and body_item.children:
                             inner = body_item.children[0]
-                            if hasattr(inner, 'children'):
+                            if hasattr(inner, "children"):
                                 inner = inner.children
-                            if inner.__class__.__name__ == 'PartDefinition':
+                            if inner.__class__.__name__ == "PartDefinition":
                                 c = Part(definition=True).load_from_grammar(inner)
                             else:
                                 c = Item(definition=True).load_from_grammar(inner)
@@ -2407,36 +2524,40 @@ class Usage(Searchable):
         subsetting-only usage has ``_typed_by_name`` None, so callers
         that guard on that attribute alone would re-extract).
         """
-        if getattr(self, '_spec_info_extracted', False):
+        if getattr(self, "_spec_info_extracted", False):
             return
         self._spec_info_extracted = True
         spec = None
-        g = getattr(grammar, 'grammar', grammar)
-        ud = getattr(g, 'usage', None)
-        if ud is not None and getattr(ud, 'declaration', None) is not None:
+        g = getattr(grammar, "grammar", grammar)
+        ud = getattr(g, "usage", None)
+        if ud is not None and getattr(ud, "declaration", None) is not None:
             d = ud.declaration
-            if not hasattr(d, 'declaration'):
-                spec = getattr(d, 'specialization', None)
+            if not hasattr(d, "declaration"):
+                spec = getattr(d, "specialization", None)
             else:
-                inner = getattr(d, 'declaration', None)
-                spec = getattr(inner, 'specialization', None) if inner is not None else None
+                inner = getattr(d, "declaration", None)
+                spec = (
+                    getattr(inner, "specialization", None)
+                    if inner is not None
+                    else None
+                )
         else:
-            node = getattr(g, 'declaration', None)
+            node = getattr(g, "declaration", None)
             for _ in range(4):
-                if node is None or hasattr(node, 'specialization'):
+                if node is None or hasattr(node, "specialization"):
                     break
-                inner = getattr(node, 'declaration', None)
+                inner = getattr(node, "declaration", None)
                 if inner is None:
                     # Issue #60: a performed action wraps its FeatureDeclaration
                     # in a PerformActionUsageDeclaration that has no
                     # ``declaration`` at all; the usage declaration is its only
                     # child, so the fixed drill used to stop one level short and
                     # the element came back untyped.
-                    kids = getattr(node, 'children', None)
+                    kids = getattr(node, "children", None)
                     if isinstance(kids, (list, tuple)) and len(kids) == 1:
                         inner = kids[0]
                 node = inner
-            spec = getattr(node, 'specialization', None) if node is not None else None
+            spec = getattr(node, "specialization", None) if node is not None else None
         # v0.88.1: satisfy members use a different layout — the
         # ``satisfy s1 : R`` form is the ors+fsp alternative of
         # SatisfyRequirementUsage (no UsageDeclaration), with the typing
@@ -2444,67 +2565,73 @@ class Usage(Searchable):
         # exposes the same ``specializations`` list).  Fall back to it
         # when the generic navigation finds nothing.
         if spec is None:
-            spec = getattr(g, 'fsp', None)
+            spec = getattr(g, "fsp", None)
             if spec is None:
                 return
         all_typing_names: list[str] = []
         any_conjugated = False
-        for fs in getattr(spec, 'specializations', None) or []:
-            rel = getattr(fs, 'relationship', None)
+        for fs in getattr(spec, "specializations", None) or []:
+            rel = getattr(fs, "relationship", None)
             kind = rel.__class__.__name__ if rel is not None else None
-            if kind == 'Typings':
-                tb = getattr(rel, 'typing', None)
+            if kind == "Typings":
+                tb = getattr(rel, "typing", None)
                 typing_names: list[str] = []
                 conjugated = False
-                for ft in getattr(tb, 'relationships', []) or []:
-                    rel2 = getattr(ft, 'relationship', None)
-                    if rel2 is not None and rel2.__class__.__name__ == 'ConjugatedPortTyping':
+                for ft in getattr(tb, "relationships", []) or []:
+                    rel2 = getattr(ft, "relationship", None)
+                    if (
+                        rel2 is not None
+                        and rel2.__class__.__name__ == "ConjugatedPortTyping"
+                    ):
                         # Issue #72: `port bX : ~BusX` types bX by the
                         # conjugate of BusX. The conjugate is not a declared
                         # name, so record the base name and flag the port.
-                        conj_qn = getattr(rel2, 'name', None)
-                        conj_names = getattr(conj_qn, 'names', None)
+                        conj_qn = getattr(rel2, "name", None)
+                        conj_names = getattr(conj_qn, "names", None)
                         if conj_names:
-                            typing_names.append('::'.join(conj_names))
+                            typing_names.append("::".join(conj_names))
                             conjugated = True
                         continue
-                    ftype = getattr(rel2, 'type', None)
-                    qn = getattr(ftype, 'type', None)
-                    names = getattr(qn, 'names', None)
+                    ftype = getattr(rel2, "type", None)
+                    qn = getattr(ftype, "type", None)
+                    names = getattr(qn, "names", None)
                     if names:
-                        typing_names.append('::'.join(names))
+                        typing_names.append("::".join(names))
                         continue
-                    elements = getattr(ftype, 'elements', None) or []
+                    elements = getattr(ftype, "elements", None) or []
                     seg_names = []
                     for el in elements:
-                        if hasattr(el, 'names') and el.names:
+                        if hasattr(el, "names") and el.names:
                             seg_names.extend(el.names)
-                        elif hasattr(el, 'feature'):
-                            for seg in getattr(el.feature, 'children', []) or []:
-                                cf = getattr(seg, 'chainingFeature', None)
-                                if cf is not None and getattr(cf, 'names', None):
+                        elif hasattr(el, "feature"):
+                            for seg in getattr(el.feature, "children", []) or []:
+                                cf = getattr(seg, "chainingFeature", None)
+                                if cf is not None and getattr(cf, "names", None):
                                     seg_names.extend(cf.names)
                     if seg_names:
-                        typing_names.append('.'.join(seg_names))
+                        typing_names.append(".".join(seg_names))
                 if typing_names:
                     all_typing_names.extend(typing_names)
                 if conjugated:
                     any_conjugated = True
-            elif kind in ('Subsettings', 'Redefinitions', 'References'):
+            elif kind in ("Subsettings", "Redefinitions", "References"):
                 target = (
-                    self._specializes_names if kind == 'Subsettings'
-                    else self._redefined_refs if kind == 'Redefinitions'
-                    else self._referenced_refs
-                )
-                for child in getattr(rel, 'children', None) or []:
-                    qn = (
-                        getattr(child, 'redefinedFeature', None)
-                        or getattr(child, 'referencedFeature', None)
+                    self._specializes_names
+                    if kind == "Subsettings"
+                    else (
+                        self._redefined_refs
+                        if kind == "Redefinitions"
+                        else self._referenced_refs
                     )
-                    if qn is not None and getattr(qn, 'names', None):
-                        target.append('::'.join(qn.names))
+                )
+                for child in getattr(rel, "children", None) or []:
+                    qn = getattr(child, "redefinedFeature", None) or getattr(
+                        child, "referencedFeature", None
+                    )
+                    if qn is not None and getattr(qn, "names", None):
+                        target.append("::".join(qn.names))
                         continue
-                    elements = getattr(child, 'elements', None) or []
+                    elements = getattr(child, "elements", None) or []
                     # Issue #351: a qualified name (`:> Catalog::original`)
                     # and a feature chain (`:> holder.original`) both arrive
                     # here, but only the chain is joined with '.'. Joining
@@ -2514,15 +2641,17 @@ class Usage(Searchable):
                     # undefined symbol.
                     seg_names = ""
                     for el in elements:
-                        if hasattr(el, 'names') and el.names:
-                            piece = '::'.join(el.names)
+                        if hasattr(el, "names") and el.names:
+                            piece = "::".join(el.names)
                             seg_names = f"{seg_names}.{piece}" if seg_names else piece
-                        elif hasattr(el, 'feature'):
-                            for seg in getattr(el.feature, 'children', []) or []:
-                                cf = getattr(seg, 'chainingFeature', None)
-                                if cf is not None and getattr(cf, 'names', None):
-                                    piece = '::'.join(cf.names)
-                                    seg_names = f"{seg_names}.{piece}" if seg_names else piece
+                        elif hasattr(el, "feature"):
+                            for seg in getattr(el.feature, "children", []) or []:
+                                cf = getattr(seg, "chainingFeature", None)
+                                if cf is not None and getattr(cf, "names", None):
+                                    piece = "::".join(cf.names)
+                                    seg_names = (
+                                        f"{seg_names}.{piece}" if seg_names else piece
+                                    )
                     if seg_names:
                         target.append(seg_names)
 
@@ -2596,6 +2725,7 @@ def _load_behavior_child(parent, inner, inner_name):
         the inner kind is unknown to this helper — the caller treats that
         as a no-op.
     """
+
     def _name_from_declaration(elem):
         """Extract a human-readable name from an element's declaration,
         mirroring the pattern at definition.py:1269-1290.
@@ -2609,8 +2739,11 @@ def _load_behavior_child(parent, inner, inner_name):
         # AssertConstraintUsage has a different layout: declaration may
         # be wrapped under .usageDeclaration.
         decl = getattr(elem, "declaration", None)
-        if decl is not None and callable(getattr(decl, "usageDeclaration", None)) \
-                and decl.usageDeclaration():
+        if (
+            decl is not None
+            and callable(getattr(decl, "usageDeclaration", None))
+            and decl.usageDeclaration()
+        ):
             inner_decl = decl.usageDeclaration()
             if getattr(inner_decl, "identification", None):
                 ident = inner_decl.identification
@@ -2789,7 +2922,6 @@ def _load_behavior_child(parent, inner, inner_name):
     return None
 
 
-
 def _member_payloads(member):
     """Unwrap a (Non)OccurrenceUsageMember into the payload list the shared
     ``_load_body_members`` dispatch expects.
@@ -2800,12 +2932,12 @@ def _member_payloads(member):
     and nested-action members from ``children``/``find()`` (issues
     #188/#190).
     """
-    elements = getattr(member, 'children', None)
+    elements = getattr(member, "children", None)
     if not isinstance(elements, list):
         elements = [elements] if elements is not None else []
     payload = []
     for element in elements:
-        usage = getattr(element, 'children', None)
+        usage = getattr(element, "children", None)
         if usage is not None:
             payload.append(usage)
     return payload
@@ -2822,7 +2954,9 @@ class Attribute(Usage):
         Attribute(definition=True, name='MassValue') # attribute def MassValue;
         Attribute(name='radius').set_value(5 * ureg.metre)  # attribute radius = 5 m;
     """
-    sysml_type = 'attribute'
+
+    sysml_type = "attribute"
+
     def __init__(self, definition=False, name=None):
         Usage.__init__(self)
 
@@ -2840,17 +2974,23 @@ class Attribute(Usage):
         # Add children
         body = []
         for abc in self.children:
-            body.append(DefinitionBodyItem(abc._get_definition(child="DefinitionBody")).get_definition())
+            body.append(
+                DefinitionBodyItem(
+                    abc._get_definition(child="DefinitionBody")
+                ).get_definition()
+            )
         # Issue #176: interleave the attribute's recorded doc/comment
         # annotations at their source positions so the doc survives the
         # rebuilt body instead of being dropped when the attribute has a
         # child (the base Usage._ensure_body path does not run for
         # Attribute since this override assembles the body itself).
-        annotations = getattr(self, '_body_annotations', None) or []
+        annotations = getattr(self, "_body_annotations", None) or []
         if annotations:
             body = _merge_annotations(
-                body, annotations,
-                lambda sc: _annotation_body_item(sc, "DefinitionBodyItem"))
+                body,
+                annotations,
+                lambda sc: _annotation_body_item(sc, "DefinitionBodyItem"),
+            )
         if len(body) > 0:
             self.grammar.usage.completion.body.body = DefinitionBody(
                 {"name": "DefinitionBody", "ownedRelatedElement": body}
@@ -2864,8 +3004,11 @@ class Attribute(Usage):
 
         if child == "DefinitionBody":
             package = {
-                "name": "VariantUsageMember" if getattr(
-                    self, "is_variant", False) else "NonOccurrenceUsageMember",
+                "name": (
+                    "VariantUsageMember"
+                    if getattr(self, "is_variant", False)
+                    else "NonOccurrenceUsageMember"
+                ),
                 "prefix": None,
                 "ownedRelatedElement": [package],
             }
@@ -2910,10 +3053,10 @@ class Attribute(Usage):
         if isinstance(value, pint.Quantity):
             # Validate unit conformance to ISQ type if attribute is typed
             if self.typedby is not None and not value.units.dimensionless:
-                type_name = getattr(self.typedby, 'name', None)
+                type_name = getattr(self.typedby, "name", None)
                 if type_name is not None:
                     # Convert type name to ISQ value type format (e.g., 'mass' -> 'MassValue')
-                    isq_type = type_name.capitalize() + 'Value'
+                    isq_type = type_name.capitalize() + "Value"
                     is_conformant, message = validate_unit_conformance(isq_type, value)
                     if not is_conformant:
                         raise ValueError(message)
@@ -3165,41 +3308,44 @@ class Attribute(Usage):
         valuepart = self.grammar.usage.completion.valuepart
         if valuepart is None:
             raise AttributeError("No valuepart found in grammar")
-        
+
         feature_value = valuepart.relationships[0]
-        primary = (
-            feature_value.element.expression.operands[0]
-            .implies.orexpression.xor.andexpression.equality.classification.relational.range.additive.left_hand.exponential.unary.extent.primary
-        )
-        
+        primary = feature_value.element.expression.operands[
+            0
+        ].implies.orexpression.xor.andexpression.equality.classification.relational.range.additive.left_hand.exponential.unary.extent.primary
+
         base = primary.base.relationship
         base_name = base.__class__.__name__
-        
-        has_unit = hasattr(primary, 'operand') and primary.operand and len(primary.operand) > 0
-        
+
+        has_unit = (
+            hasattr(primary, "operand") and primary.operand and len(primary.operand) > 0
+        )
+
         if has_unit:
             unit = primary.operand[0]
             unit_name = None
-            if hasattr(unit, 'relationship'):
+            if hasattr(unit, "relationship"):
                 unit_expr = unit.relationship.expression
-                if hasattr(unit_expr, 'operands') and unit_expr.operands:
+                if hasattr(unit_expr, "operands") and unit_expr.operands:
                     primary2 = unit_expr.operands[0]
-                    if hasattr(primary2, 'implies'):
-                        primary2 = primary2.implies.orexpression.xor.andexpression.equality.classification.relational.range.additive.left_hand.exponential.unary.extent.primary
-                    if hasattr(primary2, 'base'):
+                    if hasattr(primary2, "implies"):
+                        primary2 = (
+                            primary2.implies.orexpression.xor.andexpression.equality.classification.relational.range.additive.left_hand.exponential.unary.extent.primary
+                        )
+                    if hasattr(primary2, "base"):
                         unit_rel = primary2.base.relationship
-                        if hasattr(unit_rel, 'children') and unit_rel.children:
+                        if hasattr(unit_rel, "children") and unit_rel.children:
                             unit_name = unit_rel.children[0].memberElement.dump()
-                        elif hasattr(unit_rel, 'dump'):
+                        elif hasattr(unit_rel, "dump"):
                             unit_name = unit_rel.dump()
             if unit_name:
                 if base_name == "LiteralInteger":
                     return int(base.dump()) * ureg(unit_name)
                 elif base_name == "LiteralReal":
                     return float(base.dump()) * ureg(unit_name)
-        
+
         base_dump = base.dump()
-        
+
         if base_name == "LiteralString":
             return base_dump.strip('"')
         elif base_name == "LiteralInteger":
@@ -3243,7 +3389,8 @@ class Attribute(Usage):
         _seen = _seen | {ref_text}
         try:
             matches = [
-                el for el in _resolve_names_to_elements(self, [ref_text])
+                el
+                for el in _resolve_names_to_elements(self, [ref_text])
                 if el is not self
             ]
         except Exception:
@@ -3260,12 +3407,9 @@ class Attribute(Usage):
             if valuepart is None:
                 return _UNRESOLVED
             feature_value = valuepart.relationships[0]
-            primary = (
-                feature_value.element.expression.operands[0]
-                .implies.orexpression.xor.andexpression.equality
-                .classification.relational.range.additive.left_hand
-                .exponential.unary.extent.primary
-            )
+            primary = feature_value.element.expression.operands[
+                0
+            ].implies.orexpression.xor.andexpression.equality.classification.relational.range.additive.left_hand.exponential.unary.extent.primary
             base = primary.base.relationship
             base_name2 = base.__class__.__name__
             base_dump2 = base.dump()
@@ -3287,7 +3431,9 @@ class Part(Usage):
         Part(definition=True, name='Engine')   # part def Engine;
         Part(name='wheel', shortname='w')      # part w : Wheel;
     """
-    sysml_type = 'part'
+
+    sysml_type = "part"
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize a Part usage or definition.
 
@@ -3321,7 +3467,7 @@ class Occurrence(Usage):
     OccurrenceDefinition/OccurrenceUsage class.
     """
 
-    sysml_type = 'occurrence'
+    sysml_type = "occurrence"
 
     def __init__(self, definition=False, name=None, shortname=None):
         Usage.__init__(self)
@@ -3343,7 +3489,7 @@ class Interaction(Usage):
     parts and messages.
     """
 
-    sysml_type = 'interaction'
+    sysml_type = "interaction"
 
     def __init__(self, definition=False, name=None, shortname=None):
         Usage.__init__(self)
@@ -3356,10 +3502,11 @@ class Interaction(Usage):
         if shortname is not None:
             self._set_name(shortname, short=True)
 
+
 class Binding:
     """SysML binding connector usage (``bind feature = feature``)."""
 
-    sysml_type = 'binding'
+    sysml_type = "binding"
 
     def __init__(self, name=None):
         self.grammar = None
@@ -3369,10 +3516,10 @@ class Binding:
 
     def load_from_grammar(self, grammar):
         self.grammar = grammar
-        declaration = getattr(grammar, 'declaration', None)
-        declared = getattr(declaration, 'declaration', None)
-        ident = getattr(declared, 'identification', None)
-        if ident is not None and getattr(ident, 'declaredName', None):
+        declaration = getattr(grammar, "declaration", None)
+        declared = getattr(declaration, "declaration", None)
+        ident = getattr(declared, "identification", None)
+        if ident is not None and getattr(ident, "declaredName", None):
             self.name = ident.declaredName
         return self
 
@@ -3394,15 +3541,22 @@ class Binding:
             }
         return {
             "name": "DefinitionBodyItem",
-            "ownedRelationship": [{
-                "name": "VariantUsageMember" if getattr(
-                    self, "is_variant", False) else "NonOccurrenceUsageMember",
-                "prefix": None,
-                "ownedRelatedElement": [{
-                    "name": "NonOccurrenceUsageElement",
-                    "ownedRelatedElement": self.grammar.get_definition(),
-                }],
-            }],
+            "ownedRelationship": [
+                {
+                    "name": (
+                        "VariantUsageMember"
+                        if getattr(self, "is_variant", False)
+                        else "NonOccurrenceUsageMember"
+                    ),
+                    "prefix": None,
+                    "ownedRelatedElement": [
+                        {
+                            "name": "NonOccurrenceUsageElement",
+                            "ownedRelatedElement": self.grammar.get_definition(),
+                        }
+                    ],
+                }
+            ],
         }
 
 
@@ -3416,7 +3570,7 @@ class Succession:
     structural renderers can see the connection).
     """
 
-    sysml_type = 'succession'
+    sysml_type = "succession"
 
     def __init__(self, name=None):
         self.grammar = None
@@ -3427,15 +3581,15 @@ class Succession:
 
     def load_from_grammar(self, grammar):
         self.grammar = grammar
-        declaration = getattr(grammar, 'declaration', None)
-        declared = getattr(declaration, 'declaration', None)
-        ident = getattr(declared, 'identification', None)
-        if ident is not None and getattr(ident, 'declaredName', None):
+        declaration = getattr(grammar, "declaration", None)
+        declared = getattr(declaration, "declaration", None)
+        ident = getattr(declared, "identification", None)
+        if ident is not None and getattr(ident, "declaredName", None):
             self.name = ident.declaredName
         ends = []
-        for member in getattr(grammar, 'children', None) or []:
-            text = member.dump() if hasattr(member, 'dump') else str(member)
-            text = text.strip().rstrip(';').strip()
+        for member in getattr(grammar, "children", None) or []:
+            text = member.dump() if hasattr(member, "dump") else str(member)
+            text = text.strip().rstrip(";").strip()
             if text:
                 ends.append(text)
         self.ends = ends
@@ -3466,14 +3620,18 @@ class Succession:
             }
         return {
             "name": "DefinitionBodyItem",
-            "ownedRelationship": [{
-                "name": "NonOccurrenceUsageMember",
-                "prefix": None,
-                "ownedRelatedElement": [{
-                    "name": "NonOccurrenceUsageElement",
-                    "ownedRelatedElement": self.grammar.get_definition(),
-                }],
-            }],
+            "ownedRelationship": [
+                {
+                    "name": "NonOccurrenceUsageMember",
+                    "prefix": None,
+                    "ownedRelatedElement": [
+                        {
+                            "name": "NonOccurrenceUsageElement",
+                            "ownedRelatedElement": self.grammar.get_definition(),
+                        }
+                    ],
+                }
+            ],
         }
 
 
@@ -3488,7 +3646,9 @@ class Item(Usage):
         Item(name='fuel')                     # item fuel;
         Item(definition=True, name='Fuel')    # item def Fuel;
     """
-    sysml_type = 'item'
+
+    sysml_type = "item"
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize an Item usage or definition.
 
@@ -3525,7 +3685,9 @@ class Port(Usage):
         Port(definition=True, name='PowerPort') # port def PowerPort;
         Port(name='ctrl', conjugated=True)      # port ~ctrl;  (conjugated)
     """
-    sysml_type = 'port'
+
+    sysml_type = "port"
+
     def __init__(self, definition=False, name=None, shortname=None, conjugated=False):
         """Initialize a Port usage or definition.
 
@@ -3605,8 +3767,10 @@ class Port(Usage):
     def dump(self, child=None):
         # Check if we have enhanced features
         has_port_features = (
-            self.port_attributes or self.port_in_items
-            or self.port_out_items or self.port_inout_items
+            self.port_attributes
+            or self.port_in_items
+            or self.port_out_items
+            or self.port_inout_items
         )
 
         if not has_port_features:
@@ -3615,7 +3779,7 @@ class Port(Usage):
 
         # Enhanced dump with in/out items
         keyword = "port def" if self.is_definition else "port"
-        name_str = getattr(self, 'name', "") or ""
+        name_str = getattr(self, "name", "") or ""
 
         body_items = []
         for attr_name, attr_type in self.port_attributes:
@@ -3656,7 +3820,9 @@ class Interface(Usage):
         Interface(name='PowerInterface')               # interface PowerInterface;
         Interface(definition=True, name='DataLink')    # interface def DataLink;
     """
-    sysml_type = 'interface'
+
+    sysml_type = "interface"
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize an Interface usage or definition.
 
@@ -3718,7 +3884,7 @@ class Interface(Usage):
 
     def _set_typed_by(self, typed):
         """Set typing (`:`) for interface usage."""
-        self._typed_by_name = typed.name if hasattr(typed, 'name') else str(typed)
+        self._typed_by_name = typed.name if hasattr(typed, "name") else str(typed)
         return self
 
     set_typed_by = _set_typed_by
@@ -3726,7 +3892,7 @@ class Interface(Usage):
     def _set_specializes(self, *parents):
         """Set specialization (`:>`) for interface definitions."""
         self._specializes_names = [
-            p.name if hasattr(p, 'name') else str(p) for p in parents
+            p.name if hasattr(p, "name") else str(p) for p in parents
         ]
         return self
 
@@ -3747,38 +3913,41 @@ class Interface(Usage):
             "declaredName": self.name,
         }
         if self.is_definition:
-            return InterfaceDefinition({
-                "name": "InterfaceDefinition",
+            return InterfaceDefinition(
+                {
+                    "name": "InterfaceDefinition",
+                    "prefix": None,
+                    "definition": {
+                        "name": "Definition",
+                        "declaration": {
+                            "name": "DefinitionDeclaration",
+                            "identification": ident,
+                            "subclassificationpart": None,
+                        },
+                        "body": {"name": "DefinitionBody", "ownedRelatedElement": []},
+                    },
+                }
+            )
+        return InterfaceUsage(
+            {
+                "name": "InterfaceUsage",
                 "prefix": None,
-                "definition": {
-                    "name": "Definition",
-                    "declaration": {
-                        "name": "DefinitionDeclaration",
-                        "identification": ident,
-                        "subclassificationpart": None,
-                    },
-                    "body": {"name": "DefinitionBody",
-                             "ownedRelatedElement": []},
-                },
-            })
-        return InterfaceUsage({
-            "name": "InterfaceUsage",
-            "prefix": None,
-            "declaration": {
-                "name": "InterfaceUsageDeclaration",
                 "declaration": {
-                    "name": "UsageDeclaration",
+                    "name": "InterfaceUsageDeclaration",
                     "declaration": {
-                        "name": "FeatureDeclaration",
-                        "identification": ident,
-                        "specialization": None,
+                        "name": "UsageDeclaration",
+                        "declaration": {
+                            "name": "FeatureDeclaration",
+                            "identification": ident,
+                            "specialization": None,
+                        },
                     },
+                    "part1": None,
+                    "part2": None,
                 },
-                "part1": None,
-                "part2": None,
-            },
-            "body": {"name": "InterfaceBody", "item": []},
-        })
+                "body": {"name": "InterfaceBody", "item": []},
+            }
+        )
 
     def _get_definition(self, child=None):
         """Serialize for the model tree, synthesizing grammar if needed."""
@@ -3787,34 +3956,34 @@ class Interface(Usage):
         return super()._get_definition(child)
 
     def dump(self):
-        name_str = getattr(self, 'name', "") or ""
-        keyword = getattr(self, 'keyword', 'interface')
+        name_str = getattr(self, "name", "") or ""
+        keyword = getattr(self, "keyword", "interface")
 
         # Build type/specialization suffix
         suffix_parts = []
-        if getattr(self, '_typed_by_name', None):
+        if getattr(self, "_typed_by_name", None):
             suffix_parts.append(f" : {self._typed_by_name}")
-        if getattr(self, '_specializes_names', None):
+        if getattr(self, "_specializes_names", None):
             suffix_parts.append(" :> " + ", ".join(self._specializes_names))
-        if getattr(self, '_redefined_refs', None):
+        if getattr(self, "_redefined_refs", None):
             suffix_parts.append(" :>> " + ", ".join(self._redefined_refs))
-        if getattr(self, '_referenced_refs', None):
+        if getattr(self, "_referenced_refs", None):
             suffix_parts.append(" ::> " + ", ".join(self._referenced_refs))
         type_suffix = "".join(suffix_parts)
 
         body_items = []
 
-        if getattr(self, 'doc', None):
-            if '\n' in self.doc:
-                lines = self.doc.split('\n')
-                doc_block = ['doc /*'] + [f' * {l}' for l in lines] + [' */']
-                body_items.append('\n'.join(doc_block))
+        if getattr(self, "doc", None):
+            if "\n" in self.doc:
+                lines = self.doc.split("\n")
+                doc_block = ["doc /*"] + [f" * {l}" for l in lines] + [" */"]
+                body_items.append("\n".join(doc_block))
             else:
                 body_items.append(f"doc /* {self.doc} */")
 
         # Issue #65: keep the ``::>`` target of each body end with its end.
         end_targets = {}
-        for conn in (getattr(self, 'iface_connections', None) or []):
+        for conn in getattr(self, "iface_connections", None) or []:
             if isinstance(conn, tuple) and len(conn) == 2 and conn[1]:
                 end_targets.setdefault(conn[0], conn[1])
 
@@ -3823,10 +3992,13 @@ class Interface(Usage):
         # skip them here and re-emit the declaration form instead of writing
         # every end twice.  The n-ary form is parenthesized and comma separated
         # (SysML 2.0 8.2.2.14.2).
-        decl_ends = list(getattr(self, '_declaration_ends', None) or [])
+        decl_ends = list(getattr(self, "_declaration_ends", None) or [])
         decl_text = ""
         if decl_ends:
-            if len(decl_ends) > 2 or getattr(self, '_declaration_form', None) == "NaryInterfacePart":
+            if (
+                len(decl_ends) > 2
+                or getattr(self, "_declaration_form", None) == "NaryInterfacePart"
+            ):
                 decl_text = "connect (" + ", ".join(decl_ends) + ")"
             elif len(decl_ends) == 2:
                 decl_text = "connect " + " to ".join(decl_ends)
@@ -3866,37 +4038,43 @@ class Interface(Usage):
 
     def load_from_grammar(self, grammar):
         """Load interface from a parsed grammar object.
-        
+
         Parameters
         ----------
         grammar : InterfaceUsage or InterfaceDefinition
             Parsed grammar object.
-        
+
         Returns
         -------
         Interface
             Self for chaining.
         """
         self.grammar = grammar
-        
+
         class_name = grammar.__class__.__name__
         if class_name == "InterfaceDefinition":
             self.is_definition = True
             self.keyword = "interface def"
-            if hasattr(grammar, 'declaration') and grammar.declaration:
-                if hasattr(grammar.declaration, 'identification') and grammar.declaration.identification:
+            if hasattr(grammar, "declaration") and grammar.declaration:
+                if (
+                    hasattr(grammar.declaration, "identification")
+                    and grammar.declaration.identification
+                ):
                     self.name = grammar.declaration.identification.declaredName
         else:
             # InterfaceUsage
             self.is_definition = False
             self.keyword = "interface"
-            if hasattr(grammar, 'declaration') and grammar.declaration:
+            if hasattr(grammar, "declaration") and grammar.declaration:
                 decl = grammar.declaration
-                if hasattr(decl, 'declaration') and decl.declaration:
+                if hasattr(decl, "declaration") and decl.declaration:
                     inner_decl = decl.declaration
-                    if hasattr(inner_decl, 'declaration') and inner_decl.declaration:
+                    if hasattr(inner_decl, "declaration") and inner_decl.declaration:
                         feat_decl = inner_decl.declaration
-                        if hasattr(feat_decl, 'identification') and feat_decl.identification:
+                        if (
+                            hasattr(feat_decl, "identification")
+                            and feat_decl.identification
+                        ):
                             self.name = feat_decl.identification.declaredName
 
         # v0.96.1: parse the interface body's ends —
@@ -3908,39 +4086,42 @@ class Interface(Usage):
         #             -> usage (name; ::> target as a feature chain)
         # previously the ends stayed in the grammar only and
         # ``self.ends`` was always empty.
-        body = getattr(grammar, 'body', None)
-        for body_item in (getattr(body, 'items', None) or []):
+        body = getattr(grammar, "body", None)
+        for body_item in getattr(body, "items", None) or []:
             # v0.96.1: doc comments on the interface body —
             #   DefinitionMember -> DefinitionElement -> AnnotatingElement
             #     -> Documentation / CommentSysML (single object in
             #        .children)
-            for member in (getattr(body_item, 'children', None) or []):
+            for member in getattr(body_item, "children", None) or []:
                 if member.__class__.__name__ == "DefinitionMember":
-                    for element in (getattr(member, 'children', None) or []):
-                        for annotating in (getattr(element, 'children', None) or []):
+                    for element in getattr(member, "children", None) or []:
+                        for annotating in getattr(element, "children", None) or []:
                             if annotating.__class__.__name__ != "AnnotatingElement":
                                 continue
-                            doc_obj = getattr(annotating, 'children', None)
+                            doc_obj = getattr(annotating, "children", None)
                             if doc_obj is not None and doc_obj.__class__.__name__ in (
-                                    "Documentation", "CommentSysML"):
+                                "Documentation",
+                                "CommentSysML",
+                            ):
                                 text = _comment_body_to_text(
-                                    getattr(doc_obj, 'body', ''))
+                                    getattr(doc_obj, "body", "")
+                                )
                                 if text:
                                     self.doc = text
                     continue
-                for element in (getattr(member, 'elements', None) or []):
-                    de = getattr(element, 'element', None)
+                for element in getattr(member, "elements", None) or []:
+                    de = getattr(element, "element", None)
                     if de is None or de.__class__.__name__ != "DefaultInterfaceEnd":
                         continue
-                    usage_g = getattr(de, 'usage', None)
+                    usage_g = getattr(de, "usage", None)
                     if usage_g is None:
                         continue
                     end_name = None
-                    decl = getattr(usage_g, 'declaration', None)
-                    fd = getattr(decl, 'declaration', None)
-                    ident = getattr(fd, 'identification', None)
+                    decl = getattr(usage_g, "declaration", None)
+                    fd = getattr(decl, "declaration", None)
+                    ident = getattr(fd, "identification", None)
                     if ident is not None:
-                        end_name = getattr(ident, 'declaredName', None)
+                        end_name = getattr(ident, "declaredName", None)
                     # Issue #29: the end's declared typing (`: PD`) and
                     # multiplicity (`[1..*] ordered`) were never read, so the
                     # dump degraded to `end e1;`.  Typings/TypedBy dump as
@@ -3949,18 +4130,18 @@ class Interface(Usage):
                     end_mult = None
                     is_ordered = False
                     is_nonunique = False
-                    spec_part = getattr(fd, 'specialization', None)
+                    spec_part = getattr(fd, "specialization", None)
                     if spec_part is not None:
-                        mp = getattr(spec_part, 'multiplicity', None)
+                        mp = getattr(spec_part, "multiplicity", None)
                         if mp is not None:
                             try:
                                 end_mult = mp.dump().strip()
                             except Exception:
                                 end_mult = None
-                            is_ordered = bool(getattr(mp, 'isOrdered', False))
-                            is_nonunique = bool(getattr(mp, 'isNonunique', False))
-                        for fs in (getattr(spec_part, 'specializations', None) or []):
-                            fs_rel = getattr(fs, 'relationship', None)
+                            is_ordered = bool(getattr(mp, "isOrdered", False))
+                            is_nonunique = bool(getattr(mp, "isNonunique", False))
+                        for fs in getattr(spec_part, "specializations", None) or []:
+                            fs_rel = getattr(fs, "relationship", None)
                             if fs_rel is None or type(fs_rel).__name__ != "Typings":
                                 continue
                             try:
@@ -3973,26 +4154,33 @@ class Interface(Usage):
                     # specializations -> relationship children ->
                     # OwnedReferenceSubsetting (+ OwnedFeatureChain)
                     target = None
-                    for fs in (getattr(spec_part, 'specializations', None) or []):
-                        rel = getattr(fs, 'relationship', None)
-                        for child in (getattr(rel, 'children', None) or []):
-                            qn = (getattr(child, 'referencedFeature', None)
-                                  or getattr(child, 'redefinedFeature', None))
+                    for fs in getattr(spec_part, "specializations", None) or []:
+                        rel = getattr(fs, "relationship", None)
+                        for child in getattr(rel, "children", None) or []:
+                            qn = getattr(child, "referencedFeature", None) or getattr(
+                                child, "redefinedFeature", None
+                            )
                             segments = []
-                            if qn is not None and getattr(qn, 'names', None):
+                            if qn is not None and getattr(qn, "names", None):
                                 segments.extend(qn.names)
-                            for el2 in (getattr(child, 'elements', None) or []):
-                                feat = getattr(el2, 'feature', None)
-                                for seg2 in (getattr(feat, 'children', None) or []):
-                                    cf = getattr(seg2, 'chainingFeature', None)
-                                    if cf is not None and getattr(cf, 'names', None):
+                            for el2 in getattr(child, "elements", None) or []:
+                                feat = getattr(el2, "feature", None)
+                                for seg2 in getattr(feat, "children", None) or []:
+                                    cf = getattr(seg2, "chainingFeature", None)
+                                    if cf is not None and getattr(cf, "names", None):
                                         segments.extend(cf.names)
                             if segments:
                                 target = ".".join(segments)
                     if end_name is not None:
                         self.add_end(end_name, type_name, end_mult)
-                        end = InterfaceEnd(end_name, type_name, end_mult,
-                                           target, is_ordered, is_nonunique)
+                        end = InterfaceEnd(
+                            end_name,
+                            type_name,
+                            end_mult,
+                            target,
+                            is_ordered,
+                            is_nonunique,
+                        )
                         end.parent = self
                         self.children.append(end)
                     if target:
@@ -4005,13 +4193,13 @@ class Interface(Usage):
         # well formed interface.  Issue #65: dump() rebuilt the statement from
         # ``self.ends`` alone, so those ends and the body ends' ``::>`` targets
         # vanished on the way out; remember the declaration form for dump().
-        decl = getattr(grammar, 'declaration', None)
-        part = getattr(decl, 'part', None) if decl is not None else None
-        holder = getattr(part, 'children', None) if part is not None else None
+        decl = getattr(grammar, "declaration", None)
+        part = getattr(decl, "part", None) if decl is not None else None
+        holder = getattr(part, "children", None) if part is not None else None
         if holder is not None:
             self._declaration_form = holder.__class__.__name__
-            for member in (getattr(holder, 'children', None) or []):
-                end_g = getattr(member, 'child', None)
+            for member in getattr(holder, "children", None) or []:
+                end_g = getattr(member, "child", None)
                 if end_g is None:
                     continue
                 try:
@@ -4027,7 +4215,7 @@ class Interface(Usage):
             for text in self._declaration_ends:
                 if text in known:
                     continue
-                end_name = text.rsplit('.', 1)[-1]
+                end_name = text.rsplit(".", 1)[-1]
                 self.add_end(end_name, None, None)
                 # No InterfaceEnd child here: the declaration part already
                 # carries these ends, and a synthesized child made the grammar
@@ -4069,7 +4257,9 @@ class Action(Usage):
         Action(definition=True, name='Compute')   # action def Compute;
         Action(name='start', shortname='s')       # action s : StartAction;
     """
-    sysml_type = 'action'
+
+    sysml_type = "action"
+
     def __init__(self, definition=False, name=None, shortname=None, grammar=None):
         """Initialize an Action usage or definition.
 
@@ -4090,13 +4280,24 @@ class Action(Usage):
             # Initialize grammar properly (like Part does)
             if definition:
                 self.grammar = ActionDefinition()
-                self.grammar.declaration.identification.declaredName = name if name else None
+                self.grammar.declaration.identification.declaredName = (
+                    name if name else None
+                )
             else:
                 self.grammar = ActionUsage(None)
-                if self.grammar.declaration and hasattr(self.grammar.declaration, 'declaration') and self.grammar.declaration.declaration:
-                    if hasattr(self.grammar.declaration.declaration, 'identification') and self.grammar.declaration.declaration.identification:
-                        self.grammar.declaration.declaration.identification.declaredName = name if name else None
-        
+                if (
+                    self.grammar.declaration
+                    and hasattr(self.grammar.declaration, "declaration")
+                    and self.grammar.declaration.declaration
+                ):
+                    if (
+                        hasattr(self.grammar.declaration.declaration, "identification")
+                        and self.grammar.declaration.declaration.identification
+                    ):
+                        self.grammar.declaration.declaration.identification.declaredName = (
+                            name if name else None
+                        )
+
         self.is_definition = definition
         self.action_shortname = shortname
         # v0.101.0 (issue #27): anonymous members keep name=None
@@ -4118,7 +4319,7 @@ class Action(Usage):
         self._specializes_names = []
         self._redefined_refs = []
         self._referenced_refs = []
-        
+
         if definition:
             self.keyword = "action def"
         else:
@@ -4126,26 +4327,26 @@ class Action(Usage):
 
     def add_input(self, name, type_name=None):
         """Add an input parameter (in) to the action.
-        
+
         Args:
             name: Name of the input
             type_name: Optional type (e.g., 'Scene')
         """
         _touch()  # issue #304: parse tree is stale
         self.action_inputs.append((name, type_name))
-        self._action_parameters.append(ActionParameter(name, type_name, 'in'))
+        self._action_parameters.append(ActionParameter(name, type_name, "in"))
         return self
-    
+
     def add_output(self, name, type_name=None):
         """Add an output parameter (out) to the action.
-        
+
         Args:
-            name: Name of the output  
+            name: Name of the output
             type_name: Optional type (e.g., 'Image')
         """
         _touch()  # issue #304: parse tree is stale
         self.action_outputs.append((name, type_name))
-        self._action_parameters.append(ActionParameter(name, type_name, 'out'))
+        self._action_parameters.append(ActionParameter(name, type_name, "out"))
         return self
 
     @property
@@ -4162,7 +4363,7 @@ class Action(Usage):
     def load_from_grammar(self, grammar):
         # Set the grammar
         self.grammar = grammar
-        
+
         self.is_definition = False
         self.action_inputs = []
         self.action_outputs = []
@@ -4171,33 +4372,37 @@ class Action(Usage):
         # Issue #122: Action.__init__ does not chain to Usage.__init__, so
         # the attribute was absent entirely instead of just empty.
         self.doc = None
-        
+
         # Check for 'declaration' directly (for definitions like ActionDefinition, RequirementDefinition)
-        decl = getattr(grammar, 'declaration', None)
-        if decl and hasattr(decl, 'identification') and decl.identification:
+        decl = getattr(grammar, "declaration", None)
+        if decl and hasattr(decl, "identification") and decl.identification:
             self.name = decl.identification.declaredName
             self.is_definition = True
             self.keyword = "action def"
-        elif hasattr(grammar, 'declaration') and grammar.declaration:
+        elif hasattr(grammar, "declaration") and grammar.declaration:
             # Handle nested declaration structure (ActionUsageDeclaration -> UsageDeclaration -> FeatureDeclaration)
-            decl = getattr(grammar.declaration, 'declaration', None)
+            decl = getattr(grammar.declaration, "declaration", None)
             if decl:
                 # Try nested: declaration.declaration.declaration.identification (for ANTLR)
-                nested_decl = getattr(decl, 'declaration', None)
-                if nested_decl and hasattr(nested_decl, 'identification') and nested_decl.identification:
+                nested_decl = getattr(decl, "declaration", None)
+                if (
+                    nested_decl
+                    and hasattr(nested_decl, "identification")
+                    and nested_decl.identification
+                ):
                     self.name = nested_decl.identification.declaredName
                     self.is_definition = False
                     self.keyword = "action"
-                elif hasattr(decl, 'identification') and decl.identification:
+                elif hasattr(decl, "identification") and decl.identification:
                     self.name = decl.identification.declaredName
                     self.is_definition = False
                     self.keyword = "action"
-        
+
         # Extract parameters and nested actions from body
-        body = getattr(grammar, 'body', None)
-        if body and hasattr(body, 'children'):
+        body = getattr(grammar, "body", None)
+        if body and hasattr(body, "children"):
             for item in body.children:
-                if hasattr(item, 'children'):
+                if hasattr(item, "children"):
                     for child in item.children:
                         child_name = child.__class__.__name__
                         # Issue #122: comments in an action body were never
@@ -4266,35 +4471,35 @@ class Action(Usage):
 
     def _extract_initial_node(self, node):
         """Extract the source name from an InitialNodeMember."""
-        if hasattr(node, 'child') and node.child:
-            name = getattr(node.child, 'declaredName', None)
+        if hasattr(node, "child") and node.child:
+            name = getattr(node.child, "declaredName", None)
             if name:
-                if not hasattr(self, '_succession_source'):
+                if not hasattr(self, "_succession_source"):
                     self._succession_source = name
-    
+
     def _extract_action_target_succession(self, node):
         """Extract the target name from an ActionTargetSuccessionMember."""
-        if hasattr(node, 'child') and node.child:
-            name = getattr(node.child, 'declaredName', None)
+        if hasattr(node, "child") and node.child:
+            name = getattr(node.child, "declaredName", None)
             if name:
-                if not hasattr(self, '_succession_targets'):
+                if not hasattr(self, "_succession_targets"):
                     self._succession_targets = []
                 self._succession_targets.append(name)
-    
+
     def _extract_guarded_succession(self, node):
         """Extract source, condition, target from a GuardedSuccessionMember."""
-        if hasattr(node, 'child') and node.child:
+        if hasattr(node, "child") and node.child:
             gs = node.child
-            source = getattr(gs, 'sourceName', None)
-            condition = getattr(gs, 'condition', None)
-            target = getattr(gs, 'targetName', None)
+            source = getattr(gs, "sourceName", None)
+            condition = getattr(gs, "condition", None)
+            target = getattr(gs, "targetName", None)
             self._succession_source = source
             self._succession_condition = condition
-            if not hasattr(self, '_succession_targets'):
+            if not hasattr(self, "_succession_targets"):
                 self._succession_targets = []
             if target:
                 self._succession_targets.append(target)
-    
+
     def _extract_occurrence_member(self, member):
         """Surface a non-parameter occurrence member (issue #113).
 
@@ -4305,12 +4510,12 @@ class Action(Usage):
         NonOccurrenceUsageMember, so nothing here is an in/out item: route the
         payload through the shared body dispatch, which knows both flow kinds.
         """
-        elements = getattr(member, 'children', None)
+        elements = getattr(member, "children", None)
         if not isinstance(elements, list):
             elements = [elements] if elements is not None else []
         payload = []
         for element in elements:
-            usage = getattr(element, 'children', None)
+            usage = getattr(element, "children", None)
             if usage is not None:
                 payload.append(usage)
         if payload:
@@ -4327,17 +4532,17 @@ class Action(Usage):
         FeatureDeclaration chain, skip directed members, and append an
         AttributeUsage element for each plain one.
         """
-        elements = getattr(non_occ_member, 'children', None)
+        elements = getattr(non_occ_member, "children", None)
         if not isinstance(elements, list):
             elements = [elements] if elements is not None else []
         for element in elements:
-            usage = getattr(element, 'children', None)
+            usage = getattr(element, "children", None)
             if isinstance(usage, list):
                 usage = usage[0] if usage else None
             if usage is None or type(usage).__name__ != "AttributeUsage":
                 continue
-            decl = getattr(getattr(usage, 'usage', None), 'declaration', None)
-            feat_decl = getattr(decl, 'declaration', None) if decl else None
+            decl = getattr(getattr(usage, "usage", None), "declaration", None)
+            feat_decl = getattr(decl, "declaration", None) if decl else None
             if feat_decl is None:
                 continue
             # Directed members (in/out/inout) are parameters, not attributes.
@@ -4345,11 +4550,11 @@ class Action(Usage):
             # FeatureDeclaration, so read it the shared way.
             if self._usage_direction(usage) is not None:
                 continue
-            ident = getattr(feat_decl, 'identification', None)
-            name = getattr(ident, 'declaredName', None) if ident else None
+            ident = getattr(feat_decl, "identification", None)
+            name = getattr(ident, "declaredName", None) if ident else None
             if not name:
                 continue
-            if any(getattr(c, 'name', None) == name for c in self.children):
+            if any(getattr(c, "name", None) == name for c in self.children):
                 continue
             attr = AttributeUsage.__new__(AttributeUsage)
             attr.grammar = usage
@@ -4368,16 +4573,16 @@ class Action(Usage):
         accepts a connector, so the member stayed grammar-only.  Hand the
         connector to the shared body dispatch, which owns the Binding arm.
         """
-        elements = getattr(non_occ_member, 'children', None)
+        elements = getattr(non_occ_member, "children", None)
         if not isinstance(elements, list):
             elements = [elements] if elements is not None else []
         for element in elements:
-            usage = getattr(element, 'children', None)
+            usage = getattr(element, "children", None)
             if isinstance(usage, list):
                 usage = usage[0] if usage else None
             if usage is None or type(usage).__name__ != "BindingConnector":
                 continue
-            if any(getattr(c, 'grammar', None) is usage for c in self.children):
+            if any(getattr(c, "grammar", None) is usage for c in self.children):
                 continue
             self._load_body_members([usage])
 
@@ -4502,36 +4707,36 @@ class Action(Usage):
             if usage is None:
                 continue
             self._record_parameter_usage(usage)
-    
+
     def _extract_type_from_typings(self, rel):
         """Extract type name from a Typings relationship."""
-        if not hasattr(rel, 'typing') or not rel.typing:
+        if not hasattr(rel, "typing") or not rel.typing:
             return None
-        
+
         typing = rel.typing
-        
+
         # Direct type attribute (simple case)
-        if hasattr(typing, 'type') and typing.type:
+        if hasattr(typing, "type") and typing.type:
             return typing.type.dump()
-        
+
         # TypedBy case: typing.relationships -> FeatureTyping -> relationship -> OwnedFeatureTyping -> type
-        if hasattr(typing, 'relationships') and typing.relationships:
+        if hasattr(typing, "relationships") and typing.relationships:
             for ft in typing.relationships:
-                if hasattr(ft, 'relationship') and ft.relationship:
+                if hasattr(ft, "relationship") and ft.relationship:
                     owned = ft.relationship
-                    if hasattr(owned, 'type') and owned.type:
+                    if hasattr(owned, "type") and owned.type:
                         return owned.type.dump()
-        
+
         return None
-    
+
     def _extract_nested_action(self, action_node_member):
         """Extract nested action from ActionNodeMember."""
-        if hasattr(action_node_member, 'children'):
+        if hasattr(action_node_member, "children"):
             node = action_node_member.children
-            if hasattr(node, 'children'):
+            if hasattr(node, "children"):
                 action_node = node.children
                 node_type = action_node.__class__.__name__
-                
+
                 # Handle control flow nodes (if/while/for/control)
                 # Issue #142: `terminate stop;` arrives as a TerminateNode and
                 # matched none of the branches below, so it was dropped from
@@ -4554,61 +4759,65 @@ class Action(Usage):
                     self._control_flow_nodes.append(action_node)
                     self.children.append(action_node)
                     return
-                
+
                 # Handle SendNode - extract signal name from nodeParameter
                 if node_type == "SendNode":
                     name = None
-                    if hasattr(action_node, 'declaration') and action_node.declaration:
+                    if hasattr(action_node, "declaration") and action_node.declaration:
                         decl = action_node.declaration
-                        if hasattr(decl, 'nodeParameter') and decl.nodeParameter:
-                            name = self._extract_signal_name_from_node_parameter(decl.nodeParameter)
+                        if hasattr(decl, "nodeParameter") and decl.nodeParameter:
+                            name = self._extract_signal_name_from_node_parameter(
+                                decl.nodeParameter
+                            )
                     if name:
                         nested_action = Action(name=f"send_{name}")
                         nested_action.load_from_grammar(action_node)
                         self._nested_actions.append(nested_action)
                         self.children.append(nested_action)
                     return
-                
+
                 # Handle AcceptNode - extract event name from acceptParameter
                 if node_type == "AcceptNode":
                     name = None
-                    if hasattr(action_node, 'declaration') and action_node.declaration:
+                    if hasattr(action_node, "declaration") and action_node.declaration:
                         decl = action_node.declaration
-                        if hasattr(decl, 'acceptParameter') and decl.acceptParameter:
-                            name = self._extract_event_name_from_accept_parameter(decl.acceptParameter)
+                        if hasattr(decl, "acceptParameter") and decl.acceptParameter:
+                            name = self._extract_event_name_from_accept_parameter(
+                                decl.acceptParameter
+                            )
                     if name:
                         nested_action = Action(name=f"accept_{name}")
                         nested_action.load_from_grammar(action_node)
                         self._nested_actions.append(nested_action)
                         self.children.append(nested_action)
                     return
-                
+
                 # Handle action nodes with declaration (send/accept/assignment)
-                if hasattr(action_node, 'declaration'):
+                if hasattr(action_node, "declaration"):
                     decl = action_node.declaration
-                    if hasattr(decl, 'identification') and decl.identification:
+                    if hasattr(decl, "identification") and decl.identification:
                         name = decl.identification.declaredName
                         if name:
                             nested_action = Action(name=name)
                             nested_action.load_from_grammar(action_node)
                             self._nested_actions.append(nested_action)
                             self.children.append(nested_action)
-    
+
     def _extract_signal_name_from_node_parameter(self, node_param):
         """Extract signal/event name from NodeParameterMember."""
-        if not hasattr(node_param, 'children') or not node_param.children:
+        if not hasattr(node_param, "children") or not node_param.children:
             return None
         # NodeParameterMember.children -> NodeParameter
         node_parameter = node_param.children
-        if not hasattr(node_parameter, 'children') or not node_parameter.children:
+        if not hasattr(node_parameter, "children") or not node_parameter.children:
             return None
         # NodeParameter.children -> FeatureBinding
         feature_binding = node_parameter.children
-        if not hasattr(feature_binding, 'children') or not feature_binding.children:
+        if not hasattr(feature_binding, "children") or not feature_binding.children:
             return None
         # FeatureBinding.children -> OwnedExpression
         owned_expr = feature_binding.children
-        if not hasattr(owned_expr, 'expression') or not owned_expr.expression:
+        if not hasattr(owned_expr, "expression") or not owned_expr.expression:
             return None
         # Navigate through expression tree to find FeatureReferenceMember
         expr = owned_expr.expression
@@ -4616,25 +4825,55 @@ class Action(Usage):
         while expr and depth < 30:
             depth += 1
             # Check for PrimaryExpression with FeatureReferenceMember
-            if hasattr(expr, 'primary') and expr.primary:
+            if hasattr(expr, "primary") and expr.primary:
                 primary = expr.primary
-                if hasattr(primary, 'base') and primary.base:
+                if hasattr(primary, "base") and primary.base:
                     base = primary.base
                     # BaseExpression has 'relationship' not 'ownedRelationship'
-                    if hasattr(base, 'relationship') and base.relationship:
+                    if hasattr(base, "relationship") and base.relationship:
                         fr_expr = base.relationship
                         # FeatureReferenceExpression has 'children' list
-                        if hasattr(fr_expr, 'children') and fr_expr.children and len(fr_expr.children) > 0:
+                        if (
+                            hasattr(fr_expr, "children")
+                            and fr_expr.children
+                            and len(fr_expr.children) > 0
+                        ):
                             fr_member = fr_expr.children[0]
-                            if hasattr(fr_member, 'memberElement') and fr_member.memberElement:
+                            if (
+                                hasattr(fr_member, "memberElement")
+                                and fr_member.memberElement
+                            ):
                                 qname = fr_member.memberElement
-                                if hasattr(qname, 'names') and qname.names and len(qname.names) > 0:
+                                if (
+                                    hasattr(qname, "names")
+                                    and qname.names
+                                    and len(qname.names) > 0
+                                ):
                                     return qname.names[-1]
             # Navigate through expression chain - try all possible attributes
             next_expr = None
-            for attr in ['operands', 'operand', 'operations', 'left_hand', 'right_hand', 'or', 'orexpression', 'xor', 'andexpression', 'and', 
-                        'equality', 'classification', 'relational', 'range', 'additive', 'multiplicitive', 
-                        'exponential', 'unary', 'extent', 'implies']:
+            for attr in [
+                "operands",
+                "operand",
+                "operations",
+                "left_hand",
+                "right_hand",
+                "or",
+                "orexpression",
+                "xor",
+                "andexpression",
+                "and",
+                "equality",
+                "classification",
+                "relational",
+                "range",
+                "additive",
+                "multiplicitive",
+                "exponential",
+                "unary",
+                "extent",
+                "implies",
+            ]:
                 if hasattr(expr, attr):
                     val = getattr(expr, attr)
                     if val:
@@ -4646,42 +4885,49 @@ class Action(Usage):
                             break
             expr = next_expr
         return None
-    
+
     def _extract_event_name_from_accept_parameter(self, accept_param):
         """Extract event name from AcceptParameterPart."""
-        if not hasattr(accept_param, 'children') or not accept_param.children or len(accept_param.children) == 0:
+        if (
+            not hasattr(accept_param, "children")
+            or not accept_param.children
+            or len(accept_param.children) == 0
+        ):
             return None
         # AcceptParameterPart.children[0] -> PayloadParameterMember
         payload_param_member = accept_param.children[0]
-        if not hasattr(payload_param_member, 'children') or not payload_param_member.children:
+        if (
+            not hasattr(payload_param_member, "children")
+            or not payload_param_member.children
+        ):
             return None
         # PayloadParameterMember.children -> PayloadParameter
         payload_param = payload_param_member.children
-        if not hasattr(payload_param, 'children') or not payload_param.children:
+        if not hasattr(payload_param, "children") or not payload_param.children:
             return None
         # PayloadParameter.children -> PayloadFeature
         payload_feature = payload_param.children
-        if not hasattr(payload_feature, 'children') or not payload_feature.children:
+        if not hasattr(payload_feature, "children") or not payload_feature.children:
             return None
         # PayloadFeature.children -> OwnedFeatureTyping
         owned_typing = payload_feature.children
-        if not hasattr(owned_typing, 'type') or not owned_typing.type:
+        if not hasattr(owned_typing, "type") or not owned_typing.type:
             return None
         # OwnedFeatureTyping.type -> FeatureType
         feature_type = owned_typing.type
-        if not hasattr(feature_type, 'type') or not feature_type.type:
+        if not hasattr(feature_type, "type") or not feature_type.type:
             return None
         # FeatureType.type -> QualifiedName
         qname = feature_type.type
-        if hasattr(qname, 'names') and qname.names and len(qname.names) > 0:
+        if hasattr(qname, "names") and qname.names and len(qname.names) > 0:
             return qname.names[-1]
         return None
-    
+
     def _extract_behavior_usage(self, behavior_usage_member):
         """Extract behavior usage (nested action/state) from BehaviorUsageMember."""
-        if hasattr(behavior_usage_member, 'children'):
+        if hasattr(behavior_usage_member, "children"):
             for child in behavior_usage_member.children:
-                if hasattr(child, 'children'):
+                if hasattr(child, "children"):
                     # child is BehaviorUsageElement, its children contain the actual usage
                     behavior_element = child.children
                     if isinstance(behavior_element, list):
@@ -4692,7 +4938,7 @@ class Action(Usage):
                         if not usage:
                             continue
                         # Check if BehaviorUsageElement has children with the actual usage
-                        if hasattr(usage, 'children') and usage.children:
+                        if hasattr(usage, "children") and usage.children:
                             inner = usage.children
                             if isinstance(inner, list):
                                 inner_list = inner
@@ -4702,9 +4948,9 @@ class Action(Usage):
                                 if not actual_usage:
                                     continue
                                 self._process_nested_usage(actual_usage)
-                        elif hasattr(usage, 'declaration'):
+                        elif hasattr(usage, "declaration"):
                             self._process_nested_usage(usage)
-    
+
     #: Model class for each grammar usage nonterminal that can appear as a
     #: nested action-body member.  ``_process_nested_usage`` used to build an
     #: ``Action`` for anything whose grammar class contained ``Action`` and
@@ -4732,12 +4978,12 @@ class Action(Usage):
 
         # Get name from declaration
         name = None
-        if hasattr(usage, 'declaration') and usage.declaration:
+        if hasattr(usage, "declaration") and usage.declaration:
             decl = usage.declaration
             # Handle nested declaration structure
-            while hasattr(decl, 'declaration') and not hasattr(decl, 'identification'):
+            while hasattr(decl, "declaration") and not hasattr(decl, "identification"):
                 decl = decl.declaration
-            if hasattr(decl, 'identification') and decl.identification:
+            if hasattr(decl, "identification") and decl.identification:
                 name = decl.identification.declaredName
 
         if not name:
@@ -4757,19 +5003,21 @@ class Action(Usage):
         if isinstance(nested, Action):
             self._nested_actions.append(nested)
         self.children.append(nested)
-    
+
     def _get_definition(self, child=None):
         # Sync self.name to grammar before getting definition
-        if hasattr(self.grammar, 'declaration') and hasattr(self.grammar.declaration, 'identification'):
+        if hasattr(self.grammar, "declaration") and hasattr(
+            self.grammar.declaration, "identification"
+        ):
             self.grammar.declaration.identification.declaredName = self.name
-        
+
         # Get the grammar's get_definition output
-        if hasattr(self.grammar, 'get_definition'):
+        if hasattr(self.grammar, "get_definition"):
             grammar_def = self.grammar.get_definition()
         else:
             # Fallback - shouldn't happen now
             grammar_def = {"name": "ActionDefinition", "declaration": {}, "body": {}}
-        
+
         if self.is_definition:
             package = {
                 "name": "DefinitionElement",
@@ -4814,9 +5062,9 @@ class Action(Usage):
         return package
 
     def dump(self):
-        name_str = getattr(self, 'name', "") or ""
-        keyword = getattr(self, 'keyword', 'action')
-        
+        name_str = getattr(self, "name", "") or ""
+        keyword = getattr(self, "keyword", "action")
+
         # Build output with in/out parameters
         params = []
         for inp_name, inp_type in self.action_inputs:
@@ -4824,22 +5072,22 @@ class Action(Usage):
                 params.append(f"in {inp_name} : {inp_type}")
             else:
                 params.append(f"in {inp_name}")
-        
+
         for out_name, out_type in self.action_outputs:
             if out_type:
                 params.append(f"out {out_name} : {out_type}")
             else:
                 params.append(f"out {out_name}")
-        
+
         # Build type/specialization suffix
         suffix_parts = []
-        if getattr(self, '_typed_by_name', None):
+        if getattr(self, "_typed_by_name", None):
             suffix_parts.append(f" : {self._typed_by_name}")
-        if getattr(self, '_specializes_names', None):
+        if getattr(self, "_specializes_names", None):
             suffix_parts.append(" :> " + ", ".join(self._specializes_names))
-        if getattr(self, '_redefined_refs', None):
+        if getattr(self, "_redefined_refs", None):
             suffix_parts.append(" :>> " + ", ".join(self._redefined_refs))
-        if getattr(self, '_referenced_refs', None):
+        if getattr(self, "_referenced_refs", None):
             suffix_parts.append(" ::> " + ", ".join(self._referenced_refs))
         type_suffix = "".join(suffix_parts)
 
@@ -4860,7 +5108,7 @@ class Action(Usage):
 
     def _set_typed_by(self, typed):
         """Set typing (`:`) for action usage typed by action definition."""
-        self._typed_by_name = typed.name if hasattr(typed, 'name') else str(typed)
+        self._typed_by_name = typed.name if hasattr(typed, "name") else str(typed)
         return self
 
     set_typed_by = _set_typed_by
@@ -4868,7 +5116,7 @@ class Action(Usage):
     def _set_specializes(self, *parents):
         """Set specialization (`:>`) for action definitions."""
         self._specializes_names = [
-            p.name if hasattr(p, 'name') else str(p) for p in parents
+            p.name if hasattr(p, "name") else str(p) for p in parents
         ]
         return self
 
@@ -4886,14 +5134,18 @@ class UseCase(Usage):
         UseCase(name='login')                          # use case login;
         UseCase(definition=True, name='Login')         # use case def Login;
     """
-    sysml_type = 'use_case'
+
+    sysml_type = "use_case"
+
     def __init__(self, definition=False, name=None, shortname=None):
         if definition:
             self.grammar = UseCaseDefinition()
-            self.grammar.declaration.identification.declaredName = name if name else None
+            self.grammar.declaration.identification.declaredName = (
+                name if name else None
+            )
         else:
             self.grammar = None
-        
+
         self.is_definition = definition
         # v0.101.0 (issue #27): anonymous members keep name=None
         self.name = name
@@ -4918,14 +5170,16 @@ class UseCase(Usage):
 
     def _get_definition(self, child=None):
         # Sync name to grammar
-        if hasattr(self.grammar, 'declaration') and hasattr(self.grammar.declaration, 'identification'):
+        if hasattr(self.grammar, "declaration") and hasattr(
+            self.grammar.declaration, "identification"
+        ):
             self.grammar.declaration.identification.declaredName = self.name
-        
-        if hasattr(self.grammar, 'get_definition'):
+
+        if hasattr(self.grammar, "get_definition"):
             grammar_def = self.grammar.get_definition()
         else:
             grammar_def = {"name": "UseCaseDefinition", "declaration": {}, "body": {}}
-        
+
         # Wrap based on whether this is a definition or usage
         if self.is_definition:
             package = {
@@ -4948,8 +5202,11 @@ class UseCase(Usage):
 
         if child == "DefinitionBody":
             package = {
-                "name": ("DefinitionMember" if self.is_definition
-                         else "OccurrenceUsageMember"),
+                "name": (
+                    "DefinitionMember"
+                    if self.is_definition
+                    else "OccurrenceUsageMember"
+                ),
                 "prefix": None,
                 "ownedRelatedElement": [package],
             }
@@ -4973,7 +5230,7 @@ class UseCase(Usage):
 
     def set_subject(self, name, type_name=None):
         """Set the subject of the use case.
-        
+
         Args:
             name: Name of the subject
             type_name: Optional type (e.g., 'Vehicle')
@@ -4984,7 +5241,7 @@ class UseCase(Usage):
 
     def add_actor(self, name, type_name=None):
         """Add an actor to the use case.
-        
+
         Args:
             name: Name of the actor
             type_name: Optional type (e.g., 'Driver')
@@ -4995,18 +5252,18 @@ class UseCase(Usage):
 
     def add_include(self, use_case):
         """Add an included use case.
-        
+
         Args:
             use_case: UseCase object or name string to include
         """
         _touch()  # issue #304: parse tree is stale
-        name = use_case.name if hasattr(use_case, 'name') else str(use_case)
+        name = use_case.name if hasattr(use_case, "name") else str(use_case)
         self.includes.append(name)
         return self
 
     def _set_typed_by(self, typed):
         """Set typing (`:`) for use case usage."""
-        self._typed_by_name = typed.name if hasattr(typed, 'name') else str(typed)
+        self._typed_by_name = typed.name if hasattr(typed, "name") else str(typed)
         return self
 
     set_typed_by = _set_typed_by
@@ -5014,57 +5271,57 @@ class UseCase(Usage):
     def _set_specializes(self, *parents):
         """Set specialization (`:>`) for use case definitions."""
         self._specializes_names = [
-            p.name if hasattr(p, 'name') else str(p) for p in parents
+            p.name if hasattr(p, "name") else str(p) for p in parents
         ]
         return self
 
     set_specializes = _set_specializes
 
     def dump(self):
-        name_str = getattr(self, 'name', "") or ""
-        keyword = getattr(self, 'keyword', 'use case')
+        name_str = getattr(self, "name", "") or ""
+        keyword = getattr(self, "keyword", "use case")
         # `include use case visit;` (issue #89) is carried on this node with
         # include_kind True, or "ref" for the `include someRef;` spelling
         # which has no keyword of its own.
-        include_kind = getattr(self, 'include_kind', None)
+        include_kind = getattr(self, "include_kind", None)
         head_parts = []
         if include_kind:
             head_parts.append("include")
         if include_kind != "ref":
             head_parts.append(keyword)
         head = " ".join(head_parts)
-        
+
         # Build type/specialization suffix
         suffix_parts = []
-        if getattr(self, '_typed_by_name', None):
+        if getattr(self, "_typed_by_name", None):
             suffix_parts.append(f" : {self._typed_by_name}")
-        if getattr(self, '_specializes_names', None):
+        if getattr(self, "_specializes_names", None):
             suffix_parts.append(" :> " + ", ".join(self._specializes_names))
-        if getattr(self, '_redefined_refs', None):
+        if getattr(self, "_redefined_refs", None):
             suffix_parts.append(" :>> " + ", ".join(self._redefined_refs))
-        if getattr(self, '_referenced_refs', None):
+        if getattr(self, "_referenced_refs", None):
             suffix_parts.append(" ::> " + ", ".join(self._referenced_refs))
         type_suffix = "".join(suffix_parts)
-        
+
         # Build body members
         body_items = []
-        
+
         if self.subject:
             subj_name, subj_type = self.subject
             if subj_type:
                 body_items.append(f"subject {subj_name} : {subj_type};")
             else:
                 body_items.append(f"subject {subj_name};")
-        
+
         for actor_name, actor_type in self.actors:
             if actor_type:
                 body_items.append(f"actor {actor_name} : {actor_type};")
             else:
                 body_items.append(f"actor {actor_name};")
-        
+
         for inc in self.includes:
             body_items.append(f"include use case {inc};")
-        
+
         if body_items:
             body = " {\n   " + "\n   ".join(body_items) + "\n}"
             return f"{head} {name_str}{type_suffix}{body}"
@@ -5073,61 +5330,69 @@ class UseCase(Usage):
 
     def load_from_grammar(self, grammar):
         """Load use case from a parsed grammar object.
-        
+
         Parameters
         ----------
         grammar : UseCaseUsage or UseCaseDefinition
             Parsed grammar object.
-        
+
         Returns
         -------
         UseCase
             Self for chaining.
         """
         self.grammar = grammar
-        
+
         class_name = grammar.__class__.__name__
         if class_name == "UseCaseDefinition":
             self.is_definition = True
             self.keyword = "use case def"
-            if hasattr(grammar, 'declaration') and grammar.declaration:
-                if hasattr(grammar.declaration, 'identification') and grammar.declaration.identification:
+            if hasattr(grammar, "declaration") and grammar.declaration:
+                if (
+                    hasattr(grammar.declaration, "identification")
+                    and grammar.declaration.identification
+                ):
                     self.name = grammar.declaration.identification.declaredName
         else:
             # UseCaseUsage
             self.is_definition = False
             self.keyword = "use case"
-            if hasattr(grammar, 'declaration') and grammar.declaration:
+            if hasattr(grammar, "declaration") and grammar.declaration:
                 decl = grammar.declaration
-                if hasattr(decl, 'declaration') and decl.declaration:
+                if hasattr(decl, "declaration") and decl.declaration:
                     inner_decl = decl.declaration
-                    if hasattr(inner_decl, 'declaration') and inner_decl.declaration:
+                    if hasattr(inner_decl, "declaration") and inner_decl.declaration:
                         feat_decl = inner_decl.declaration
-                        if hasattr(feat_decl, 'identification') and feat_decl.identification:
+                        if (
+                            hasattr(feat_decl, "identification")
+                            and feat_decl.identification
+                        ):
                             self.name = feat_decl.identification.declaredName
 
         self._extract_specialization_info(grammar)
-        self.include_kind = getattr(grammar, 'include', None)
+        self.include_kind = getattr(grammar, "include", None)
 
         # Issue #105: the case body never reached ``children`` — this loader
         # only recorded the name, so a body with `actor engineer : Person;`
         # analysed and navigated as empty while `dump()` re-emitted it from the
         # grammar.  Route the body items through the shared member dispatch.
         body = getattr(grammar, "body", None)
-        items = (getattr(body, "items", None)
-                 or getattr(body, "children", None) or [])
+        items = getattr(body, "items", None) or getattr(body, "children", None) or []
         members = [getattr(item, "child", item) for item in items]
         members = [m for m in members if m is not None]
         if members:
             self._load_body_members(members)
-            self.actors = [(c.name, c._typed_by_name) for c in self.children
-                           if type(c).__name__ == "Actor"]
+            self.actors = [
+                (c.name, c._typed_by_name)
+                for c in self.children
+                if type(c).__name__ == "Actor"
+            ]
 
         return self
 
 
 class Requirement(Usage):
-    sysml_type = 'requirement'
+    sysml_type = "requirement"
     """SysML v2 Requirement usage/definition.
 
     Represents a condition or capability that must be satisfied by a system,
@@ -5138,6 +5403,7 @@ class Requirement(Usage):
         Requirement(name='R1')                                 # requirement R1;
         Requirement(definition=True, name='SafetyRequirement') # requirement def SafetyRequirement;
     """
+
     def __init__(self, definition=False, name=None, shortname=None):
         # Base-Usage state (_typed_by_name / _specializes_names /
         # _redefined_refs / _referenced_refs) — without it
@@ -5146,11 +5412,15 @@ class Requirement(Usage):
         Usage.__init__(self)
         if definition:
             self.grammar = RequirementDefinition(None)
-            if self.grammar.declaration is not None and hasattr(self.grammar.declaration, 'identification'):
-                self.grammar.declaration.identification.declaredName = name if name else None
+            if self.grammar.declaration is not None and hasattr(
+                self.grammar.declaration, "identification"
+            ):
+                self.grammar.declaration.identification.declaredName = (
+                    name if name else None
+                )
         else:
             self.grammar = None
-        
+
         self.is_definition = definition
         # v0.101.0 (issue #27): anonymous members keep name=None
         self.name = name
@@ -5183,14 +5453,20 @@ class Requirement(Usage):
 
     def _get_definition(self, child=None):
         # Sync name to grammar
-        if hasattr(self.grammar, 'declaration') and hasattr(self.grammar.declaration, 'identification'):
+        if hasattr(self.grammar, "declaration") and hasattr(
+            self.grammar.declaration, "identification"
+        ):
             self.grammar.declaration.identification.declaredName = self.name
-        
-        if hasattr(self.grammar, 'get_definition'):
+
+        if hasattr(self.grammar, "get_definition"):
             grammar_def = self.grammar.get_definition()
         else:
-            grammar_def = {"name": "RequirementDefinition", "declaration": {}, "body": {}}
-        
+            grammar_def = {
+                "name": "RequirementDefinition",
+                "declaration": {},
+                "body": {},
+            }
+
         package = {
             "name": "DefinitionElement",
             "ownedRelatedElement": grammar_def,
@@ -5277,7 +5553,7 @@ class Requirement(Usage):
 
     def _set_typed_by(self, typed):
         """Set typing (`:`) for requirement usage."""
-        self._typed_by_name = typed.name if hasattr(typed, 'name') else str(typed)
+        self._typed_by_name = typed.name if hasattr(typed, "name") else str(typed)
         return self
 
     set_typed_by = _set_typed_by
@@ -5285,15 +5561,15 @@ class Requirement(Usage):
     def _set_specializes(self, *parents):
         """Set specialization (`:>`) for requirement definitions."""
         self._specializes_names = [
-            p.name if hasattr(p, 'name') else str(p) for p in parents
+            p.name if hasattr(p, "name") else str(p) for p in parents
         ]
         return self
 
     set_specializes = _set_specializes
 
     def dump(self):
-        name_str = getattr(self, 'name', "") or ""
-        keyword = getattr(self, 'keyword', 'requirement')
+        name_str = getattr(self, "name", "") or ""
+        keyword = getattr(self, "keyword", "requirement")
 
         # Add shortname
         shortname_str = ""
@@ -5302,13 +5578,13 @@ class Requirement(Usage):
 
         # Build type/specialization suffix
         suffix_parts = []
-        if getattr(self, '_typed_by_name', None):
+        if getattr(self, "_typed_by_name", None):
             suffix_parts.append(f" : {self._typed_by_name}")
-        if getattr(self, '_specializes_names', None):
+        if getattr(self, "_specializes_names", None):
             suffix_parts.append(" :> " + ", ".join(self._specializes_names))
-        if getattr(self, '_redefined_refs', None):
+        if getattr(self, "_redefined_refs", None):
             suffix_parts.append(" :>> " + ", ".join(self._redefined_refs))
-        if getattr(self, '_referenced_refs', None):
+        if getattr(self, "_referenced_refs", None):
             suffix_parts.append(" ::> " + ", ".join(self._referenced_refs))
         type_suffix = "".join(suffix_parts)
 
@@ -5316,10 +5592,10 @@ class Requirement(Usage):
         body_items = []
 
         if self.doc:
-            if '\n' in self.doc:
-                lines = self.doc.split('\n')
-                doc_block = ['doc /*'] + [f' * {l}' for l in lines] + [' */']
-                body_items.append('\n'.join(doc_block))
+            if "\n" in self.doc:
+                lines = self.doc.split("\n")
+                doc_block = ["doc /*"] + [f" * {l}" for l in lines] + [" */"]
+                body_items.append("\n".join(doc_block))
             else:
                 body_items.append(f"doc /* {self.doc} */")
 
@@ -5369,7 +5645,7 @@ class Requirement(Usage):
             body_items.append(child.dump())
 
         if body_items:
-            indented = [item.replace('\n', '\n   ') for item in body_items]
+            indented = [item.replace("\n", "\n   ") for item in body_items]
             body = " {\n   " + "\n   ".join(indented) + "\n}"
             return f"{keyword}{shortname_str} {name_str}{type_suffix}{body}"
         else:
@@ -5377,32 +5653,35 @@ class Requirement(Usage):
 
     def load_from_grammar(self, grammar):
         """Load requirement from a parsed grammar object.
-        
+
         Parameters
         ----------
         grammar : RequirementUsage or RequirementDefinition
             Parsed grammar object.
-        
+
         Returns
         -------
         Requirement
             Self for chaining.
         """
         self.grammar = grammar
-        
+
         # Check if this is a definition or usage
         class_name = grammar.__class__.__name__
         if class_name == "RequirementDefinition":
             self.is_definition = True
             self.keyword = "requirement def"
             # Extract name from declaration.identification
-            if hasattr(grammar, 'declaration') and grammar.declaration:
-                if hasattr(grammar.declaration, 'identification') and grammar.declaration.identification:
+            if hasattr(grammar, "declaration") and grammar.declaration:
+                if (
+                    hasattr(grammar.declaration, "identification")
+                    and grammar.declaration.identification
+                ):
                     ident = grammar.declaration.identification
                     self.name = ident.declaredName
-                    sn = getattr(ident, 'declaredShortName', None)
+                    sn = getattr(ident, "declaredShortName", None)
                     if sn:
-                        sn = sn.strip('<>').strip()
+                        sn = sn.strip("<>").strip()
                         if sn:
                             self.req_shortname = sn
         else:
@@ -5410,26 +5689,29 @@ class Requirement(Usage):
             self.is_definition = False
             self.keyword = "requirement"
             # Navigate nested declaration structure
-            if hasattr(grammar, 'declaration') and grammar.declaration:
+            if hasattr(grammar, "declaration") and grammar.declaration:
                 decl = grammar.declaration
-                if hasattr(decl, 'declaration') and decl.declaration:
+                if hasattr(decl, "declaration") and decl.declaration:
                     inner_decl = decl.declaration
-                    if hasattr(inner_decl, 'declaration') and inner_decl.declaration:
+                    if hasattr(inner_decl, "declaration") and inner_decl.declaration:
                         feat_decl = inner_decl.declaration
-                        if hasattr(feat_decl, 'identification') and feat_decl.identification:
+                        if (
+                            hasattr(feat_decl, "identification")
+                            and feat_decl.identification
+                        ):
                             ident = feat_decl.identification
                             self.name = ident.declaredName
-                            sn = getattr(ident, 'declaredShortName', None)
+                            sn = getattr(ident, "declaredShortName", None)
                             if sn:
-                                sn = sn.strip('<>').strip()
+                                sn = sn.strip("<>").strip()
                                 if sn:
                                     self.req_shortname = sn
-        
+
         # Extract body content
-        body = getattr(grammar, 'body', None)
-        if body and hasattr(body, 'items'):
+        body = getattr(grammar, "body", None)
+        if body and hasattr(body, "items"):
             for item in body.items:
-                if hasattr(item, 'child') and item.child:
+                if hasattr(item, "child") and item.child:
                     child_class = item.child.__class__.__name__
                     if child_class == "DefinitionBodyItem":
                         self._extract_nested_requirements(item.child)
@@ -5499,8 +5781,10 @@ class Requirement(Usage):
     @property
     def is_satisfy(self) -> bool:
         """True when this element wraps a ``satisfy`` usage."""
-        return (getattr(self, "grammar", None) is not None and
-                self.grammar.__class__.__name__ == "SatisfyRequirementUsage")
+        return (
+            getattr(self, "grammar", None) is not None
+            and self.grammar.__class__.__name__ == "SatisfyRequirementUsage"
+        )
 
     def satisfy_elements(self):
         """The `by` subjects resolved to elements (unambiguous names only)."""
@@ -5519,18 +5803,18 @@ class Requirement(Usage):
         """
         if framed is None:
             return None
-        decl = getattr(framed, 'declaration', None)
+        decl = getattr(framed, "declaration", None)
         if decl is not None:
-            node = getattr(decl, 'declaration', None) or decl
-            ident = getattr(node, 'identification', None)
+            node = getattr(decl, "declaration", None) or decl
+            ident = getattr(node, "identification", None)
             if ident is not None:
-                name = getattr(ident, 'declaredName', None)
+                name = getattr(ident, "declaredName", None)
                 if name:
                     return name
-        ors = getattr(framed, 'owned_reference_subsetting', None)
-        if ors is not None and hasattr(ors, 'dump'):
-            text = (ors.dump() or '').strip().rstrip(';').strip()
-            if text and text != ':>':
+        ors = getattr(framed, "owned_reference_subsetting", None)
+        if ors is not None and hasattr(ors, "dump"):
+            text = (ors.dump() or "").strip().rstrip(";").strip()
+            if text and text != ":>":
                 return text
         return None
 
@@ -5576,23 +5860,23 @@ class Requirement(Usage):
         reports still have a usable identifier.
         """
         try:
-            usage = subject_member.child          # SubjectUsage
-            usage_child = getattr(usage, 'child', None)  # Usage
+            usage = subject_member.child  # SubjectUsage
+            usage_child = getattr(usage, "child", None)  # Usage
             if usage_child is None:
                 return
             name = None
             typed = None
-            decl = getattr(usage_child, 'declaration', None)
-            feat = getattr(decl, 'declaration', None)
-            ident = getattr(feat, 'identification', None)
+            decl = getattr(usage_child, "declaration", None)
+            feat = getattr(decl, "declaration", None)
+            ident = getattr(feat, "identification", None)
             if ident is not None:
-                name = getattr(ident, 'declaredName', None)
+                name = getattr(ident, "declaredName", None)
             # Declared type lives in FeatureDeclaration.specialization
             # (FeatureSpecializationPart dumping like ": Vehicle").
-            spec = getattr(feat, 'specialization', None)
-            if spec is not None and hasattr(spec, 'dump'):
-                text = (spec.dump() or "").strip().rstrip(';').strip()
-                if text.startswith(':'):
+            spec = getattr(feat, "specialization", None)
+            if spec is not None and hasattr(spec, "dump"):
+                text = (spec.dump() or "").strip().rstrip(";").strip()
+                if text.startswith(":"):
                     text = text[1:].strip()
                 typed = text or None
             if name or typed:
@@ -5607,9 +5891,9 @@ class Requirement(Usage):
             if child is None:
                 return
             target = None
-            if getattr(child, 'ors', None) is not None:
+            if getattr(child, "ors", None) is not None:
                 target = child.ors.dump().strip()
-            elif getattr(child, 'declaration', None) is not None:
+            elif getattr(child, "declaration", None) is not None:
                 target = _declaration_name(child.declaration)
             if target:
                 self.verified_by.append(target)
@@ -5629,16 +5913,18 @@ class Requirement(Usage):
         Only RequirementUsage and RequirementDefinition are instantiated as
         children; other nested element types are ignored (future work).
         """
-        for member in getattr(def_body_item, 'children', []) or []:
-            for element in getattr(member, 'children', []) or []:
-                inner = getattr(element, 'children', None)
+        for member in getattr(def_body_item, "children", []) or []:
+            for element in getattr(member, "children", []) or []:
+                inner = getattr(element, "children", None)
                 if inner is None:
                     continue
                 # OccurrenceUsageElement / NonOccurrenceUsageElement wrap a
                 # single child class in `.children`; DefinitionElement wraps
                 # a Definition subclass in `.children`.
-                target = getattr(inner, 'children', None) or inner
-                target_cls = target.__class__.__name__ if not isinstance(target, list) else None
+                target = getattr(inner, "children", None) or inner
+                target_cls = (
+                    target.__class__.__name__ if not isinstance(target, list) else None
+                )
 
                 if target_cls == "RequirementUsage":
                     c = Requirement().load_from_grammar(target)
@@ -5648,8 +5934,10 @@ class Requirement(Usage):
                     c = Requirement(definition=True).load_from_grammar(target)
                     c.parent = self
                     self.children.append(c)
-                elif target_cls in ("SatisfyRequirementUsage",
-                                    "VerifyRequirementUsage"):
+                elif target_cls in (
+                    "SatisfyRequirementUsage",
+                    "VerifyRequirementUsage",
+                ):
                     # satisfy members are extracted from the grammar
                     # dicts by traceability/semantic (nested verify
                     # members ride _extract_verification_member); no
@@ -5666,9 +5954,12 @@ class Requirement(Usage):
                     attr.parent = self
                     self.children.append(attr)
                     self.req_attributes.append(
-                        (attr.name, getattr(attr, "_typed_by_name", None)))
+                        (attr.name, getattr(attr, "_typed_by_name", None))
+                    )
                 elif target_cls and "Requirement" in target_cls:
-                    print(f"[Requirement] Unhandled nested requirement type: {target_cls}")
+                    print(
+                        f"[Requirement] Unhandled nested requirement type: {target_cls}"
+                    )
 
     def _extract_doc_from_body_item(self, def_body_item):
         """Find a Documentation node inside a DefinitionBodyItem and set self.doc.
@@ -5680,19 +5971,19 @@ class Requirement(Usage):
                   -> AnnotatingElement
                     -> Documentation  (stored as .children, single object)
         """
-        for member in getattr(def_body_item, 'children', []) or []:
+        for member in getattr(def_body_item, "children", []) or []:
             if member.__class__.__name__ != "DefinitionMember":
                 continue
-            for element in getattr(member, 'children', []) or []:
-                for ae in getattr(element, 'children', []) or []:
+            for element in getattr(member, "children", []) or []:
+                for ae in getattr(element, "children", []) or []:
                     if ae.__class__.__name__ != "AnnotatingElement":
                         continue
-                    doc = getattr(ae, 'children', None)
+                    doc = getattr(ae, "children", None)
                     if doc is None:
                         continue
                     doc_cls = doc.__class__.__name__
                     if doc_cls in ("Documentation", "CommentSysML"):
-                        text = _comment_body_to_text(getattr(doc, 'body', ''))
+                        text = _comment_body_to_text(getattr(doc, "body", ""))
                         if text:
                             self.doc = text
 
@@ -5754,18 +6045,18 @@ def _comment_body_to_text(body):
     if not body:
         return None
     s = body.strip()
-    if s.startswith('/*'):
+    if s.startswith("/*"):
         s = s[2:]
-    if s.endswith('*/'):
+    if s.endswith("*/"):
         s = s[:-2]
     lines = []
     for line in s.splitlines():
         line = line.strip()
-        if line.startswith('*'):
+        if line.startswith("*"):
             line = line[1:].lstrip()
         if line:
             lines.append(line)
-    return '\n'.join(lines) if lines else None
+    return "\n".join(lines) if lines else None
 
 
 def _body_item_holds_dependency(item):
@@ -5805,8 +6096,9 @@ def _collect_dependency_body_items(grammar, subgrammar):
     """
     target = getattr(grammar, subgrammar, None) if subgrammar else None
     candidates = (
-        getattr(getattr(getattr(target, "completion", None),
-                        "body", None), "body", None),
+        getattr(
+            getattr(getattr(target, "completion", None), "body", None), "body", None
+        ),
         getattr(target, "body", None),
         getattr(grammar, "body", None),
     )
@@ -5833,22 +6125,28 @@ def _annotation_body_item(annotating, body_item_name="DefinitionBodyItem"):
     # Issue #179: an anonymous comment rebuilt by the semantic loaders
     # emits the ``comment`` keyword on dump so it cannot be re-read as
     # documentation; raw grammar-tree dumps stay verbatim.
-    if annotating.__class__.__name__ == "CommentSysML" \
-            and inner.get("identification") is None:
+    if (
+        annotating.__class__.__name__ == "CommentSysML"
+        and inner.get("identification") is None
+    ):
         inner["force_keyword"] = True
     return {
         "name": body_item_name,
-        "ownedRelationship": [{
-            "name": "DefinitionMember",
-            "prefix": None,
-            "ownedRelatedElement": [{
-                "name": "DefinitionElement",
-                "ownedRelatedElement": {
-                    "name": "AnnotatingElement",
-                    "ownedRelatedElement": inner,
-                },
-            }],
-        }],
+        "ownedRelationship": [
+            {
+                "name": "DefinitionMember",
+                "prefix": None,
+                "ownedRelatedElement": [
+                    {
+                        "name": "DefinitionElement",
+                        "ownedRelatedElement": {
+                            "name": "AnnotatingElement",
+                            "ownedRelatedElement": inner,
+                        },
+                    }
+                ],
+            }
+        ],
     }
 
 
@@ -5877,7 +6175,8 @@ def _merge_annotations(items, annotations, make_item):
 
 
 class Message(Usage):
-    sysml_type = 'message'
+    sysml_type = "message"
+
     def __init__(self, name=None, from_port=None, to_port=None, of_type=None):
         """Create a message.
 
@@ -5906,7 +6205,9 @@ class Message(Usage):
             from_port: Source path string or element with .name
         """
         _touch()  # issue #304: parse tree is stale
-        self.from_port = from_port.name if hasattr(from_port, 'name') else str(from_port)
+        self.from_port = (
+            from_port.name if hasattr(from_port, "name") else str(from_port)
+        )
         return self
 
     def set_to(self, to_port):
@@ -5916,7 +6217,7 @@ class Message(Usage):
             to_port: Target path string or element with .name
         """
         _touch()  # issue #304: parse tree is stale
-        self.to_port = to_port.name if hasattr(to_port, 'name') else str(to_port)
+        self.to_port = to_port.name if hasattr(to_port, "name") else str(to_port)
         return self
 
     def set_of(self, of_type):
@@ -5926,16 +6227,17 @@ class Message(Usage):
             of_type: Item type string or element with .name
         """
         _touch()  # issue #304: parse tree is stale
-        self.of_type = of_type.name if hasattr(of_type, 'name') else str(of_type)
+        self.of_type = of_type.name if hasattr(of_type, "name") else str(of_type)
         return self
 
     def dump(self):
         parts = ["message"]
 
         # Name (if not a UUID)
-        name_str = getattr(self, 'name', "") or ""
+        name_str = getattr(self, "name", "") or ""
         try:
             import uuid as _uuid
+
             _uuid.UUID(name_str)
             # It's a UUID - anonymous message, skip name
         except ValueError:
@@ -5953,38 +6255,43 @@ class Message(Usage):
 
     def load_from_grammar(self, grammar):
         """Load message from a parsed grammar object.
-        
+
         Parameters
         ----------
         grammar : Message
             Parsed grammar object.
-        
+
         Returns
         -------
         Message
             Self for chaining.
         """
         self.grammar = grammar
-        if hasattr(grammar, 'declaration') and grammar.declaration:
+        if hasattr(grammar, "declaration") and grammar.declaration:
             decl = grammar.declaration
-            if hasattr(decl, 'declaration') and decl.declaration:
+            if hasattr(decl, "declaration") and decl.declaration:
                 inner_decl = decl.declaration
-                if hasattr(inner_decl, 'declaration') and inner_decl.declaration:
+                if hasattr(inner_decl, "declaration") and inner_decl.declaration:
                     feat_decl = inner_decl.declaration
-                    if hasattr(feat_decl, 'identification') and feat_decl.identification:
+                    if (
+                        hasattr(feat_decl, "identification")
+                        and feat_decl.identification
+                    ):
                         self.name = feat_decl.identification.declaredName
             # v0.97: the from/to refs + the 'of' payload - classes
             # MessageDeclaration carries from_event/to_event (each a
             # MessageEventMember of OwnedReferenceSubsetting children)
             # and of_item (the payload name string)
-            for attr, target in (("from_event", self.set_from),
-                                 ("to_event", self.set_to)):
+            for attr, target in (
+                ("from_event", self.set_from),
+                ("to_event", self.set_to),
+            ):
                 ev = getattr(decl, attr, None)
                 if ev is None:
                     continue
                 names = []
-                for me_child in (getattr(ev, 'children', None) or []):
-                    for c in (getattr(me_child, 'children', None) or []):
+                for me_child in getattr(ev, "children", None) or []:
+                    for c in getattr(me_child, "children", None) or []:
                         rf = getattr(c, "referencedFeature", None)
                         if rf is not None:
                             names.append(rf.dump())
@@ -5992,24 +6299,27 @@ class Message(Usage):
                     target(".".join(names))
             of = getattr(decl, "of_item", None)
             if of:
-                self.of_type = of if isinstance(of, str) else (getattr(of, "declaredName", None))
-        
+                self.of_type = (
+                    of if isinstance(of, str) else (getattr(of, "declaredName", None))
+                )
+
         return self
 
 
 class _BehaviorUsage(Usage):
     """Base class for behavior-style usages (state, action, etc.).
-    
+
     These get wrapped in BehaviorUsageElement rather than StructureUsageElement.
     """
+
     # Subclasses should set _is_definition_grammar based on grammar class
     _is_definition_grammar = False
-    
+
     def _get_definition(self, child=None):
         # Determine if this is a definition or usage based on grammar class name
         grammar_cls_name = type(self.grammar).__name__
-        is_def = grammar_cls_name.endswith('Definition')
-        
+        is_def = grammar_cls_name.endswith("Definition")
+
         if is_def:
             package = self.behavior_definition_dump(child)
         else:
@@ -6022,7 +6332,7 @@ class _BehaviorUsage(Usage):
                 "prefix": None,
             }
         return package
-    
+
     def usage_dump(self, child):
         # This is a behavior usage, not a structure usage.
         package = {
@@ -6071,13 +6381,14 @@ class _BehaviorUsage(Usage):
 
 class _NonOccurrenceUsage(Usage):
     """Base class for non-occurrence usages (attribute, calculation, constraint, etc.).
-    
+
     These get wrapped in NonOccurrenceUsageElement rather than StructureUsageElement.
     """
+
     def _get_definition(self, child=None):
         grammar_cls_name = type(self.grammar).__name__
-        is_def = grammar_cls_name.endswith('Definition')
-        
+        is_def = grammar_cls_name.endswith("Definition")
+
         if is_def:
             package = self.nonocc_definition_dump(child)
         else:
@@ -6090,7 +6401,7 @@ class _NonOccurrenceUsage(Usage):
                 "prefix": None,
             }
         return package
-    
+
     def usage_dump(self, child):
         # Add packaging for non-occurrence usage
         package = {
@@ -6100,8 +6411,11 @@ class _NonOccurrenceUsage(Usage):
 
         if child == "DefinitionBody":
             package = {
-                "name": "VariantUsageMember" if getattr(
-                    self, "is_variant", False) else "NonOccurrenceUsageMember",
+                "name": (
+                    "VariantUsageMember"
+                    if getattr(self, "is_variant", False)
+                    else "NonOccurrenceUsageMember"
+                ),
                 "prefix": None,
                 "ownedRelatedElement": [package],
             }
@@ -6171,135 +6485,147 @@ class Transition(Searchable):
         self.grammar = None
         self.parent = None
         self.typed_by_name = None
-    
+
     def load_from_grammar(self, grammar, is_entry=False):
         """Load transition from grammar element.
-        
+
         Args:
             grammar: TargetTransitionUsage, EntryTransitionMember, TransitionUsageMember, or similar
             is_entry: Whether this is an entry transition
         """
         self.grammar = grammar
         self.is_entry = is_entry
-        
-        if grammar.__class__.__name__ == 'EntryTransitionMember':
+
+        if grammar.__class__.__name__ == "EntryTransitionMember":
             self.is_entry = True
             self._load_from_entry_transition(grammar)
-        elif grammar.__class__.__name__ == 'TargetTransitionUsageMember':
+        elif grammar.__class__.__name__ == "TargetTransitionUsageMember":
             self._load_from_target_transition(grammar)
-        elif grammar.__class__.__name__ == 'TargetTransitionUsage':
+        elif grammar.__class__.__name__ == "TargetTransitionUsage":
             self._load_from_target_transition_usage(grammar)
-        elif grammar.__class__.__name__ == 'TransitionUsageMember':
+        elif grammar.__class__.__name__ == "TransitionUsageMember":
             self._load_from_transition_usage_member(grammar)
-        
+
         return self
-    
+
     def _load_from_transition_usage_member(self, member):
         """Load from TransitionUsageMember (explicit `transition name first X then Y;`)."""
-        if hasattr(member, 'children') and member.children:
+        if hasattr(member, "children") and member.children:
             usage = member.children
-            if hasattr(usage, '__class__') and usage.__class__.__name__ == 'TransitionUsage':
+            if (
+                hasattr(usage, "__class__")
+                and usage.__class__.__name__ == "TransitionUsage"
+            ):
                 self._load_from_transition_usage(usage)
-    
+
     def _load_from_transition_usage(self, usage):
         """Load from TransitionUsage."""
         # Extract name from declaration
-        if hasattr(usage, 'declaration') and usage.declaration:
+        if hasattr(usage, "declaration") and usage.declaration:
             decl = usage.declaration
-            while hasattr(decl, 'declaration') and not hasattr(decl, 'identification'):
+            while hasattr(decl, "declaration") and not hasattr(decl, "identification"):
                 decl = decl.declaration
-            if hasattr(decl, 'identification') and decl.identification:
+            if hasattr(decl, "identification") and decl.identification:
                 self.name = decl.identification.declaredName
-        
+
         # Extract source and target from ownedRelationship
-        if hasattr(usage, 'children'):
+        if hasattr(usage, "children"):
             for child in usage.children:
                 child_name = child.__class__.__name__
-                if child_name == 'TransitionSourceMember':
+                if child_name == "TransitionSourceMember":
                     self._extract_source(child)
-                elif child_name == 'TransitionSuccessionMember':
+                elif child_name == "TransitionSuccessionMember":
                     self._extract_target(child)
-                elif child_name == 'TriggerActionMember':
+                elif child_name == "TriggerActionMember":
                     self._extract_trigger(child)
-                elif child_name == 'GuardExpressionMember':
+                elif child_name == "GuardExpressionMember":
                     self._extract_guard(child)
-                elif child_name == 'EffectBehaviorMember':
+                elif child_name == "EffectBehaviorMember":
                     self._extract_effect(child)
-    
+
     def _extract_source(self, source_member):
         """Extract source from TransitionSourceMember."""
-        if hasattr(source_member, 'children') and source_member.children:
+        if hasattr(source_member, "children") and source_member.children:
             qname = source_member.children
             if isinstance(qname, list):
                 qname = qname[0]
-            if hasattr(qname, 'names'):
-                self.source = '.'.join(qname.names)
-    
+            if hasattr(qname, "names"):
+                self.source = ".".join(qname.names)
+
     def _load_from_entry_transition(self, entry_member):
         """Load from EntryTransitionMember."""
-        if hasattr(entry_member, 'children') and entry_member.children:
+        if hasattr(entry_member, "children") and entry_member.children:
             child = entry_member.children
-            if child.__class__.__name__ == 'GuardedTargetSuccession':
+            if child.__class__.__name__ == "GuardedTargetSuccession":
                 self._load_from_guarded_succession(child)
-            elif child.__class__.__name__ == 'TransitionSuccession':
+            elif child.__class__.__name__ == "TransitionSuccession":
                 self._extract_target_from_succession(child)
-    
+
     def _load_from_target_transition(self, target_member):
         """Load from TargetTransitionUsageMember."""
-        if hasattr(target_member, 'children') and target_member.children:
+        if hasattr(target_member, "children") and target_member.children:
             usage = target_member.children
-            if hasattr(usage, '__class__') and usage.__class__.__name__ == 'TargetTransitionUsage':
+            if (
+                hasattr(usage, "__class__")
+                and usage.__class__.__name__ == "TargetTransitionUsage"
+            ):
                 self._load_from_target_transition_usage(usage)
-    
+
     def _load_from_target_transition_usage(self, usage):
         """Load from TargetTransitionUsage."""
-        if hasattr(usage, 'children'):
+        if hasattr(usage, "children"):
             for child in usage.children:
                 child_name = child.__class__.__name__
-                if child_name == 'TriggerActionMember':
+                if child_name == "TriggerActionMember":
                     self._extract_trigger(child)
-                elif child_name == 'GuardExpressionMember':
+                elif child_name == "GuardExpressionMember":
                     self._extract_guard(child)
-                elif child_name == 'EffectBehaviorMember':
+                elif child_name == "EffectBehaviorMember":
                     self._extract_effect(child)
-                elif child_name == 'TransitionSuccessionMember':
+                elif child_name == "TransitionSuccessionMember":
                     self._extract_target(child)
-    
+
     def _load_from_guarded_succession(self, guarded):
         """Load from GuardedTargetSuccession."""
-        if hasattr(guarded, 'children'):
+        if hasattr(guarded, "children"):
             for child in guarded.children:
-                if child.__class__.__name__ == 'GuardExpressionMember':
+                if child.__class__.__name__ == "GuardExpressionMember":
                     self._extract_guard(child)
-                elif child.__class__.__name__ == 'TransitionSuccessionMember':
+                elif child.__class__.__name__ == "TransitionSuccessionMember":
                     self._extract_target(child)
-    
+
     def _extract_trigger(self, trigger_member):
         """Extract trigger from TriggerActionMember."""
-        if hasattr(trigger_member, 'children') and trigger_member.children:
+        if hasattr(trigger_member, "children") and trigger_member.children:
             trigger = trigger_member.children
-            if hasattr(trigger, 'children') and trigger.children:
+            if hasattr(trigger, "children") and trigger.children:
                 accept_param = trigger.children
-                if hasattr(accept_param, 'children'):
+                if hasattr(accept_param, "children"):
                     for param in accept_param.children:
-                        if param.__class__.__name__ == 'PayloadParameterMember':
-                            if hasattr(param, 'children') and param.children:
+                        if param.__class__.__name__ == "PayloadParameterMember":
+                            if hasattr(param, "children") and param.children:
                                 payload = param.children
                                 # PayloadParameter can have .children (PayloadFeature) or .identification
-                                if hasattr(payload, 'children') and payload.children:
+                                if hasattr(payload, "children") and payload.children:
                                     feat = payload.children
-                                    if hasattr(feat, 'identification') and feat.identification:
+                                    if (
+                                        hasattr(feat, "identification")
+                                        and feat.identification
+                                    ):
                                         self.trigger = feat.identification.declaredName
-                                    elif hasattr(feat, 'dump'):
+                                    elif hasattr(feat, "dump"):
                                         self.trigger = feat.dump()
-                                elif hasattr(payload, 'identification') and payload.identification:
+                                elif (
+                                    hasattr(payload, "identification")
+                                    and payload.identification
+                                ):
                                     self.trigger = payload.identification.declaredName
-    
+
     def _extract_guard(self, guard_member):
         """Extract guard from GuardExpressionMember."""
-        if hasattr(guard_member, 'children') and guard_member.children:
+        if hasattr(guard_member, "children") and guard_member.children:
             self.guard = guard_member.children.dump()
-    
+
     def _extract_effect(self, effect_member):
         """Extract effect from EffectBehaviorMember.
 
@@ -6309,45 +6635,45 @@ class Transition(Searchable):
         ``usage`` child. Guarding on the wrapper's attribute left
         ``self.effect`` at None even though ``dump()`` re-emitted the text.
         """
-        payload = getattr(effect_member, 'children', None)
+        payload = getattr(effect_member, "children", None)
         if isinstance(payload, list):
             payload = payload[0] if payload else None
         if payload is None:
             return
-        for candidate in (getattr(payload, 'usage', None), payload):
+        for candidate in (getattr(payload, "usage", None), payload):
             if candidate is None:
                 continue
-            node = getattr(candidate, 'declaration', None)
+            node = getattr(candidate, "declaration", None)
             if node is None:
                 node = candidate
-            dump = getattr(node, 'dump', None)
+            dump = getattr(node, "dump", None)
             if not callable(dump):
                 continue
-            text = (dump() or '').strip()
+            text = (dump() or "").strip()
             if text:
                 self.effect = text
                 return
-    
+
     def _extract_target(self, succession_member):
         """Extract target from TransitionSuccessionMember."""
-        if hasattr(succession_member, 'children') and succession_member.children:
+        if hasattr(succession_member, "children") and succession_member.children:
             succession = succession_member.children
-            if hasattr(succession, 'children') and succession.children:
+            if hasattr(succession, "children") and succession.children:
                 self._extract_target_from_succession(succession)
-    
+
     def _extract_target_from_succession(self, succession):
         """Extract target from TransitionSuccession."""
-        if hasattr(succession, 'children') and succession.children:
+        if hasattr(succession, "children") and succession.children:
             connector = succession.children
-            if hasattr(connector, 'children'):
+            if hasattr(connector, "children"):
                 target_list = connector.children
                 if isinstance(target_list, list) and target_list:
                     target = target_list[0]
-                    if hasattr(target, 'dump'):
+                    if hasattr(target, "dump"):
                         self.target = target.dump()
-                elif hasattr(target_list, 'dump'):
+                elif hasattr(target_list, "dump"):
                     self.target = target_list.dump()
-    
+
     def __repr__(self):
         parts = []
         if self.trigger:
@@ -6390,7 +6716,7 @@ class _PerformedActionGrammar:
 
 
 class State(_BehaviorUsage):
-    sysml_type = 'state'
+    sysml_type = "state"
     """SysML v2 State Machine state usage/definition.
     
     Usage:
@@ -6445,14 +6771,14 @@ class State(_BehaviorUsage):
         self.entry_actions = []
         self.exit_actions = []
         self.do_actions = []
-        
+
         # Extract name
-        if hasattr(grammar, 'declaration') and grammar.declaration:
+        if hasattr(grammar, "declaration") and grammar.declaration:
             decl = grammar.declaration
             # Handle nested declaration structure
-            while hasattr(decl, 'declaration') and not hasattr(decl, 'identification'):
+            while hasattr(decl, "declaration") and not hasattr(decl, "identification"):
                 decl = decl.declaration
-            if hasattr(decl, 'identification') and decl.identification:
+            if hasattr(decl, "identification") and decl.identification:
                 self.name = decl.identification.declaredName
 
         self._extract_specialization_info(grammar)
@@ -6460,65 +6786,67 @@ class State(_BehaviorUsage):
         # Extract nested states, transitions, and actions from body
         # StateDefinition: grammar.body -> StateDefBody -> children -> StateBodyPart -> children -> items
         # StateUsage: grammar.body -> StateUsageBody -> children -> StateDefBody -> children -> StateBodyPart -> children -> items
-        body = getattr(grammar, 'body', None)
+        body = getattr(grammar, "body", None)
         if body is None:
             return self
-        
+
         # Handle StateUsageBody wrapper (has .children -> StateDefBody)
         body_type = body.__class__.__name__
-        if body_type == 'StateUsageBody':
+        if body_type == "StateUsageBody":
             body = body.children
         if body is None:
             return self
-        
-        if not hasattr(body, 'children'):
+
+        if not hasattr(body, "children"):
             return self
-            
+
         state_body_part = body.children
         if state_body_part is None:
             return self
-        
-        if hasattr(state_body_part, 'children'):
+
+        if hasattr(state_body_part, "children"):
             items = state_body_part.children
         elif isinstance(state_body_part, list):
             items = state_body_part
         else:
             items = []
-        
+
         if not items:
             return self
-        
+
         for item in items:
-            if not hasattr(item, 'children') or not item.children:
+            if not hasattr(item, "children") or not item.children:
                 continue
             # Each StateBodyItem can have multiple members (e.g., state + transition)
             for member in item.children:
                 member_name = member.__class__.__name__
-                
-                if member_name in ('Documentation', 'CommentSysML'):
+
+                if member_name in ("Documentation", "CommentSysML"):
                     # Issue #122: the state body loader hand-rolls its
                     # dispatch and never routed comments through
                     # _load_body_members, so ``doc`` stayed None while
                     # dump() still re-emitted the comment.
-                    text = _comment_body_to_text(getattr(member, 'body', ''))
+                    text = _comment_body_to_text(getattr(member, "body", ""))
                     if text:
                         self.doc = text
-                elif member_name == 'BehaviorUsageMember':
+                elif member_name == "BehaviorUsageMember":
                     self._extract_state_from_behavior_member(member)
-                elif member_name == 'TargetTransitionUsageMember':
+                elif member_name == "TargetTransitionUsageMember":
                     self._extract_transition(member)
-                elif member_name == 'EntryTransitionMember':
+                elif member_name == "EntryTransitionMember":
                     self._extract_entry_transition(member)
-                elif member_name == 'TransitionUsageMember':
+                elif member_name == "TransitionUsageMember":
                     self._extract_transition(member)
-                elif member_name == 'EntryActionMember':
+                elif member_name == "EntryActionMember":
                     self._extract_entry_action(member)
-                elif member_name == 'ExitActionMember':
+                elif member_name == "ExitActionMember":
                     self._extract_exit_action(member)
-                elif member_name == 'DoActionMember':
+                elif member_name == "DoActionMember":
                     self._extract_do_action(member)
-                elif member_name in ('OccurrenceUsageMember',
-                                     'NonOccurrenceUsageMember'):
+                elif member_name in (
+                    "OccurrenceUsageMember",
+                    "NonOccurrenceUsageMember",
+                ):
                     # Issue #188/#190: `view v;` / `attribute x;` inside a
                     # state body ride StateBodyItem ->
                     # (Non)OccurrenceUsageMember wrappers that matched no
@@ -6526,7 +6854,7 @@ class State(_BehaviorUsage):
                     payload = _member_payloads(member)
                     if payload:
                         self._load_body_members(payload)
-                elif member_name == 'DefinitionMember':
+                elif member_name == "DefinitionMember":
                     # TODO F5: a nested `state def C { ... }` (or any other
                     # definition) inside a state body rides StateBodyItem ->
                     # DefinitionMember -> DefinitionElement -> <Definition>.
@@ -6538,29 +6866,29 @@ class State(_BehaviorUsage):
                     # stayed out of children/find()/sim even though the
                     # grammar-level dump kept it.
                     payload = []
-                    for element in (getattr(member, 'children', None) or []):
-                        inner = getattr(element, 'children', None)
+                    for element in getattr(member, "children", None) or []:
+                        inner = getattr(element, "children", None)
                         if not isinstance(inner, list):
                             inner = [inner] if inner is not None else []
                         payload.extend(inner)
                     if payload:
                         self._load_body_members(payload)
-        
+
         return self
-    
+
     def _extract_state_from_behavior_member(self, behavior_member):
         """Extract nested state from BehaviorUsageMember."""
-        if hasattr(behavior_member, 'children'):
+        if hasattr(behavior_member, "children"):
             for child in behavior_member.children:
-                if hasattr(child, 'children'):
+                if hasattr(child, "children"):
                     # child is BehaviorUsageElement, its children is the actual usage (StateUsage, etc.)
                     usage = child.children
                     if not usage:
                         continue
-                    
+
                     usage_type = usage.__class__.__name__
-                    if usage_type in ('StateUsage', 'StateDefinition'):
-                        is_def = usage_type == 'StateDefinition'
+                    if usage_type in ("StateUsage", "StateDefinition"):
+                        is_def = usage_type == "StateDefinition"
                         nested_state = State(definition=is_def)
                         nested_state.parent = self
                         nested_state.load_from_grammar(usage)
@@ -6574,7 +6902,7 @@ class State(_BehaviorUsage):
                         if nested is not None:
                             nested.parent = self
                             self.children.append(nested)
-    
+
     def _extract_transition(self, target_member):
         """Extract transition from TargetTransitionUsageMember."""
         transition = Transition()
@@ -6584,48 +6912,48 @@ class State(_BehaviorUsage):
         # — Transition is not a Usage subclass, so extract the typing
         # inline from the declaration chain
         # (TransitionUsage -> declaration -> FeatureDeclaration).
-        inner = getattr(target_member, 'children', None)
+        inner = getattr(target_member, "children", None)
         if inner is not None:
-            fd = getattr(getattr(inner, 'declaration', None), 'declaration', None)
-            fsp = getattr(fd, 'specialization', None)
-            for fs in getattr(fsp, 'specializations', None) or []:
-                rel = getattr(fs, 'relationship', None)
-                if rel is not None and rel.__class__.__name__ == 'Typings':
-                    tb = getattr(rel, 'typing', None)
-                    for ft in getattr(tb, 'relationships', []) or []:
-                        ftype = getattr(getattr(ft, 'relationship', None), 'type', None)
-                        names = getattr(getattr(ftype, 'type', None), 'names', None)
+            fd = getattr(getattr(inner, "declaration", None), "declaration", None)
+            fsp = getattr(fd, "specialization", None)
+            for fs in getattr(fsp, "specializations", None) or []:
+                rel = getattr(fs, "relationship", None)
+                if rel is not None and rel.__class__.__name__ == "Typings":
+                    tb = getattr(rel, "typing", None)
+                    for ft in getattr(tb, "relationships", []) or []:
+                        ftype = getattr(getattr(ft, "relationship", None), "type", None)
+                        names = getattr(getattr(ftype, "type", None), "names", None)
                         if names:
-                            transition.typed_by_name = '::'.join(names)
+                            transition.typed_by_name = "::".join(names)
                             break
                 if transition.typed_by_name is not None:
                     break
         self.transitions.append(transition)
-    
+
     def _extract_entry_transition(self, entry_member):
         """Extract entry transition from EntryTransitionMember."""
         transition = Transition()
         transition.parent = self
         transition.load_from_grammar(entry_member, is_entry=True)
         self.transitions.append(transition)
-    
+
     def _extract_entry_action(self, entry_member):
         """Extract entry action from EntryActionMember."""
-        usage = getattr(entry_member, 'children', None)
+        usage = getattr(entry_member, "children", None)
         if usage:
             self.entry_actions.append(usage)
             self._attach_performed_action(usage)
 
     def _extract_exit_action(self, exit_member):
         """Extract exit action from ExitActionMember."""
-        usage = getattr(exit_member, 'children', None)
+        usage = getattr(exit_member, "children", None)
         if usage:
             self.exit_actions.append(usage)
             self._attach_performed_action(usage)
 
     def _extract_do_action(self, do_member):
         """Extract do action from DoActionMember."""
-        usage = getattr(do_member, 'children', None)
+        usage = getattr(do_member, "children", None)
         if usage:
             self.do_actions.append(usage)
             self._attach_performed_action(usage)
@@ -6648,7 +6976,7 @@ class State(_BehaviorUsage):
 
 
 class Constraint(_NonOccurrenceUsage):
-    sysml_type = 'constraint'
+    sysml_type = "constraint"
     """SysML v2 Constraint usage/definition.
     
     Usage:
@@ -6656,6 +6984,7 @@ class Constraint(_NonOccurrenceUsage):
         Constraint(name='PowerLimit')             # constraint PowerLimit;
         Constraint(definition=True, name='Limit') # constraint def Limit;
     """
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize a Constraint usage or definition.
 
@@ -6746,10 +7075,17 @@ class InterfaceEnd(Usage):
     implied by ``load``.
     """
 
-    sysml_type = 'interface end'
+    sysml_type = "interface end"
 
-    def __init__(self, name=None, type_name=None, multiplicity=None,
-                 reference=None, is_ordered=False, is_nonunique=False):
+    def __init__(
+        self,
+        name=None,
+        type_name=None,
+        multiplicity=None,
+        reference=None,
+        is_ordered=False,
+        is_nonunique=False,
+    ):
         Usage.__init__(self)
         self.name = name
         self.is_definition = False
@@ -6768,16 +7104,25 @@ class InterfaceEnd(Usage):
     def _get_definition(self, child=None):
         """Serialize as the interface end body item (issue #29)."""
         return _interface_end_body_item(
-            self.name, self.typed_by_name, self.multiplicity, self.reference,
-            self.is_ordered, self.is_nonunique,
-            body_item_name=("InterfaceBodyItem" if child in (None, "", "InterfaceBody")
-                            else "DefinitionBodyItem"))
+            self.name,
+            self.typed_by_name,
+            self.multiplicity,
+            self.reference,
+            self.is_ordered,
+            self.is_nonunique,
+            body_item_name=(
+                "InterfaceBodyItem"
+                if child in (None, "", "InterfaceBody")
+                else "DefinitionBodyItem"
+            ),
+        )
 
     @property
     def typed_elements(self):
         """The declared type resolved to an element (unambiguous names only)."""
         return _resolve_names_to_elements(
-            self, [self.typed_by_name] if self.typed_by_name else [])
+            self, [self.typed_by_name] if self.typed_by_name else []
+        )
 
     @property
     def reference_elements(self):
@@ -6789,7 +7134,7 @@ class InterfaceEnd(Usage):
 
 
 class Connection(Usage):
-    sysml_type = 'connection'
+    sysml_type = "connection"
     """SysML v2 Connection usage/definition.
     
     Usage:
@@ -6797,6 +7142,7 @@ class Connection(Usage):
         Connection(name='wire')                       # connection wire;
         Connection(definition=True, name='DataLink')  # connection def DataLink;
     """
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize a Connection usage or definition.
 
@@ -6840,7 +7186,7 @@ class Connection(Usage):
 
 
 class Flow(Usage):
-    sysml_type = 'flow'
+    sysml_type = "flow"
     """SysML v2 Flow connection usage/definition.
     
     Usage:
@@ -6848,6 +7194,7 @@ class Flow(Usage):
         Flow(name='fuelFlow')                        # flow fuelFlow;
         Flow(definition=True, name='WaterFlow')      # flow def WaterFlow;
     """
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize a Flow connection usage or definition.
 
@@ -6893,7 +7240,7 @@ class Flow(Usage):
 
 
 class Calculation(_NonOccurrenceUsage):
-    sysml_type = 'calculation'
+    sysml_type = "calculation"
     """SysML v2 Calculation usage/definition.
     
     Usage:
@@ -6901,6 +7248,7 @@ class Calculation(_NonOccurrenceUsage):
         Calculation(name='computeArea')                 # calc computeArea;
         Calculation(definition=True, name='Distance')   # calc def Distance;
     """
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize a Calculation usage or definition.
 
@@ -6935,39 +7283,38 @@ class Calculation(_NonOccurrenceUsage):
         """
         self.grammar = grammar
         self.children = []
-        decl = getattr(grammar, 'declaration', None)
+        decl = getattr(grammar, "declaration", None)
         depth = 0
-        while decl is not None and not hasattr(decl, 'identification') and depth < 8:
-            decl = getattr(decl, 'declaration', None)
+        while decl is not None and not hasattr(decl, "identification") and depth < 8:
+            decl = getattr(decl, "declaration", None)
             depth += 1
-        ident = getattr(decl, 'identification', None) if decl is not None else None
-        if ident is not None and getattr(ident, 'declaredName', None):
+        ident = getattr(decl, "identification", None) if decl is not None else None
+        if ident is not None and getattr(ident, "declaredName", None):
             self.name = ident.declaredName
         self._extract_specialization_info(grammar)
-        body = getattr(grammar, 'body', None)
-        parts = getattr(body, 'children', None) if body is not None else None
+        body = getattr(grammar, "body", None)
+        parts = getattr(body, "children", None) if body is not None else None
         if not isinstance(parts, list):
             parts = [parts] if parts is not None else []
         for part in parts:
-            items = getattr(part, 'children', None)
+            items = getattr(part, "children", None)
             if not isinstance(items, list):
                 items = [items] if items is not None else []
             for item in items:
-                members = getattr(item, 'children', None)
+                members = getattr(item, "children", None)
                 if not isinstance(members, list):
                     members = [members] if members is not None else []
                 for member in members:
                     member_name = member.__class__.__name__
-                    if member_name in ('Documentation', 'CommentSysML'):
-                        text = _comment_body_to_text(
-                            getattr(member, 'body', ''))
+                    if member_name in ("Documentation", "CommentSysML"):
+                        text = _comment_body_to_text(getattr(member, "body", ""))
                         if text:
                             self.doc = text
-                    elif member_name == 'ActionBodyItem':
+                    elif member_name == "ActionBodyItem":
                         # CalculationBodyItem children are ActionBodyItem
                         # wrappers; the actual usage member is one hop
                         # further down (same shape as Action bodies).
-                        for inner_member in getattr(member, 'children', None) or []:
+                        for inner_member in getattr(member, "children", None) or []:
                             self._load_calc_member(inner_member)
                     else:
                         self._load_calc_member(member)
@@ -6976,29 +7323,27 @@ class Calculation(_NonOccurrenceUsage):
     def _load_calc_member(self, member):
         """Add one unwrapped calc-body member as a child (#188/#190)."""
         member_name = member.__class__.__name__
-        if member_name in ('Documentation', 'CommentSysML'):
-            text = _comment_body_to_text(getattr(member, 'body', ''))
+        if member_name in ("Documentation", "CommentSysML"):
+            text = _comment_body_to_text(getattr(member, "body", ""))
             if text:
                 self.doc = text
-        elif member_name in ('OccurrenceUsageMember',
-                             'NonOccurrenceUsageMember'):
+        elif member_name in ("OccurrenceUsageMember", "NonOccurrenceUsageMember"):
             payload = _member_payloads(member)
             if payload:
                 self._load_body_members(payload)
-        elif member_name == 'BehaviorUsageMember':
-            for element in getattr(member, 'children', None) or []:
-                usage = getattr(element, 'children', None)
+        elif member_name == "BehaviorUsageMember":
+            for element in getattr(member, "children", None) or []:
+                usage = getattr(element, "children", None)
                 if usage is None or isinstance(usage, list):
                     continue
-                nested = _load_behavior_child(
-                    self, usage, usage.__class__.__name__)
+                nested = _load_behavior_child(self, usage, usage.__class__.__name__)
                 if nested is not None:
                     nested.parent = self
                     self.children.append(nested)
 
 
 class Enumeration(Usage):
-    sysml_type = 'enumeration'
+    sysml_type = "enumeration"
     """SysML v2 Enumeration definition.
     
     Note: SysML v2 only has EnumerationDefinition, no EnumerationUsage.
@@ -7006,6 +7351,7 @@ class Enumeration(Usage):
     Usage:
         Enumeration(name='Color')  # enum def Color;
     """
+
     def __init__(self, definition=True, name=None, shortname=None):
         """Initialize an Enumeration definition.
 
@@ -7031,7 +7377,7 @@ class Enumeration(Usage):
 
 
 class EnumeratedValue(Usage):
-    sysml_type = 'enumerated value'
+    sysml_type = "enumerated value"
     """An enumerated value of an `enum def` (v0.100.1, issue #25).
 
     §7.8.2: enumerated values are owned enumeration usages — `enum def
@@ -7105,7 +7451,7 @@ class EnumeratedValue(Usage):
 
 
 class Allocation(Usage):
-    sysml_type = 'allocation'
+    sysml_type = "allocation"
     """SysML v2 Allocation usage/definition.
     
     Allocation represents mapping from one model element to another.
@@ -7115,6 +7461,7 @@ class Allocation(Usage):
         Allocation(name='alloc1')                     # allocation alloc1;
         Allocation(definition=True, name='AllocSpec') # allocation def AllocSpec;
     """
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize an Allocation usage or definition.
 
@@ -7220,7 +7567,7 @@ class Subject(Usage):
     re-emits the ``subject`` keyword.
     """
 
-    sysml_type = 'subject'
+    sysml_type = "subject"
 
     def load_from_grammar(self, grammar):
         """Load the wrapped ``Usage`` grammar, keeping the subject wrapper."""
@@ -7245,7 +7592,7 @@ class Actor(Usage):
     ``ActorUsage`` wrapper so ``dump()`` re-emits the ``actor`` keyword.
     """
 
-    sysml_type = 'actor'
+    sysml_type = "actor"
 
     def load_from_grammar(self, grammar):
         """Load the wrapped ``Usage`` grammar, keeping the actor wrapper."""
@@ -7271,7 +7618,7 @@ class Stakeholder(Usage):
     ``dump()`` re-emits the ``stakeholder`` keyword.
     """
 
-    sysml_type = 'stakeholder'
+    sysml_type = "stakeholder"
 
     def load_from_grammar(self, grammar):
         """Load the wrapped ``Usage`` grammar, keeping the stakeholder wrapper."""
@@ -7288,7 +7635,7 @@ class Stakeholder(Usage):
 
 
 class Metadata(_NonOccurrenceUsage):
-    sysml_type = 'metadata'
+    sysml_type = "metadata"
     """SysML v2 Metadata usage/definition.
     
     Metadata attaches additional information to model elements.
@@ -7298,6 +7645,7 @@ class Metadata(_NonOccurrenceUsage):
         Metadata(name='tag1')                            # metadata tag1;
         Metadata(definition=True, name='AuthorMeta')     # metadata def AuthorMeta;
     """
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize a Metadata usage or definition.
 
@@ -7343,7 +7691,7 @@ class Metadata(_NonOccurrenceUsage):
 
 
 class Rendering(Usage):
-    sysml_type = 'rendering'
+    sysml_type = "rendering"
     """SysML v2 Rendering usage/definition.
     
     Rendering specifies how views should be rendered.
@@ -7353,6 +7701,7 @@ class Rendering(Usage):
         Rendering(name='myRender')                     # rendering myRender;
         Rendering(definition=True, name='DefRender')   # rendering def DefRender;
     """
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize a Rendering usage or definition.
 
@@ -7387,22 +7736,22 @@ def _render_body_items(payload):
     """
     if payload is None:
         return []
-    body = getattr(payload, 'body', None)
+    body = getattr(payload, "body", None)
     if body is None:
-        inner = getattr(payload, 'rendering_usage', None)
+        inner = getattr(payload, "rendering_usage", None)
         if inner is None:
-            inner = getattr(payload, 'usage', None)
-        completion = getattr(inner, 'completion', None) if inner is not None else None
-        body = getattr(completion, 'body', None) if completion is not None else None
+            inner = getattr(payload, "usage", None)
+        completion = getattr(inner, "completion", None) if inner is not None else None
+        body = getattr(completion, "body", None) if completion is not None else None
     if body is None:
         return []
-    inner_body = getattr(body, 'body', None)
+    inner_body = getattr(body, "body", None)
     if inner_body is None:
-        inner_body = getattr(body, 'definition_body', None)
-    if inner_body is not None and hasattr(inner_body, 'children'):
+        inner_body = getattr(body, "definition_body", None)
+    if inner_body is not None and hasattr(inner_body, "children"):
         body_items = list(inner_body.children or [])
     else:
-        body_items = list(getattr(body, 'children', None) or [])
+        body_items = list(getattr(body, "children", None) or [])
     # The body holds nested ``*BodyItem``/``*Member``/``*Element`` wrappers
     # (``DefinitionBodyItem`` -> ``OccurrenceUsageMember`` -> ``ViewUsage``)
     # and ``_load_body_members`` dispatches on the payload class, turning a
@@ -7414,7 +7763,7 @@ def _render_body_items(payload):
         for _ in range(4):
             if not inner.__class__.__name__.endswith(wrappers):
                 break
-            nested = getattr(inner, 'children', None)
+            nested = getattr(inner, "children", None)
             if not isinstance(nested, list) or len(nested) != 1:
                 break
             inner = nested[0]
@@ -7423,7 +7772,7 @@ def _render_body_items(payload):
 
 
 class RenderMember(Usage):
-    sysml_type = 'render'
+    sysml_type = "render"
     """A ``render`` member of a view body (issue #81).
 
     The grammar models this as ``viewRenderingMember : 'render'
@@ -7472,17 +7821,19 @@ class RenderMember(Usage):
         self.__init__()
         self.grammar = grammar
         self.render_member = grammar
-        payload = getattr(grammar, 'usage', None)
+        payload = getattr(grammar, "usage", None)
         self.rendering_usage = payload
-        declared = getattr(payload, 'usage_name', None) if payload is not None else None
+        declared = getattr(payload, "usage_name", None) if payload is not None else None
         if declared is None and payload is not None:
             # Reference form: ``render gridX`` names the rendering usage it
             # refers to instead of declaring one.
-            reference = getattr(payload, 'reference', None)
-            names = getattr(reference, 'names', None) if reference is not None else None
+            reference = getattr(payload, "reference", None)
+            names = getattr(reference, "names", None) if reference is not None else None
             if isinstance(names, list) and names:
                 last = names[-1]
-                declared = last if isinstance(last, str) else getattr(last, 'name', None)
+                declared = (
+                    last if isinstance(last, str) else getattr(last, "name", None)
+                )
         if declared is not None:
             self.name = declared
         self.is_definition = False
@@ -7490,16 +7841,16 @@ class RenderMember(Usage):
         # rendering usage, which the generic loader never visited, so the
         # redefinition target was never recorded and the inherited body was
         # unreachable from the nested view.
-        inner_usage = getattr(payload, 'rendering_usage', None)
+        inner_usage = getattr(payload, "rendering_usage", None)
         if inner_usage is not None:
             self._extract_specialization_info(inner_usage)
-        if payload is not None and getattr(payload, 'usage_name', None) is None:
-            reference = getattr(payload, 'reference', None)
-            names = getattr(reference, 'names', None) if reference is not None else None
+        if payload is not None and getattr(payload, "usage_name", None) is None:
+            reference = getattr(payload, "reference", None)
+            names = getattr(reference, "names", None) if reference is not None else None
             if isinstance(names, list) and names:
                 # `render gridX` names another rendering; its body supplies the
                 # members the nested view sees.
-                self._referenced_refs = ['::'.join(str(n) for n in names)]
+                self._referenced_refs = ["::".join(str(n) for n in names)]
         members = _render_body_items(payload)
         if members:
             self._load_body_members(members)
@@ -7515,28 +7866,28 @@ class RenderMember(Usage):
         """
         payload = self.rendering_usage
         if payload is not None:
-            declared = getattr(payload, 'usage_name', None)
+            declared = getattr(payload, "usage_name", None)
             if declared:
                 return declared
-            reference = getattr(payload, 'reference', None)
-            names = getattr(reference, 'names', None) if reference is not None else None
+            reference = getattr(payload, "reference", None)
+            names = getattr(reference, "names", None) if reference is not None else None
             if isinstance(names, list) and names:
                 last = names[-1]
                 if isinstance(last, str):
                     return last
-                name = getattr(last, 'name', None)
+                name = getattr(last, "name", None)
                 if name:
                     return name
-        return getattr(self, 'name', None)
+        return getattr(self, "name", None)
 
     @property
     def rendering_path(self):
         """Qualified name of the referenced rendering, or ``None`` (#268)."""
         payload = self.rendering_usage
-        reference = getattr(payload, 'reference', None) if payload is not None else None
-        names = getattr(reference, 'names', None) if reference is not None else None
+        reference = getattr(payload, "reference", None) if payload is not None else None
+        names = getattr(reference, "names", None) if reference is not None else None
         if isinstance(names, list) and names:
-            return '::'.join(str(n) for n in names)
+            return "::".join(str(n) for n in names)
         return None
 
     def dump(self, child=None):
@@ -7549,9 +7900,9 @@ class RenderMember(Usage):
         The stored grammar member already knows how to emit itself.
         """
         grammar = self.render_member if self.render_member is not None else self.grammar
-        if grammar is not None and hasattr(grammar, 'dump'):
+        if grammar is not None and hasattr(grammar, "dump"):
             return grammar.dump()
-        return ''
+        return ""
 
     def __repr__(self):
         return f"RenderMember(name={self.name!r})"
@@ -7562,7 +7913,7 @@ class RenderMember(Usage):
         `_ensure_body` expects a `DefinitionBodyItem`-shaped dict here.
         """
         grammar = self.render_member if self.render_member is not None else self.grammar
-        if grammar is None or not hasattr(grammar, 'get_definition'):
+        if grammar is None or not hasattr(grammar, "get_definition"):
             return None
         return {
             "name": "DefinitionBodyItem",
@@ -7571,7 +7922,7 @@ class RenderMember(Usage):
 
 
 class ViewExpose(Searchable):
-    sysml_type = 'expose'
+    sysml_type = "expose"
     """An ``expose`` member of a view body (issues #265, #266).
 
     The grammar models an expose as ``expose : 'expose' ( membershipExpose |
@@ -7599,35 +7950,35 @@ class ViewExpose(Searchable):
         """Load the expose payload (membership or namespace form)."""
         self.grammar = grammar
         self.children = []
-        payload = grammar.children[0] if getattr(grammar, 'children', None) else None
+        payload = grammar.children[0] if getattr(grammar, "children", None) else None
         payload_name = payload.__class__.__name__ if payload is not None else None
-        if payload_name == 'MembershipExpose':
-            self._kind = 'membership'
-            imported = getattr(payload, 'membership', None)
-            qualified = getattr(imported, 'name', None)
-            self._is_recursive = bool(getattr(imported, 'isRecursive', False))
-        elif payload_name == 'NamespaceExpose':
-            self._kind = 'namespace'
-            imported = getattr(payload, 'namespace', None)
-            qualified = getattr(imported, 'namespaces', None)
-            self._is_recursive = bool(getattr(imported, 'isRecursive', False))
+        if payload_name == "MembershipExpose":
+            self._kind = "membership"
+            imported = getattr(payload, "membership", None)
+            qualified = getattr(imported, "name", None)
+            self._is_recursive = bool(getattr(imported, "isRecursive", False))
+        elif payload_name == "NamespaceExpose":
+            self._kind = "namespace"
+            imported = getattr(payload, "namespace", None)
+            qualified = getattr(imported, "namespaces", None)
+            self._is_recursive = bool(getattr(imported, "isRecursive", False))
         else:
             qualified = None
-        names = getattr(qualified, 'names', None) if qualified is not None else None
+        names = getattr(qualified, "names", None) if qualified is not None else None
         if isinstance(names, list) and names:
-            self._path = '::'.join(str(n) for n in names)
+            self._path = "::".join(str(n) for n in names)
             self.name = str(names[-1])
         return self
 
     @property
     def is_membership(self):
         """True for the ``expose Sensor;`` (membership) form."""
-        return self._kind == 'membership'
+        return self._kind == "membership"
 
     @property
     def is_namespace(self):
         """True for the ``expose P::*;`` (namespace) form."""
-        return self._kind == 'namespace'
+        return self._kind == "namespace"
 
     @property
     def is_wildcard(self):
@@ -7652,9 +8003,9 @@ class ViewExpose(Searchable):
     def dump(self, child=None):
         """Serialize the expose member (``expose Sensor;``)."""
         grammar = self.grammar
-        if grammar is not None and hasattr(grammar, 'dump'):
+        if grammar is not None and hasattr(grammar, "dump"):
             return grammar.dump()
-        return ''
+        return ""
 
     def _get_definition(self, child=None):
         """Re-emit the expose member (#266).
@@ -7662,7 +8013,7 @@ class ViewExpose(Searchable):
         `_ensure_body` expects a `DefinitionBodyItem`-shaped dict here.
         """
         grammar = self.grammar
-        if grammar is None or not hasattr(grammar, 'get_definition'):
+        if grammar is None or not hasattr(grammar, "get_definition"):
             return None
         return {
             "name": "DefinitionBodyItem",
@@ -7677,7 +8028,7 @@ class ViewExpose(Searchable):
 
 
 class ViewFilter(Searchable):
-    sysml_type = 'filter'
+    sysml_type = "filter"
     """An ``filter`` member of a view body (issue #267).
 
     The grammar models a filter as ``elementFilterMember : memberPrefix?
@@ -7704,9 +8055,9 @@ class ViewFilter(Searchable):
         """Load the filter expression and its optional member prefix."""
         self.grammar = grammar
         self.children = []
-        self.prefix = getattr(grammar, 'prefix', None)
-        self.expression = getattr(grammar, 'filter_expression', None)
-        if self.expression is not None and hasattr(self.expression, 'dump'):
+        self.prefix = getattr(grammar, "prefix", None)
+        self.expression = getattr(grammar, "filter_expression", None)
+        if self.expression is not None and hasattr(self.expression, "dump"):
             text = self.expression.dump()
             self._expression_name = text
             self.name = text
@@ -7725,9 +8076,9 @@ class ViewFilter(Searchable):
     def dump(self, child=None):
         """Serialize the filter member (``filter @f1;``)."""
         grammar = self.grammar
-        if grammar is not None and hasattr(grammar, 'dump'):
+        if grammar is not None and hasattr(grammar, "dump"):
             return grammar.dump()
-        return ''
+        return ""
 
     def _get_definition(self, child=None):
         """Re-emit the filter member (#267).
@@ -7735,7 +8086,7 @@ class ViewFilter(Searchable):
         `_ensure_body` expects a `DefinitionBodyItem`-shaped dict here.
         """
         grammar = self.grammar
-        if grammar is None or not hasattr(grammar, 'get_definition'):
+        if grammar is None or not hasattr(grammar, "get_definition"):
             return None
         return {
             "name": "DefinitionBodyItem",
@@ -7747,7 +8098,7 @@ class ViewFilter(Searchable):
 
 
 class Individual(Usage):
-    sysml_type = 'individual'
+    sysml_type = "individual"
     """SysML v2 Individual usage/definition.
     
     Individual represents a specific instance or occurrence.
@@ -7757,6 +8108,7 @@ class Individual(Usage):
         Individual(name='instance1')                     # individual instance1;
         Individual(definition=True, name='DefIndiv')     # individual def DefIndiv;
     """
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize an Individual usage or definition.
 
@@ -7782,7 +8134,7 @@ class Individual(Usage):
 
 
 class FlowDef(Usage):
-    sysml_type = 'flow'
+    sysml_type = "flow"
     """SysML v2 FlowDefinition alternate form.
     
     Note: This is the simpler 'flow def' form (distinct from FlowConnectionDefinition).
@@ -7791,6 +8143,7 @@ class FlowDef(Usage):
     Usage:
         FlowDef(name='DataStream')   # flow def DataStream;
     """
+
     def __init__(self, name=None, shortname=None):
         """Initialize a FlowDefinition (alternate simpler form).
 
@@ -7805,7 +8158,7 @@ class FlowDef(Usage):
         """
         Usage.__init__(self)
         self.grammar = FlowDefinition()
-        
+
         if name is not None:
             self._set_name(name)
         if shortname is not None:
@@ -7813,7 +8166,7 @@ class FlowDef(Usage):
 
 
 class View(Usage):
-    sysml_type = 'view'
+    sysml_type = "view"
     """SysML v2 View usage/definition.
     
     Views define how models are presented and filtered.
@@ -7823,6 +8176,7 @@ class View(Usage):
         View(name='systemOverview')             # view systemOverview;
         View(definition=True, name='SysView')   # view def SysView;
     """
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize a View usage or definition.
 
@@ -7848,7 +8202,7 @@ class View(Usage):
 
 
 class Viewpoint(_BehaviorUsage):
-    sysml_type = 'viewpoint'
+    sysml_type = "viewpoint"
     """SysML v2 Viewpoint usage/definition.
     
     Viewpoints specify viewing perspectives with stakeholder concerns.
@@ -7858,6 +8212,7 @@ class Viewpoint(_BehaviorUsage):
         Viewpoint(name='stakeholderVP')               # viewpoint stakeholderVP;
         Viewpoint(definition=True, name='VPDef')      # viewpoint def VPDef;
     """
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize a Viewpoint usage or definition.
 
@@ -7883,7 +8238,7 @@ class Viewpoint(_BehaviorUsage):
 
 
 class Concern(_BehaviorUsage):
-    sysml_type = 'concern'
+    sysml_type = "concern"
     """SysML v2 Concern usage/definition.
     
     Concerns represent stakeholder concerns for viewpoints.
@@ -7893,6 +8248,7 @@ class Concern(_BehaviorUsage):
         Concern(name='security')                   # concern security;
         Concern(definition=True, name='Safety')    # concern def Safety;
     """
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize a Concern usage or definition.
 
@@ -7918,7 +8274,7 @@ class Concern(_BehaviorUsage):
 
 
 class Case(_BehaviorUsage):
-    sysml_type = 'case'
+    sysml_type = "case"
     """SysML v2 Case usage/definition.
     
     A case is a broad classifier for analysis, verification, and use cases.
@@ -7928,6 +8284,7 @@ class Case(_BehaviorUsage):
         Case(name='scenario1')                  # case scenario1;
         Case(definition=True, name='CaseSpec')  # case def CaseSpec;
     """
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize a Case usage or definition.
 
@@ -7953,7 +8310,7 @@ class Case(_BehaviorUsage):
 
 
 class AnalysisCase(_BehaviorUsage):
-    sysml_type = 'analysis'
+    sysml_type = "analysis"
     """SysML v2 AnalysisCase usage/definition.
     
     Analysis cases represent analytical scenarios or studies.
@@ -7963,6 +8320,7 @@ class AnalysisCase(_BehaviorUsage):
         AnalysisCase(name='thermal1')                   # analysis thermal1;
         AnalysisCase(definition=True, name='Thermal')   # analysis def Thermal;
     """
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize an AnalysisCase usage or definition.
 
@@ -7988,7 +8346,7 @@ class AnalysisCase(_BehaviorUsage):
 
 
 class VerificationCase(_BehaviorUsage):
-    sysml_type = 'verification'
+    sysml_type = "verification"
     """SysML v2 VerificationCase usage/definition.
     
     Verification cases represent verification scenarios or tests.
@@ -7998,6 +8356,7 @@ class VerificationCase(_BehaviorUsage):
         VerificationCase(name='test1')                        # verification test1;
         VerificationCase(definition=True, name='Verify1')     # verification case def Verify1;
     """
+
     def __init__(self, definition=False, name=None, shortname=None):
         """Initialize a VerificationCase usage or definition.
 
@@ -8030,39 +8389,42 @@ class VerificationCase(_BehaviorUsage):
         loader never visited, so they were parsed but invisible to
         ``children``/``find()``.
         """
-        body = getattr(grammar, 'body', None)
+        body = getattr(grammar, "body", None)
         action_body_items = []
-        for item in getattr(body, 'items', None) or []:
-            child = getattr(item, 'child', None)
+        for item in getattr(body, "items", None) or []:
+            child = getattr(item, "child", None)
             kind = child.__class__.__name__ if child is not None else None
-            if kind == 'CalculationBodyItem':
-                for inner in getattr(child, 'children', None) or []:
-                    if inner.__class__.__name__ == 'ActionBodyItem':
+            if kind == "CalculationBodyItem":
+                for inner in getattr(child, "children", None) or []:
+                    if inner.__class__.__name__ == "ActionBodyItem":
                         action_body_items.append(inner)
-            elif kind == 'ActionBodyItem':
+            elif kind == "ActionBodyItem":
                 action_body_items.append(child)
         for abi in action_body_items:
-            members = getattr(abi, 'children', None)
+            members = getattr(abi, "children", None)
             if not isinstance(members, list):
                 members = [members] if members is not None else []
             for member in members:
                 member_name = member.__class__.__name__
-                if member_name in ('Documentation', 'CommentSysML'):
-                    text = _comment_body_to_text(getattr(member, 'body', ''))
+                if member_name in ("Documentation", "CommentSysML"):
+                    text = _comment_body_to_text(getattr(member, "body", ""))
                     if text:
                         self.doc = text
-                elif member_name in ('OccurrenceUsageMember',
-                                     'NonOccurrenceUsageMember'):
+                elif member_name in (
+                    "OccurrenceUsageMember",
+                    "NonOccurrenceUsageMember",
+                ):
                     payload = _member_payloads(member)
                     if payload:
                         self._load_body_members(payload)
-                elif member_name == 'BehaviorUsageMember':
-                    for element in getattr(member, 'children', None) or []:
-                        usage = getattr(element, 'children', None)
+                elif member_name == "BehaviorUsageMember":
+                    for element in getattr(member, "children", None) or []:
+                        usage = getattr(element, "children", None)
                         if usage is None or isinstance(usage, list):
                             continue
                         nested = _load_behavior_child(
-                            self, usage, usage.__class__.__name__)
+                            self, usage, usage.__class__.__name__
+                        )
                         if nested is not None:
                             nested.parent = self
                             self.children.append(nested)
@@ -8110,7 +8472,10 @@ class VerificationCase(_BehaviorUsage):
                 continue
             if member.__class__.__name__ == "RequirementVerificationMember":
                 member = getattr(member, "child", None)
-            if member is not None and member.__class__.__name__ == "VerifyRequirementUsage":
+            if (
+                member is not None
+                and member.__class__.__name__ == "VerifyRequirementUsage"
+            ):
                 ref = VerificationCase._verify_usage_reference(member)
                 if ref and ref not in names:
                     names.append(ref)
@@ -8138,7 +8503,10 @@ class VerificationCase(_BehaviorUsage):
             elif child.__class__.__name__ == "RequirementVerificationMember":
                 # direct verify member, if a grammar revision ever allows it
                 member = getattr(child, "child", None)
-                if member is not None and member.__class__.__name__ == "VerifyRequirementUsage":
+                if (
+                    member is not None
+                    and member.__class__.__name__ == "VerifyRequirementUsage"
+                ):
                     ref = self._verify_usage_reference(member)
                     if ref and ref not in names:
                         names.append(ref)
@@ -8146,13 +8514,14 @@ class VerificationCase(_BehaviorUsage):
 
 
 class Verify(Usage):
-    sysml_type = 'verify'
+    sysml_type = "verify"
     """A `verify <requirement>` member (issue #23).
 
     Appears inside a verification case's `objective`.  `requirement` names
     the verified requirement as written; the element carries no declared
     name of its own (never uuid-named), matching how satisfy usages load.
     """
+
     def __init__(self, requirement=None):
         Usage.__init__(self)
         self.grammar = None
@@ -8175,7 +8544,9 @@ class Reference(Usage):
         Reference(name='ref1')                     # ref ref1;
         Reference(name='r', redefines='original')  # ref r :>> original;
     """
-    sysml_type = 'reference'
+
+    sysml_type = "reference"
+
     def __init__(self, name=None, shortname=None, redefines=None):
         # Initialize the full base-Usage state (_is_definition,
         # _typed_by_name, _specializes_names, ...).  Reference used to
@@ -8205,7 +8576,7 @@ class Reference(Usage):
 
     def set_type(self, type_obj):
         """Set the type this reference points to.
-        
+
         Args:
             type_obj: Another element (Item, Part, etc.) to reference
         """
@@ -8245,8 +8616,7 @@ class Reference(Usage):
         # DefaultReferenceUsage (RefPrefix + declaration + valuepart).
         # They used to drop from the semantic model whenever they
         # shared a body with siblings (issue #19).
-        if grammar.__class__.__name__ in ("DefaultReferenceUsage",
-                                          "EndFeatureUsage"):
+        if grammar.__class__.__name__ in ("DefaultReferenceUsage", "EndFeatureUsage"):
             decl = getattr(grammar, "declaration", None)
             decl_decl = getattr(decl, "declaration", None) if decl else None
             ident = getattr(decl_decl, "identification", None) if decl_decl else None
@@ -8260,6 +8630,7 @@ class Reference(Usage):
             _spec = getattr(decl_decl, "specialization", None) if decl_decl else None
             if _spec is not None:
                 import re as _re
+
                 spec_text = _spec.dump()
                 # Issue #136: the two parts of `:>> peer : Node` say
                 # different things.  `:>>` names the feature being
@@ -8270,7 +8641,8 @@ class Reference(Usage):
                 # against the wrong element.
                 _redef = _re.findall(r"(?::>>|:>)\s*([A-Za-z_][\w:]*)", spec_text)
                 _typing = _re.findall(
-                    r"(?<![:>]):(?![:>])\s*([A-Za-z_][\w:]*)", spec_text)
+                    r"(?<![:>]):(?![:>])\s*([A-Za-z_][\w:]*)", spec_text
+                )
                 self._redefined_by_name = _redef[0] if _redef else None
                 # A bare `:>> X` redefinition is typed by the feature it
                 # redefines, which is the historical contract for value
@@ -8296,10 +8668,22 @@ class Reference(Usage):
             # outside".  The element keeps the chain as written; the name
             # follows the same bare-reference convention (the chain makes
             # the member addressable).
-            parts = getattr(getattr(getattr(grammar, "specialization", None),
-                                    "referencedFeature", None), "names", None) or []
-            chain_elems = getattr(getattr(grammar, "specialization", None),
-                                  "elements", None) or []
+            parts = (
+                getattr(
+                    getattr(
+                        getattr(grammar, "specialization", None),
+                        "referencedFeature",
+                        None,
+                    ),
+                    "names",
+                    None,
+                )
+                or []
+            )
+            chain_elems = (
+                getattr(getattr(grammar, "specialization", None), "elements", None)
+                or []
+            )
             for el in chain_elems:
                 sub = getattr(getattr(el, "chainingFeature", None), "names", None)
                 if sub:
@@ -8311,8 +8695,7 @@ class Reference(Usage):
             # the variant marker rides the flattened grammar chain tag
             # (v0.99.0 convention) — set it here because this branch
             # returns before the shared load tail
-            self.is_variant = bool(
-                getattr(grammar, "_sysml_variant_member", False))
+            self.is_variant = bool(getattr(grammar, "_sysml_variant_member", False))
             # `variant 'six cyl' { body }` keeps its body via the grammar's
             # UsageBody; expose it through the standard body dispatch so
             # members of the variant body load like any usage body.
@@ -8342,8 +8725,9 @@ class Reference(Usage):
                     for inner in inner_list:
                         if inner is None:
                             continue
-                        if (inner.__class__.__name__ == "DefinitionElement"
-                                and getattr(inner, "children", None)):
+                        if inner.__class__.__name__ == "DefinitionElement" and getattr(
+                            inner, "children", None
+                        ):
                             inner = inner.children[0]
                         members.append(inner)
                 self._load_body_members(members)
@@ -8419,15 +8803,18 @@ class Reference(Usage):
             # v0.100.1: the keyword-less variant member re-emits its
             # `variant` keyword through the VariantUsageMember wrapper
             # (the same switch the other usage_dump overrides carry)
-            member_name = ("VariantUsageMember"
-                           if getattr(self, "is_variant", False)
-                           else "NonOccurrenceUsageMember")
+            member_name = (
+                "VariantUsageMember"
+                if getattr(self, "is_variant", False)
+                else "NonOccurrenceUsageMember"
+            )
             package = {
                 "name": member_name,
                 "prefix": (
                     mp.get_definition()
-                    if mp is not None
-                    and mp.__class__.__name__ == "MemberPrefix" else None),
+                    if mp is not None and mp.__class__.__name__ == "MemberPrefix"
+                    else None
+                ),
                 "ownedRelatedElement": [inner],
             }
             package = {"name": "DefinitionBodyItem", "ownedRelationship": [package]}
@@ -8450,14 +8837,14 @@ class Reference(Usage):
         grammar = getattr(self, "grammar", None)
         if grammar is not None:
             return super().dump(child)
-        name_str = getattr(self, 'name', "") or ""
+        name_str = getattr(self, "name", "") or ""
         type_str = ""
 
         # NOTE: `is not None`, not truthiness — elements are falsy when
         # they have no children (Searchable.__len__), so a freshly built
         # typed-by Item would evaluate False and drop the ": Type".
         if self.ref_type is not None:
-            type_name = getattr(self.ref_type, 'name', str(self.ref_type))
+            type_name = getattr(self.ref_type, "name", str(self.ref_type))
             type_str = f" : {type_name}"
 
         if self.redefines:
@@ -8476,6 +8863,7 @@ class DefaultReference(Usage):
         DefaultReference().set_direction('in')   # in ;
         DefaultReference().set_direction('out')  # out ;
     """
+
     def __init__(self):
         Usage.__init__(self)
         self.grammar = DefaultReferenceUsage()
@@ -8586,7 +8974,8 @@ class Dependency(Usage):
         Dependency()                                  # dependency ;
         Dependency(name='D')                         # dependency D from x to y;
     """
-    sysml_type = 'dependency'
+
+    sysml_type = "dependency"
 
     def __init__(self, name=None, clients=None, suppliers=None, shortname=None):
         Usage.__init__(self)
@@ -8603,7 +8992,7 @@ class Dependency(Usage):
     def dump(self):
         # Issue #4: dependencies are emitted from the grammar tree; this
         # method exists for compatibility with the Usage API.
-        if self.grammar is not None and hasattr(self.grammar, 'dump'):
+        if self.grammar is not None and hasattr(self.grammar, "dump"):
             return self.grammar.dump()
         return "dependency"
 
@@ -8626,7 +9015,7 @@ class Dependency(Usage):
         we wrap it the same way other definitions are wrapped:
         `PackageMember -> DefinitionElement -> Dependency`.
         """
-        if self.grammar is not None and hasattr(self.grammar, 'get_definition'):
+        if self.grammar is not None and hasattr(self.grammar, "get_definition"):
             grammar_def = self.grammar.get_definition()
         else:
             grammar_def = {

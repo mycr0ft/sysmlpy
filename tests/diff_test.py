@@ -55,13 +55,12 @@ class TestDiffModels:
         # wheels -> brakes share kind + structural signature: renamed
         assert "Fleet::EngineV2" in added_names
         assert "Fleet::Engine" in removed_names
-        assert {c.old_qualified_name for c in d.renamed} ==             {"Fleet::wheels"}
-        assert {c.qualified_name for c in d.renamed} ==             {"Fleet::brakes"}
+        assert {c.old_qualified_name for c in d.renamed} == {"Fleet::wheels"}
+        assert {c.qualified_name for c in d.renamed} == {"Fleet::brakes"}
 
     def test_typing_change_reported(self):
         d = diff_models(sysmlpy.loads(OLD), sysmlpy.loads(NEW))
-        engine = [c for c in d.changed
-                  if c.qualified_name == "Fleet::Vehicle::engine"]
+        engine = [c for c in d.changed if c.qualified_name == "Fleet::Vehicle::engine"]
         assert len(engine) == 1
         assert engine[0].kind == "PartUsage"
         fields = {fc.field: fc for fc in engine[0].fields}
@@ -71,11 +70,9 @@ class TestDiffModels:
 
     def test_subject_change_reported(self):
         old = sysmlpy.loads(OLD)
-        new = sysmlpy.loads(OLD.replace(
-            "subject s : Vehicle;", "subject s : Rock;"))
+        new = sysmlpy.loads(OLD.replace("subject s : Vehicle;", "subject s : Rock;"))
         d = diff_models(old, new)
-        top = [c for c in d.changed
-               if c.qualified_name == "Fleet::top"]
+        top = [c for c in d.changed if c.qualified_name == "Fleet::top"]
         assert len(top) == 1
         fields = {fc.field: fc for fc in top[0].fields}
         assert "subject" in fields
@@ -104,8 +101,9 @@ class TestDiffModels:
     def test_sorted_deterministic_order(self):
         d1 = diff_models(sysmlpy.loads(OLD), sysmlpy.loads(NEW))
         d2 = diff_models(sysmlpy.loads(OLD), sysmlpy.loads(NEW))
-        assert [(c.kind, c.qualified_name) for c in d1.changes] == \
-            [(c.kind, c.qualified_name) for c in d2.changes]
+        assert [(c.kind, c.qualified_name) for c in d1.changes] == [
+            (c.kind, c.qualified_name) for c in d2.changes
+        ]
 
 
 class TestDiffRendering:
@@ -209,20 +207,20 @@ GRAMMAR_DIR = GRAMMAR_OLD.replace("in attribute inp", "out attribute inp")
 
 class TestRenameDetection:
     def test_same_signature_rename_matched(self):
-        d = diff_models(sysmlpy.loads(RENAME_OLD),
-                        sysmlpy.loads(RENAME_NEW))
+        d = diff_models(sysmlpy.loads(RENAME_OLD), sysmlpy.loads(RENAME_NEW))
         # power -> motor: same kind + typing, unique candidate
-        assert [(c.old_qualified_name, c.qualified_name)
-                for c in d.renamed] == [("M::power", "M::motor")]
-        assert not [c for c in d.changes
-                    if c.qualified_name in ("M::power", "M::motor")
-                    and c.change != "renamed"]
+        assert [(c.old_qualified_name, c.qualified_name) for c in d.renamed] == [
+            ("M::power", "M::motor")
+        ]
+        assert not [
+            c
+            for c in d.changes
+            if c.qualified_name in ("M::power", "M::motor") and c.change != "renamed"
+        ]
 
     def test_rename_carries_field_changes(self):
-        old = sysmlpy.loads(
-            "package M { requirement a { doc /* one */ } }")
-        new = sysmlpy.loads(
-            "package M { requirement b { doc /* two */ } }")
+        old = sysmlpy.loads("package M { requirement a { doc /* one */ } }")
+        new = sysmlpy.loads("package M { requirement b { doc /* two */ } }")
         d = diff_models(old, new)
         assert len(d.renamed) == 1
         r = d.renamed[0]
@@ -233,16 +231,14 @@ class TestRenameDetection:
         assert fields["doc"].new == "two"
 
     def test_ambiguous_signature_stays_removed_added(self):
-        d = diff_models(sysmlpy.loads(RENAME_OLD),
-                        sysmlpy.loads(RENAME_NEW))
+        d = diff_models(sysmlpy.loads(RENAME_OLD), sysmlpy.loads(RENAME_NEW))
         # chassis is untyped like BOTH drive and drive2: ambiguous,
         # so it stays removed + added instead of a rename
         added = {c.qualified_name for c in d.added}
         removed = {c.qualified_name for c in d.removed}
         assert {"M::drive", "M::drive2"} <= added
         assert "M::chassis" in removed
-        assert "M::chassis" not in {c.old_qualified_name
-                                    for c in d.renamed}
+        assert "M::chassis" not in {c.old_qualified_name for c in d.renamed}
 
     def test_kind_change_never_matches(self):
         old = sysmlpy.loads("package M { part def Engine; }")
@@ -256,7 +252,7 @@ class TestRenameDetection:
     def test_abstract_flag_blocks_match(self):
         # OLD Fleet::Engine is abstract, EngineV2 is not
         d = diff_models(sysmlpy.loads(OLD), sysmlpy.loads(NEW))
-        assert {c.old_qualified_name for c in d.renamed} ==             {"Fleet::wheels"}
+        assert {c.old_qualified_name for c in d.renamed} == {"Fleet::wheels"}
 
 
 class TestGrammarFields:
@@ -266,30 +262,24 @@ class TestGrammarFields:
         return d  # empty; we inspect signatures via a changed pair
 
     def test_value_change_reported(self):
-        d = diff_models(sysmlpy.loads(GRAMMAR_OLD),
-                        sysmlpy.loads(GRAMMAR_VALUE))
-        changed = [c for c in d.changed
-                   if c.qualified_name == "G::V::speed"]
+        d = diff_models(sysmlpy.loads(GRAMMAR_OLD), sysmlpy.loads(GRAMMAR_VALUE))
+        changed = [c for c in d.changed if c.qualified_name == "G::V::speed"]
         assert len(changed) == 1
         fields = {fc.field: fc for fc in changed[0].fields}
         assert fields["value"].old == "70"
         assert fields["value"].new == "90"
 
     def test_multiplicity_change_reported(self):
-        d = diff_models(sysmlpy.loads(GRAMMAR_OLD),
-                        sysmlpy.loads(GRAMMAR_MULT))
-        changed = [c for c in d.changed
-                   if c.qualified_name == "G::V::mode"]
+        d = diff_models(sysmlpy.loads(GRAMMAR_OLD), sysmlpy.loads(GRAMMAR_MULT))
+        changed = [c for c in d.changed if c.qualified_name == "G::V::mode"]
         assert len(changed) == 1
         fields = {fc.field: fc for fc in changed[0].fields}
         assert fields["multiplicity"].old == "[2]"
         assert fields["multiplicity"].new == "[3]"
 
     def test_direction_change_reported(self):
-        d = diff_models(sysmlpy.loads(GRAMMAR_OLD),
-                        sysmlpy.loads(GRAMMAR_DIR))
-        changed = [c for c in d.changed
-                   if c.qualified_name == "G::V::inp"]
+        d = diff_models(sysmlpy.loads(GRAMMAR_OLD), sysmlpy.loads(GRAMMAR_DIR))
+        changed = [c for c in d.changed if c.qualified_name == "G::V::inp"]
         assert len(changed) == 1
         fields = {fc.field: fc for fc in changed[0].fields}
         assert fields["direction"].old == "in"
@@ -299,10 +289,8 @@ class TestGrammarFields:
         # doc is a tree attribute (populated for requirements); usage
         # docs do not survive the grammar round-trip so dumps cannot
         # be mined for them
-        old = sysmlpy.loads(
-            "package T { requirement r { doc /* the first */ } }")
-        new = sysmlpy.loads(
-            "package T { requirement r { doc /* the first one */ } }")
+        old = sysmlpy.loads("package T { requirement r { doc /* the first */ } }")
+        new = sysmlpy.loads("package T { requirement r { doc /* the first one */ } }")
         d = diff_models(old, new)
         changed = [c for c in d.changed if c.qualified_name == "T::r"]
         assert len(changed) == 1
@@ -313,13 +301,13 @@ class TestGrammarFields:
     def test_flags_in_multiplicity(self):
         m = sysmlpy.loads(GRAMMAR_OLD)
         from sysmlpy.diff import _dump_fields
+
         f = m.find_one("batch")
         got = _dump_fields(f)
         assert got["multiplicity"] == "[1..3] ordered nonunique"
 
     def test_identical_models_still_empty(self):
-        d = diff_models(sysmlpy.loads(GRAMMAR_OLD),
-                        sysmlpy.loads(GRAMMAR_OLD))
+        d = diff_models(sysmlpy.loads(GRAMMAR_OLD), sysmlpy.loads(GRAMMAR_OLD))
         assert d.is_empty()
 
 
@@ -335,15 +323,14 @@ package T {
 """
 
 TRACE_NEW = TRACE_OLD.replace(
-    "part v : Vehicle;", "part v : Vehicle { satisfy top by v; }")
+    "part v : Vehicle;", "part v : Vehicle { satisfy top by v; }"
+)
 
 
 class TestTraceEdges:
     def test_satisfy_edge_change_reported(self):
-        d = diff_models(sysmlpy.loads(TRACE_OLD),
-                        sysmlpy.loads(TRACE_NEW))
-        changed = [c for c in d.changed
-                   if c.qualified_name == "T::top"]
+        d = diff_models(sysmlpy.loads(TRACE_OLD), sysmlpy.loads(TRACE_NEW))
+        changed = [c for c in d.changed if c.qualified_name == "T::top"]
         assert len(changed) == 1
         fields = {fc.field: fc for fc in changed[0].fields}
         assert fields["traces"].old is None
@@ -358,9 +345,9 @@ class TestTraceEdges:
     def test_traces_in_signature(self):
         from sysmlpy.diff import _signature
         from sysmlpy.traceability import extract_traceability
+
         m = sysmlpy.loads(TRACE_NEW)
-        traces = {t.qualified_name: t
-                  for t in extract_traceability(m).requirements}
+        traces = {t.qualified_name: t for t in extract_traceability(m).requirements}
         top = m.find_one("top")
         sig = _signature(top, traces)
         assert sig["traces"] == "satisfy:T::v"
@@ -400,7 +387,8 @@ class TestStateMachinDiff:
         # (private diagramboxes pkg): skip when absent
         pytest.importorskip("diagramboxes")
         d = sysmlpy.diff_state_machines(
-            sysmlpy.loads(MACHINE_OLD), sysmlpy.loads(MACHINE_NEW))
+            sysmlpy.loads(MACHINE_OLD), sysmlpy.loads(MACHINE_NEW)
+        )
         added = {c.qualified_name for c in d.added}
         removed = {c.qualified_name for c in d.removed}
         assert "holding" in added
@@ -411,9 +399,11 @@ class TestStateMachinDiff:
         # (private diagramboxes pkg): skip when absent
         pytest.importorskip("diagramboxes")
         d = sysmlpy.diff_state_machines(
-            sysmlpy.loads(MACHINE_OLD), sysmlpy.loads(MACHINE_NEW))
-        changed = [c for c in d.changed
-                   if c.kind == "Transition" and c.name == "engage"]
+            sysmlpy.loads(MACHINE_OLD), sysmlpy.loads(MACHINE_NEW)
+        )
+        changed = [
+            c for c in d.changed if c.kind == "Transition" and c.name == "engage"
+        ]
         assert len(changed) == 1
         fields = {fc.field: fc for fc in changed[0].fields}
         assert fields["guard"].old is None
@@ -424,7 +414,8 @@ class TestStateMachinDiff:
         # (private diagramboxes pkg): skip when absent
         pytest.importorskip("diagramboxes")
         d = sysmlpy.diff_state_machines(
-            sysmlpy.loads(MACHINE_OLD), sysmlpy.loads(MACHINE_NEW))
+            sysmlpy.loads(MACHINE_OLD), sysmlpy.loads(MACHINE_NEW)
+        )
         added = {c.qualified_name for c in d.added if c.kind == "Transition"}
         assert "hold" in added
 
@@ -433,8 +424,7 @@ class TestStateMachinDiff:
         # (private diagramboxes pkg): skip when absent
         pytest.importorskip("diagramboxes")
         old = MACHINE_OLD.replace("entry; then off;", "entry; then engaged;")
-        d = sysmlpy.diff_state_machines(
-            sysmlpy.loads(old), sysmlpy.loads(MACHINE_NEW))
+        d = sysmlpy.diff_state_machines(sysmlpy.loads(old), sysmlpy.loads(MACHINE_NEW))
         machine = [c for c in d.changed if c.kind == "StateMachine"]
         assert len(machine) == 1
         fields = {fc.field: fc for fc in machine[0].fields}
@@ -446,7 +436,8 @@ class TestStateMachinDiff:
         # (private diagramboxes pkg): skip when absent
         pytest.importorskip("diagramboxes")
         d = sysmlpy.diff_state_machines(
-            sysmlpy.loads(MACHINE_OLD), sysmlpy.loads(MACHINE_OLD))
+            sysmlpy.loads(MACHINE_OLD), sysmlpy.loads(MACHINE_OLD)
+        )
         assert d.is_empty()
 
     def test_no_machine_raises(self):
@@ -454,10 +445,12 @@ class TestStateMachinDiff:
         # (private diagramboxes pkg): skip when absent
         pytest.importorskip("diagramboxes")
         from sysmlpy.sim import SimulationError
+
         with pytest.raises(SimulationError):
             sysmlpy.diff_state_machines(
                 sysmlpy.loads("package P { part def Q; }"),
-                sysmlpy.loads("package P { part def R; }"))
+                sysmlpy.loads("package P { part def R; }"),
+            )
 
     def test_history_region_in_transition_diff(self):
         # diff_state_machines extracts machines through sim -> boxes_view
@@ -466,9 +459,9 @@ class TestStateMachinDiff:
         old = MACHINE_OLD.replace(
             "transition cancel first engaged accept Cancel then off;",
             "transition cancel first engaged accept Cancel then h; "
-            "state h : HistoryUsage;")
-        d = sysmlpy.diff_state_machines(
-            sysmlpy.loads(old), sysmlpy.loads(MACHINE_OLD))
+            "state h : HistoryUsage;",
+        )
+        d = sysmlpy.diff_state_machines(sysmlpy.loads(old), sysmlpy.loads(MACHINE_OLD))
         # old: cancel targets history (dest = region default entry off)
         changed = [c for c in d.changed if c.kind == "Transition"]
         assert changed == []  # both resolve to the same flat target
@@ -489,9 +482,14 @@ class TestChangeRateGate:
     def test_empty_old_rate(self):
         d = ModelDiff(changes=[], elements_old=0)
         assert d.change_rate == 0.0
-        d2 = ModelDiff(changes=[ElementChange(
-            change="added", kind="PartUsage", name="x",
-            qualified_name="M::x")], elements_old=0)
+        d2 = ModelDiff(
+            changes=[
+                ElementChange(
+                    change="added", kind="PartUsage", name="x", qualified_name="M::x"
+                )
+            ],
+            elements_old=0,
+        )
         assert d2.change_rate == 1.0
 
     def test_lazy_export(self):

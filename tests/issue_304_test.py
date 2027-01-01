@@ -9,6 +9,7 @@ reported a pass.  The object tree now carries a revision counter that every
 mutator bumps, and the evaluator falls back to dump/re-parse once it has
 moved past the revision the grammar body was built from.
 """
+
 import sys
 from pathlib import Path
 
@@ -25,7 +26,7 @@ SRC = """package P {
 
 def _load():
     model = sp.loads(SRC)
-    level, = model.find("level")
+    (level,) = model.find("level")
     return model, level
 
 

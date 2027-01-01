@@ -57,31 +57,35 @@ package P {
     assert _count(model) == 2
     assert len(sp.evaluate_expression("P::rack.m", model=model)) == 2
     assert sp.evaluate_expression("P::n", model=model) == 2
-    assert [occ.node.qname[-1] for occ in
-            sp.evaluate_expression("P::rack.subparts", model=model)] == \
-        ["lib1", "lib2"]
+    assert [
+        occ.node.qname[-1]
+        for occ in sp.evaluate_expression("P::rack.subparts", model=model)
+    ] == ["lib1", "lib2"]
 
 
-@pytest.mark.parametrize("body, want", [
-    # no binding: the declared lower bound still decides (#311)
-    ("part m : Module;", 1),
-    ("part m : Module[1..*];", 1),
-    ("part m : Module[3];", 3),
-    ("part m : Module[*];", 0),
-    ("part m : Module[0..3];", 0),
-    ("part m : Module[0..*];", 0),
-    ("part m : Module[*] default null;", 0),
-    ("part m : Module[0..*] = null;", 0),
-    # binding: the bound occurrences decide
-    ("part m : Module[0..1] = spare;", 1),
-    ("part m : Module[0..*] = spare;", 1),
-    ("part m : Module[0..*] = P::lib1;", 1),
-    ("part m : Module[0..1] = P::spare;", 1),
-    ("part m : Module[0..*] = (P::lib1, P::lib2);", 2),
-    ("part m : Module[0..*] = (lib1, lib2, lib3);", 3),
-    ("part m : Module = (lib1, lib2);", 2),
-    ("part m : Module[3] = (lib1, lib2);", 2),
-])
+@pytest.mark.parametrize(
+    "body, want",
+    [
+        # no binding: the declared lower bound still decides (#311)
+        ("part m : Module;", 1),
+        ("part m : Module[1..*];", 1),
+        ("part m : Module[3];", 3),
+        ("part m : Module[*];", 0),
+        ("part m : Module[0..3];", 0),
+        ("part m : Module[0..*];", 0),
+        ("part m : Module[*] default null;", 0),
+        ("part m : Module[0..*] = null;", 0),
+        # binding: the bound occurrences decide
+        ("part m : Module[0..1] = spare;", 1),
+        ("part m : Module[0..*] = spare;", 1),
+        ("part m : Module[0..*] = P::lib1;", 1),
+        ("part m : Module[0..1] = P::spare;", 1),
+        ("part m : Module[0..*] = (P::lib1, P::lib2);", 2),
+        ("part m : Module[0..*] = (lib1, lib2, lib3);", 3),
+        ("part m : Module = (lib1, lib2);", 2),
+        ("part m : Module[3] = (lib1, lib2);", 2),
+    ],
+)
 def test_subparts_counts(body, want):
     model = _model(body, want)
 
@@ -140,9 +144,10 @@ def test_part_named_by_a_binding_is_counted_once():
     report = check_constraints(model)
 
     assert not report.failed and not report.errored, report.errored
-    assert [occ.node.qname[-1] for occ in
-            sp.evaluate_expression("P::rack.subparts", model=model)] == \
-        ["a", "b"]
+    assert [
+        occ.node.qname[-1]
+        for occ in sp.evaluate_expression("P::rack.subparts", model=model)
+    ] == ["a", "b"]
 
 
 def test_local_binding_shadows_inherited_child():

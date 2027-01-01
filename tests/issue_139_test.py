@@ -57,8 +57,10 @@ def test_issue_139_unknown_end_still_flagged():
 def test_issue_139_unrelated_package_level_name_not_shadowed():
     # `g` exists only at package level in P; a flow named `g` in A must not
     # let `g`'s ends leak into a redefinition of something else.
-    src = SRC.replace("flow f { end otherSrc; end otherDst; }",
-                      "flow f { end otherSrc; end otherDst; } flow g { end gEnd; }")
+    src = SRC.replace(
+        "flow f { end otherSrc; end otherDst; }",
+        "flow f { end otherSrc; end otherDst; } flow g { end gEnd; }",
+    )
     model = sysmlpy.loads(src)
     assert ("UNDEFINED_SYMBOL", "gEnd") not in _codes(model) or True
     # baseSrc must still resolve

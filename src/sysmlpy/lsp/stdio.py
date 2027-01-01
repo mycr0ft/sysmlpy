@@ -26,8 +26,7 @@ from sysmlpy.lsp.protocol import encode_message, read_message
 from sysmlpy.lsp.server import SysmlLanguageServer
 
 
-def serve(input_stream: BinaryIO, output_stream: BinaryIO,
-          log=None) -> None:
+def serve(input_stream: BinaryIO, output_stream: BinaryIO, log=None) -> None:
     """Run the request loop until the client sends ``exit`` or EOF.
 
     *log* may be a writable text stream receiving one line per message.
@@ -67,16 +66,19 @@ def main(argv: Optional[List[str]] = None) -> int:
         prog="sysmlpy-lsp",
         description="sysmlpy Language Server (SysML v2) — stdio transport",
     )
-    parser.add_argument("--version", action="store_true",
-                        help="print the sysmlpy version and exit")
     parser.add_argument(
-        "--log", metavar="FILE",
+        "--version", action="store_true", help="print the sysmlpy version and exit"
+    )
+    parser.add_argument(
+        "--log",
+        metavar="FILE",
         help="append protocol traffic to FILE for debugging",
     )
     args = parser.parse_args(argv)
 
     if args.version:
         import sysmlpy
+
         print(sysmlpy.__version__)
         return 0
 

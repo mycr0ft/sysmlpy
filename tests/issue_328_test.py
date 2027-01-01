@@ -28,8 +28,10 @@ package B {
 
 
 def _rows():
-    return [(r.qualified_name, r.expression_text, r.value, r.reason)
-            for r in sysmlpy.check_constraints(sysmlpy.loads(SRC)).results]
+    return [
+        (r.qualified_name, r.expression_text, r.value, r.reason)
+        for r in sysmlpy.check_constraints(sysmlpy.loads(SRC)).results
+    ]
 
 
 def test_issue_328_usage_sees_only_its_own_definition():
@@ -44,8 +46,9 @@ def test_issue_328_usage_sees_only_its_own_definition():
 
 
 def test_issue_328_definition_rows_are_still_reported():
-    definition = [(q, t, v, r) for q, t, v, r in _rows()
-                  if q in ("A::R::limit", "B::R::limit")]
+    definition = [
+        (q, t, v, r) for q, t, v, r in _rows() if q in ("A::R::limit", "B::R::limit")
+    ]
     assert sorted(definition) == [
         ("A::R::limit", "n >= 5", None, "MISSING_INPUT"),
         ("B::R::limit", "n < 5", None, "MISSING_INPUT"),

@@ -24,7 +24,6 @@ warning for the model's own feature).
 
 from sysmlpy import loads, analyze
 
-
 REPRO = """package LIB {
   private import ScalarValues::*;
 
@@ -131,7 +130,6 @@ def test_issue20_context_member_beats_library_simple_name():
     """)
     issues = analyze(model)
     relevant = [
-        i for i in issues
-        if "components" in (i.message or "") + (i.reference or "")
+        i for i in issues if "components" in (i.message or "") + (i.reference or "")
     ]
     assert not relevant, [i.message for i in relevant]

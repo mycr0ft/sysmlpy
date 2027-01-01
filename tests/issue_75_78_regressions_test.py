@@ -61,20 +61,29 @@ def run_shape(source):
     return [type(node).__name__ for node in nodes], [portion_kind(n) for n in nodes]
 
 
-@pytest.mark.parametrize("label, source, phrase", [
-    ("shorthand", TIMESLICE_SOURCE, "timeslice phaseX"),
-    ("explicit timeslice",
-     TIMESLICE_SOURCE.replace("timeslice ", "timeslice occurrence "),
-     "timeslice occurrence phaseX"),
-    ("explicit snapshots",
-     TIMESLICE_SOURCE.replace("snapshot ", "snapshot occurrence "),
-     "timeslice phaseX"),
-    ("both explicit",
-     TIMESLICE_SOURCE
-     .replace("timeslice ", "timeslice occurrence ")
-     .replace("snapshot ", "snapshot occurrence "),
-     "timeslice occurrence phaseX"),
-])
+@pytest.mark.parametrize(
+    "label, source, phrase",
+    [
+        ("shorthand", TIMESLICE_SOURCE, "timeslice phaseX"),
+        (
+            "explicit timeslice",
+            TIMESLICE_SOURCE.replace("timeslice ", "timeslice occurrence "),
+            "timeslice occurrence phaseX",
+        ),
+        (
+            "explicit snapshots",
+            TIMESLICE_SOURCE.replace("snapshot ", "snapshot occurrence "),
+            "timeslice phaseX",
+        ),
+        (
+            "both explicit",
+            TIMESLICE_SOURCE.replace("timeslice ", "timeslice occurrence ").replace(
+                "snapshot ", "snapshot occurrence "
+            ),
+            "timeslice occurrence phaseX",
+        ),
+    ],
+)
 def test_portion_shorthand_loads_as_occurrence(label, source, phrase):
     classes, kinds = run_shape(source)
     assert classes == ["Occurrence"] * 3
@@ -97,27 +106,36 @@ def test_portion_shorthand_keeps_both_snapshot_targets():
     assert all(type(node).__name__ == "Occurrence" for node in snapshots)
     # both redefinition members are distinct objects, neither merged away
     assert len({id(node) for node in snapshots}) == 2
-    assert [node.grammar.usage.completion.valuepart for node in snapshots] == [None, None]
+    assert [node.grammar.usage.completion.valuepart for node in snapshots] == [
+        None,
+        None,
+    ]
 
 
-@pytest.mark.parametrize("label, source", [
-    ("part", PART_CONTROL),
-    ("snapshot part", PART_CONTROL.replace("part wrongX", "snapshot part wrongX")),
-])
+@pytest.mark.parametrize(
+    "label, source",
+    [
+        ("part", PART_CONTROL),
+        ("snapshot part", PART_CONTROL.replace("part wrongX", "snapshot part wrongX")),
+    ],
+)
 def test_occurrence_definition_is_still_not_a_part_type(label, source):
     model = sysmlpy.loads(source)
     assert part_definition_refs(model) == ["MarkX"]
     # an explicit `part` (or `snapshot part`) keyword still loads as Part
-    assert [type(child).__name__ for child in model.find("RunX")[0].children] == ["Part"]
+    assert [type(child).__name__ for child in model.find("RunX")[0].children] == [
+        "Part"
+    ]
 
 
 # ---------------------------------------------------------------- #77
+
 
 @pytest.mark.parametrize("kind", ["item", "part", "port"])
 def test_package_level_usage_keeps_binding_value(kind):
     source = f"package Demo {{ {kind} x; {kind} y = x; }}"
     model = sysmlpy.loads(source)
-    y, = model.find("y")
+    (y,) = model.find("y")
     assert y.grammar.usage.completion.valuepart is not None
     first = model.dump()
     second = sysmlpy.loads(first).dump()
@@ -152,7 +170,7 @@ def test_valueless_usage_stays_valueless(kind):
     """Control: no empty value part is synthesized for a bare declaration."""
     source = f"package Demo {{ {kind} x; {kind} y; }}"
     model = sysmlpy.loads(source)
-    y, = model.find("y")
+    (y,) = model.find("y")
     assert y.grammar.usage.completion.valuepart is None
     assert "".join(model.dump().split()) == "".join(source.split())
 
@@ -183,7 +201,7 @@ def test_initial_value_flag_survives_reload():
 
     def flags(text):
         model = sysmlpy.loads(text)
-        count, = model.find("count")
+        (count,) = model.find("count")
         value = count.grammar.usage.completion.valuepart.relationships[0]
         return value.isInitial, value.isEqual, value.isDefault, model.dump()
 

@@ -76,7 +76,18 @@ from __future__ import annotations
 import os
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple, TYPE_CHECKING, Union
+from typing import (
+    Any,
+    Dict,
+    Iterable,
+    List,
+    Optional,
+    Sequence,
+    Set,
+    Tuple,
+    TYPE_CHECKING,
+    Union,
+)
 from urllib.parse import unquote
 
 from .interchange import _skeleton_node
@@ -292,8 +303,7 @@ class XMIElement:
         return [
             value
             for name, value in self.features
-            if isinstance(value, XMIElement)
-            and (feature is None or name == feature)
+            if isinstance(value, XMIElement) and (feature is None or name == feature)
         ]
 
     def refs(self, feature: str) -> List[Any]:
@@ -383,7 +393,9 @@ class XMIModel:
             return ExternalRef(href or None, href)
         document = self.document_for(href) if href else None
         element = self.by_id.get(fragment)
-        if element is not None and (document is None or element.document == document.path):
+        if element is not None and (
+            document is None or element.document == document.path
+        ):
             return element
         if document is not None:
             for candidate in document.elements:
@@ -485,7 +497,9 @@ def _read_document(path: str) -> XMIDocument:
                     element.references.setdefault(child_name, []).append(("href", href))
                     continue
                 if idref:
-                    element.references.setdefault(child_name, []).append(("idref", idref))
+                    element.references.setdefault(child_name, []).append(
+                        ("idref", idref)
+                    )
                     continue
                 if node is not None:
                     node.parent = element
@@ -522,7 +536,9 @@ def _resolve_references(model: XMIModel, document: XMIDocument) -> None:
                         found = model.by_id.get(target)
                         if found is None:
                             model.unresolved.append((document.path, target))
-                        target_list.append(found if found is not None else ExternalRef(None, target))
+                        target_list.append(
+                            found if found is not None else ExternalRef(None, target)
+                        )
                     else:
                         reference = model.resolve_href(target)
                         if isinstance(reference, ExternalRef):
@@ -532,7 +548,9 @@ def _resolve_references(model: XMIModel, document: XMIDocument) -> None:
                     found = model.by_id.get(value)
                     if found is None:
                         model.unresolved.append((document.path, value))
-                    target_list.append(found if found is not None else ExternalRef(None, value))
+                    target_list.append(
+                        found if found is not None else ExternalRef(None, value)
+                    )
                 else:
                     target_list.append(value)
             resolved[feature] = target_list
@@ -554,7 +572,11 @@ def _resolve_references(model: XMIModel, document: XMIDocument) -> None:
                 target = model.resolve_href(value)
             if isinstance(target, ExternalRef) or target is None:
                 model.unresolved.append((document.path, value))
-                target = target if isinstance(target, ExternalRef) else ExternalRef(None, value)
+                target = (
+                    target
+                    if isinstance(target, ExternalRef)
+                    else ExternalRef(None, value)
+                )
             element.references.setdefault(key, []).append(target)
             element.attr_references.add(key)
             element.attrs.pop(key, None)
@@ -565,7 +587,7 @@ def read_xmi(path: Union[str, "os.PathLike[str]"]) -> XMIModel:
     return read_xmi_files([path])
 
 
-def read_xmi_files(paths: Iterable[Union[str, "os.PathLike[str]"]] ) -> XMIModel:
+def read_xmi_files(paths: Iterable[Union[str, "os.PathLike[str]"]]) -> XMIModel:
     """Parse several XMI resources into one model, resolving hrefs between them."""
     model = XMIModel()
     documents = []
@@ -625,7 +647,9 @@ def _enclosing_package_names(element: XMIElement) -> List[str]:
     return names
 
 
-def _qualified_name(value: Union[XMIElement, ExternalRef, str, None]) -> Optional[Dict[str, object]]:
+def _qualified_name(
+    value: Union[XMIElement, ExternalRef, str, None],
+) -> Optional[Dict[str, object]]:
     """Build a QualifiedName node for a reference value."""
     if value is None:
         return None
@@ -740,7 +764,9 @@ def _multiplicity_part(element: XMIElement) -> Optional[Dict[str, object]]:
         lower = lower or range_element.get("lowerBound")
         upper = upper or range_element.get("upperBound")
 
-    def literal(value: Optional[str], default: Optional[int]) -> Optional[Dict[str, object]]:
+    def literal(
+        value: Optional[str], default: Optional[int]
+    ) -> Optional[Dict[str, object]]:
         if value is None:
             value = None if default is None else str(default)
         if value is None:
@@ -867,7 +893,9 @@ def _definition_node(element: XMIElement, kind: str) -> Dict[str, object]:
         identification.update(_identification(element))
     else:
         declaration["identification"] = _identification(element)
-    superclassifiers = [_qualified_name(value) for value in element.refs("superclassifier")]
+    superclassifiers = [
+        _qualified_name(value) for value in element.refs("superclassifier")
+    ]
     superclassifiers = [item for item in superclassifiers if item]
     if superclassifiers:
         declaration["subclassificationpart"] = {
@@ -959,17 +987,25 @@ def _usage_body(node: Dict[str, object], kind: str = "") -> Dict[str, object]:
     if kind in _BEHAVIOR_KINDS:
         return {
             "name": "OccurrenceUsageElement",
-            "ownedRelatedElement": {"name": "BehaviorUsageElement", "ownedRelationship": node},
+            "ownedRelatedElement": {
+                "name": "BehaviorUsageElement",
+                "ownedRelationship": node,
+            },
         }
     if kind in _NON_OCCURRENCE_KINDS:
         return {"name": "NonOccurrenceUsageElement", "ownedRelatedElement": node}
     return {
         "name": "OccurrenceUsageElement",
-        "ownedRelatedElement": {"name": "StructureUsageElement", "ownedRelatedElement": node},
+        "ownedRelatedElement": {
+            "name": "StructureUsageElement",
+            "ownedRelatedElement": node,
+        },
     }
 
 
-def _element_member(element: XMIElement, in_body: bool = False) -> Optional[Dict[str, object]]:
+def _element_member(
+    element: XMIElement, in_body: bool = False
+) -> Optional[Dict[str, object]]:
     """Wrap a package-or-definition member element in its membership chain."""
     kind = _KIND_ALIASES.get(element.type, element.type)
     if element.type in _ANNOTATION_TYPES:
@@ -994,7 +1030,11 @@ def _element_member(element: XMIElement, in_body: bool = False) -> Optional[Dict
             return None
         wrapped = _definition_element(node)
         if in_body:
-            return {"name": "DefinitionMember", "prefix": None, "ownedRelatedElement": [wrapped]}
+            return {
+                "name": "DefinitionMember",
+                "prefix": None,
+                "ownedRelatedElement": [wrapped],
+            }
         return {"name": "PackageMember", "prefix": None, "ownedRelatedElement": wrapped}
 
     if kind in _DEFINITION_TYPES or kind.endswith("Definition"):
@@ -1002,7 +1042,11 @@ def _element_member(element: XMIElement, in_body: bool = False) -> Optional[Dict
             return None
         wrapped = _definition_element(_definition_node(element, kind))
         if in_body:
-            return {"name": "DefinitionMember", "prefix": None, "ownedRelatedElement": [wrapped]}
+            return {
+                "name": "DefinitionMember",
+                "prefix": None,
+                "ownedRelatedElement": [wrapped],
+            }
         return {"name": "PackageMember", "prefix": None, "ownedRelatedElement": wrapped}
 
     if kind.endswith(_USAGE_SUFFIX) or kind in ("ReferenceUsage", "OccurrenceUsage"):
@@ -1011,7 +1055,8 @@ def _element_member(element: XMIElement, in_body: bool = False) -> Optional[Dict
         node = _usage_node(element, kind)
         if in_body:
             member_name = (
-                "NonOccurrenceUsageMember" if kind in _NON_OCCURRENCE_KINDS
+                "NonOccurrenceUsageMember"
+                if kind in _NON_OCCURRENCE_KINDS
                 else "OccurrenceUsageMember"
             )
             return {
@@ -1034,7 +1079,12 @@ def _import_node(element: XMIElement) -> Optional[Dict[str, object]]:
     visibility = element.get("visibility") or "private"
     is_wildcard = element.type == "NamespaceImport"
     target: Optional[Dict[str, object]] = None
-    for feature in ("importedMembership", "importedNamespace", "namespace", "memberElement"):
+    for feature in (
+        "importedMembership",
+        "importedNamespace",
+        "namespace",
+        "memberElement",
+    ):
         values = element.refs(feature)
         if values:
             target = _qualified_name(values[0])
@@ -1074,7 +1124,9 @@ def _import_node(element: XMIElement) -> Optional[Dict[str, object]]:
     }
 
 
-def _membership(element: XMIElement, in_body: bool = False) -> Optional[Dict[str, object]]:
+def _membership(
+    element: XMIElement, in_body: bool = False
+) -> Optional[Dict[str, object]]:
     """Convert an ownedRelationship instance into a package member dict."""
     if element.type in _IMPORT_TYPES:
         return _import_node(element)
@@ -1082,7 +1134,12 @@ def _membership(element: XMIElement, in_body: bool = False) -> Optional[Dict[str
     alias_name = element.get("memberName")
     target = None
     for feature, value in element.features:
-        if feature in ("ownedRelatedElement", "ownedMemberElement", "ownedElement", "ownedFeature"):
+        if feature in (
+            "ownedRelatedElement",
+            "ownedMemberElement",
+            "ownedElement",
+            "ownedFeature",
+        ):
             if isinstance(value, XMIElement):
                 return _element_member(value, in_body=in_body)
     for feature in ("memberElement", "importedMembership", "importedNamespace"):
@@ -1129,7 +1186,10 @@ def xmi_to_grammar(element: XMIElement) -> Optional[Dict[str, object]]:
         "ownedRelationship": [
             {
                 "name": "PackageMember",
-                "ownedRelatedElement": {"name": "DefinitionElement", "ownedRelatedElement": node},
+                "ownedRelatedElement": {
+                    "name": "DefinitionElement",
+                    "ownedRelatedElement": node,
+                },
             }
         ],
         "ownedRelatedElement": node,
@@ -1164,7 +1224,7 @@ def _package_members_for(element: XMIElement) -> List[Dict[str, object]]:
     return [member]
 
 
-def loads_xmi(path: Union[str, "os.PathLike[str]"] ) -> "Model":
+def loads_xmi(path: Union[str, "os.PathLike[str]"]) -> "Model":
     """Load the first package of an XMI resource into a :class:`Model`.
 
     The result is the same kind of object :func:`sysmlpy.loads` returns, built
@@ -1177,7 +1237,7 @@ def loads_xmi(path: Union[str, "os.PathLike[str]"] ) -> "Model":
     return _load_members(_package_members_for(packages[0]))
 
 
-def load_xmi_files(paths: Sequence[Union[str, "os.PathLike[str]"]] ) -> List["Model"]:
+def load_xmi_files(paths: Sequence[Union[str, "os.PathLike[str]"]]) -> List["Model"]:
     """Load every package across several XMI resources, one ``Model`` each."""
     model = read_xmi_files(paths)
     return load_xmi_model(model)
@@ -1194,7 +1254,9 @@ def load_xmi_model(model: XMIModel) -> List["Model"]:
     return models
 
 
-def xmi_element_names(model: XMIModel, include_unnamed: bool = False) -> Dict[str, List[str]]:
+def xmi_element_names(
+    model: XMIModel, include_unnamed: bool = False
+) -> Dict[str, List[str]]:
     """Return ``kind -> sorted declared names`` for the whole model."""
     names: Dict[str, List[str]] = {}
     for element in model.elements:

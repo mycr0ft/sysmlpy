@@ -36,8 +36,9 @@ def main() -> int:
         "facts": facts,
     }
     target = library_facts.snapshot_path()
-    target.write_text(json.dumps(payload, separators=(",", ":")) + "\n",
-                      encoding="utf-8")
+    target.write_text(
+        json.dumps(payload, separators=(",", ":")) + "\n", encoding="utf-8"
+    )
     members = sum(len(ns["members"]) for ns in facts.values())
     reexports = sum(len(ns["reexports"]) for ns in facts.values())
     size = target.stat().st_size

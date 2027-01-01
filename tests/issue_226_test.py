@@ -6,6 +6,7 @@ parser rejects them; only ``private import Parts::Part;`` parses.  The
 message template now includes the required visibility keyword, so following
 the advice compiles.
 """
+
 import sysmlpy
 
 

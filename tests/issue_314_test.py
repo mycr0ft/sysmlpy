@@ -13,8 +13,11 @@ CODE = "CALC_INCOMPATIBLE_ARGUMENT"
 
 
 def _flags(source):
-    return [issue for issue in sp.analyze(sp.loads(source), style_checks=False)
-            if issue.code == CODE]
+    return [
+        issue
+        for issue in sp.analyze(sp.loads(source), style_checks=False)
+        if issue.code == CODE
+    ]
 
 
 REPRODUCER = """

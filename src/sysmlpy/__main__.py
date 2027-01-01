@@ -35,14 +35,30 @@ import sysmlpy
 from sysmlpy import loads
 
 # Subcommand table, also used to detect the legacy flat invocation form.
-SUBCOMMANDS = ("parse", "analyze", "view", "trace", "export", "import",
-               "reqif-import", "reqif-export",
-               "eval", "xlsx", "sim", "diff", "format", "fmt", "repl", "ci")
+SUBCOMMANDS = (
+    "parse",
+    "analyze",
+    "view",
+    "trace",
+    "export",
+    "import",
+    "reqif-import",
+    "reqif-export",
+    "eval",
+    "xlsx",
+    "sim",
+    "diff",
+    "format",
+    "fmt",
+    "repl",
+    "ci",
+)
 
 
 # ---------------------------------------------------------------------------
 # shared helpers
 # ---------------------------------------------------------------------------
+
 
 def _read_file(path: Path) -> str:
     try:
@@ -77,6 +93,7 @@ def _load_model(files: list[Path], library: str | None):
 # sysmlpy parse
 # ---------------------------------------------------------------------------
 
+
 def cmd_parse(args) -> int:
     file_path = Path(args.file)
     missing = _missing_files([file_path])
@@ -93,6 +110,7 @@ def cmd_parse(args) -> int:
 
     if args.json:
         from sysmlpy import load_grammar
+
         grammar_dict = sysmlpy.load_grammar(content)
         print(json.dumps(grammar_dict, indent=2))
     elif args.dump:
@@ -106,6 +124,7 @@ def cmd_parse(args) -> int:
 # ---------------------------------------------------------------------------
 # sysmlpy analyze
 # ---------------------------------------------------------------------------
+
 
 def cmd_diff(args) -> int:
     from sysmlpy.diff import diff_files
@@ -123,31 +142,39 @@ def cmd_diff(args) -> int:
 
     threshold = getattr(args, "threshold", None)
     if threshold is not None and not 0 <= threshold <= 1:
-        print(f"Error: --threshold expects a fraction in 0..1, "
-              f"got {threshold}", file=sys.stderr)
+        print(
+            f"Error: --threshold expects a fraction in 0..1, " f"got {threshold}",
+            file=sys.stderr,
+        )
         return 2
 
     if args.format == "json":
         import json as _json
-        print(_json.dumps({
-            "summary": d.summary(),
-            "elements_old": d.elements_old,
-            "elements_new": d.elements_new,
-            "change_rate": round(d.change_rate, 6),
-            "changes": [
+
+        print(
+            _json.dumps(
                 {
-                    "change": c.change,
-                    "kind": c.kind,
-                    "qualified_name": c.qualified_name,
-                    "old_qualified_name": c.old_qualified_name,
-                    "fields": [
-                        {"field": fc.field, "old": fc.old,
-                         "new": fc.new} for fc in c.fields
+                    "summary": d.summary(),
+                    "elements_old": d.elements_old,
+                    "elements_new": d.elements_new,
+                    "change_rate": round(d.change_rate, 6),
+                    "changes": [
+                        {
+                            "change": c.change,
+                            "kind": c.kind,
+                            "qualified_name": c.qualified_name,
+                            "old_qualified_name": c.old_qualified_name,
+                            "fields": [
+                                {"field": fc.field, "old": fc.old, "new": fc.new}
+                                for fc in c.fields
+                            ],
+                        }
+                        for c in d.changes
                     ],
-                }
-                for c in d.changes
-            ],
-        }, indent=2))
+                },
+                indent=2,
+            )
+        )
     elif args.format == "markdown":
         print(d.as_markdown(), end="")
     else:
@@ -156,9 +183,11 @@ def cmd_diff(args) -> int:
     if threshold is not None:
         rate = d.change_rate
         failed = rate > threshold
-        print(f"change gate: {len(d.changes)} changes / "
-              f"{d.elements_old} elements = {rate:.2%}; threshold "
-              f"{threshold:.2%} -> {'FAIL' if failed else 'OK'}")
+        print(
+            f"change gate: {len(d.changes)} changes / "
+            f"{d.elements_old} elements = {rate:.2%}; threshold "
+            f"{threshold:.2%} -> {'FAIL' if failed else 'OK'}"
+        )
         return 1 if failed else 0
 
     # CI-friendly: differences are findings
@@ -191,19 +220,24 @@ def cmd_analyze(args) -> int:
     warnings = [i for i in result if i.severity == "warning"]
 
     if args.format == "json":
-        print(json.dumps({
-            "files": [str(p) for p in paths],
-            "issues": [
+        print(
+            json.dumps(
                 {
-                    "severity": i.severity,
-                    "code": i.code,
-                    "message": i.message,
-                    "reference": i.reference,
-                }
-                for i in result
-            ],
-            "summary": {"errors": len(errors), "warnings": len(warnings)},
-        }, indent=2))
+                    "files": [str(p) for p in paths],
+                    "issues": [
+                        {
+                            "severity": i.severity,
+                            "code": i.code,
+                            "message": i.message,
+                            "reference": i.reference,
+                        }
+                        for i in result
+                    ],
+                    "summary": {"errors": len(errors), "warnings": len(warnings)},
+                },
+                indent=2,
+            )
+        )
     else:
         shown = list(result)
         if args.no_warnings:
@@ -230,6 +264,7 @@ def cmd_analyze(args) -> int:
 # sysmlpy ci
 # ---------------------------------------------------------------------------
 
+
 def cmd_ci(args) -> int:
     from sysmlpy.ci_check import run_check, format_output
 
@@ -252,17 +287,17 @@ def cmd_ci(args) -> int:
 
 # view short name -> (view function, supports output_format)
 VIEW_TABLE = {
-    "gv": "as_general_view",                    # General View
-    "pv": "as_package_view",                    # Package View
-    "afv": "as_action_flow_view",               # ActionFlowView
-    "iv": "as_interconnection_view",            # InterconnectionView
-    "stv": "as_state_transition_view",          # StateTransitionView
-    "sv": "as_sequence_view",                   # Sequence View
-    "cv": "as_case_view",                       # Case View
-    "tabular": "as_tabular_view",               # GridView (Tabular)
+    "gv": "as_general_view",  # General View
+    "pv": "as_package_view",  # Package View
+    "afv": "as_action_flow_view",  # ActionFlowView
+    "iv": "as_interconnection_view",  # InterconnectionView
+    "stv": "as_state_transition_view",  # StateTransitionView
+    "sv": "as_sequence_view",  # Sequence View
+    "cv": "as_case_view",  # Case View
+    "tabular": "as_tabular_view",  # GridView (Tabular)
     "datavalue": "as_data_value_tabular_view",  # Data Value Tabular
-    "matrix": "as_relationship_matrix_view",    # Relationship Matrix
-    "browser": "as_browser_view",               # Browser (tree) view
+    "matrix": "as_relationship_matrix_view",  # Relationship Matrix
+    "browser": "as_browser_view",  # Browser (tree) view
 }
 
 
@@ -336,6 +371,7 @@ def cmd_view(args) -> int:
 # ---------------------------------------------------------------------------
 # sysmlpy format
 # ---------------------------------------------------------------------------
+
 
 def cmd_format(args) -> int:
     paths = [Path(f) for f in args.files]
@@ -433,13 +469,17 @@ def cmd_export(args) -> int:
         if reg_path.exists():
             reconcile_with = reg_path
         else:
-            print(f"Registry file '{reg_path}' not found — minting fresh "
-                  "stable ids (delete the flag or create the file to "
-                  "reconcile).", file=sys.stderr)
+            print(
+                f"Registry file '{reg_path}' not found — minting fresh "
+                "stable ids (delete the flag or create the file to "
+                "reconcile).",
+                file=sys.stderr,
+            )
 
     try:
-        document = to_interchange(model, stable_ids=args.stable_ids,
-                                  reconcile_with=reconcile_with)
+        document = to_interchange(
+            model, stable_ids=args.stable_ids, reconcile_with=reconcile_with
+        )
     except Exception as e:
         print(f"Error: export failed on this model: {e}", file=sys.stderr)
         return 1
@@ -545,6 +585,7 @@ def cmd_reqif_export(args) -> int:
 def _parse_eval_value(text):
     """Parse a --set NAME=VALUE literal (number / bool / string / unit)."""
     from sysmlpy.usage import ureg
+
     raw = text
     low = raw.strip().lower()
     if low == "true":
@@ -569,7 +610,9 @@ def _parse_eval_value(text):
 def cmd_eval(args) -> int:
     """Expression evaluation / constraint checking (v0.64.0, Goal 4)."""
     from sysmlpy.evaluator import (
-        evaluate_expression, collect_values, check_constraints,
+        evaluate_expression,
+        collect_values,
+        check_constraints,
         EvaluationError,
     )
 
@@ -587,14 +630,14 @@ def cmd_eval(args) -> int:
     bindings = {}
     for spec in args.set or []:
         if "=" not in spec:
-            print(f"Error: --set expects NAME=VALUE, got {spec!r}",
-                  file=sys.stderr)
+            print(f"Error: --set expects NAME=VALUE, got {spec!r}", file=sys.stderr)
             return 2
         name, _, raw = spec.partition("=")
         bindings[name.strip()] = _parse_eval_value(raw)
 
     if getattr(args, "set_file", None):
         from sysmlpy.spreadsheet import import_values_csv, import_values_xlsx
+
         setfile = Path(args.set_file)
         if not setfile.exists():
             print(f"Error: --set-file '{setfile}' not found.", file=sys.stderr)
@@ -616,7 +659,9 @@ def cmd_eval(args) -> int:
     if args.expr is not None:
         try:
             value = evaluate_expression(
-                args.expr, model=model, element=args.element,
+                args.expr,
+                model=model,
+                element=args.element,
                 bindings=bindings,
             )
         except EvaluationError as e:
@@ -639,8 +684,9 @@ def cmd_eval(args) -> int:
 
     # default: dump all attribute values
     values = collect_values(model, bindings=bindings)
-    lines = [f"{name} = {_format_value(value)}"
-             for name, value in sorted(values.items())]
+    lines = [
+        f"{name} = {_format_value(value)}" for name, value in sorted(values.items())
+    ]
     output = "\n".join(lines) if lines else "(no attribute values)"
     if args.output:
         Path(args.output).write_text(output + "\n", encoding="utf-8")
@@ -679,8 +725,7 @@ def cmd_sim(args) -> int:
     values = {}
     for spec in args.set or []:
         if "=" not in spec:
-            print(f"Error: --set expects NAME=VALUE, got {spec!r}",
-                  file=sys.stderr)
+            print(f"Error: --set expects NAME=VALUE, got {spec!r}", file=sys.stderr)
             return 2
         name, _, raw = spec.partition("=")
         values[name.strip()] = _parse_eval_value(raw)
@@ -689,8 +734,8 @@ def cmd_sim(args) -> int:
     script = [t.strip() for t in (args.run or "").split(";") if t.strip()]
     try:
         from sysmlpy.sim import StateSimulator, SimulationError
-        sim = StateSimulator(model, focus=args.focus, values=values,
-                             deep_history=deep)
+
+        sim = StateSimulator(model, focus=args.focus, values=values, deep_history=deep)
     except (ImportError, SimulationError) as e:
         print(f"Simulation error: {e}", file=sys.stderr)
         return 2
@@ -699,8 +744,7 @@ def cmd_sim(args) -> int:
     if script:
         for trigger in script:
             fired = sim.send(trigger)
-            print(f"{trigger}: {'fired' if fired else 'blocked'} "
-                  f"-> {sim.state!r}")
+            print(f"{trigger}: {'fired' if fired else 'blocked'} " f"-> {sim.state!r}")
         return 0
     run_tui(model, focus=args.focus, values=values, deep_history=deep)
     return 0
@@ -733,14 +777,12 @@ def cmd_xlsx(args) -> int:
 
     include = tuple(s.strip() for s in args.sheets.split(",") if s.strip())
     try:
-        out = write_xlsx(model, args.output, include=include,
-                         focus=args.focus)
+        out = write_xlsx(model, args.output, include=include, focus=args.focus)
     except ImportError as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
     except Exception as e:
-        print(f"Error: xlsx export failed: {type(e).__name__}: {e}",
-              file=sys.stderr)
+        print(f"Error: xlsx export failed: {type(e).__name__}: {e}", file=sys.stderr)
         return 1
     print(f"Wrote {out}")
     return 0
@@ -749,6 +791,7 @@ def cmd_xlsx(args) -> int:
 # ---------------------------------------------------------------------------
 # legacy flat invocation (kept for backward compatibility)
 # ---------------------------------------------------------------------------
+
 
 def _legacy_main(args) -> int:
     """Legacy flat behavior, with its original exit codes (1 on errors).
@@ -798,6 +841,7 @@ def _legacy_main(args) -> int:
 # argument parser assembly
 # ---------------------------------------------------------------------------
 
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="sysmlpy",
@@ -819,24 +863,28 @@ def build_parser() -> argparse.ArgumentParser:
         "parse",
         help="Parse a SysML file and print a representation",
         description="Parse a SysML v2 file and display its Python "
-                    "representation (default), dumped SysML text (--dump) "
-                    "or grammar JSON (--json).",
+        "representation (default), dumped SysML text (--dump) "
+        "or grammar JSON (--json).",
     )
     p_parse.add_argument("file", help="Path to the SysML v2 file to parse")
     p_parse.add_argument(
-        "--python", action="store_true",
+        "--python",
+        action="store_true",
         help="Display the Python repr() representation (default)",
     )
     p_parse.add_argument(
-        "--dump", action="store_true",
+        "--dump",
+        action="store_true",
         help="Display the SysML text output (dump format)",
     )
     p_parse.add_argument(
-        "--json", action="store_true",
+        "--json",
+        action="store_true",
         help="Display the grammar dictionary/JSON representation",
     )
     p_parse.add_argument(
-        "-l", "--library",
+        "-l",
+        "--library",
         help="Path to SysML v2 library files to use for parsing",
     )
     p_parse.set_defaults(func=cmd_parse)
@@ -846,43 +894,52 @@ def build_parser() -> argparse.ArgumentParser:
         "analyze",
         help="Run semantic analysis; CI-friendly with exit codes",
         description="Load one or more SysML v2 files (merged into a single "
-                    "model) and run the semantic analyzer. Exit 0 when "
-                    "clean, 1 when issues at or above --fail-on are found, "
-                    "2 on parse/load failure.",
+        "model) and run the semantic analyzer. Exit 0 when "
+        "clean, 1 when issues at or above --fail-on are found, "
+        "2 on parse/load failure.",
     )
+    p_analyze.add_argument("files", nargs="+", help="SysML v2 file(s) to analyze")
     p_analyze.add_argument(
-        "files", nargs="+", help="SysML v2 file(s) to analyze"
-    )
-    p_analyze.add_argument(
-        "-l", "--library",
+        "-l",
+        "--library",
         help="Path to SysML v2 library files to use for parsing",
     )
     p_analyze.add_argument(
-        "--format", choices=("text", "json"), default="text",
+        "--format",
+        choices=("text", "json"),
+        default="text",
         help="Output format: human-readable text (default) or JSON",
     )
     p_analyze.add_argument(
-        "--fail-on", choices=("error", "warning", "never"), default="error",
+        "--fail-on",
+        choices=("error", "warning", "never"),
+        default="error",
         help="Issue severity that causes exit code 1 (default: error)",
     )
     p_analyze.add_argument(
-        "--no-warnings", action="store_true",
+        "--no-warnings",
+        action="store_true",
         help="Suppress warning lines in text output",
     )
     p_analyze.add_argument(
-        "--no-summary", action="store_true",
+        "--no-summary",
+        action="store_true",
         help="Suppress the trailing error/warning count",
     )
     p_analyze.add_argument(
-        "--uncovered-scope", action="append", default=None, metavar="QN",
+        "--uncovered-scope",
+        action="append",
+        default=None,
+        metavar="QN",
         help="Restrict REQUIREMENT_UNCOVERED warnings to the qualified "
-             "name(s) given (repeatable): only requirements with that "
-             "name or nested under it are flagged (issue #235)",
+        "name(s) given (repeatable): only requirements with that "
+        "name or nested under it are flagged (issue #235)",
     )
     p_analyze.add_argument(
-        "--uncovered-leaf-only", action="store_true",
+        "--uncovered-leaf-only",
+        action="store_true",
         help="Report REQUIREMENT_UNCOVERED warnings for leaf requirements "
-             "only (no nested requirement usage beneath them)",
+        "only (no nested requirement usage beneath them)",
     )
     p_analyze.set_defaults(func=cmd_analyze)
 
@@ -891,38 +948,47 @@ def build_parser() -> argparse.ArgumentParser:
         "ci",
         help="CI check: parse gate (blocking) + semantics (structural by default)",
         description="Check SysML/KerML files the way CI does: every file "
-                    "must parse (blocking); semantic findings are advisory "
-                    "unless --semantic strict. Exit 0 clean, 1 findings, "
-                    "2 operational error.",
+        "must parse (blocking); semantic findings are advisory "
+        "unless --semantic strict. Exit 0 clean, 1 findings, "
+        "2 operational error.",
     )
     p_ci.add_argument(
-        "paths", nargs="+",
+        "paths",
+        nargs="+",
         help="Files or directories (searched recursively) to check",
     )
     p_ci.add_argument(
-        "--semantic", choices=("off", "advisory", "structural", "strict"),
+        "--semantic",
+        choices=("off", "advisory", "structural", "strict"),
         default="structural",
         help="Semantic gate mode (default: structural — unresolved allocation "
-             "endpoints, connector ends and feature chains block, because those "
-             "were measured clean on the valid corpus; other semantic findings "
-             "are reported but do not block). advisory reports everything and "
-             "blocks nothing; strict blocks on every semantic error; off skips "
-             "semantic analysis entirely. Parse failures always block.",
+        "endpoints, connector ends and feature chains block, because those "
+        "were measured clean on the valid corpus; other semantic findings "
+        "are reported but do not block). advisory reports everything and "
+        "blocks nothing; strict blocks on every semantic error; off skips "
+        "semantic analysis entirely. Parse failures always block.",
     )
     p_ci.add_argument(
-        "--no-semantic", dest="semantic_off", action="store_true",
+        "--no-semantic",
+        dest="semantic_off",
+        action="store_true",
         help="Shorthand for --semantic off",
     )
     p_ci.add_argument(
-        "-l", "--library",
+        "-l",
+        "--library",
         help="Path to SysML v2 library files for semantic analysis",
     )
     p_ci.add_argument(
-        "--exclude", action="append", default=None,
+        "--exclude",
+        action="append",
+        default=None,
         help="Substring pattern to skip (repeatable), e.g. --exclude third_party/",
     )
     p_ci.add_argument(
-        "--format", choices=("text", "json"), default="text",
+        "--format",
+        choices=("text", "json"),
+        default="text",
         help="Output format: human-readable text (default) or JSON",
     )
     p_ci.set_defaults(func=cmd_ci)
@@ -932,22 +998,27 @@ def build_parser() -> argparse.ArgumentParser:
         "diff",
         help="Semantic diff of two SysML files",
         description="Compare two SysML v2 files element-by-element and "
-                    "report added / removed / changed elements. Exit 0 "
-                    "when the models are semantically identical, 1 when "
-                    "they differ, 2 on parse/load failure.",
+        "report added / removed / changed elements. Exit 0 "
+        "when the models are semantically identical, 1 when "
+        "they differ, 2 on parse/load failure.",
     )
     p_diff.add_argument("old", help="Old SysML v2 file")
     p_diff.add_argument("new", help="New SysML v2 file")
     p_diff.add_argument(
-        "--format", choices=("text", "markdown", "json"), default="text",
+        "--format",
+        choices=("text", "markdown", "json"),
+        default="text",
         help="Output format: text (default), markdown or JSON",
     )
     p_diff.add_argument(
-        "--threshold", type=float, default=None, metavar="FRAC",
+        "--threshold",
+        type=float,
+        default=None,
+        metavar="FRAC",
         help="CI gate: exit 1 only when the change rate (changes / old "
-             "elements) exceeds FRAC (0..1); exit 0 under the gate "
-             "even when the models differ.  Without this flag any "
-             "difference exits 1.",
+        "elements) exceeds FRAC (0..1); exit 0 under the gate "
+        "even when the models differ.  Without this flag any "
+        "difference exits 1.",
     )
     p_diff.set_defaults(func=cmd_diff)
 
@@ -956,17 +1027,20 @@ def build_parser() -> argparse.ArgumentParser:
         "view",
         help="Render a PlantUML / Markdown / HTML view of a model",
         description="Render one of the sysmlpy views for a SysML file and "
-                    "print it (or write it with -o). Graph views (gv, pv, "
-                    "afv, iv, stv, sv, cv, browser) emit PlantUML; "
-                    "tabular/datavalue/matrix support --format.",
+        "print it (or write it with -o). Graph views (gv, pv, "
+        "afv, iv, stv, sv, cv, browser) emit PlantUML; "
+        "tabular/datavalue/matrix support --format.",
     )
     p_view.add_argument("file", help="SysML v2 file to render")
     p_view.add_argument(
-        "--view", required=True, choices=tuple(VIEW_TABLE),
+        "--view",
+        required=True,
+        choices=tuple(VIEW_TABLE),
         help="View short name: " + ", ".join(sorted(VIEW_TABLE)),
     )
     p_view.add_argument(
-        "-o", "--output",
+        "-o",
+        "--output",
         help="Write the view to this file instead of stdout",
     )
     p_view.add_argument(
@@ -974,24 +1048,31 @@ def build_parser() -> argparse.ArgumentParser:
         help="Element name to focus the view on (renders its subtree)",
     )
     p_view.add_argument(
-        "--element", action="append", dest="elements",
+        "--element",
+        action="append",
+        dest="elements",
         help="Specific element(s) to include (repeatable)",
     )
     p_view.add_argument(
-        "--style", choices=("bw", "color"), default="bw",
+        "--style",
+        choices=("bw", "color"),
+        default="bw",
         help="Diagram style (default: bw)",
     )
     p_view.add_argument(
-        "--direction", choices=("TB", "LR"),
+        "--direction",
+        choices=("TB", "LR"),
         help="Graph direction (graph views only)",
     )
     p_view.add_argument(
-        "--format", choices=("plantuml", "markdown", "html", "csv"),
+        "--format",
+        choices=("plantuml", "markdown", "html", "csv"),
         help="Output format for tabular/datavalue/matrix views "
-             "(csv added in v0.66.0)",
+        "(csv added in v0.66.0)",
     )
     p_view.add_argument(
-        "-l", "--library",
+        "-l",
+        "--library",
         help="Path to SysML v2 library files to use for parsing",
     )
     p_view.set_defaults(func=cmd_view)
@@ -1002,20 +1083,24 @@ def build_parser() -> argparse.ArgumentParser:
         aliases=("fmt",),
         help="Pretty-print (canonicalize) SysML files",
         description="Parse each file and print the canonical dumped text "
-                    "to stdout, write it back in place (-i), or verify "
-                    "formatting (--check).",
+        "to stdout, write it back in place (-i), or verify "
+        "formatting (--check).",
     )
     p_format.add_argument("files", nargs="+", help="SysML v2 file(s)")
     p_format.add_argument(
-        "-i", "--in-place", action="store_true",
+        "-i",
+        "--in-place",
+        action="store_true",
         help="Rewrite the files with formatted output",
     )
     p_format.add_argument(
-        "--check", action="store_true",
+        "--check",
+        action="store_true",
         help="Check formatting; exit 1 if a file would be reformatted",
     )
     p_format.add_argument(
-        "-l", "--library",
+        "-l",
+        "--library",
         help="Path to SysML v2 library files to use for parsing",
     )
     p_format.set_defaults(func=cmd_format)
@@ -1024,25 +1109,31 @@ def build_parser() -> argparse.ArgumentParser:
         "trace",
         help="Requirement traceability \u0026 verification coverage report",
         description="Load the files as one merged model, extract satisfy "
-                    "and verify relationships, and report requirement "
-                    "coverage. Exit codes: 0 clean, 1 uncovered "
-                    "requirements (--fail-on uncovered), 2 parse error.",
+        "and verify relationships, and report requirement "
+        "coverage. Exit codes: 0 clean, 1 uncovered "
+        "requirements (--fail-on uncovered), 2 parse error.",
     )
     p_trace.add_argument("files", nargs="+", help="SysML v2 file(s)")
     p_trace.add_argument(
-        "--format", choices=("text", "markdown", "json"), default="text",
+        "--format",
+        choices=("text", "markdown", "json"),
+        default="text",
         help="Report format (default: text)",
     )
     p_trace.add_argument(
-        "--fail-on", choices=("uncovered", "none"), default="none",
+        "--fail-on",
+        choices=("uncovered", "none"),
+        default="none",
         help="Exit 1 when uncovered requirements exist (default: none)",
     )
     p_trace.add_argument(
-        "-o", "--output",
+        "-o",
+        "--output",
         help="Write the report to a file instead of stdout",
     )
     p_trace.add_argument(
-        "-l", "--library",
+        "-l",
+        "--library",
         help="Path to SysML v2 library files to use for parsing",
     )
     p_trace.set_defaults(func=cmd_trace)
@@ -1051,35 +1142,40 @@ def build_parser() -> argparse.ArgumentParser:
         "export",
         help="Export SysML to the JSON interchange format",
         description="Load the files as one merged model and emit a "
-                    "JSON-LD-style partition interchange document "
-                    "(flat @graph of elements with @id/@type). Exit 2 "
-                    "on parse failure.",
+        "JSON-LD-style partition interchange document "
+        "(flat @graph of elements with @id/@type). Exit 2 "
+        "on parse failure.",
     )
     p_export.add_argument("files", nargs="+", help="SysML v2 file(s)")
     p_export.add_argument(
-        "-o", "--output",
+        "-o",
+        "--output",
         help="Write the JSON document to a file instead of stdout",
     )
     p_export.add_argument(
-        "--compact", action="store_true",
+        "--compact",
+        action="store_true",
         help="Emit compact JSON (no indentation)",
     )
     p_export.add_argument(
-        "--stable-ids", action="store_true",
+        "--stable-ids",
+        action="store_true",
         help="Content-address element @ids (L2 idempotency): ids follow "
-             "declared qualified-name paths, so inserting/reordering "
-             "unrelated elements elsewhere leaves untouched ids unchanged",
+        "declared qualified-name paths, so inserting/reordering "
+        "unrelated elements elsewhere leaves untouched ids unchanged",
     )
     p_export.add_argument(
-        "--reconcile-with", metavar="REGISTRY",
+        "--reconcile-with",
+        metavar="REGISTRY",
         help="Adopt element @ids from a previous export document (implies "
-             "--stable-ids); ids of name-matched elements survive edits "
-             "(L3 identity): re-export repeatedly with "
-             "'--reconcile-with model.json -o model.json' to keep ids "
-             "stable across the model's lifetime",
+        "--stable-ids); ids of name-matched elements survive edits "
+        "(L3 identity): re-export repeatedly with "
+        "'--reconcile-with model.json -o model.json' to keep ids "
+        "stable across the model's lifetime",
     )
     p_export.add_argument(
-        "-l", "--library",
+        "-l",
+        "--library",
         help="Path to SysML v2 library files to use for parsing",
     )
     p_export.set_defaults(func=cmd_export)
@@ -1088,12 +1184,13 @@ def build_parser() -> argparse.ArgumentParser:
         "import",
         help="Import a JSON interchange document as SysML text",
         description="Rebuild a model from a JSON interchange document "
-                    "(sysmlpy export format) and print or write the "
-                    "equivalent SysML v2 text. Exit 2 on invalid input.",
+        "(sysmlpy export format) and print or write the "
+        "equivalent SysML v2 text. Exit 2 on invalid input.",
     )
     p_import.add_argument("file", help="Interchange JSON file")
     p_import.add_argument(
-        "-o", "--output",
+        "-o",
+        "--output",
         help="Write the SysML text to a file instead of stdout",
     )
     p_import.set_defaults(func=cmd_import)
@@ -1103,14 +1200,15 @@ def build_parser() -> argparse.ArgumentParser:
         "reqif-import",
         help="Import a ReqIF file as SysML v2 requirements",
         description="Convert a ReqIF 1.0 XML file (ReqIF Studio, DOORS, "
-                    "Polarion, Eclipse RMF, ...) into SysML v2 requirement "
-                    "usages, nested by the ReqIF specification hierarchy. "
-                    "Exit 2 on invalid input. Requires the optional 'reqif' "
-                    "package.",
+        "Polarion, Eclipse RMF, ...) into SysML v2 requirement "
+        "usages, nested by the ReqIF specification hierarchy. "
+        "Exit 2 on invalid input. Requires the optional 'reqif' "
+        "package.",
     )
     p_reqif_import.add_argument("file", help="ReqIF XML file")
     p_reqif_import.add_argument(
-        "-o", "--output",
+        "-o",
+        "--output",
         help="Write the SysML text to a file instead of stdout",
     )
     p_reqif_import.set_defaults(func=cmd_reqif_import)
@@ -1119,18 +1217,21 @@ def build_parser() -> argparse.ArgumentParser:
         "reqif-export",
         help="Export model requirements as a ReqIF 1.0 file",
         description="Export the requirements of the merged model as ReqIF "
-                    "1.0 XML (one spec object per requirement, hierarchy "
-                    "from ownership, doc comments as ReqIF.Text). Exit 1 "
-                    "when the model has no requirements. Requires the "
-                    "optional 'reqif' package.",
+        "1.0 XML (one spec object per requirement, hierarchy "
+        "from ownership, doc comments as ReqIF.Text). Exit 1 "
+        "when the model has no requirements. Requires the "
+        "optional 'reqif' package.",
     )
     p_reqif_export.add_argument("files", nargs="+", help="SysML v2 file(s)")
     p_reqif_export.add_argument(
-        "-o", "--output", required=True,
+        "-o",
+        "--output",
+        required=True,
         help="Destination ReqIF XML file",
     )
     p_reqif_export.add_argument(
-        "-l", "--library",
+        "-l",
+        "--library",
         help="Path to SysML v2 library files to use for parsing",
     )
     p_reqif_export.set_defaults(func=cmd_reqif_export)
@@ -1139,9 +1240,9 @@ def build_parser() -> argparse.ArgumentParser:
         "eval",
         help="Evaluate expressions, attribute values and constraints",
         description="Bind pint attribute values and evaluate SysML "
-                    "expressions, calc results, or constraint bodies. "
-                    "Exit codes: 0 clean, 1 constraint failed / "
-                    "evaluation error, 2 parse error.",
+        "expressions, calc results, or constraint bodies. "
+        "Exit codes: 0 clean, 1 constraint failed / "
+        "evaluation error, 2 parse error.",
     )
     p_eval.add_argument("files", nargs="+", help="SysML v2 file(s)")
     p_eval.add_argument(
@@ -1149,30 +1250,36 @@ def build_parser() -> argparse.ArgumentParser:
         help="Evaluate this expression against the model scope",
     )
     p_eval.add_argument(
-        "--set", action="append", metavar="NAME=VALUE",
+        "--set",
+        action="append",
+        metavar="NAME=VALUE",
         help="Override a name for this evaluation (repeatable; values "
-             "may be numbers, true/false, or unit strings like '80 km/h')",
+        "may be numbers, true/false, or unit strings like '80 km/h')",
     )
     p_eval.add_argument(
-        "--set-file", metavar="FILE",
+        "--set-file",
+        metavar="FILE",
         help="Load bindings from a CSV/XLSX values file "
-             "(v0.66.0; headers: Name,Value[,Unit] or "
-             "Element,Attribute,Value[,Unit])",
+        "(v0.66.0; headers: Name,Value[,Unit] or "
+        "Element,Attribute,Value[,Unit])",
     )
     p_eval.add_argument(
         "--element",
         help="Qualified element name whose scope to evaluate in",
     )
     p_eval.add_argument(
-        "--constraints", action="store_true",
+        "--constraints",
+        action="store_true",
         help="Evaluate all constraint bodies; exit 1 on any failure",
     )
     p_eval.add_argument(
-        "-o", "--output",
+        "-o",
+        "--output",
         help="Write the report/value to a file instead of stdout",
     )
     p_eval.add_argument(
-        "-l", "--library",
+        "-l",
+        "--library",
         help="Path to SysML v2 library files to use for parsing",
     )
     p_eval.set_defaults(func=cmd_eval)
@@ -1182,35 +1289,40 @@ def build_parser() -> argparse.ArgumentParser:
         "sim",
         help="Simulate a state machine (guards evaluated for real)",
         description="Cameo-style state-machine simulation: fires "
-                    "transitions on triggers, evaluates guards against "
-                    "the model's attribute values (plus --set "
-                    "overrides), and logs effects. Interactive TUI "
-                    "(or a scripted run with --run). Requires the "
-                    "'sim' extra: pip install 'sysmlpy[sim]'.",
+        "transitions on triggers, evaluates guards against "
+        "the model's attribute values (plus --set "
+        "overrides), and logs effects. Interactive TUI "
+        "(or a scripted run with --run). Requires the "
+        "'sim' extra: pip install 'sysmlpy[sim]'.",
     )
     p_sim.add_argument("file", help="SysML v2 file with a state machine")
     p_sim.add_argument(
         "--focus",
         help="Name of the state def/state machine to simulate "
-             "(default: the first one found)",
+        "(default: the first one found)",
     )
     p_sim.add_argument(
-        "--set", action="append", metavar="NAME=VALUE",
+        "--set",
+        action="append",
+        metavar="NAME=VALUE",
         help="Starting value for guards (repeatable)",
     )
     p_sim.add_argument(
-        "--run", metavar="TRIG1;TRIG2",
+        "--run",
+        metavar="TRIG1;TRIG2",
         help="Fire this ';'-separated trigger sequence instead of "
-             "entering the interactive loop",
+        "entering the interactive loop",
     )
     p_sim.add_argument(
-        "-l", "--library",
+        "-l",
+        "--library",
         help="Path to SysML v2 library files to use for parsing",
     )
     p_sim.add_argument(
-        "--deep-history", action="store_true",
+        "--deep-history",
+        action="store_true",
         help="History pseudostates restore the deepest visited state "
-             "(default: one level, shallow)",
+        "(default: one level, shallow)",
     )
     p_sim.set_defaults(func=cmd_sim)
 
@@ -1219,26 +1331,30 @@ def build_parser() -> argparse.ArgumentParser:
         "xlsx",
         help="Export tabular views to an Excel workbook",
         description="Write the Tabular / DataValues / Matrix views into "
-                    "an .xlsx workbook (requires the 'openpyxl' extra: "
-                    "pip install 'sysmlpy[xlsx]'). Exit codes: 0 clean, "
-                    "1 error, 2 parse error.",
+        "an .xlsx workbook (requires the 'openpyxl' extra: "
+        "pip install 'sysmlpy[xlsx]'). Exit codes: 0 clean, "
+        "1 error, 2 parse error.",
     )
     p_xlsx.add_argument("files", nargs="+", help="SysML v2 file(s)")
     p_xlsx.add_argument(
-        "-o", "--output", required=True,
+        "-o",
+        "--output",
+        required=True,
         help="Output .xlsx file path",
     )
     p_xlsx.add_argument(
-        "--sheets", default="tabular,data_value,matrix",
+        "--sheets",
+        default="tabular,data_value,matrix",
         help="Comma-separated sheet selection: tabular,data_value,matrix "
-             "(default: all)",
+        "(default: all)",
     )
     p_xlsx.add_argument(
         "--focus",
         help="Focus element for the tabular views",
     )
     p_xlsx.add_argument(
-        "-l", "--library",
+        "-l",
+        "--library",
         help="Path to SysML v2 library files to use for parsing",
     )
     p_xlsx.set_defaults(func=cmd_xlsx)
@@ -1248,18 +1364,24 @@ def build_parser() -> argparse.ArgumentParser:
         "repl",
         help="Interactive SysML v2 REPL",
         description="Declarations accumulate into a session model; "
-                    "%commands inspect it (%eval, %sim, %view, ...). "
-                    "See %help inside the REPL for the command list.",
+        "%commands inspect it (%eval, %sim, %view, ...). "
+        "See %help inside the REPL for the command list.",
     )
-    p_repl.add_argument("files", nargs="*", metavar="FILE",
-                        help="model file(s) to load into the session first")
     p_repl.add_argument(
-        "-l", "--library",
+        "files",
+        nargs="*",
+        metavar="FILE",
+        help="model file(s) to load into the session first",
+    )
+    p_repl.add_argument(
+        "-l",
+        "--library",
         help="Path to SysML v2 library files (accepted for parity; "
-             "submissions parse without it)",
+        "submissions parse without it)",
     )
     p_repl.add_argument(
-        "--no-banner", action="store_true",
+        "--no-banner",
+        action="store_true",
         help="suppress the startup banner",
     )
     p_repl.set_defaults(func=cmd_repl)
@@ -1285,7 +1407,7 @@ def main(argv=None):
     legacy_parser = argparse.ArgumentParser(
         prog="sysmlpy",
         description="Parse a SysML v2 file and display its representation "
-                    "(legacy form of 'sysmlpy parse').",
+        "(legacy form of 'sysmlpy parse').",
     )
     legacy_parser.add_argument("file", help="Path to the SysML v2 file")
     legacy_parser.add_argument("--python", action="store_true")

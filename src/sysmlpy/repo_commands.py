@@ -73,6 +73,7 @@ class CommandError(Exception):
 # small payload helpers
 # ---------------------------------------------------------------------------
 
+
 def _payload_identifier(payload, *keys):
     """Identifier of a service payload, tolerating the reference forms."""
     if not isinstance(payload, dict):
@@ -111,6 +112,7 @@ def _looks_like_identifier(value):
 # ---------------------------------------------------------------------------
 # element names inside the session model
 # ---------------------------------------------------------------------------
+
 
 def _iter_elements(root):
     """Yield ``root`` and every element below it, depth first."""
@@ -155,9 +157,7 @@ def find_element(model, name):
     guess, and the message names the paths that would disambiguate.
     """
     if model is None:
-        raise CommandError(
-            "no session model; parse a %%sysml cell before publishing"
-        )
+        raise CommandError("no session model; parse a %%sysml cell before publishing")
     if not name:
         raise CommandError("an element name is required")
     candidates = [
@@ -189,6 +189,7 @@ def find_element(model, name):
 # publish payloads
 # ---------------------------------------------------------------------------
 
+
 def _stable_identifier(model, element, cache):
     """Stable UUID for ``element``, matching the interchange ``@id`` scheme."""
     if cache is None:
@@ -216,9 +217,7 @@ def _metaclass_name(element):
     kind = getattr(element, "sysml_type", None)
     if not kind:
         return "Namespace"
-    kind = "".join(
-        part.capitalize() for part in str(kind).replace("_", " ").split()
-    )
+    kind = "".join(part.capitalize() for part in str(kind).replace("_", " ").split())
     if kind.lower() in ("model", "namespace", "package", "rootnamespace"):
         return "Package" if kind.lower() == "package" else "Namespace"
     suffix = "Definition" if getattr(element, "is_definition", False) else "Usage"
@@ -276,6 +275,7 @@ def elements_for_publish(model, element, *, include_derived=False, ids=None):
 # option parsing
 # ---------------------------------------------------------------------------
 
+
 def parse_options(line, *, command, value_options=(), flags=()):
     """Split a magic line into flag/value options and positional arguments.
 
@@ -326,6 +326,7 @@ def _option_list(value_map, flag_map):
 # the command layer
 # ---------------------------------------------------------------------------
 
+
 class RepositoryCommands:
     """The repository commands, with no IPython dependency of any kind.
 
@@ -371,7 +372,7 @@ class RepositoryCommands:
     def repo(self, line=""):
         """Set or print the API base path used by the other commands."""
         argument = (line or "").strip()
-        if argument.startswith(("\"", "'")) and len(argument) > 1:
+        if argument.startswith(('"', "'")) and len(argument) > 1:
             argument = shlex.split(argument)[0]
         if not argument:
             client = self.client
@@ -400,9 +401,7 @@ class RepositoryCommands:
         except SysMLAPIError as exc:
             raise CommandError(str(exc)) from exc
         if not rows:
-            self.out(
-                f"no projects in the repository at {self.client.base_url}"
-            )
+            self.out(f"no projects in the repository at {self.client.base_url}")
             return []
         self.out("name".ljust(24) + "uuid")
         for row in rows:
@@ -529,9 +528,7 @@ class RepositoryCommands:
         identifier = options.get("identifier")
         project_name = options.get("name")
         if identifier and project_name:
-            raise CommandError(
-                "%sysml_load takes either --id or --name, not both"
-            )
+            raise CommandError("%sysml_load takes either --id or --name, not both")
         if not identifier and not project_name:
             raise CommandError(
                 "%sysml_load needs --id=PROJECT-UUID or --name=PROJECT-NAME"
@@ -546,7 +543,8 @@ class RepositoryCommands:
             branch = self._load_branch(project, project_id, options.get("branch"))
             commit_id = _payload_identifier(
                 branch.get("head") if isinstance(branch, dict) else None,
-                "identifier", "@id",
+                "identifier",
+                "@id",
             )
             if not commit_id:
                 raise CommandError(
@@ -576,9 +574,7 @@ class RepositoryCommands:
             except SysMLAPIError as exc:
                 if not exc.is_not_found:
                     raise
-                raise CommandError(
-                    f"no project with identifier {identifier}"
-                ) from exc
+                raise CommandError(f"no project with identifier {identifier}") from exc
         for row in self.client.list_projects():
             if _payload_name(row) == name:
                 return row
@@ -597,7 +593,8 @@ class RepositoryCommands:
             )
         default = _payload_identifier(
             project.get("defaultBranch") if isinstance(project, dict) else None,
-            "identifier", "@id",
+            "identifier",
+            "@id",
         )
         if default:
             return self.client.get_branch(project_id, default)

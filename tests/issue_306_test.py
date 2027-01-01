@@ -12,7 +12,7 @@
 import sysmlpy as sp
 from sysmlpy.evaluator import check_constraints
 
-BODY = '''package Demo {
+BODY = """package Demo {
   private import ScalarValues::*;
   private import IntegerFunctions::sum;
   part def Sensor { attribute level : Integer; }
@@ -27,13 +27,16 @@ BODY = '''package Demo {
     %s
   }
   constraint checkTotal { Total(g) == 5 }
-}'''
+}"""
 
-INIT = ('attribute levels : Integer[2] = x.sensors.level;\n'
-        '    return result : Integer = sum(levels);')
-NO_MULT = ('attribute levels = x.sensors.level;\n'
-           '    return result : Integer = sum(levels);')
-INLINE = 'return result : Integer = sum(x.sensors.level);'
+INIT = (
+    "attribute levels : Integer[2] = x.sensors.level;\n"
+    "    return result : Integer = sum(levels);"
+)
+NO_MULT = (
+    "attribute levels = x.sensors.level;\n" "    return result : Integer = sum(levels);"
+)
+INLINE = "return result : Integer = sum(x.sensors.level);"
 
 
 def _sole(src):

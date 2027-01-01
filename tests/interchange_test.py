@@ -88,8 +88,11 @@ class TestExport:
 
     def test_scalars_inline(self):
         doc = to_interchange(loads("package P { part def V; }"))
-        pkg = next(e for e in doc["@graph"] if e["@type"] == "Identification"
-                   and e.get("declaredName") == "P")
+        pkg = next(
+            e
+            for e in doc["@graph"]
+            if e["@type"] == "Identification" and e.get("declaredName") == "P"
+        )
         assert pkg["declaredName"] == "P"
         assert pkg["declaredShortName"] is None  # nulls preserved
 
@@ -214,8 +217,11 @@ class TestImport:
         doc = {
             "@id": "root",
             "@graph": [
-                {"@id": "a", "@type": "PackageBodyElement",
-                 "ownedRelationship": [{"@id": "missing"}]},
+                {
+                    "@id": "a",
+                    "@type": "PackageBodyElement",
+                    "ownedRelationship": [{"@id": "missing"}],
+                },
             ],
         }
         with pytest.raises(ValueError, match="unknown @id"):
@@ -225,10 +231,16 @@ class TestImport:
         doc = {
             "@id": "a",
             "@graph": [
-                {"@id": "a", "@type": "PackageBodyElement",
-                 "ownedRelationship": [{"@id": "b"}]},
-                {"@id": "b", "@type": "PackageMember",
-                 "ownedRelatedElement": {"@id": "b"}},
+                {
+                    "@id": "a",
+                    "@type": "PackageBodyElement",
+                    "ownedRelationship": [{"@id": "b"}],
+                },
+                {
+                    "@id": "b",
+                    "@type": "PackageMember",
+                    "ownedRelatedElement": {"@id": "b"},
+                },
             ],
         }
         with pytest.raises(ValueError, match="Cyclic"):
@@ -262,6 +274,7 @@ class TestExportCommand:
         f = tmp_path / "m.sysml"
         f.write_text(loads(RICH_MODEL).dump())
         from sysmlpy.__main__ import main
+
         assert main(["export", str(f)]) == 0
         doc = json.loads(capsys.readouterr().out)
         assert "@graph" in doc
@@ -271,6 +284,7 @@ class TestExportCommand:
         f.write_text(loads(RICH_MODEL).dump())
         out = tmp_path / "m.json"
         from sysmlpy.__main__ import main
+
         assert main(["export", str(f), "-o", str(out)]) == 0
         doc = json.loads(out.read_text(encoding="utf-8"))
         assert "@graph" in doc
@@ -279,6 +293,7 @@ class TestExportCommand:
         f = tmp_path / "m.sysml"
         f.write_text(loads(RICH_MODEL).dump())
         from sysmlpy.__main__ import main
+
         assert main(["export", str(f), "--compact"]) == 0
         out = capsys.readouterr().out
         assert json.loads(out)["@graph"]
@@ -290,21 +305,26 @@ class TestExportCommand:
         f2 = tmp_path / "b.sysml"
         f2.write_text("package P { part def W; }")
         from sysmlpy.__main__ import main
+
         assert main(["export", str(f1), str(f2)]) == 0
         doc = json.loads(capsys.readouterr().out)
-        pkg = next(e for e in doc["@graph"]
-                   if e["@type"] == "Identification"
-                   and e.get("declaredName") == "P")
+        pkg = next(
+            e
+            for e in doc["@graph"]
+            if e["@type"] == "Identification" and e.get("declaredName") == "P"
+        )
         assert pkg
 
     def test_export_missing_file_exit_2(self, tmp_path):
         from sysmlpy.__main__ import main
+
         assert main(["export", str(tmp_path / "nope.sysml")]) == 2
 
     def test_export_parse_error_exit_2(self, tmp_path):
         f = tmp_path / "broken.sysml"
         f.write_text("package P { part def Broken {")
         from sysmlpy.__main__ import main
+
         assert main(["export", str(f)]) == 2
 
 
@@ -315,6 +335,7 @@ class TestImportCommand:
         f.write_text(loads(RICH_MODEL).dump())
         out = tmp_path / "m.json"
         from sysmlpy.__main__ import main
+
         assert main(["export", str(f), "-o", str(out)]) == 0
         capsys.readouterr()
         assert main(["import", str(out)]) == 0
@@ -326,24 +347,28 @@ class TestImportCommand:
         j = tmp_path / "m.json"
         rt = tmp_path / "rt.sysml"
         from sysmlpy.__main__ import main
+
         assert main(["export", str(f), "-o", str(j)]) == 0
         assert main(["import", str(j), "-o", str(rt)]) == 0
         assert rt.read_text(encoding="utf-8") == f.read_text(encoding="utf-8")
 
     def test_import_missing_file_exit_2(self, tmp_path):
         from sysmlpy.__main__ import main
+
         assert main(["import", str(tmp_path / "nope.json")]) == 2
 
     def test_import_invalid_json_exit_2(self, tmp_path):
         f = tmp_path / "bad.json"
         f.write_text("{not json")
         from sysmlpy.__main__ import main
+
         assert main(["import", str(f)]) == 2
 
     def test_import_non_interchange_json_exit_2(self, tmp_path):
         f = tmp_path / "not-interchange.json"
         f.write_text('{"hello": "world"}')
         from sysmlpy.__main__ import main
+
         assert main(["import", str(f)]) == 2
 
     def test_subprocess_end_to_end(self, tmp_path):
@@ -375,9 +400,11 @@ class TestPublicApi:
 
 
 def _find_id(document, declared_name, type_name="Identification"):
-    ids = [e["@id"] for e in document["@graph"]
-           if e.get("declaredName") == declared_name
-           and e["@type"] == type_name]
+    ids = [
+        e["@id"]
+        for e in document["@graph"]
+        if e.get("declaredName") == declared_name and e["@type"] == type_name
+    ]
     assert len(ids) == 1, f"expected one {declared_name!r}, got {ids}"
     return ids[0]
 
@@ -403,20 +430,23 @@ class TestStableIds:
     def test_l2_sibling_insertion_before_leaves_id(self):
         base = "package P { part def Engine; }"
         edited = "package P { part def Dummy; part def Engine; }"
-        assert _find_id(to_interchange(edited, stable_ids=True), "Engine") \
-            == _find_id(to_interchange(base, stable_ids=True), "Engine")
+        assert _find_id(to_interchange(edited, stable_ids=True), "Engine") == _find_id(
+            to_interchange(base, stable_ids=True), "Engine"
+        )
 
     def test_l2_sibling_insertion_after_leaves_id(self):
         base = "package P { part def Engine; }"
         edited = "package P { part def Engine; part def Extra; }"
-        assert _find_id(to_interchange(edited, stable_ids=True), "Engine") \
-            == _find_id(to_interchange(base, stable_ids=True), "Engine")
+        assert _find_id(to_interchange(edited, stable_ids=True), "Engine") == _find_id(
+            to_interchange(base, stable_ids=True), "Engine"
+        )
 
     def test_l2_inner_feature_insertion_before_leaves_id(self):
         base = "package P { part def Engine { attribute power; } }"
         edited = "package P { part def Engine { attribute mass; attribute power; } }"
-        assert _find_id(to_interchange(edited, stable_ids=True), "power") \
-            == _find_id(to_interchange(base, stable_ids=True), "power")
+        assert _find_id(to_interchange(edited, stable_ids=True), "power") == _find_id(
+            to_interchange(base, stable_ids=True), "power"
+        )
 
     def test_qn_follows_declared_identity(self):
         # renaming the parent changes Engine's qualified-name path —
@@ -439,9 +469,11 @@ class TestStableIds:
             "package P { part def Engine; part def Engine; }",
             stable_ids=True,
         )
-        ids = [e["@id"] for e in d["@graph"]
-               if e.get("declaredName") == "Engine"
-               and e["@type"] == "Identification"]
+        ids = [
+            e["@id"]
+            for e in d["@graph"]
+            if e.get("declaredName") == "Engine" and e["@type"] == "Identification"
+        ]
         assert len(ids) == 2 and ids[0] != ids[1]
 
     def test_graph_ids_unique_rich_model(self):
@@ -484,8 +516,10 @@ class TestReconcileIds:
     variant), spike-validated before implementation."""
 
     BASE = "package P { part def Engine; part e : Engine; attribute power; }"
-    EDITED = ("package Vehicle { part def Dummy; part def Engine; "
-              "part e : Engine; attribute power; }")
+    EDITED = (
+        "package Vehicle { part def Dummy; part def Engine; "
+        "part e : Engine; attribute power; }"
+    )
 
     def test_id_survives_rename_plus_insert(self):
         """The motivating case: derived ids re-mint when P→Vehicle
@@ -528,6 +562,7 @@ class TestReconcileIds:
 
         class _Edited:  # self.EDITED renamed P→Vehicle
             pass
+
         doc2 = to_interchange(self.EDITED, stable_ids=True)
         out = reconcile_ids(doc2, doc1)
         assert _find_id(out, "Vehicle") != pkg_1
@@ -536,21 +571,19 @@ class TestReconcileIds:
         # two same-name elements in BOTH docs: the (non-unique) key
         # matches nothing — ids stay derived and unique.
         doc1 = to_interchange(
-            "package P { part def Engine; part def Engine; }",
-            stable_ids=True)
+            "package P { part def Engine; part def Engine; }", stable_ids=True
+        )
         doc2 = to_interchange(
-            "package P { part def Engine; part def Engine; }",
-            stable_ids=True)
+            "package P { part def Engine; part def Engine; }", stable_ids=True
+        )
         out = reconcile_ids(doc2, doc1)
         ids = [e["@id"] for e in out["@graph"]]
         assert len(ids) == len(set(ids))
 
     def test_renamed_element_falls_back_to_derived(self):
         # an element whose name changed matches nothing: new derived id
-        doc1 = to_interchange("package P { part def Engine; }",
-                              stable_ids=True)
-        doc2 = to_interchange("package P { part def Motor; }",
-                              stable_ids=True)
+        doc1 = to_interchange("package P { part def Engine; }", stable_ids=True)
+        doc2 = to_interchange("package P { part def Motor; }", stable_ids=True)
         out = reconcile_ids(doc2, doc1)
         assert _find_id(out, "Motor") != _find_id(doc1, "Engine")
 
@@ -568,8 +601,10 @@ class TestReconcileIds:
         reg_path.write_text(interchange_to_json_text(doc2))
 
         # round 3: edit again, still stable
-        model3 = loads("package Vehicle { part def Engine; part e : Engine; "
-                       "attribute power; attribute torque; }")
+        model3 = loads(
+            "package Vehicle { part def Engine; part e : Engine; "
+            "attribute power; attribute torque; }"
+        )
         doc3 = to_interchange(model3, reconcile_with=str(reg_path))
         assert _find_id(doc3, "Engine") == _find_id(doc1, "Engine")
         ids = [e["@id"] for e in doc3["@graph"]]
@@ -583,8 +618,7 @@ class TestReconcileIds:
 
     def test_reconcile_implied_by_to_interchange_flag(self):
         doc1 = to_interchange(self.BASE, stable_ids=True)
-        doc2 = to_interchange(self.EDITED, stable_ids=True,
-                              reconcile_with=doc1)
+        doc2 = to_interchange(self.EDITED, stable_ids=True, reconcile_with=doc1)
         assert _find_id(doc2, "Engine") == _find_id(doc1, "Engine")
 
     def test_reconcile_result_round_trips(self):
@@ -600,24 +634,31 @@ class TestReconcileIds:
         again = reconcile_ids(again_derived, out)
         assert again["@graph"] == out["@graph"]
 
+
 # ---------------------------------------------------------------------------
 # doc-carried explicit @ids (doc /* @id: … */) — L3 identity (Phase 2b)
 # ---------------------------------------------------------------------------
 
 
 def _id_of(document, declared_name, type_name="Identification"):
-    hits = [e["@id"] for e in document["@graph"]
-            if e.get("declaredName") == declared_name
-            and e["@type"] == type_name]
+    hits = [
+        e["@id"]
+        for e in document["@graph"]
+        if e.get("declaredName") == declared_name and e["@type"] == type_name
+    ]
     assert len(hits) == 1, f"expected one {declared_name!r}, got {hits}"
     return hits[0]
 
 
-_V1 = ("package Car { doc /* @id: TR */ part def Traction; "
-       "part def Engine { doc /* @id: EN */ attribute cylinders; } }")
-_V1_EDITED = ("package Car { part def Traction; part def Engine { "
-              "doc /* @id: EN */ attribute cylinders; "
-              "attribute displacement; } }")
+_V1 = (
+    "package Car { doc /* @id: TR */ part def Traction; "
+    "part def Engine { doc /* @id: EN */ attribute cylinders; } }"
+)
+_V1_EDITED = (
+    "package Car { part def Traction; part def Engine { "
+    "doc /* @id: EN */ attribute cylinders; "
+    "attribute displacement; } }"
+)
 
 
 class TestDocIds:
@@ -640,12 +681,16 @@ class TestDocIds:
         an element's own braces attaches to that element (its @id is
         honored); a doc statement at sibling level bubbles to the
         enclosing package.  Documented, tested contract."""
-        d = to_interchange(loads(
-            "package P {\n"
-            "    part def Engine { doc /* @id: EN */ }\n"
-            "    doc /* @id: PKG */\n"
-            "    part def Wheel;\n"
-            "}"), doc_ids=True)
+        d = to_interchange(
+            loads(
+                "package P {\n"
+                "    part def Engine { doc /* @id: EN */ }\n"
+                "    doc /* @id: PKG */\n"
+                "    part def Wheel;\n"
+                "}"
+            ),
+            doc_ids=True,
+        )
         assert _id_of(d, "Engine", "Identification") == "EN"
         assert _id_of(d, "P", "Identification") == "PKG"
 
@@ -676,10 +721,13 @@ class TestDocIds:
         # same id claimed under two DIFFERENT QN keys ('P'→X, 'Q'→X):
         # harvest carries both; adoption must collide in id_for.
         with pytest.raises(ValueError, match="Duplicate explicit @id"):
-            to_interchange(loads(
-                "package P { doc /* @id: X */ part def A; } "
-                "package Q { doc /* @id: X */ part def B; }"),
-                doc_ids=True)
+            to_interchange(
+                loads(
+                    "package P { doc /* @id: X */ part def A; } "
+                    "package Q { doc /* @id: X */ part def B; }"
+                ),
+                doc_ids=True,
+            )
 
     def test_duplicate_explicit_claim_same_qn_rejected(self):
         # both claims bubble to the same package doc member → the
@@ -687,9 +735,10 @@ class TestDocIds:
         # upstream: two @id: tokens in one .doc.  Current behavior:
         # harvest collapses; pin that the export succeeds (a stricter
         # multi-claim error is a possible future tightening).
-        d = to_interchange(loads(
-            "package P { doc /* @id: X */ doc /* @id: Y */ part def A; }"),
-            doc_ids=True)
+        d = to_interchange(
+            loads("package P { doc /* @id: X */ doc /* @id: Y */ part def A; }"),
+            doc_ids=True,
+        )
         assert d["@graph"]  # export still completes
 
     def test_plain_models_unaffected(self):
@@ -706,11 +755,11 @@ class TestDocIds:
     def test_reconcile_can_override_doc_id_with_registry(self):
         """Registry reconciliation runs after doc-id harvest: an
         id present in BOTH wins as the registry value."""
-        d1 = to_interchange(loads("package Car { part def Traction; }"),
-                            stable_ids=True)
+        d1 = to_interchange(
+            loads("package Car { part def Traction; }"), stable_ids=True
+        )
         derived = _id_of(d1, "Traction")
-        d2 = to_interchange(loads(_V1), doc_ids=True,
-                            reconcile_with=d1)
+        d2 = to_interchange(loads(_V1), doc_ids=True, reconcile_with=d1)
         # Traction carries @id: TR in its doc, but the registry is the
         # MORE RECENT agreement — registry adoption wins.
         assert _id_of(d2, "Traction") == derived
@@ -759,4 +808,3 @@ class TestAllocationEndExport:
         p.write_text(ALLOCATION_MODEL + "\n", encoding="utf-8")
         r = run_cli("export", str(p))
         assert r.returncode == 0, r.stderr
-

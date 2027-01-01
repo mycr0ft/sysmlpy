@@ -22,7 +22,7 @@ def _evaluate(usage, member="n"):
     text = SOURCE.replace("KIND", kind).replace("USAGE", usage)
     text = text.replace("d.step.n", "d.step." + member)
     model = sp.loads(text)
-    result, = sp.check_constraints(model).results
+    (result,) = sp.check_constraints(model).results
     return result
 
 

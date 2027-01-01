@@ -36,7 +36,9 @@ XSI = 'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"'
 XMI = 'xmlns:xmi="http://www.omg.org/XMI"'
 
 
-def resource(namespace, package_name, body, root_id, is_standard=True, root_tag="sysml:Namespace"):
+def resource(
+    namespace, package_name, body, root_id, is_standard=True, root_tag="sysml:Namespace"
+):
     """Wrap *body* in the envelope every pilot resource uses."""
     standard = ' isStandard="true"' if is_standard else ""
     return (
@@ -168,7 +170,9 @@ def test_export_round_trips_structure(demo, tmp_path):
     paths, _ = exported(tmp_path, model)
     after = xmi_write.xmi_structure(read_xmi_files(paths))
     assert before == after
-    assert xmi_write.xmi_signature(model) == xmi_write.xmi_signature(read_xmi_files(paths))
+    assert xmi_write.xmi_signature(model) == xmi_write.xmi_signature(
+        read_xmi_files(paths)
+    )
 
 
 def test_export_round_trips_object_tree(demo, tmp_path):
@@ -182,7 +186,10 @@ def test_export_round_trips_object_tree(demo, tmp_path):
 def test_export_reimports_without_unresolved_references(demo, tmp_path):
     demo_path, kernel_path = demo
     paths, target = exported(tmp_path, read_xmi_files([demo_path, kernel_path]))
-    assert sorted(os.path.basename(p) for p in paths) == ["Demo.sysmlx", "Kernel.kermlx"]
+    assert sorted(os.path.basename(p) for p in paths) == [
+        "Demo.sysmlx",
+        "Kernel.kermlx",
+    ]
     assert os.path.isfile(target / "Demo.sysmlx")
     assert reread(paths).unresolved == []
 
@@ -269,9 +276,14 @@ def test_export_ids_ignore_import_order(tmp_path):
     demo_path = tmp_path / "Demo.sysmlx"
     kernel_path = tmp_path / "Kernel.kermlx"
     first = resource(SYSML, "Demo", DEMO_BODY, "d-root")
-    reordered = resource(SYSML, "Demo", DEMO_BODY.replace("d-widget-m", "zz-widget-m").replace(
-        'xmi:id="d-widget"', 'xmi:id="zz-widget"'
-    ), "d-root")
+    reordered = resource(
+        SYSML,
+        "Demo",
+        DEMO_BODY.replace("d-widget-m", "zz-widget-m").replace(
+            'xmi:id="d-widget"', 'xmi:id="zz-widget"'
+        ),
+        "d-root",
+    )
     demo_path.write_text(first)
     kernel_path.write_text(resource(KERML, "Kernel", KERNEL_BODY, "k-root"))
     one, _ = exported(tmp_path, read_xmi_files([demo_path, kernel_path]), "one")
@@ -285,7 +297,7 @@ def test_export_ids_ignore_import_order(tmp_path):
 
 
 def test_export_falls_back_to_element_id_without_xmi_id(tmp_path):
-    body = DEMO_BODY.replace('xmi:id="d-hp" ', '')
+    body = DEMO_BODY.replace('xmi:id="d-hp" ', "")
     path = tmp_path / "Demo.sysmlx"
     path.write_text(resource(SYSML, "Demo", body, "d-root"))
     model = read_xmi(path)
@@ -319,7 +331,9 @@ def test_export_is_deterministic(demo, tmp_path):
     one, _ = exported(tmp_path, model, "one")
     two, _ = exported(tmp_path, model, "two")
     for left, right in zip(one, two):
-        assert open(left, encoding="utf-8").read() == open(right, encoding="utf-8").read()
+        assert (
+            open(left, encoding="utf-8").read() == open(right, encoding="utf-8").read()
+        )
 
 
 def test_export_single_document_requires_choice(demo, tmp_path):
@@ -418,7 +432,10 @@ def test_pilot_pair_round_trips(tmp_path):
     written, _ = exported(tmp_path, model)
     again = read_xmi_files(written)
     after = xmi_write.xmi_structure(again)
-    assert sorted(os.path.basename(p) for p in written) == ["Attributes.sysmlx", "Parts.sysmlx"]
+    assert sorted(os.path.basename(p) for p in written) == [
+        "Attributes.sysmlx",
+        "Parts.sysmlx",
+    ]
     assert len(before) == len(after)
     assert before == after
     assert xmi_write.xmi_signature(model) == xmi_write.xmi_signature(again)

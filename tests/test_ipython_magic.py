@@ -1,4 +1,5 @@
 """End-to-end tests for the %%sysml IPython magic (requires sysmlpy[jupyter])."""
+
 from __future__ import annotations
 
 import pytest
@@ -58,8 +59,9 @@ def test_member_granular_merge(ip):
     assert ip.user_ns["model"].find(name="Engine")
     # exactly one Vehicle part def (sysml_type is 'part'; definitions have
     # definition=True)
-    assert [v.name for v in ip.user_ns["model"].find(
-        name="Vehicle", sysml_type="part")] == ["Vehicle"]
+    assert [
+        v.name for v in ip.user_ns["model"].find(name="Vehicle", sysml_type="part")
+    ] == ["Vehicle"]
 
 
 def test_parse_error_resilient(ip):
@@ -121,4 +123,5 @@ def test_viz_views_registry(ip):
         as_package_view,
         as_tree_diagram,
     )
+
     assert as_general_view and as_tree_diagram  # registry wiring smoke

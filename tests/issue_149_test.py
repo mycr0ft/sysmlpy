@@ -4,9 +4,9 @@
 collided and coverage depended on declaration order. Traces now resolve the
 written qualified reference against the declared requirement qnames first.
 """
+
 import sysmlpy
 from sysmlpy.traceability import extract_traceability
-
 
 SRC = """package A { requirement r; }
 package B { requirement r; }
@@ -16,8 +16,11 @@ package C {
     verification def V { objective { verify B::r; } }
 }"""
 
-SWAPPED = SRC.replace("package A {", "package Bx {", 1).replace(
-    "package B {", "package A {", 1).replace("package Bx {", "package B {", 1)
+SWAPPED = (
+    SRC.replace("package A {", "package Bx {", 1)
+    .replace("package B {", "package A {", 1)
+    .replace("package Bx {", "package B {", 1)
+)
 
 
 def _by_qname(src: str):

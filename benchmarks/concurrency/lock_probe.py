@@ -11,6 +11,7 @@ falsifiable, not to be shipped.
 
 Usage: lock_probe.py <n_files> <workers> <rounds>
 """
+
 import hashlib
 import sys
 import time
@@ -47,8 +48,10 @@ def main():
     rounds = int(sys.argv[3]) if len(sys.argv) > 3 else 3
     files = sorted(LIB.rglob("*.sysml"))[:n]
     gil = getattr(sys, "_is_gil_enabled", lambda: True)()
-    print(f"python={sys.version.split()[0]} gil={gil} files={len(files)} "
-          f"workers={workers}")
+    print(
+        f"python={sys.version.split()[0]} gil={gil} files={len(files)} "
+        f"workers={workers}"
+    )
 
     t0 = time.perf_counter()
     base = [one(p) for p in files]
@@ -66,13 +69,17 @@ def main():
             got = list(ex.map(one, files))
             w = time.perf_counter() - t0
             walls.append(w)
-            print(f"  round {r}: wall={w:6.2f}s speedup={serial / w:4.2f}x "
-                  f"match={got == base}")
+            print(
+                f"  round {r}: wall={w:6.2f}s speedup={serial / w:4.2f}x "
+                f"match={got == base}"
+            )
     finally:
         ex.shutdown(wait=True)
     later = walls[1:]
-    print(f"  copy round={walls[0]:.2f}s later={['%.2f' % w for w in later]} "
-          f"best={serial / min(later):.2f}x")
+    print(
+        f"  copy round={walls[0]:.2f}s later={['%.2f' % w for w in later]} "
+        f"best={serial / min(later):.2f}x"
+    )
 
 
 if __name__ == "__main__":

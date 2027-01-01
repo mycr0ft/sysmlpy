@@ -14,16 +14,22 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 # Check if Cayley is available
 try:
     import requests
+
     resp = requests.get("http://localhost:64210/", timeout=2)
     CAYLEY_AVAILABLE = resp.status_code == 200
 except Exception:
     CAYLEY_AVAILABLE = False
 
-pytestmark = pytest.mark.skipif(not CAYLEY_AVAILABLE, reason="Cayley not available at localhost:64210")
+pytestmark = pytest.mark.skipif(
+    not CAYLEY_AVAILABLE, reason="Cayley not available at localhost:64210"
+)
 
 from sysmlpy.store import (
-    CayleyStore, create_store,
-    REL_PARENT_CHILD, REL_TYPED_BY, REL_SPECIALIZES
+    CayleyStore,
+    create_store,
+    REL_PARENT_CHILD,
+    REL_TYPED_BY,
+    REL_SPECIALIZES,
 )
 
 
@@ -32,6 +38,7 @@ def store():
     """Create a CayleyStore with a unique label for testing."""
     import uuid
     import time
+
     # Use timestamp + uuid to ensure uniqueness across test runs
     label = f"test_{int(time.time()*1000)}_{uuid.uuid4().hex[:6]}"
     s = CayleyStore(label=label)
@@ -90,16 +97,28 @@ class TestCayleyStoreRelationships:
 
     def test_children_by_rel_type(self, store):
         import uuid
+
         prefix = uuid.uuid4().hex[:6]
         store.put(f"{prefix}_p", {"name": "Vehicle"})
-        store.put(f"{prefix}_c1", {"name": "Wheel"}, parent_id=f"{prefix}_p", rel_type=REL_PARENT_CHILD)
-        store.put(f"{prefix}_c2", {"name": "Engine"}, parent_id=f"{prefix}_p", rel_type=REL_TYPED_BY)
+        store.put(
+            f"{prefix}_c1",
+            {"name": "Wheel"},
+            parent_id=f"{prefix}_p",
+            rel_type=REL_PARENT_CHILD,
+        )
+        store.put(
+            f"{prefix}_c2",
+            {"name": "Engine"},
+            parent_id=f"{prefix}_p",
+            rel_type=REL_TYPED_BY,
+        )
         assert f"{prefix}_c1" in store.children(f"{prefix}_p", REL_PARENT_CHILD)
         assert f"{prefix}_c2" not in store.children(f"{prefix}_p", REL_PARENT_CHILD)
         assert f"{prefix}_c2" in store.children(f"{prefix}_p", REL_TYPED_BY)
 
     def test_relationships_out(self, store):
         import uuid
+
         prefix = uuid.uuid4().hex[:6]
         store.put(f"{prefix}_p", {"name": "Vehicle"})
         store.put(f"{prefix}_c", {"name": "Wheel"}, parent_id=f"{prefix}_p")
@@ -114,6 +133,7 @@ class TestCayleyStoreQuery:
 
     def test_query_by_sysml_type(self, store):
         import uuid
+
         prefix = uuid.uuid4().hex[:6]
         store.put(f"{prefix}_e1", {"name": "Wheel", "sysml_type": "part"})
         store.put(f"{prefix}_e2", {"name": "Engine", "sysml_type": "part"})
@@ -123,6 +143,7 @@ class TestCayleyStoreQuery:
 
     def test_query_by_name(self, store):
         import uuid
+
         prefix = uuid.uuid4().hex[:6]
         store.put(f"{prefix}_e1", {"name": f"Wheel_{prefix}", "sysml_type": "part"})
         store.put(f"{prefix}_e2", {"name": f"Engine_{prefix}", "sysml_type": "part"})
@@ -158,6 +179,7 @@ class TestCayleyStoreGraph:
 
     def test_path_no_path(self, store):
         import uuid
+
         prefix = uuid.uuid4().hex[:6]
         store.put(f"{prefix}_a", {"name": "A"})
         store.put(f"{prefix}_b", {"name": "B"})
@@ -180,6 +202,7 @@ class TestCayleyStoreGraph:
 
     def test_stats(self, store):
         import uuid
+
         prefix = uuid.uuid4().hex[:6]
         store.put(f"{prefix}_a", {"name": "A"})
         store.put(f"{prefix}_b", {"name": "B"}, parent_id=f"{prefix}_a")
@@ -203,6 +226,7 @@ class TestCreateStore:
         store = create_store("cayley", host="localhost", port=64210, label="test")
         assert isinstance(store, CayleyStore)
         assert store._label == "test"
+
 
 class TestCayleyQueryExtensions:
     """Query extensions mirroring NetworkX/Kuzu contracts (v0.79.0).
@@ -278,7 +302,11 @@ class TestCayleyQueryExtensions:
         store.put("c2", {"name": "C2"}, parent_id="p")
         store.put("c3", {"name": "C3"}, parent_id="p")
         assert sorted(store.siblings("c2")) == ["c1", "c3"]
-        assert store.siblings("only_child_parentless") == []             if not store.has("only_child_parentless") else True
+        assert (
+            store.siblings("only_child_parentless") == []
+            if not store.has("only_child_parentless")
+            else True
+        )
 
     def test_siblings_self_excluded(self, store):
         store.put("p", {"name": "P"})
@@ -315,6 +343,7 @@ class TestCayleyQueryExtensions:
     def test_centrality_parity_with_networkx(self):
         """The same chain in both stores yields equal centrality maps."""
         from sysmlpy.store import NetworkXStore
+
         nx_store = NetworkXStore()
         cayley = CayleyStore(label=f"parity_{int(__import__('time').time()*1000)}")
         for st in (nx_store, cayley):

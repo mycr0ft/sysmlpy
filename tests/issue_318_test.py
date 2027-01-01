@@ -24,8 +24,9 @@ package P {
 }
 """
 
-BOUND_EMPTY = SRC.replace("subject target : Box;",
-                          "part box : Box;\n    subject target : Box = box;")
+BOUND_EMPTY = SRC.replace(
+    "subject target : Box;", "part box : Box;\n    subject target : Box = box;"
+)
 
 NO_ASSERT = """\
 package P {
@@ -43,7 +44,10 @@ def test_issue_318_unbound_subject_is_a_missing_input():
     assert len(report.results) == 2, texts
     for result in report.results:
         assert result.reason == ConstraintResult.MISSING_INPUT, (
-            result.expression_text, result.reason, result.error)
+            result.expression_text,
+            result.reason,
+            result.error,
+        )
         assert result.value is None, (result.expression_text, result.value)
         # a missing input is neither a pass nor a failure
         assert not result.passed and not result.failed, result.expression_text

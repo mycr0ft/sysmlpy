@@ -17,7 +17,6 @@ Supports multiple rendering styles per SysML v2 View semantics:
 
 from sysmlpy.definition import Model, Package
 
-
 # ============================================================
 # Relationship Arrow Mappings
 # Ground truth: the official org.omg.sysml.plantuml reference impl
@@ -28,51 +27,45 @@ from sysmlpy.definition import Model, Package
 
 ARROW_STYLES = {
     # Containment / Membership
-    "composite":      "*--",       # filled diamond (isComposite=True)
-    "shared":         "o--",       # hollow diamond (isComposite=False)
-    "owning":         "+--",       # plus sign (owning membership)
-    "non_owning":     "+..",       # dotted plus (non-owning membership)
-    "variant":        "+---",      # variant membership (official: +---)
-
+    "composite": "*--",  # filled diamond (isComposite=True)
+    "shared": "o--",  # hollow diamond (isComposite=False)
+    "owning": "+--",  # plus sign (owning membership)
+    "non_owning": "+..",  # dotted plus (non-owning membership)
+    "variant": "+---",  # variant membership (official: +---)
     # Typing / Specialization
-    "typing":         "--:|>",     # colon + block arrow (feature typing)
-    "specialization": "--|>",      # block arrow (general specialization)
-    "redefinition":   "--||>",     # double bar + block arrow (distinct!)
-
+    "typing": "--:|>",  # colon + block arrow (feature typing)
+    "specialization": "--|>",  # block arrow (general specialization)
+    "redefinition": "--||>",  # double bar + block arrow (distinct!)
     # Connections
-    "binding":        "-[thickness=5]-",   # thick plain line: «bind»/=
-                                           # (both sides asserted equal)
-    "connector":      "-[thickness=3]-",   # thick plain line, no arrowhead
-                                           # (arrow only when it carries
-                                           # metadata — official convention)
+    "binding": "-[thickness=5]-",  # thick plain line: «bind»/=
+    # (both sides asserted equal)
+    "connector": "-[thickness=3]-",  # thick plain line, no arrowhead
+    # (arrow only when it carries
+    # metadata — official convention)
     "connector_directed": "-[thickness=3]->",
-    "flow":           "-->",       # solid thin arrow (item flow)
-    "succession":     "-->",       # solid thin arrow (succession)
-    "succession_flow": "..>",      # dotted arrow (SuccessionFlowUsage)
-    "allocation":     "-[thickness=5,dotted]->",  # thick dotted arrow
-
+    "flow": "-->",  # solid thin arrow (item flow)
+    "succession": "-->",  # solid thin arrow (succession)
+    "succession_flow": "..>",  # dotted arrow (SuccessionFlowUsage)
+    "allocation": "-[thickness=5,dotted]->",  # thick dotted arrow
     # Dependencies
-    "dependency":     "..>>",      # dotted double-arrow
-    "satisfy":        "-->",       # solid arrow (SatisfyRequirementUsage)
-    "verify":         "-->",       # solid arrow
-    "derive":         "..>",       # dashed line, «derive»/#derive label
-                                   # (spec figure; official pilot omits it)
-    "refine":         "..>>",      # dotted double-arrow
-    "perform":        "-->",       # PerformActionUsage
-    "exhibit":        "-->",       # ExhibitStateUsage
-    "include_use_case": "-->",     # IncludeUseCaseUsage
-
+    "dependency": "..>>",  # dotted double-arrow
+    "satisfy": "-->",  # solid arrow (SatisfyRequirementUsage)
+    "verify": "-->",  # solid arrow
+    "derive": "..>",  # dashed line, «derive»/#derive label
+    # (spec figure; official pilot omits it)
+    "refine": "..>>",  # dotted double-arrow
+    "perform": "-->",  # PerformActionUsage
+    "exhibit": "-->",  # ExhibitStateUsage
+    "include_use_case": "-->",  # IncludeUseCaseUsage
     # Actions (asynchronous messages)
-    "send_action":    "..>>",      # send action: dotted double-arrow out
-    "accept_action":  "<<..",      # accept action: reversed (arrives here)
-
+    "send_action": "..>>",  # send action: dotted double-arrow out
+    "accept_action": "<<..",  # accept action: reversed (arrives here)
     # Requirements extras
-    "objective":      "-->>",      # objective membership (req objectives)
-
+    "objective": "-->>",  # objective membership (req objectives)
     # Comments / Annotations
-    "comment":        "..",        # dotted line, no arrowhead
-    "metadata":       "..@",       # metadata annotation
-    "import":         "..>",       # dotted arrow
+    "comment": "..",  # dotted line, no arrowhead
+    "metadata": "..@",  # metadata annotation
+    "import": "..>",  # dotted arrow
 }
 
 
@@ -82,50 +75,50 @@ ARROW_STYLES = {
 # ============================================================
 
 DEFINITION_STEREOTYPES = {
-    "part":       "part def",
-    "item":       "item def",
-    "attribute":  "attribute def",
-    "port":       "port def",
-    "action":     "action def",
-    "state":      "state def",
+    "part": "part def",
+    "item": "item def",
+    "attribute": "attribute def",
+    "port": "port def",
+    "action": "action def",
+    "state": "state def",
     "constraint": "constraint def",
     "requirement": "requirement def",
-    "use_case":   "use case def",
-    "case":       "case def",
+    "use_case": "use case def",
+    "case": "case def",
     "analysis_case": "analysis case def",
     "verification_case": "verification case def",
     "connection": "connection def",
-    "flow":       "flow def",
+    "flow": "flow def",
     "allocation": "allocation def",
-    "metadata":   "metadata def",
-    "view":       "view def",
-    "viewpoint":  "viewpoint def",
-    "concern":    "concern def",
-    "interface":  "interface def",
+    "metadata": "metadata def",
+    "view": "view def",
+    "viewpoint": "viewpoint def",
+    "concern": "concern def",
+    "interface": "interface def",
     "enumeration": "enumeration def",
 }
 
 USAGE_STEREOTYPES = {
-    "part":       "part",
-    "item":       "item",
-    "attribute":  "attribute",
-    "port":       "port",
-    "action":     "action",
-    "state":      "state",
+    "part": "part",
+    "item": "item",
+    "attribute": "attribute",
+    "port": "port",
+    "action": "action",
+    "state": "state",
     "constraint": "constraint",
     "requirement": "requirement",
-    "use_case":   "use case",
-    "case":       "case",
+    "use_case": "use case",
+    "case": "case",
     "analysis_case": "analysis case",
     "verification_case": "verification case",
     "connection": "connection",
-    "flow":       "flow",
+    "flow": "flow",
     "allocation": "allocation",
-    "metadata":   "metadata",
-    "view":       "view",
-    "viewpoint":  "viewpoint",
-    "concern":    "concern",
-    "interface":  "interface",
+    "metadata": "metadata",
+    "view": "view",
+    "viewpoint": "viewpoint",
+    "concern": "concern",
+    "interface": "interface",
     "enumeration": "enumeration",
 }
 
@@ -139,26 +132,26 @@ USAGE_STEREOTYPES = {
 # original.  ``style="bw"`` (the default for all views) renders no
 # colors at all and is unaffected.
 STEREOTYPE_COLORS = {
-    "part":       ("P", "#32CD32"),
-    "item":       ("I", "#32CD32"),
-    "attribute":  ("A", "#32CD32"),
-    "port":       ("P", "#4169E1"),
-    "action":     ("A", "#F39C12"),
-    "state":      ("S", "#9B59B6"),
+    "part": ("P", "#32CD32"),
+    "item": ("I", "#32CD32"),
+    "attribute": ("A", "#32CD32"),
+    "port": ("P", "#4169E1"),
+    "action": ("A", "#F39C12"),
+    "state": ("S", "#9B59B6"),
     "constraint": ("C", "#E67E22"),
     "requirement": ("R", "#E74C3C"),
-    "use_case":   ("UC", "#16A085"),
-    "case":       ("C", "#16A085"),
+    "use_case": ("UC", "#16A085"),
+    "case": ("C", "#16A085"),
     "analysis_case": ("AC", "#16A085"),
     "verification_case": ("VC", "#16A085"),
     "connection": ("C", "#3498DB"),
-    "flow":       ("F", "#27AE60"),
+    "flow": ("F", "#27AE60"),
     "allocation": ("A", "#9B59B6"),
-    "metadata":   ("M", "#95A5A6"),
-    "view":       ("V", "#8E44AD"),
-    "viewpoint":  ("VP", "#8E44AD"),
-    "concern":    ("CN", "#7F8C8D"),
-    "interface":  ("IF", "#3498DB"),
+    "metadata": ("M", "#95A5A6"),
+    "view": ("V", "#8E44AD"),
+    "viewpoint": ("VP", "#8E44AD"),
+    "concern": ("CN", "#7F8C8D"),
+    "interface": ("IF", "#3498DB"),
     "enumeration": ("E", "#F1C40F"),
 }
 
@@ -169,26 +162,26 @@ STEREOTYPE_COLORS = {
 # maps; collisions are resolved in favour of kinds that co-occur in
 # the same views (parts/flows in iv, actions/flows in afv).
 STEREOTYPE_COLORS_OKABEITO = {
-    "part":       ("P", "#009E73"),   # bluish green
-    "item":       ("I", "#009E73"),
-    "attribute":  ("A", "#009E73"),
-    "port":       ("P", "#0072B2"),   # blue
-    "action":     ("A", "#E69F00"),   # orange
-    "state":      ("S", "#CC79A7"),   # reddish purple
-    "constraint": ("C", "#56B4E9"),   # sky blue
+    "part": ("P", "#009E73"),  # bluish green
+    "item": ("I", "#009E73"),
+    "attribute": ("A", "#009E73"),
+    "port": ("P", "#0072B2"),  # blue
+    "action": ("A", "#E69F00"),  # orange
+    "state": ("S", "#CC79A7"),  # reddish purple
+    "constraint": ("C", "#56B4E9"),  # sky blue
     "requirement": ("R", "#D55E00"),  # vermillion
-    "use_case":   ("UC", "#F0E442"),  # yellow
-    "case":       ("C", "#F0E442"),
+    "use_case": ("UC", "#F0E442"),  # yellow
+    "case": ("C", "#F0E442"),
     "analysis_case": ("AC", "#F0E442"),
     "verification_case": ("VC", "#F0E442"),
-    "connection": ("C", "#56B4E9"),   # sky blue
-    "flow":       ("F", "#0072B2"),   # blue (parts keep bluish green)
+    "connection": ("C", "#56B4E9"),  # sky blue
+    "flow": ("F", "#0072B2"),  # blue (parts keep bluish green)
     "allocation": ("A", "#CC79A7"),
-    "metadata":   ("M", "#95A5A6"),   # gray
-    "view":       ("V", "#CC79A7"),
-    "viewpoint":  ("VP", "#CC79A7"),
-    "concern":    ("CN", "#95A5A6"),  # gray
-    "interface":  ("IF", "#56B4E9"),
+    "metadata": ("M", "#95A5A6"),  # gray
+    "view": ("V", "#CC79A7"),
+    "viewpoint": ("VP", "#CC79A7"),
+    "concern": ("CN", "#95A5A6"),  # gray
+    "interface": ("IF", "#56B4E9"),
     "enumeration": ("E", "#F0E442"),  # yellow
 }
 
@@ -206,8 +199,8 @@ def set_stereotype_palette(name: str) -> None:
     global _ACTIVE_PALETTE
     if name not in ("default", "okabe-ito"):
         raise ValueError(
-            f"unknown palette {name!r}; expected 'default' or "
-            "'okabe-ito'")
+            f"unknown palette {name!r}; expected 'default' or " "'okabe-ito'"
+        )
     _ACTIVE_PALETTE = name
 
 
@@ -220,7 +213,7 @@ def _stereotype_colors() -> dict:
 
 def _get_typedby_name(element):
     """Extract the typed-by type name from an element's grammar structure."""
-    g = getattr(element, 'grammar', None)
+    g = getattr(element, "grammar", None)
     if g is None:
         return None
 
@@ -228,44 +221,44 @@ def _get_typedby_name(element):
     # -> specializations[0] -> relationship -> typing -> relationships[0]
     # -> relationship -> type -> type -> names
     try:
-        usage = getattr(g, 'usage', None)
+        usage = getattr(g, "usage", None)
         if usage is None:
             return None
-        decl = getattr(usage, 'declaration', None)
+        decl = getattr(usage, "declaration", None)
         if decl is None:
             return None
-        inner_decl = getattr(decl, 'declaration', None)
+        inner_decl = getattr(decl, "declaration", None)
         if inner_decl is None:
             return None
-        spec_part = getattr(inner_decl, 'specialization', None)
+        spec_part = getattr(inner_decl, "specialization", None)
         if spec_part is None:
             return None
-        specs = getattr(spec_part, 'specializations', None)
+        specs = getattr(spec_part, "specializations", None)
         if not specs:
             return None
 
         for spec in specs:
-            rel = getattr(spec, 'relationship', None)
+            rel = getattr(spec, "relationship", None)
             if rel is None:
                 continue
-            typing = getattr(rel, 'typing', None)
+            typing = getattr(rel, "typing", None)
             if typing is None:
                 continue
-            relationships = getattr(typing, 'relationships', None)
+            relationships = getattr(typing, "relationships", None)
             if not relationships:
                 continue
 
             for r in relationships:
-                rr = getattr(r, 'relationship', None)
+                rr = getattr(r, "relationship", None)
                 if rr is None:
                     continue
-                ft = getattr(rr, 'type', None)
+                ft = getattr(rr, "type", None)
                 if ft is None:
                     continue
-                qn = getattr(ft, 'type', None)
+                qn = getattr(ft, "type", None)
                 if qn is None:
                     continue
-                names = getattr(qn, 'names', None)
+                names = getattr(qn, "names", None)
                 if names:
                     return names[0]
     except (AttributeError, IndexError):
@@ -276,14 +269,14 @@ def _get_typedby_name(element):
 
 def _get_specializes_names(element):
     """Extract specialization (superclass) names from a definition's grammar."""
-    g = getattr(element, 'grammar', None)
+    g = getattr(element, "grammar", None)
     if g is None:
         return []
 
     names = []
     try:
         # For definitions: get_definition -> definition -> declaration -> subclassificationpart
-        defn_method = getattr(g, 'get_definition', None)
+        defn_method = getattr(g, "get_definition", None)
         if defn_method is None:
             return []
 
@@ -291,25 +284,25 @@ def _get_specializes_names(element):
         if not isinstance(d, dict):
             return []
 
-        definition = d.get('definition') or d.get('usage')
+        definition = d.get("definition") or d.get("usage")
         if not definition:
             return []
 
-        declaration = definition.get('declaration')
+        declaration = definition.get("declaration")
         if not declaration:
             return []
 
         # The subclassificationpart is directly under declaration for definitions
-        subclass_part = declaration.get('subclassificationpart')
+        subclass_part = declaration.get("subclassificationpart")
         if not subclass_part:
             return []
 
-        owned_rel = subclass_part.get('ownedRelationship', [])
+        owned_rel = subclass_part.get("ownedRelationship", [])
         for rel in owned_rel:
-            if rel.get('name') == 'OwnedSubclassification':
-                sc = rel.get('superclassifier')
-                if sc and sc.get('names'):
-                    names.extend(sc['names'])
+            if rel.get("name") == "OwnedSubclassification":
+                sc = rel.get("superclassifier")
+                if sc and sc.get("names"):
+                    names.extend(sc["names"])
     except (AttributeError, TypeError):
         pass
 
@@ -318,38 +311,38 @@ def _get_specializes_names(element):
 
 def _get_redefines_names(element):
     """Extract redefinition names from an element's grammar."""
-    g = getattr(element, 'grammar', None)
+    g = getattr(element, "grammar", None)
     if g is None:
         return []
 
     names = []
     try:
-        usage = getattr(g, 'usage', None)
+        usage = getattr(g, "usage", None)
         if usage is None:
             return []
-        decl = getattr(usage, 'declaration', None)
+        decl = getattr(usage, "declaration", None)
         if decl is None:
             return []
-        inner_decl = getattr(decl, 'declaration', None)
+        inner_decl = getattr(decl, "declaration", None)
         if inner_decl is None:
             return []
-        spec_part = getattr(inner_decl, 'specialization', None)
+        spec_part = getattr(inner_decl, "specialization", None)
         if spec_part is None:
             return []
-        specs = getattr(spec_part, 'specializations', None)
+        specs = getattr(spec_part, "specializations", None)
         if not specs:
             return []
 
         for spec in specs:
-            rel = getattr(spec, 'relationship', None)
+            rel = getattr(spec, "relationship", None)
             if rel is None:
                 continue
             # Check for Redefinitions
-            if hasattr(rel, 'children'):
+            if hasattr(rel, "children"):
                 for child in rel.children:
-                    if hasattr(child, 'redefinedFeature'):
+                    if hasattr(child, "redefinedFeature"):
                         rf = child.redefinedFeature
-                        if hasattr(rf, 'names'):
+                        if hasattr(rf, "names"):
                             names.extend(rf.names)
     except (AttributeError, IndexError):
         pass
@@ -359,37 +352,37 @@ def _get_redefines_names(element):
 
 def _get_multiplicity_label(element):
     """Extract multiplicity string like '[4]' from an element's grammar."""
-    grammar = getattr(element, 'grammar', None)
+    grammar = getattr(element, "grammar", None)
     if not grammar:
-        return ''
+        return ""
     try:
-        usage = getattr(grammar, 'usage', None)
+        usage = getattr(grammar, "usage", None)
         if usage is None:
-            return ''
-        decl = getattr(usage, 'declaration', None)
+            return ""
+        decl = getattr(usage, "declaration", None)
         if decl is None:
-            return ''
-        inner_decl = getattr(decl, 'declaration', None)
+            return ""
+        inner_decl = getattr(decl, "declaration", None)
         if inner_decl is None:
-            return ''
-        spec = getattr(inner_decl, 'specialization', None)
+            return ""
+        spec = getattr(inner_decl, "specialization", None)
         if spec is None:
-            return ''
-        mp = getattr(spec, 'multiplicity', None)
+            return ""
+        mp = getattr(spec, "multiplicity", None)
         if mp is None:
-            return ''
+            return ""
         return mp.dump()
     except AttributeError:
-        return ''
+        return ""
 
 
 def _get_stereotype(element, style="bw"):
     """Get the stereotype string for an element."""
-    sysml_type = getattr(element, 'sysml_type', None)
+    sysml_type = getattr(element, "sysml_type", None)
     if sysml_type is None:
         return ""
 
-    is_def = getattr(element, 'is_definition', False)
+    is_def = getattr(element, "is_definition", False)
     stereotype_map = DEFINITION_STEREOTYPES if is_def else USAGE_STEREOTYPES
     label = stereotype_map.get(sysml_type, sysml_type)
 
@@ -397,11 +390,11 @@ def _get_stereotype(element, style="bw"):
     prefix = _get_grammar_prefix(element)
     if prefix is not None:
         parts = []
-        if getattr(prefix, 'isIndividual', None):
+        if getattr(prefix, "isIndividual", None):
             parts.append("individual")
-        pk = getattr(prefix, 'portionKind', None)
+        pk = getattr(prefix, "portionKind", None)
         if pk is not None:
-            pk_kind = getattr(pk, 'kind', None)
+            pk_kind = getattr(pk, "kind", None)
             if pk_kind:
                 parts.append(pk_kind)
         if parts:
@@ -418,15 +411,15 @@ def _get_stereotype(element, style="bw"):
 
 def _get_grammar_prefix(element):
     """Navigate element.grammar to find the OccurrenceUsagePrefix."""
-    grammar = getattr(element, 'grammar', None)
+    grammar = getattr(element, "grammar", None)
     if grammar is None:
         return None
-    return getattr(grammar, 'prefix', None)
+    return getattr(grammar, "prefix", None)
 
 
 def _get_element_name(element):
     """Get a safe PlantUML name for an element."""
-    name = getattr(element, 'name', None)
+    name = getattr(element, "name", None)
 
     # If no declared name, check for redefinition target
     if name is None or len(name) > 30:  # UUID heuristic
@@ -469,32 +462,32 @@ def _extract_flow_endpoints(flow_element):
         (from_names, to_names) where each is a list of name strings
         (e.g. ["actionName", "portName"]) or None if not available.
     """
-    g = getattr(flow_element, 'grammar', None)
+    g = getattr(flow_element, "grammar", None)
     if g is None:
         return None, None
 
-    declaration = getattr(g, 'declaration', None)
+    declaration = getattr(g, "declaration", None)
     if declaration is None:
         return None, None
 
-    children = getattr(declaration, 'children', None)
+    children = getattr(declaration, "children", None)
     if not children or len(children) < 3:
         return None, None
 
     from_names = None
     to_names = None
 
-    for end_idx, result in [(1, 'from'), (2, 'to')]:
+    for end_idx, result in [(1, "from"), (2, "to")]:
         end_member = children[end_idx]
         if end_member is None:
             continue
-        if not hasattr(end_member, 'children'):
+        if not hasattr(end_member, "children"):
             continue
 
         flow_end = end_member.children
         if flow_end is None:
             continue
-        if not hasattr(flow_end, 'children'):
+        if not hasattr(flow_end, "children"):
             continue
 
         # FlowEnd children (v0.68+): FlowEndSubsetting carries the base
@@ -506,16 +499,19 @@ def _extract_flow_endpoints(flow_element):
         names = []
         for child in flow_end.children:
             child_class = child.__class__.__name__
-            if child_class == 'FlowEndSubsetting':
-                ref = getattr(child, 'referencedFeature', None)
-                ref_names = getattr(ref, 'names', None) if ref is not None else None
-                if not ref_names and hasattr(child, 'children') \
-                        and hasattr(child.children, 'names'):
+            if child_class == "FlowEndSubsetting":
+                ref = getattr(child, "referencedFeature", None)
+                ref_names = getattr(ref, "names", None) if ref is not None else None
+                if (
+                    not ref_names
+                    and hasattr(child, "children")
+                    and hasattr(child.children, "names")
+                ):
                     ref_names = child.children.names
                 if ref_names:
                     names.extend(ref_names)
-            elif child_class == 'FlowFeatureMember':
-                ff = getattr(child, 'children', None)
+            elif child_class == "FlowFeatureMember":
+                ff = getattr(child, "children", None)
                 if ff is None:
                     continue
                 # Grammar classes may hold a single child object rather
@@ -523,31 +519,38 @@ def _extract_flow_endpoints(flow_element):
                 if not isinstance(ff, (list, tuple)):
                     ff = [ff]
                 for item in ff:
-                    if item.__class__.__name__ != 'FlowFeature':
-                        if hasattr(item, 'children') and hasattr(item.children, 'names'):
+                    if item.__class__.__name__ != "FlowFeature":
+                        if hasattr(item, "children") and hasattr(
+                            item.children, "names"
+                        ):
                             names.extend(item.children.names)
                         continue
-                    subs = getattr(item, 'children', None)
+                    subs = getattr(item, "children", None)
                     if subs is not None and not isinstance(subs, (list, tuple)):
                         subs = [subs]
-                    for sub in (subs or []):
-                        if sub.__class__.__name__ == 'FlowRedefinition':
+                    for sub in subs or []:
+                        if sub.__class__.__name__ == "FlowRedefinition":
                             # FlowRedefinition carries the chained name as
                             # its child QualifiedName (redefinedFeature is
                             # not populated on the grammar object).
-                            rd = getattr(sub, 'redefinedFeature', None)
-                            rd_names = getattr(rd, 'names', None) if rd is not None else None
+                            rd = getattr(sub, "redefinedFeature", None)
+                            rd_names = (
+                                getattr(rd, "names", None) if rd is not None else None
+                            )
                             if not rd_names:
-                                sub_child = getattr(sub, 'children', None)
-                                rd_names = getattr(sub_child, 'names', None) \
-                                    if sub_child is not None else None
+                                sub_child = getattr(sub, "children", None)
+                                rd_names = (
+                                    getattr(sub_child, "names", None)
+                                    if sub_child is not None
+                                    else None
+                                )
                             if rd_names:
                                 names.extend(rd_names)
-            elif hasattr(child, 'children') and hasattr(child.children, 'names'):
+            elif hasattr(child, "children") and hasattr(child.children, "names"):
                 names.extend(child.children.names)
 
         if names:
-            if result == 'from':
+            if result == "from":
                 from_names = names
             else:
                 to_names = names
@@ -565,14 +568,14 @@ def _find_element_by_qualified_name(model, names):
         return None
 
     # Try full dot-separated name first
-    dot_name = '.'.join(names)
+    dot_name = ".".join(names)
     found = model.find(dot_name)
     if found:
         return found[0] if isinstance(found, list) else found
 
     # Try segment by segment: model -> action -> feature
     for i in range(len(names), 0, -1):
-        segment = '.'.join(names[:i])
+        segment = ".".join(names[:i])
         found = model.find(segment)
         if found:
             elem = found[0] if isinstance(found, list) else found
@@ -580,11 +583,11 @@ def _find_element_by_qualified_name(model, names):
             remaining = names[i:]
             current = elem
             for part in remaining:
-                child = getattr(current, 'children', None)
+                child = getattr(current, "children", None)
                 if child:
                     match = None
                     for c in child:
-                        if getattr(c, 'name', None) == part:
+                        if getattr(c, "name", None) == part:
                             match = c
                             break
                     if match:
@@ -634,7 +637,7 @@ def _expand_with_connected_flows(model, included_ids, show_external=False):
             if id(ref) in included_ids:
                 connected = True
             # Also check parent of resolved element
-            elem_parent = getattr(ref, 'parent', None)
+            elem_parent = getattr(ref, "parent", None)
             if elem_parent:
                 all_endpoint_elements.append(elem_parent)
                 if id(elem_parent) in included_ids:
@@ -673,9 +676,9 @@ def _get_element_type_name(element):
     """Get the SysML type name for the diagram header, e.g. 'package', 'part def'."""
     if element is None:
         return "model"
-    sysml_type = getattr(element, 'sysml_type', None)
+    sysml_type = getattr(element, "sysml_type", None)
     if sysml_type:
-        is_def = getattr(element, 'is_definition', False)
+        is_def = getattr(element, "is_definition", False)
         return f"{sysml_type} def" if is_def else sysml_type
     return type(element).__name__.lower()
 
@@ -697,7 +700,7 @@ def _make_diagram_header(rendering_kind, model, focus=None, elements=None, label
     """
     anchor = focus if focus is not None else (elements[0] if elements else model)
     elem_type = _get_element_type_name(anchor)
-    name = getattr(anchor, 'name', getattr(model, 'name', None)) or ""
+    name = getattr(anchor, "name", getattr(model, "name", None)) or ""
     parts = [rendering_kind]
     if elem_type:
         parts.append(f"[{elem_type}]")
@@ -727,9 +730,18 @@ class PlantUMLGenerator:
         puml = PlantUMLGenerator(model, elements=[wheel, axle]).generate()
     """
 
-    def __init__(self, model, style="bw", direction="TB", include_legend=False,
-                 focus=None, elements=None, max_depth=None, show_external=False,
-                 custom_style=None):
+    def __init__(
+        self,
+        model,
+        style="bw",
+        direction="TB",
+        include_legend=False,
+        focus=None,
+        elements=None,
+        max_depth=None,
+        show_external=False,
+        custom_style=None,
+    ):
         """
         Args:
             model: A sysmlpy Model instance
@@ -786,7 +798,7 @@ class PlantUMLGenerator:
         if self.max_depth is not None and depth >= self.max_depth:
             return
 
-        children = getattr(element, 'children', None)
+        children = getattr(element, "children", None)
         if children:
             for child in children:
                 self._collect_subtree(child, depth + 1)
@@ -821,7 +833,7 @@ class PlantUMLGenerator:
         header = _make_diagram_header(
             "gv", self.model, focus=self.focus, elements=self.elements_filter
         )
-        lines.append(f'title {header}')
+        lines.append(f"title {header}")
         lines.append("")
 
         # Hide default circle on state diagrams
@@ -833,7 +845,9 @@ class PlantUMLGenerator:
 
         # Output elements
         for alias, name, stereotype, elem, is_included in self.elements:
-            lines.append(self._render_element(alias, name, stereotype, elem, is_included))
+            lines.append(
+                self._render_element(alias, name, stereotype, elem, is_included)
+            )
 
         lines.append("")
 
@@ -847,9 +861,9 @@ class PlantUMLGenerator:
                 arrow = f"-[dotted,thickness=1,#999999]{arrow.lstrip('-')}"
 
             if label:
-                lines.append(f'{src} {arrow} {dst} : {label}')
+                lines.append(f"{src} {arrow} {dst} : {label}")
             else:
-                lines.append(f'{src} {arrow} {dst}')
+                lines.append(f"{src} {arrow} {dst}")
 
         lines.append("")
 
@@ -1086,7 +1100,7 @@ class PlantUMLGenerator:
 
         # Typing relationship (element -> typedby)
         # First try the typedby attribute, then extract from grammar
-        typedby = getattr(element, 'typedby', None)
+        typedby = getattr(element, "typedby", None)
         if typedby is None:
             typedby_name = _get_typedby_name(element)
             if typedby_name:
@@ -1104,15 +1118,19 @@ class PlantUMLGenerator:
                 typedby_alias = _get_element_id(typedby, self.id_map)
                 arrow = ARROW_STYLES["typing"]
                 is_external = not typedby_included
-                self.relationships.append((alias, arrow, typedby_alias, "types", is_external))
+                self.relationships.append(
+                    (alias, arrow, typedby_alias, "types", is_external)
+                )
 
         # Specialization relationship (definition -> superclass)
-        if getattr(element, 'is_definition', False):
+        if getattr(element, "is_definition", False):
             specializes_names = _get_specializes_names(element)
             for super_name in specializes_names:
                 super_elem = self.model.find(super_name)
                 if super_elem:
-                    super_elem = super_elem[0] if isinstance(super_elem, list) else super_elem
+                    super_elem = (
+                        super_elem[0] if isinstance(super_elem, list) else super_elem
+                    )
                     super_id = id(super_elem)
                     if super_id not in self._visited:
                         self._traverse(super_elem, parent=None)
@@ -1121,14 +1139,18 @@ class PlantUMLGenerator:
                         super_alias = _get_element_id(super_elem, self.id_map)
                         arrow = ARROW_STYLES["specialization"]
                         is_external = not super_included
-                        self.relationships.append((alias, arrow, super_alias, "specializes", is_external))
+                        self.relationships.append(
+                            (alias, arrow, super_alias, "specializes", is_external)
+                        )
 
         # Redefinition relationship (usage -> redefined feature)
         redefines_names = _get_redefines_names(element)
         for redef_name in redefines_names:
             redef_elem = self.model.find(redef_name)
             if redef_elem:
-                redef_elem = redef_elem[0] if isinstance(redef_elem, list) else redef_elem
+                redef_elem = (
+                    redef_elem[0] if isinstance(redef_elem, list) else redef_elem
+                )
                 redef_id = id(redef_elem)
                 if redef_id not in self._visited:
                     self._traverse(redef_elem, parent=None)
@@ -1137,23 +1159,25 @@ class PlantUMLGenerator:
                     redef_alias = _get_element_id(redef_elem, self.id_map)
                     arrow = ARROW_STYLES["redefinition"]
                     is_external = not redef_included
-                    self.relationships.append((alias, arrow, redef_alias, "redefines", is_external))
+                    self.relationships.append(
+                        (alias, arrow, redef_alias, "redefines", is_external)
+                    )
 
         # Traverse children
-        children = getattr(element, 'children', None)
+        children = getattr(element, "children", None)
         if children:
             for child in children:
                 self._traverse(child, parent=element)
 
     def _render_element(self, alias, name, stereotype, element, is_included=True):
         """Render a single element as PlantUML text."""
-        sysml_type = getattr(element, 'sysml_type', '')
+        sysml_type = getattr(element, "sysml_type", "")
 
-        if sysml_type == 'state':
+        if sysml_type == "state":
             keyword = "rectangle"  # avoid PlantUML state-shape constraints
-        elif sysml_type == 'view':
+        elif sysml_type == "view":
             keyword = "folder"
-        elif sysml_type == 'action':
+        elif sysml_type == "action":
             keyword = "rectangle"
         else:
             keyword = "rectangle"
@@ -1192,9 +1216,17 @@ class PlantUMLGenerator:
         return legend
 
 
-def to_plantuml(model, style="bw", direction="TB", include_legend=False,
-                focus=None, elements=None, max_depth=None, show_external=False,
-                custom_style=None):
+def to_plantuml(
+    model,
+    style="bw",
+    direction="TB",
+    include_legend=False,
+    focus=None,
+    elements=None,
+    max_depth=None,
+    show_external=False,
+    custom_style=None,
+):
     """
     Convenience function to generate PlantUML text from a sysmlpy Model.
 
@@ -1213,11 +1245,17 @@ def to_plantuml(model, style="bw", direction="TB", include_legend=False,
     Returns:
         str: PlantUML text
     """
-    gen = PlantUMLGenerator(model, style=style, direction=direction,
-                            include_legend=include_legend, focus=focus,
-                            elements=elements, max_depth=max_depth,
-                            show_external=show_external,
-                            custom_style=custom_style)
+    gen = PlantUMLGenerator(
+        model,
+        style=style,
+        direction=direction,
+        include_legend=include_legend,
+        focus=focus,
+        elements=elements,
+        max_depth=max_depth,
+        show_external=show_external,
+        custom_style=custom_style,
+    )
     return gen.generate()
 
 
@@ -1228,9 +1266,16 @@ def to_plantuml(model, style="bw", direction="TB", include_legend=False,
 # ============================================================
 
 
-def as_graphical_rendering(model, focus=None, style="bw", direction="TB",
-                           include_legend=False, max_depth=None,
-                           show_external=False, custom_style=None):
+def as_graphical_rendering(
+    model,
+    focus=None,
+    style="bw",
+    direction="TB",
+    include_legend=False,
+    max_depth=None,
+    show_external=False,
+    custom_style=None,
+):
     """Generate a graphical rendering of a model or view.
 
     This is the default rendering: elements as shapes (rectangles, folders)
@@ -1251,10 +1296,16 @@ def as_graphical_rendering(model, focus=None, style="bw", direction="TB",
     Returns:
         str: PlantUML text
     """
-    gen = PlantUMLGenerator(model, style=style, direction=direction,
-                            include_legend=include_legend, focus=focus,
-                            max_depth=max_depth, show_external=show_external,
-                            custom_style=custom_style)
+    gen = PlantUMLGenerator(
+        model,
+        style=style,
+        direction=direction,
+        include_legend=include_legend,
+        focus=focus,
+        max_depth=max_depth,
+        show_external=show_external,
+        custom_style=custom_style,
+    )
     return gen.generate()
 
 
@@ -1264,60 +1315,70 @@ def _extract_binding_connections(model):
     visited = set()
 
     def endpoint_names(member):
-        ends = getattr(member, 'children', []) or []
+        ends = getattr(member, "children", []) or []
         end = ends[0] if ends else None
         names = []
-        for relationship in getattr(end, 'children', []) or []:
-            if relationship.__class__.__name__ != 'OwnedReferenceSubsetting':
+        for relationship in getattr(end, "children", []) or []:
+            if relationship.__class__.__name__ != "OwnedReferenceSubsetting":
                 continue
-            referenced = getattr(relationship, 'referencedFeature', None)
-            if referenced is not None and getattr(referenced, 'names', None):
+            referenced = getattr(relationship, "referencedFeature", None)
+            if referenced is not None and getattr(referenced, "names", None):
                 names.extend(referenced.names)
-            for chain in getattr(relationship, 'elements', []) or []:
-                feature = getattr(chain, 'feature', None)
-                for chaining in getattr(feature, 'children', []) or []:
-                    chained = getattr(chaining, 'chainingFeature', None)
-                    if chained is not None and getattr(chained, 'names', None):
+            for chain in getattr(relationship, "elements", []) or []:
+                feature = getattr(chain, "feature", None)
+                for chaining in getattr(feature, "children", []) or []:
+                    chained = getattr(chaining, "chainingFeature", None)
+                    if chained is not None and getattr(chained, "names", None):
                         names.extend(chained.names)
         return names or None
 
     def qualify(binding, names):
         prefix = []
-        owner = getattr(binding, 'parent', None)
+        owner = getattr(binding, "parent", None)
         while owner is not None:
-            if getattr(owner, 'sysml_type', '') == 'package':
+            if getattr(owner, "sysml_type", "") == "package":
                 break
-            owner_name = getattr(owner, 'name', None)
+            owner_name = getattr(owner, "name", None)
             if owner_name:
                 prefix.insert(0, owner_name)
-            owner = getattr(owner, 'parent', None)
+            owner = getattr(owner, "parent", None)
         return prefix + names
 
     def scan(element):
         if id(element) in visited:
             return
         visited.add(id(element))
-        if getattr(element, 'sysml_type', '') == 'binding':
-            grammar = getattr(element, 'grammar', None)
-            endpoints = [endpoint_names(member)
-                         for member in getattr(grammar, 'children', []) or []]
+        if getattr(element, "sysml_type", "") == "binding":
+            grammar = getattr(element, "grammar", None)
+            endpoints = [
+                endpoint_names(member)
+                for member in getattr(grammar, "children", []) or []
+            ]
             endpoints = [qualify(element, names) for names in endpoints if names]
             if len(endpoints) >= 2:
-                bindings.append((endpoints[0], endpoints[1],
-                                 getattr(element, 'name', None)))
-        for child in getattr(element, 'children', []) or []:
+                bindings.append(
+                    (endpoints[0], endpoints[1], getattr(element, "name", None))
+                )
+        for child in getattr(element, "children", []) or []:
             scan(child)
 
-    for child in getattr(model, 'children', []) or []:
+    for child in getattr(model, "children", []) or []:
         scan(child)
     return bindings
 
 
-def as_interconnection_diagram(model, focus=None, elements=None, style="bw",
-                                direction="TB", include_legend=False,
-                                max_depth=None, show_external=False,
-                                auto_include_connections=True,
-                                custom_style=None):
+def as_interconnection_diagram(
+    model,
+    focus=None,
+    elements=None,
+    style="bw",
+    direction="TB",
+    include_legend=False,
+    max_depth=None,
+    show_external=False,
+    auto_include_connections=True,
+    custom_style=None,
+):
     """Generate an Interconnection View (IV) diagram.
 
     Corresponds to SysML v2 ``InterconnectionView``. Presents exposed
@@ -1351,124 +1412,128 @@ def as_interconnection_diagram(model, focus=None, elements=None, style="bw",
 
     # Style
     if style == "bw":
-        lines.extend([
-            "skinparam monochrome true",
-            "skinparam wrapWidth 300",
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Helvetica",
-            "",
-            "skinparam rectangle<<part def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<part>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<port def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<port>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam port {",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<interface def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<interface>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<item def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<item>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<attribute def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<attribute>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<connection def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<connection>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<flow def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<flow>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-        ])
+        lines.extend(
+            [
+                "skinparam monochrome true",
+                "skinparam wrapWidth 300",
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Helvetica",
+                "",
+                "skinparam rectangle<<part def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<part>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<port def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<port>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam port {",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<interface def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<interface>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<item def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<item>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<attribute def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<attribute>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<connection def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<connection>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<flow def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<flow>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+            ]
+        )
     else:
-        lines.extend([
-            "<style>",
-            "root {",
-            "    BackGroundColor white",
-            "    FontName Helvetica",
-            "    FontSize 13",
-            "}",
-            "rectangle {",
-            "    LineColor #444444",
-            "    LineThickness 1.5",
-            "    BackgroundColor white",
-            "    Padding 10",
-            "}",
-            "</style>",
-            "",
-            "skinparam wrapWidth 400",
-            "",
-            "skinparam rectangle<<part def>> {",
-            "    RoundCorner 0",
-            "}",
-            "skinparam rectangle<<part>> {",
-            "    RoundCorner 15",
-            "}",
-            "skinparam rectangle<<port def>> {",
-            "    RoundCorner 0",
-            "}",
-            "skinparam rectangle<<port>> {",
-            "    RoundCorner 15",
-            "}",
-            "skinparam rectangle<<interface def>> {",
-            "    RoundCorner 0",
-            "}",
-            "skinparam rectangle<<interface>> {",
-            "    RoundCorner 15",
-            "}",
-            "skinparam rectangle<<item def>> {",
-            "    RoundCorner 0",
-            "}",
-            "skinparam rectangle<<item>> {",
-            "    RoundCorner 15",
-            "}",
-            "skinparam rectangle<<attribute>> {",
-            "    RoundCorner 15",
-            "}",
-            "skinparam rectangle<<connection>> {",
-            "    RoundCorner 15",
-            "}",
-            "skinparam rectangle<<flow>> {",
-            "    RoundCorner 15",
-            "}",
-        ])
+        lines.extend(
+            [
+                "<style>",
+                "root {",
+                "    BackGroundColor white",
+                "    FontName Helvetica",
+                "    FontSize 13",
+                "}",
+                "rectangle {",
+                "    LineColor #444444",
+                "    LineThickness 1.5",
+                "    BackgroundColor white",
+                "    Padding 10",
+                "}",
+                "</style>",
+                "",
+                "skinparam wrapWidth 400",
+                "",
+                "skinparam rectangle<<part def>> {",
+                "    RoundCorner 0",
+                "}",
+                "skinparam rectangle<<part>> {",
+                "    RoundCorner 15",
+                "}",
+                "skinparam rectangle<<port def>> {",
+                "    RoundCorner 0",
+                "}",
+                "skinparam rectangle<<port>> {",
+                "    RoundCorner 15",
+                "}",
+                "skinparam rectangle<<interface def>> {",
+                "    RoundCorner 0",
+                "}",
+                "skinparam rectangle<<interface>> {",
+                "    RoundCorner 15",
+                "}",
+                "skinparam rectangle<<item def>> {",
+                "    RoundCorner 0",
+                "}",
+                "skinparam rectangle<<item>> {",
+                "    RoundCorner 15",
+                "}",
+                "skinparam rectangle<<attribute>> {",
+                "    RoundCorner 15",
+                "}",
+                "skinparam rectangle<<connection>> {",
+                "    RoundCorner 15",
+                "}",
+                "skinparam rectangle<<flow>> {",
+                "    RoundCorner 15",
+                "}",
+            ]
+        )
 
     if custom_style:
         lines.append("")
@@ -1483,25 +1548,30 @@ def as_interconnection_diagram(model, focus=None, elements=None, style="bw",
     lines.append("")
 
     header = _make_diagram_header(
-        "iv", model, focus=focus, elements=elements,
-        label="Interconnection View"
+        "iv", model, focus=focus, elements=elements, label="Interconnection View"
     )
-    lines.append(f'title {header}')
+    lines.append(f"title {header}")
     lines.append("")
     lines.append("hide circle")
     lines.append("")
 
     # Build inclusion set
-    gen = PlantUMLGenerator(model, style=style, focus=focus,
-                            elements=elements, max_depth=max_depth,
-                            include_legend=False,
-                            show_external=show_external)
+    gen = PlantUMLGenerator(
+        model,
+        style=style,
+        focus=focus,
+        elements=elements,
+        max_depth=max_depth,
+        include_legend=False,
+        show_external=show_external,
+    )
     gen._build_inclusion_set()
 
     # Auto-expand with connected flows (grammar-level scanning)
     if auto_include_connections:
-        _expand_with_connected_flows(model, gen._included_ids,
-                                     show_external=show_external)
+        _expand_with_connected_flows(
+            model, gen._included_ids, show_external=show_external
+        )
 
     # Collect all flow connections for arrow rendering
     flow_connections = _extract_flow_connections(model)
@@ -1519,14 +1589,15 @@ def as_interconnection_diagram(model, focus=None, elements=None, style="bw",
     # Interconnection-relevant element types.  Flows and connections are
     # EDGES on an iv (official notation), not nodes — they are excluded
     # from element rendering and drawn from the extractions below.
-    iv_types = {"part", "port", "interface", "item", "attribute",
-                "allocation"}
+    iv_types = {"part", "port", "interface", "item", "attribute", "allocation"}
 
     def _renders(element):
-        st = getattr(element, 'sysml_type', '')
-        return (id(element) in included_ids
-                and st in iv_types
-                and st not in ('flow', 'connection'))
+        st = getattr(element, "sysml_type", "")
+        return (
+            id(element) in included_ids
+            and st in iv_types
+            and st not in ("flow", "connection")
+        )
 
     # Definitions typed by included usages are not drawn: the usage label
     # carries the type (``s : Sensor``, official iv notation) and the
@@ -1534,15 +1605,14 @@ def as_interconnection_diagram(model, focus=None, elements=None, style="bw",
     consumed_def_ids = set()
 
     def _collect_consumed(element):
-        if (_renders(element)
-                and not getattr(element, 'is_definition', False)):
+        if _renders(element) and not getattr(element, "is_definition", False):
             d = _resolve_typed_def(model, _get_typedby_name(element))
-            if d is not None and getattr(d, 'is_definition', False):
+            if d is not None and getattr(d, "is_definition", False):
                 consumed_def_ids.add(id(d))
-        for child in getattr(element, 'children', None) or []:
+        for child in getattr(element, "children", None) or []:
             _collect_consumed(child)
 
-    for child in getattr(model, 'children', None) or []:
+    for child in getattr(model, "children", None) or []:
         _collect_consumed(child)
 
     # Typed labels: usages show ``name : Type`` (typing is conveyed in
@@ -1552,8 +1622,8 @@ def as_interconnection_diagram(model, focus=None, elements=None, style="bw",
 
     # Inherited ports: a usage exposes the ports of its typed definition
     # chain (definition + specializes ancestors) as boundary features.
-    synth_ports = {}   # usage_id -> [(alias, label)]
-    port_map = {}      # (owner_id, port_name) -> alias
+    synth_ports = {}  # usage_id -> [(alias, label)]
+    port_map = {}  # (owner_id, port_name) -> alias
     port_counter = [0]
 
     def _chain_port_defs(tb_name):
@@ -1564,8 +1634,8 @@ def as_interconnection_diagram(model, focus=None, elements=None, style="bw",
             d = _resolve_typed_def(model, tb_name)
             if d is None:
                 return
-            for c in getattr(d, 'children', None) or []:
-                if getattr(c, 'sysml_type', '') == 'port':
+            for c in getattr(d, "children", None) or []:
+                if getattr(c, "sysml_type", "") == "port":
                     yield c
             tb_name = (_get_specializes_names(d) or [None])[0]
 
@@ -1580,10 +1650,13 @@ def as_interconnection_diagram(model, focus=None, elements=None, style="bw",
         """
         owner_id = id(element)
         seen = set()
-        own = [c for c in getattr(element, 'children', None) or []
-               if getattr(c, 'sysml_type', '') == 'port']
+        own = [
+            c
+            for c in getattr(element, "children", None) or []
+            if getattr(c, "sysml_type", "") == "port"
+        ]
         for p in own:
-            nm = getattr(p, 'name', None)
+            nm = getattr(p, "name", None)
             if nm is None or (owner_id, nm) in port_map:
                 continue
             alias = id_map.get(id(p))
@@ -1592,9 +1665,9 @@ def as_interconnection_diagram(model, focus=None, elements=None, style="bw",
             port_map[(owner_id, nm)] = alias
             seen.add(nm)
         entries = []
-        if not getattr(element, 'is_definition', False):
+        if not getattr(element, "is_definition", False):
             for p in _chain_port_defs(_get_typedby_name(element)):
-                nm = getattr(p, 'name', None)
+                nm = getattr(p, "name", None)
                 if nm is None or nm in seen or (owner_id, nm) in port_map:
                     continue
                 port_counter[0] += 1
@@ -1607,7 +1680,7 @@ def as_interconnection_diagram(model, focus=None, elements=None, style="bw",
 
     # DFS over the model in the generator's order, keeping the nearest
     # rendered ancestor for enclosure.
-    ordered = []   # (element, parent_element_or_None) in DFS order
+    ordered = []  # (element, parent_element_or_None) in DFS order
 
     def _dfs(element, parent_rendered):
         if id(element) in consumed_def_ids:
@@ -1616,18 +1689,19 @@ def as_interconnection_diagram(model, focus=None, elements=None, style="bw",
         if renders:
             ordered.append((element, parent_rendered))
             _collect_ports(element)
-        for child in getattr(element, 'children', None) or []:
+        for child in getattr(element, "children", None) or []:
             _dfs(child, element if renders else parent_rendered)
 
-    for child in getattr(model, 'children', None) or []:
+    for child in getattr(model, "children", None) or []:
         _dfs(child, None)
 
     # Emit elements with containment as enclosure (nested rectangles),
     # not as *-- edges.
     children_of = {}
     for elem, parent in ordered:
-        children_of.setdefault(id(parent) if parent is not None else None,
-                               []).append(elem)
+        children_of.setdefault(id(parent) if parent is not None else None, []).append(
+            elem
+        )
 
     def _emit(elem, depth, boundary_port=False):
         alias = id_map.get(id(elem))
@@ -1648,8 +1722,9 @@ def as_interconnection_diagram(model, focus=None, elements=None, style="bw",
         if own_kids or inh:
             lines.append(f'{pad}rectangle "{label}" as {alias} {stereo} {{')
             for k in own_kids:
-                _emit(k, depth + 1,
-                      boundary_port=getattr(k, 'sysml_type', '') == 'port')
+                _emit(
+                    k, depth + 1, boundary_port=getattr(k, "sysml_type", "") == "port"
+                )
             for palias, plabel, _is_synth in inh:
                 lines.append(f'{pad}    port "{plabel}" as {palias} <<port>>')
             lines.append(pad + "}")
@@ -1664,10 +1739,13 @@ def as_interconnection_diagram(model, focus=None, elements=None, style="bw",
 
     # Interconnection edges only: connections and flows.  Containment is
     # conveyed by enclosure above; typing by the ``name : Type`` labels.
-    connect_arrows = {ARROW_STYLES["binding"], ARROW_STYLES["connector"],
-                      ARROW_STYLES["connector_directed"],
-                      ARROW_STYLES["succession_flow"],
-                      ARROW_STYLES["allocation"]}
+    connect_arrows = {
+        ARROW_STYLES["binding"],
+        ARROW_STYLES["connector"],
+        ARROW_STYLES["connector_directed"],
+        ARROW_STYLES["succession_flow"],
+        ARROW_STYLES["allocation"],
+    }
     for src, arrow, dst, label, is_external in relationships:
         if arrow not in connect_arrows:
             continue
@@ -1676,9 +1754,9 @@ def as_interconnection_diagram(model, focus=None, elements=None, style="bw",
         if is_external:
             arrow = f"-[dotted,thickness=1,#999999]{arrow.lstrip('-')}"
         if label:
-            lines.append(f'{src} {arrow} {dst} : {label}')
+            lines.append(f"{src} {arrow} {dst} : {label}")
         else:
-            lines.append(f'{src} {arrow} {dst}')
+            lines.append(f"{src} {arrow} {dst}")
 
     def _resolve_endpoint(names):
         """Resolve a feature path to a rendered alias.
@@ -1699,8 +1777,8 @@ def as_interconnection_diagram(model, focus=None, elements=None, style="bw",
         cur = base
         for seg in names[1:]:
             nxt = None
-            for c in getattr(cur, 'children', None) or []:
-                if getattr(c, 'name', None) == seg:
+            for c in getattr(cur, "children", None) or []:
+                if getattr(c, "name", None) == seg:
                     nxt = c
                     break
             if nxt is not None:
@@ -1713,9 +1791,12 @@ def as_interconnection_diagram(model, focus=None, elements=None, style="bw",
         return id_map.get(id(cur))
 
     def _clean_label(name):
-        if (name and len(name) == 36 and name.count("-") == 4
-                and all(c in "0123456789abcdef"
-                        for c in name.replace("-", ""))):
+        if (
+            name
+            and len(name) == 36
+            and name.count("-") == 4
+            and all(c in "0123456789abcdef" for c in name.replace("-", ""))
+        ):
             return None
         return name
 
@@ -1768,49 +1849,66 @@ def as_interconnection_diagram(model, focus=None, elements=None, style="bw",
     lines.append("")
 
     if include_legend:
-        lines.extend([
-            "legend right",
-            "  <b>Interconnection Legend</b>",
-            "  Relationship: Notation",
-            "  Binding (==): -[thickness=5]-",
-            "  Connection: -[thickness=3]-",
-            "  Flow Transfer: -->",
-            "  Allocation: -[thickness=5,dotted]->",
-            "endlegend",
-        ])
+        lines.extend(
+            [
+                "legend right",
+                "  <b>Interconnection Legend</b>",
+                "  Relationship: Notation",
+                "  Binding (==): -[thickness=5]-",
+                "  Connection: -[thickness=3]-",
+                "  Flow Transfer: -->",
+                "  Allocation: -[thickness=5,dotted]->",
+                "endlegend",
+            ]
+        )
         lines.append("")
 
     lines.append("@enduml")
     return "\n".join(lines)
 
 
-def as_interconnection_view(model, focus=None, elements=None, style="bw",
-                             direction="TB", include_legend=False,
-                             max_depth=None, show_external=False,
-                             auto_include_connections=True,
-                             custom_style=None):
+def as_interconnection_view(
+    model,
+    focus=None,
+    elements=None,
+    style="bw",
+    direction="TB",
+    include_legend=False,
+    max_depth=None,
+    show_external=False,
+    auto_include_connections=True,
+    custom_style=None,
+):
     """Alias for :func:`as_interconnection_diagram`.
 
     Corresponds to SysML v2 ``InterconnectionView`` (short name ``iv``).
     """
     return as_interconnection_diagram(
-        model, focus=focus, elements=elements, style=style,
-        direction=direction, include_legend=include_legend,
-        max_depth=max_depth, show_external=show_external,
+        model,
+        focus=focus,
+        elements=elements,
+        style=style,
+        direction=direction,
+        include_legend=include_legend,
+        max_depth=max_depth,
+        show_external=show_external,
         auto_include_connections=auto_include_connections,
         custom_style=custom_style,
     )
 
 
-
-
-
-
-
-
-def as_action_flow_view(model, focus=None, elements=None, style="bw", direction="TB",
-                        include_legend=False, max_depth=None, show_external=False,
-                        auto_include_flows=True, custom_style=None):
+def as_action_flow_view(
+    model,
+    focus=None,
+    elements=None,
+    style="bw",
+    direction="TB",
+    include_legend=False,
+    max_depth=None,
+    show_external=False,
+    auto_include_flows=True,
+    custom_style=None,
+):
     """Generate an Action Flow View (AFV) diagram.
 
     Corresponds to SysML v2 ``ActionFlowView``, which specializes
@@ -1846,114 +1944,118 @@ def as_action_flow_view(model, focus=None, elements=None, style="bw", direction=
 
     # Style block
     if style == "bw":
-        lines.extend([
-            "skinparam monochrome true",
-            "skinparam wrapWidth 300",
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Helvetica",
-            "",
-            "skinparam rectangle<<action def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<action>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<flow def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<flow>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<attribute def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<attribute>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<port def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<port>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<part def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<part>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "",
-            "' Swim lane styling for actions",
-            "skinparam rectangle<<action def>> {",
-            "    StereotypeFontSize 11",
-            "}",
-            "skinparam rectangle<<action>> {",
-            "    StereotypeFontSize 11",
-            "}",
-            "' Control nodes (initial/final/decision/merge/fork/join)",
-            "skinparam circle<<initial>> {",
-            "    BackgroundColor black",
-            "    BorderColor black",
-            "}",
-            "skinparam circle<<final>> {",
-            "    BackgroundColor white",
-            "    BorderColor black",
-            "}",
-            "skinparam hexagon {",
-            "    BackgroundColor white",
-            "    BorderColor black",
-            "}",
-        ])
+        lines.extend(
+            [
+                "skinparam monochrome true",
+                "skinparam wrapWidth 300",
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Helvetica",
+                "",
+                "skinparam rectangle<<action def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<action>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<flow def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<flow>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<attribute def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<attribute>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<port def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<port>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<part def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<part>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "",
+                "' Swim lane styling for actions",
+                "skinparam rectangle<<action def>> {",
+                "    StereotypeFontSize 11",
+                "}",
+                "skinparam rectangle<<action>> {",
+                "    StereotypeFontSize 11",
+                "}",
+                "' Control nodes (initial/final/decision/merge/fork/join)",
+                "skinparam circle<<initial>> {",
+                "    BackgroundColor black",
+                "    BorderColor black",
+                "}",
+                "skinparam circle<<final>> {",
+                "    BackgroundColor white",
+                "    BorderColor black",
+                "}",
+                "skinparam hexagon {",
+                "    BackgroundColor white",
+                "    BorderColor black",
+                "}",
+            ]
+        )
     else:
-        lines.extend([
-            "<style>",
-            "root {",
-            "    BackGroundColor white",
-            "    FontName Helvetica",
-            "    FontSize 13",
-            "}",
-            "rectangle {",
-            "    LineColor #444444",
-            "    LineThickness 1.5",
-            "    BackgroundColor white",
-            "    Padding 10",
-            "}",
-            "</style>",
-            "",
-            "skinparam wrapWidth 400",
-            "",
-            "skinparam rectangle<<action def>> {",
-            "    RoundCorner 0",
-            "}",
-            "skinparam rectangle<<action>> {",
-            "    RoundCorner 15",
-            "}",
-            "skinparam rectangle<<flow def>> {",
-            "    RoundCorner 0",
-            "}",
-            "skinparam rectangle<<flow>> {",
-            "    RoundCorner 15",
-            "}",
-            "skinparam rectangle<<attribute>> {",
-            "    RoundCorner 15",
-            "}",
-            "skinparam rectangle<<port>> {",
-            "    RoundCorner 15",
-            "}",
-            "skinparam rectangle<<part>> {",
-            "    RoundCorner 15",
-            "}",
-        ])
+        lines.extend(
+            [
+                "<style>",
+                "root {",
+                "    BackGroundColor white",
+                "    FontName Helvetica",
+                "    FontSize 13",
+                "}",
+                "rectangle {",
+                "    LineColor #444444",
+                "    LineThickness 1.5",
+                "    BackgroundColor white",
+                "    Padding 10",
+                "}",
+                "</style>",
+                "",
+                "skinparam wrapWidth 400",
+                "",
+                "skinparam rectangle<<action def>> {",
+                "    RoundCorner 0",
+                "}",
+                "skinparam rectangle<<action>> {",
+                "    RoundCorner 15",
+                "}",
+                "skinparam rectangle<<flow def>> {",
+                "    RoundCorner 0",
+                "}",
+                "skinparam rectangle<<flow>> {",
+                "    RoundCorner 15",
+                "}",
+                "skinparam rectangle<<attribute>> {",
+                "    RoundCorner 15",
+                "}",
+                "skinparam rectangle<<port>> {",
+                "    RoundCorner 15",
+                "}",
+                "skinparam rectangle<<part>> {",
+                "    RoundCorner 15",
+                "}",
+            ]
+        )
 
     if custom_style:
         lines.append("")
@@ -1967,25 +2069,29 @@ def as_action_flow_view(model, focus=None, elements=None, style="bw", direction=
         lines.append("top to bottom direction")
     lines.append("")
 
-    header = _make_diagram_header(
-        "av", model, focus=focus, label="Action Flow View"
-    )
-    lines.append(f'title {header}')
+    header = _make_diagram_header("av", model, focus=focus, label="Action Flow View")
+    lines.append(f"title {header}")
     lines.append("")
     lines.append("hide circle")
     lines.append("")
 
     # Build inclusion set
-    gen = PlantUMLGenerator(model, style=style, focus=focus,
-                            elements=elements, max_depth=max_depth,
-                            include_legend=False,
-                            show_external=show_external)
+    gen = PlantUMLGenerator(
+        model,
+        style=style,
+        focus=focus,
+        elements=elements,
+        max_depth=max_depth,
+        include_legend=False,
+        show_external=show_external,
+    )
     gen._build_inclusion_set()
 
     # Auto-expand with connected flows
     if auto_include_flows:
-        _expand_with_connected_flows(model, gen._included_ids,
-                                     show_external=show_external)
+        _expand_with_connected_flows(
+            model, gen._included_ids, show_external=show_external
+        )
 
     # Collect all flow connections for arrow rendering
     flow_connections = _extract_flow_connections(model)
@@ -2002,13 +2108,13 @@ def as_action_flow_view(model, focus=None, elements=None, style="bw", direction=
 
     declared_aliases = set()
     for alias, name, stereotype, elem, is_included in elements_list:
-        sysml_type = getattr(elem, 'sysml_type', '')
+        sysml_type = getattr(elem, "sysml_type", "")
         if sysml_type in afv_types:
             keyword = "rectangle"
-            if sysml_type == 'state':
+            if sysml_type == "state":
                 keyword = "rectangle"  # avoid PlantUML state-shape constraints
                 stereotype = "<<state>>"
-            elif sysml_type == 'view':
+            elif sysml_type == "view":
                 keyword = "folder"
             lines.append(f'{keyword} "{name}" as {alias} {stereotype}')
             declared_aliases.add(alias)
@@ -2021,15 +2127,16 @@ def as_action_flow_view(model, focus=None, elements=None, style="bw", direction=
     for src, arrow, dst, label, is_external in relationships:
         if is_external and not show_external:
             continue
-        if not is_external and (src not in declared_aliases
-                                or dst not in declared_aliases):
+        if not is_external and (
+            src not in declared_aliases or dst not in declared_aliases
+        ):
             continue
         if is_external:
             arrow = f"-[dotted,thickness=1,#999999]{arrow.lstrip('-')}"
         if label:
-            lines.append(f'{src} {arrow} {dst} : {label}')
+            lines.append(f"{src} {arrow} {dst} : {label}")
         else:
-            lines.append(f'{src} {arrow} {dst}')
+            lines.append(f"{src} {arrow} {dst}")
 
     lines.append("")
 
@@ -2037,7 +2144,9 @@ def as_action_flow_view(model, focus=None, elements=None, style="bw", direction=
     # Grammar-level flows won't have entries in the id_map, so we check
     # if their resolved source/target elements are in the inclusion set.
     for from_names, to_names, flow_name, is_grammar_obj in flow_connections:
-        from_elem = _find_element_by_qualified_name(model, from_names) if from_names else None
+        from_elem = (
+            _find_element_by_qualified_name(model, from_names) if from_names else None
+        )
         to_elem = _find_element_by_qualified_name(model, to_names) if to_names else None
 
         if from_elem is None or to_elem is None:
@@ -2060,7 +2169,9 @@ def as_action_flow_view(model, focus=None, elements=None, style="bw", direction=
             # official notation, so fall back to the neutral "flow" label
             # (v0.101.0: names are None rather than visitor-minted uuids).
             label_text = flow_name if flow_name else "flow"
-            lines.append(f'{from_alias} {ARROW_STYLES["flow"]} {to_alias} : {label_text}')
+            lines.append(
+                f'{from_alias} {ARROW_STYLES["flow"]} {to_alias} : {label_text}'
+            )
 
     lines.append("")
 
@@ -2069,24 +2180,27 @@ def as_action_flow_view(model, focus=None, elements=None, style="bw", direction=
     # (dotted ..> per the official successions notation).
     control_chains = _extract_control_chains(model)
     if control_chains:
-        _render_control_chains(model, control_chains, gen, id_map, lines,
-                               show_external=show_external)
+        _render_control_chains(
+            model, control_chains, gen, id_map, lines, show_external=show_external
+        )
 
     lines.append("")
 
     if include_legend:
-        lines.extend([
-            "legend right",
-            "  <b>Action Flow Legend</b>",
-            "  Relationship: Notation",
-            "  Flow Transfer: -->",
-            "  Succession Flow: ..>",
-            "  Binding (==): -[thickness=5]-",
-            "  Connection: -[thickness=3]-",
-            "  Composite (owns): *--",
-            "  Feature Typing: --:|> ",
-            "endlegend",
-        ])
+        lines.extend(
+            [
+                "legend right",
+                "  <b>Action Flow Legend</b>",
+                "  Relationship: Notation",
+                "  Flow Transfer: -->",
+                "  Succession Flow: ..>",
+                "  Binding (==): -[thickness=5]-",
+                "  Connection: -[thickness=3]-",
+                "  Composite (owns): *--",
+                "  Feature Typing: --:|> ",
+                "endlegend",
+            ]
+        )
         lines.append("")
 
     lines.append("@enduml")
@@ -2101,10 +2215,10 @@ def _scan_grammar_body_for_flows(grammar_obj, result_list):
 
     Appends (from_names, to_names, flow_name) tuples to result_list.
     """
-    body = getattr(grammar_obj, 'body', None)
+    body = getattr(grammar_obj, "body", None)
     if body is None:
         return
-    children = getattr(body, 'children', None)
+    children = getattr(body, "children", None)
     if children is None:
         return
     if not isinstance(children, list):
@@ -2120,25 +2234,32 @@ def _scan_body_tree(node, result_list):
         return
 
     class_name = node.__class__.__name__
-    if class_name in ('FlowConnectionUsage', 'FlowConnectionDefinition',
-                      'SuccessionFlowConnectionUsage'):
+    if class_name in (
+        "FlowConnectionUsage",
+        "FlowConnectionDefinition",
+        "SuccessionFlowConnectionUsage",
+    ):
         from_names, to_names = _extract_flow_endpoints_from_grammar(node)
         # Extract name from declaration
         flow_name = None
-        decl = getattr(node, 'declaration', None)
+        decl = getattr(node, "declaration", None)
         if decl:
-            inner_decl = getattr(decl, 'declaration', None)
-            if inner_decl and hasattr(inner_decl, 'identification') and inner_decl.identification:
+            inner_decl = getattr(decl, "declaration", None)
+            if (
+                inner_decl
+                and hasattr(inner_decl, "identification")
+                and inner_decl.identification
+            ):
                 flow_name = inner_decl.identification.declaredName
         # Also try usage-level declaration
-        if flow_name is None and hasattr(node, 'declaration'):
+        if flow_name is None and hasattr(node, "declaration"):
             d = node.declaration
-            if hasattr(d, 'identification') and d.identification:
+            if hasattr(d, "identification") and d.identification:
                 flow_name = d.identification.declaredName
         result_list.append((from_names, to_names, flow_name, node))
         return
 
-    children = getattr(node, 'children', None)
+    children = getattr(node, "children", None)
     if children is None:
         return
     if not isinstance(children, list):
@@ -2149,32 +2270,32 @@ def _scan_body_tree(node, result_list):
 
 def _extract_flow_endpoints_from_grammar(flow_grammar):
     """Extract from/to names from a FlowConnectionUsage/FlowConnectionDefinition grammar object."""
-    declaration = getattr(flow_grammar, 'declaration', None)
+    declaration = getattr(flow_grammar, "declaration", None)
     if declaration is None:
         return None, None
 
-    children = getattr(declaration, 'children', None)
+    children = getattr(declaration, "children", None)
     if not children or len(children) < 3:
         return None, None
 
     from_names = None
     to_names = None
 
-    for end_idx, result in [(1, 'from'), (2, 'to')]:
+    for end_idx, result in [(1, "from"), (2, "to")]:
         end_member = children[end_idx]
         if end_member is None:
             continue
-        if not hasattr(end_member, 'children'):
+        if not hasattr(end_member, "children"):
             continue
         flow_end = end_member.children
         if flow_end is None:
             continue
-        if not hasattr(flow_end, 'children'):
+        if not hasattr(flow_end, "children"):
             continue
         for child in flow_end.children:
-            if hasattr(child, 'children') and hasattr(child.children, 'names'):
+            if hasattr(child, "children") and hasattr(child.children, "names"):
                 names = child.children.names
-                if result == 'from':
+                if result == "from":
                     from_names = names
                 else:
                     to_names = names
@@ -2201,8 +2322,8 @@ def _typed_label(element, model):
     """
     name = _get_element_name(element)
     d = _resolve_typed_def(model, _get_typedby_name(element))
-    tname = getattr(d, 'name', None) if d is not None else None
-    if not tname and d is not None and getattr(d, 'names', None):
+    tname = getattr(d, "name", None) if d is not None else None
+    if not tname and d is not None and getattr(d, "names", None):
         tname = d.names[-1]
     if tname:
         return f"{name} : {tname}"
@@ -2217,20 +2338,20 @@ def _flow_declared_name(flow_element):
     FlowConnectionDeclaration -> UsageDeclaration -> FeatureDeclaration
     -> Identification.declaredName chain.  Returns None when absent.
     """
-    g = getattr(flow_element, 'grammar', None)
+    g = getattr(flow_element, "grammar", None)
     if g is None:
         return None
-    decl = getattr(g, 'declaration', None)
+    decl = getattr(g, "declaration", None)
     if decl is None:
         return None
-    d = getattr(decl, 'declaration', None)      # UsageDeclaration
+    d = getattr(decl, "declaration", None)  # UsageDeclaration
     if d is None:
         return None
-    d2 = getattr(d, 'declaration', None)        # FeatureDeclaration
+    d2 = getattr(d, "declaration", None)  # FeatureDeclaration
     if d2 is None:
         return None
-    ident = getattr(d2, 'identification', None)
-    return getattr(ident, 'declaredName', None) if ident is not None else None
+    ident = getattr(d2, "identification", None)
+    return getattr(ident, "declaredName", None) if ident is not None else None
 
 
 def _extract_flow_connections(model):
@@ -2251,34 +2372,35 @@ def _extract_flow_connections(model):
         visited.add(elem_id)
 
         if isinstance(element, (Model, Package)):
-            for child in getattr(element, 'children', []):
+            for child in getattr(element, "children", []):
                 _scan_element(child)
             return
 
         # Check for Usage-level flow
-        if getattr(element, 'sysml_type', '') == 'flow':
+        if getattr(element, "sysml_type", "") == "flow":
             from_names, to_names = _extract_flow_endpoints(element)
-            flow_name = getattr(element, 'name', None)
+            flow_name = getattr(element, "name", None)
             # v0.101.0: anonymous members keep name=None, so the declared
             # name must also be recovered when the name is None — the
             # uuid-shape check alone used to catch the old uuid sentinel
-            if ((flow_name and len(flow_name) == 36
-                 and flow_name.count("-") == 4) or not flow_name):
+            if (
+                flow_name and len(flow_name) == 36 and flow_name.count("-") == 4
+            ) or not flow_name:
                 declared = _flow_declared_name(element)
                 if declared:
                     flow_name = declared
             connections.append((from_names, to_names, flow_name, False))
 
         # Scan every element's grammar body for embedded flows
-        grammar = getattr(element, 'grammar', None)
+        grammar = getattr(element, "grammar", None)
         if grammar:
             _scan_grammar_body_for_flows(grammar, connections)
 
         # Recurse into children
-        for child in getattr(element, 'children', []):
+        for child in getattr(element, "children", []):
             _scan_element(child)
 
-    for child in getattr(model, 'children', []):
+    for child in getattr(model, "children", []):
         _scan_element(child)
 
     return connections
@@ -2318,13 +2440,13 @@ def _extract_control_chains(model):
     sem_by_grammar = {}
 
     def _index(el):
-        g = getattr(el, 'grammar', None)
+        g = getattr(el, "grammar", None)
         if g is not None and id(g) not in sem_by_grammar:
             sem_by_grammar[id(g)] = el
-        for child in getattr(el, 'children', None) or []:
+        for child in getattr(el, "children", None) or []:
             _index(child)
 
-    for child in getattr(model, 'children', []):
+    for child in getattr(model, "children", []):
         _index(child)
 
     def _kids(value):
@@ -2336,22 +2458,22 @@ def _extract_control_chains(model):
 
     def _inner_usage(member):
         """First usage-level node under an ActionNodeMember/BehaviorUsageMember."""
-        for sub in _kids(getattr(member, 'children', None)):
+        for sub in _kids(getattr(member, "children", None)):
             for node in _kids(sub):
                 return node
         return None
 
     def _resolve_target(name, registry):
-        if name in ('done', 'terminate'):
-            return ('final',)
-        if name in ('start',):
-            return ('initial',)
+        if name in ("done", "terminate"):
+            return ("final",)
+        if name in ("start",):
+            return ("initial",)
         return registry.get(name)
 
     def _scan_body(owner, body):
         items = []
-        for item in _kids(getattr(body, 'children', None)):
-            for member in _kids(getattr(item, 'children', None)):
+        for item in _kids(getattr(body, "children", None)):
+            for member in _kids(getattr(item, "children", None)):
                 items.append(member)
         if not items:
             return
@@ -2360,72 +2482,75 @@ def _extract_control_chains(model):
         registry = {}
         for member in items:
             mname = member.__class__.__name__
-            if mname not in ('ActionNodeMember', 'BehaviorUsageMember'):
+            if mname not in ("ActionNodeMember", "BehaviorUsageMember"):
                 continue
-            for sub in _kids(getattr(member, 'children', None)):
-                for node in _kids(getattr(sub, 'children', None)):
-                    if node.__class__.__name__ == 'ControlNode':
-                        dname = getattr(node, 'declared_name', None)
+            for sub in _kids(getattr(member, "children", None)):
+                for node in _kids(getattr(sub, "children", None)):
+                    if node.__class__.__name__ == "ControlNode":
+                        dname = getattr(node, "declared_name", None)
                         if dname:
-                            registry[dname] = ('control', node)
+                            registry[dname] = ("control", node)
                     else:
                         sem = sem_by_grammar.get(id(node))
-                        name = getattr(sem, 'name', None) if sem is not None else None
+                        name = getattr(sem, "name", None) if sem is not None else None
                         if name:
-                            registry.setdefault(name, ('action', sem))
+                            registry.setdefault(name, ("action", sem))
 
         # Pass 2: walk the chain in source order.
-        nodes = []          # (kind, name, ref)
-        edges = []          # (src_ref, dst_ref, label)
-        last = None         # current chain tail
+        nodes = []  # (kind, name, ref)
+        edges = []  # (src_ref, dst_ref, label)
+        last = None  # current chain tail
         last_decision = None
         pending_empty = False
         seen_kinds = set()
 
         for member in items:
             mname = member.__class__.__name__
-            if mname == 'EmptySuccessionMember':
+            if mname == "EmptySuccessionMember":
                 pending_empty = True
-            elif mname == 'InitialNodeMember':
-                nodes.append(('initial', None, None))
-                last = ('initial',)
-                seen_kinds.add('initial')
+            elif mname == "InitialNodeMember":
+                nodes.append(("initial", None, None))
+                last = ("initial",)
+                seen_kinds.add("initial")
                 pending_empty = False
-            elif mname == 'ActionTargetSuccessionMember':
-                tgt = getattr(member, 'declared_name', None)
-                cond = getattr(member, 'condition', None)
-                kw = getattr(member, 'keyword', 'then')
+            elif mname == "ActionTargetSuccessionMember":
+                tgt = getattr(member, "declared_name", None)
+                cond = getattr(member, "condition", None)
+                kw = getattr(member, "keyword", "then")
                 if tgt is None:
                     continue
-                if (cond or kw == 'else') and last_decision is not None:
+                if (cond or kw == "else") and last_decision is not None:
                     src = last_decision
                 else:
                     src = last
-                if tgt in ('done', 'terminate'):
-                    dst = ('final',)
+                if tgt in ("done", "terminate"):
+                    dst = ("final",)
                 else:
                     dst = registry.get(tgt)
                 if dst is None:
                     continue
-                label = cond if cond else ('else' if kw == 'else' else None)
+                label = cond if cond else ("else" if kw == "else" else None)
                 edges.append((src, dst, label))
                 # Advance the chain on plain 'then'; guarded/else branches
                 # fan out from the decision node and do not advance it.
-                if not cond and kw == 'then':
+                if not cond and kw == "then":
                     last = dst
-                    if dst[0] == 'control' and getattr(dst[1], 'keyword', None) == 'decide':
+                    if (
+                        dst[0] == "control"
+                        and getattr(dst[1], "keyword", None) == "decide"
+                    ):
                         last_decision = dst
-                seen_kinds.add('edges')
-            elif mname in ('ActionNodeMember', 'BehaviorUsageMember'):
+                seen_kinds.add("edges")
+            elif mname in ("ActionNodeMember", "BehaviorUsageMember"):
                 ref = None
-                for sub in _kids(getattr(member, 'children', None)):
-                    for node in _kids(getattr(sub, 'children', None)):
-                        if node.__class__.__name__ == 'ControlNode':
-                            ref = ('control', node)
+                for sub in _kids(getattr(member, "children", None)):
+                    for node in _kids(getattr(sub, "children", None)):
+                        if node.__class__.__name__ == "ControlNode":
+                            ref = ("control", node)
                         else:
                             sem = sem_by_grammar.get(id(node))
                             if sem is not None:
-                                ref = ('action', sem)
+                                ref = ("action", sem)
                 if ref is None:
                     continue
                 nodes.append(ref)
@@ -2434,8 +2559,10 @@ def _extract_control_chains(model):
                     if last is not None:
                         edges.append((last, ref, None))
                     last = ref
-                    if (ref[0] == 'control'
-                            and getattr(ref[1], 'keyword', None) == 'decide'):
+                    if (
+                        ref[0] == "control"
+                        and getattr(ref[1], "keyword", None) == "decide"
+                    ):
                         last_decision = ref
                 pending_empty = False
 
@@ -2445,26 +2572,27 @@ def _extract_control_chains(model):
     def _walk(element, depth=0):
         if depth > 30:
             return
-        if getattr(element, 'sysml_type', '') == 'action':
-            grammar = getattr(element, 'grammar', None)
-            body = getattr(grammar, 'body', None) if grammar is not None else None
+        if getattr(element, "sysml_type", "") == "action":
+            grammar = getattr(element, "grammar", None)
+            body = getattr(grammar, "body", None) if grammar is not None else None
             if body is not None:
                 _scan_body(element, body)
-        for child in getattr(element, 'children', None) or []:
+        for child in getattr(element, "children", None) or []:
             _walk(child, depth + 1)
 
-    for child in getattr(model, 'children', []):
+    for child in getattr(model, "children", []):
         _walk(child)
 
     return chains
-    for child in getattr(model, 'children', []):
+    for child in getattr(model, "children", []):
         _walk(child)
 
     return chains
 
 
-def _render_control_chains(model, control_chains, gen, id_map, lines,
-                           show_external=False):
+def _render_control_chains(
+    model, control_chains, gen, id_map, lines, show_external=False
+):
     """Emit PlantUML nodes + edges for extracted control-flow chains.
 
     Shapes (monochrome-friendly, no color):
@@ -2487,17 +2615,17 @@ def _render_control_chains(model, control_chains, gen, id_map, lines,
         return f"CN{ctrl_counter}"
 
     def _node_label(kind, name, keyword=None):
-        if kind == 'initial':
+        if kind == "initial":
             return " "
-        if kind == 'final':
+        if kind == "final":
             return name or "done"
         # control nodes: keep the declared name, else the keyword itself
         return name or keyword or ""
 
     def _node_stereotype(kind, keyword=None):
-        if kind == 'initial':
+        if kind == "initial":
             return "<<initial>>"
-        if kind == 'final':
+        if kind == "final":
             return "<<final>>"
         return f"<<{keyword}>>"
 
@@ -2508,7 +2636,7 @@ def _render_control_chains(model, control_chains, gen, id_map, lines,
         if gen._included_ids and id(owner) not in gen._included_ids:
             continue
 
-        chain_alias = {}   # ref identity -> PlantUML alias (chain-scoped)
+        chain_alias = {}  # ref identity -> PlantUML alias (chain-scoped)
 
         def _alias_of(ref):
             """Alias for an edge endpoint ref, declaring the node if new."""
@@ -2516,29 +2644,33 @@ def _render_control_chains(model, control_chains, gen, id_map, lines,
             if ref is None:
                 return None
             kind = ref[0]
-            if kind == 'initial':
-                if 'initial' not in chain_alias:
-                    chain_alias['initial'] = _next_alias()
-                    lines.append(f'circle " " as {chain_alias["initial"]} '
-                                 f'<<initial>>')
-                return chain_alias['initial']
-            if kind == 'final':
-                if 'final' not in chain_alias:
-                    chain_alias['final'] = _next_alias()
-                    lines.append(f'circle "done" as {chain_alias["final"]} '
-                                 f'<<final>>')
-                return chain_alias['final']
-            if kind == 'control':
-                key = ('control', id(ref[1]))
+            if kind == "initial":
+                if "initial" not in chain_alias:
+                    chain_alias["initial"] = _next_alias()
+                    lines.append(
+                        f'circle " " as {chain_alias["initial"]} ' f"<<initial>>"
+                    )
+                return chain_alias["initial"]
+            if kind == "final":
+                if "final" not in chain_alias:
+                    chain_alias["final"] = _next_alias()
+                    lines.append(
+                        f'circle "done" as {chain_alias["final"]} ' f"<<final>>"
+                    )
+                return chain_alias["final"]
+            if kind == "control":
+                key = ("control", id(ref[1]))
                 if key not in chain_alias:
                     chain_alias[key] = _next_alias()
-                    kw = getattr(ref[1], 'keyword', None)
-                    name = getattr(ref[1], 'declared_name', None)
-                    lines.append(f'hexagon "{_node_label(kind, name, kw)}" '
-                                 f'as {chain_alias[key]} '
-                                 f'{_node_stereotype(kind, kw)}')
+                    kw = getattr(ref[1], "keyword", None)
+                    name = getattr(ref[1], "declared_name", None)
+                    lines.append(
+                        f'hexagon "{_node_label(kind, name, kw)}" '
+                        f"as {chain_alias[key]} "
+                        f"{_node_stereotype(kind, kw)}"
+                    )
                 return chain_alias[key]
-            if kind == 'action':
+            if kind == "action":
                 return id_map.get(id(ref[1]))
             return None
 
@@ -2549,14 +2681,13 @@ def _render_control_chains(model, control_chains, gen, id_map, lines,
                 continue  # endpoint outside the rendered selection
             arrow = ARROW_STYLES["succession_flow"]
             if label:
-                lines.append(f'{s_alias} {arrow} {d_alias} : {label}')
+                lines.append(f"{s_alias} {arrow} {d_alias} : {label}")
             else:
-                lines.append(f'{s_alias} {arrow} {d_alias}')
+                lines.append(f"{s_alias} {arrow} {d_alias}")
             emitted_any = True
 
     if emitted_any:
         lines.append("")
-
 
 
 def _extract_connection_endpoints(conn_element):
@@ -2569,29 +2700,29 @@ def _extract_connection_endpoints(conn_element):
     Returns (from_names, to_names) as lists of name segments, or
     (None, None) when the grammar does not carry both ends.
     """
-    g = getattr(conn_element, 'grammar', None)
+    g = getattr(conn_element, "grammar", None)
     if g is None:
         return None, None
-    part = getattr(g, 'part', None)
-    binpart = getattr(part, 'part', None) if part is not None else None
-    if binpart is None or binpart.__class__.__name__ != 'BinaryConnectorPart':
+    part = getattr(g, "part", None)
+    binpart = getattr(part, "part", None) if part is not None else None
+    if binpart is None or binpart.__class__.__name__ != "BinaryConnectorPart":
         return None, None
-    members = getattr(binpart, 'children', None) or []
+    members = getattr(binpart, "children", None) or []
     ends = []
     for member in members:
         names = None
-        for end in (getattr(member, 'children', None) or []):
-            for sub in (getattr(end, 'children', None) or []):
-                if sub.__class__.__name__ == 'OwnedReferenceSubsetting':
+        for end in getattr(member, "children", None) or []:
+            for sub in getattr(end, "children", None) or []:
+                if sub.__class__.__name__ == "OwnedReferenceSubsetting":
                     seg = []
-                    ref = getattr(sub, 'referencedFeature', None)
-                    if ref is not None and getattr(ref, 'names', None):
+                    ref = getattr(sub, "referencedFeature", None)
+                    if ref is not None and getattr(ref, "names", None):
                         seg.extend(ref.names)
-                    for chain in (getattr(sub, 'elements', None) or []):
-                        fc = getattr(chain, 'feature', None)
-                        for oc in (getattr(fc, 'children', None) or []):
-                            cf = getattr(oc, 'chainingFeature', None)
-                            if cf is not None and getattr(cf, 'names', None):
+                    for chain in getattr(sub, "elements", None) or []:
+                        fc = getattr(chain, "feature", None)
+                        for oc in getattr(fc, "children", None) or []:
+                            cf = getattr(oc, "chainingFeature", None)
+                            if cf is not None and getattr(cf, "names", None):
                                 seg.extend(cf.names)
                     if seg:
                         names = seg
@@ -2617,16 +2748,17 @@ def _extract_connections(model):
             return
         visited.add(elem_id)
 
-        if getattr(element, 'sysml_type', '') == 'connection':
+        if getattr(element, "sysml_type", "") == "connection":
             from_names, to_names = _extract_connection_endpoints(element)
             if from_names and to_names:
-                connections.append((from_names, to_names,
-                                    getattr(element, 'name', None)))
+                connections.append(
+                    (from_names, to_names, getattr(element, "name", None))
+                )
 
-        for child in getattr(element, 'children', []) or []:
+        for child in getattr(element, "children", []) or []:
             _scan(child)
 
-    for child in getattr(model, 'children', []) or []:
+    for child in getattr(model, "children", []) or []:
         _scan(child)
 
     return connections
@@ -2646,27 +2778,27 @@ def _extract_allocation_endpoints(alloc_element):
     Returns ``(from_names, to_names)`` as lists of name segments, or
     ``(None, None)`` when the grammar does not carry both ends.
     """
-    g = getattr(alloc_element, 'grammar', None)
+    g = getattr(alloc_element, "grammar", None)
     if g is None:
         return None, None
-    binpart = getattr(getattr(g, 'connectorPart', None), 'part', None)
-    if binpart is None or binpart.__class__.__name__ != 'BinaryConnectorPart':
+    binpart = getattr(getattr(g, "connectorPart", None), "part", None)
+    if binpart is None or binpart.__class__.__name__ != "BinaryConnectorPart":
         return None, None
     ends = []
-    for member in (getattr(binpart, 'children', None) or []):
-        for end in (getattr(member, 'children', None) or []):
-            for sub in (getattr(end, 'children', None) or []):
-                if sub.__class__.__name__ != 'OwnedReferenceSubsetting':
+    for member in getattr(binpart, "children", None) or []:
+        for end in getattr(member, "children", None) or []:
+            for sub in getattr(end, "children", None) or []:
+                if sub.__class__.__name__ != "OwnedReferenceSubsetting":
                     continue
                 seg = []
-                ref = getattr(sub, 'referencedFeature', None)
-                if ref is not None and getattr(ref, 'names', None):
+                ref = getattr(sub, "referencedFeature", None)
+                if ref is not None and getattr(ref, "names", None):
                     seg.extend(ref.names)
-                for chain in (getattr(sub, 'elements', None) or []):
-                    fc = getattr(chain, 'feature', None)
-                    for oc in (getattr(fc, 'children', None) or []):
-                        cf = getattr(oc, 'chainingFeature', None)
-                        if cf is not None and getattr(cf, 'names', None):
+                for chain in getattr(sub, "elements", None) or []:
+                    fc = getattr(chain, "feature", None)
+                    for oc in getattr(fc, "children", None) or []:
+                        cf = getattr(oc, "chainingFeature", None)
+                        if cf is not None and getattr(cf, "names", None):
                             seg.extend(cf.names)
                 if seg:
                     ends.append(seg)
@@ -2692,48 +2824,48 @@ def _extract_allocations(model):
             return
         visited.add(elem_id)
 
-        if getattr(element, 'sysml_type', '') == 'allocation':
-            g = getattr(element, 'grammar', None)
-            binpart = getattr(getattr(g, 'connectorPart', None), 'part', None)
-            if binpart is not None and \
-                    binpart.__class__.__name__ == 'BinaryConnectorPart':
+        if getattr(element, "sysml_type", "") == "allocation":
+            g = getattr(element, "grammar", None)
+            binpart = getattr(getattr(g, "connectorPart", None), "part", None)
+            if (
+                binpart is not None
+                and binpart.__class__.__name__ == "BinaryConnectorPart"
+            ):
                 from_names, to_names = _extract_allocation_endpoints(element)
                 if from_names and to_names:
-                    allocations.append((from_names, to_names,
-                                        getattr(element, 'name', None)))
-            elif binpart is not None and \
-                    binpart.__class__.__name__ == 'NaryConnectorPart':
+                    allocations.append(
+                        (from_names, to_names, getattr(element, "name", None))
+                    )
+            elif (
+                binpart is not None
+                and binpart.__class__.__name__ == "NaryConnectorPart"
+            ):
                 segs = []
-                for member in (getattr(binpart, 'children', None) or []):
-                    for end in (getattr(member, 'children', None) or []):
-                        for sub in (getattr(end, 'children', None) or []):
-                            if sub.__class__.__name__ != \
-                                    'OwnedReferenceSubsetting':
+                for member in getattr(binpart, "children", None) or []:
+                    for end in getattr(member, "children", None) or []:
+                        for sub in getattr(end, "children", None) or []:
+                            if sub.__class__.__name__ != "OwnedReferenceSubsetting":
                                 continue
                             seg = []
-                            for chain in (getattr(sub, 'elements', None) or []):
-                                fc = getattr(chain, 'feature', None)
-                                for oc in (getattr(fc, 'children', None) or []):
-                                    cf = getattr(oc, 'chainingFeature', None)
-                                    if cf is not None and \
-                                            getattr(cf, 'names', None):
+                            for chain in getattr(sub, "elements", None) or []:
+                                fc = getattr(chain, "feature", None)
+                                for oc in getattr(fc, "children", None) or []:
+                                    cf = getattr(oc, "chainingFeature", None)
+                                    if cf is not None and getattr(cf, "names", None):
                                         seg.extend(cf.names)
                             if seg:
                                 segs.append(seg)
                 for i, a in enumerate(segs):
-                    for b in segs[i + 1:]:
-                        allocations.append((a, b,
-                                            getattr(element, 'name', None)))
+                    for b in segs[i + 1 :]:
+                        allocations.append((a, b, getattr(element, "name", None)))
 
-        for child in getattr(element, 'children', []) or []:
+        for child in getattr(element, "children", []) or []:
             _scan(child)
 
-    for child in getattr(model, 'children', []) or []:
+    for child in getattr(model, "children", []) or []:
         _scan(child)
 
     return allocations
-
-
 
 
 def _extract_interface_connections(model):
@@ -2749,33 +2881,32 @@ def _extract_interface_connections(model):
 
     def _endpoint_names(end):
         names = []
-        relationships = list(getattr(end, 'relationships', []) or [])
+        relationships = list(getattr(end, "relationships", []) or [])
         # Body-declared interface ends (``end p ::> part.port``) keep the
         # reference in the end usage's specialization relationship rather
         # than directly on the DefaultInterfaceEnd object.
-        usage = getattr(end, 'usage', None)
-        declaration = getattr(usage, 'declaration', None)
-        feature_declaration = getattr(declaration, 'declaration', None)
-        specialization = getattr(feature_declaration, 'specialization', None)
-        for specialization_item in (getattr(specialization, 'specializations', [])
-                                    or []):
-            relationship = getattr(specialization_item, 'relationship', None)
+        usage = getattr(end, "usage", None)
+        declaration = getattr(usage, "declaration", None)
+        feature_declaration = getattr(declaration, "declaration", None)
+        specialization = getattr(feature_declaration, "specialization", None)
+        for specialization_item in getattr(specialization, "specializations", []) or []:
+            relationship = getattr(specialization_item, "relationship", None)
             if relationship is not None:
                 relationships.append(relationship)
 
         def add_relationship(relationship):
-            if relationship.__class__.__name__ != 'OwnedReferenceSubsetting':
-                for child in getattr(relationship, 'children', []) or []:
+            if relationship.__class__.__name__ != "OwnedReferenceSubsetting":
+                for child in getattr(relationship, "children", []) or []:
                     add_relationship(child)
                 return
-            referenced = getattr(relationship, 'referencedFeature', None)
-            if referenced is not None and getattr(referenced, 'names', None):
+            referenced = getattr(relationship, "referencedFeature", None)
+            if referenced is not None and getattr(referenced, "names", None):
                 names.extend(referenced.names)
-            for element in getattr(relationship, 'elements', []) or []:
-                feature = getattr(element, 'feature', None)
-                for chaining in getattr(feature, 'children', []) or []:
-                    chained = getattr(chaining, 'chainingFeature', None)
-                    if chained is not None and getattr(chained, 'names', None):
+            for element in getattr(relationship, "elements", []) or []:
+                feature = getattr(element, "feature", None)
+                for chaining in getattr(feature, "children", []) or []:
+                    chained = getattr(chaining, "chainingFeature", None)
+                    if chained is not None and getattr(chained, "names", None):
                         names.extend(chained.names)
 
         for relationship in relationships:
@@ -2791,14 +2922,14 @@ def _extract_interface_connections(model):
         same child names.
         """
         prefix = []
-        owner = getattr(element, 'parent', None)
+        owner = getattr(element, "parent", None)
         while owner is not None:
-            if getattr(owner, 'sysml_type', '') == 'package':
+            if getattr(owner, "sysml_type", "") == "package":
                 break
-            owner_name = getattr(owner, 'name', None)
+            owner_name = getattr(owner, "name", None)
             if owner_name:
                 prefix.insert(0, owner_name)
-            owner = getattr(owner, 'parent', None)
+            owner = getattr(owner, "parent", None)
         return prefix + names
 
     def _scan(element):
@@ -2807,77 +2938,84 @@ def _extract_interface_connections(model):
             return
         visited.add(elem_id)
 
-        if getattr(element, 'sysml_type', '') == 'allocation':
-            g = getattr(element, 'grammar', None)
-            binpart = getattr(getattr(g, 'connectorPart', None), 'part', None)
-            if binpart is not None and \
-                    binpart.__class__.__name__ == 'BinaryConnectorPart':
+        if getattr(element, "sysml_type", "") == "allocation":
+            g = getattr(element, "grammar", None)
+            binpart = getattr(getattr(g, "connectorPart", None), "part", None)
+            if (
+                binpart is not None
+                and binpart.__class__.__name__ == "BinaryConnectorPart"
+            ):
                 from_names, to_names = _extract_allocation_endpoints(element)
                 if from_names and to_names:
-                    allocations.append((from_names, to_names,
-                                        getattr(element, 'name', None)))
-            elif binpart is not None and \
-                    binpart.__class__.__name__ == 'NaryConnectorPart':
+                    allocations.append(
+                        (from_names, to_names, getattr(element, "name", None))
+                    )
+            elif (
+                binpart is not None
+                and binpart.__class__.__name__ == "NaryConnectorPart"
+            ):
                 segs = []
-                for member in (getattr(binpart, 'children', None) or []):
-                    for end in (getattr(member, 'children', None) or []):
-                        for sub in (getattr(end, 'children', None) or []):
-                            if sub.__class__.__name__ != \
-                                    'OwnedReferenceSubsetting':
+                for member in getattr(binpart, "children", None) or []:
+                    for end in getattr(member, "children", None) or []:
+                        for sub in getattr(end, "children", None) or []:
+                            if sub.__class__.__name__ != "OwnedReferenceSubsetting":
                                 continue
                             seg = []
-                            for chain in (getattr(sub, 'elements', None) or []):
-                                fc = getattr(chain, 'feature', None)
-                                for oc in (getattr(fc, 'children', None) or []):
-                                    cf = getattr(oc, 'chainingFeature', None)
-                                    if cf is not None and \
-                                            getattr(cf, 'names', None):
+                            for chain in getattr(sub, "elements", None) or []:
+                                fc = getattr(chain, "feature", None)
+                                for oc in getattr(fc, "children", None) or []:
+                                    cf = getattr(oc, "chainingFeature", None)
+                                    if cf is not None and getattr(cf, "names", None):
                                         seg.extend(cf.names)
                             if seg:
                                 segs.append(seg)
                 for i, a in enumerate(segs):
-                    for b in segs[i + 1:]:
-                        allocations.append((a, b,
-                                            getattr(element, 'name', None)))
+                    for b in segs[i + 1 :]:
+                        allocations.append((a, b, getattr(element, "name", None)))
 
-        if getattr(element, 'sysml_type', '') == 'interface':
-            grammar = getattr(element, 'grammar', None)
-            declaration = getattr(grammar, 'declaration', None)
-            part = getattr(declaration, 'part', None)
-            interface_part = getattr(part, 'children', None)
-            ends = getattr(interface_part, 'children', None) or []
-            endpoint_names = [_endpoint_names(getattr(member, 'child', None))
-                              for member in ends]
+        if getattr(element, "sysml_type", "") == "interface":
+            grammar = getattr(element, "grammar", None)
+            declaration = getattr(grammar, "declaration", None)
+            part = getattr(declaration, "part", None)
+            interface_part = getattr(part, "children", None)
+            ends = getattr(interface_part, "children", None) or []
+            endpoint_names = [
+                _endpoint_names(getattr(member, "child", None)) for member in ends
+            ]
             endpoint_names = [names for names in endpoint_names if names]
-            endpoint_names = [_qualify_endpoint_names(element, names)
-                              for names in endpoint_names]
+            endpoint_names = [
+                _qualify_endpoint_names(element, names) for names in endpoint_names
+            ]
             if len(endpoint_names) >= 2:
                 for target in endpoint_names[1:]:
-                    connections.append((endpoint_names[0], target,
-                                        getattr(element, 'name', None)))
+                    connections.append(
+                        (endpoint_names[0], target, getattr(element, "name", None))
+                    )
 
             # An interface can declare its connected ends in its body rather
             # than in the top-level ``connect`` part.
-            body = getattr(grammar, 'body', None)
+            body = getattr(grammar, "body", None)
             body_end_names = []
-            for item in getattr(body, 'items', []) or []:
-                for member in getattr(item, 'children', []) or []:
-                    for interface_element in getattr(member, 'elements', []) or []:
-                        end = getattr(interface_element, 'element', None)
+            for item in getattr(body, "items", []) or []:
+                for member in getattr(item, "children", []) or []:
+                    for interface_element in getattr(member, "elements", []) or []:
+                        end = getattr(interface_element, "element", None)
                         if end is not None:
                             names = _endpoint_names(end)
                             if names:
                                 body_end_names.append(
-                                    _qualify_endpoint_names(element, names))
+                                    _qualify_endpoint_names(element, names)
+                                )
             if len(body_end_names) >= 2:
                 for target in body_end_names[1:]:
-                    connections.append((body_end_names[0], target,
-                                        getattr(element, 'name', None)))
+                    connections.append(
+                        (body_end_names[0], target, getattr(element, "name", None))
+                    )
 
-        for child in getattr(element, 'children', []) or []:
+        for child in getattr(element, "children", []) or []:
             _scan(child)
 
-    for child in getattr(model, 'children', []) or []:
+    for child in getattr(model, "children", []) or []:
         _scan(child)
 
     return connections
@@ -2895,7 +3033,7 @@ def _extract_satisfies(model):
     visited = set()
 
     def _last_segment(ref):
-        for sep in ('::', '.'):
+        for sep in ("::", "."):
             if sep in ref:
                 ref = ref.rsplit(sep, 1)[-1]
         return ref
@@ -2906,29 +3044,29 @@ def _extract_satisfies(model):
             return
         visited.add(elem_id)
 
-        g = getattr(element, 'grammar', None)
-        if g is not None and g.__class__.__name__ == 'SatisfyRequirementUsage':
-            ors = getattr(g, 'ors', None)
-            ssm = getattr(g, 'ssm', None)
+        g = getattr(element, "grammar", None)
+        if g is not None and g.__class__.__name__ == "SatisfyRequirementUsage":
+            ors = getattr(g, "ors", None)
+            ssm = getattr(g, "ssm", None)
             req = None
             if ors is not None:
-                req = _last_segment(ors.dump().strip().rstrip(';').strip())
+                req = _last_segment(ors.dump().strip().rstrip(";").strip())
             subj = None
             if ssm is not None:
-                subj = _last_segment(ssm.dump().strip().rstrip(';').strip())
+                subj = _last_segment(ssm.dump().strip().rstrip(";").strip())
             if subj is None:
                 # 'by' defaults to the enclosing named usage
-                parent = getattr(element, 'parent', None)
-                while parent is not None and not getattr(parent, 'name', None):
-                    parent = getattr(parent, 'parent', None)
-                subj = getattr(parent, 'name', None)
+                parent = getattr(element, "parent", None)
+                while parent is not None and not getattr(parent, "name", None):
+                    parent = getattr(parent, "parent", None)
+                subj = getattr(parent, "name", None)
             if req and subj:
                 satisfies.append((subj, req))
 
-        for child in getattr(element, 'children', None) or []:
+        for child in getattr(element, "children", None) or []:
             _scan(child)
 
-    for child in getattr(model, 'children', []) or []:
+    for child in getattr(model, "children", []) or []:
         _scan(child)
 
     return satisfies
@@ -2949,7 +3087,7 @@ def _extract_verifies(model):
     visited = set()
 
     def _last_segment(ref):
-        for sep in ('::', '.'):
+        for sep in ("::", "."):
             if sep in ref:
                 ref = ref.rsplit(sep, 1)[-1]
         return ref
@@ -2959,11 +3097,11 @@ def _extract_verifies(model):
         while stack:
             n = stack.pop()
             if isinstance(n, dict):
-                if n.get('name') == 'VerifyRequirementUsage':
-                    rf = (n.get('ors') or {}).get('referencedFeature') or {}
-                    names = rf.get('names')
+                if n.get("name") == "VerifyRequirementUsage":
+                    rf = (n.get("ors") or {}).get("referencedFeature") or {}
+                    names = rf.get("names")
                     if names:
-                        out.append('::'.join(str(x) for x in names))
+                        out.append("::".join(str(x) for x in names))
                 stack.extend(n.values())
             elif isinstance(n, list):
                 stack.extend(n)
@@ -2974,19 +3112,26 @@ def _extract_verifies(model):
             return
         visited.add(elem_id)
 
-        verifier = getattr(element, 'name', None)
-        g = getattr(element, 'grammar', None)
-        gclass = g.__class__.__name__ if g is not None else ''
-        if g is not None and gclass == 'VerifyRequirementUsage':
-            ors = getattr(g, 'ors', None)
+        verifier = getattr(element, "name", None)
+        g = getattr(element, "grammar", None)
+        gclass = g.__class__.__name__ if g is not None else ""
+        if g is not None and gclass == "VerifyRequirementUsage":
+            ors = getattr(g, "ors", None)
             if ors is not None and verifier:
-                verifies.append((verifier,
-                                 _last_segment(ors.dump().strip()
-                                               .rstrip(';').strip())))
-        elif g is not None and gclass in ('VerificationCaseDefinition',
-                                          'VerificationCaseUsage',
-                                          'RequirementDefinition',
-                                          'RequirementUsage') and verifier:
+                verifies.append(
+                    (verifier, _last_segment(ors.dump().strip().rstrip(";").strip()))
+                )
+        elif (
+            g is not None
+            and gclass
+            in (
+                "VerificationCaseDefinition",
+                "VerificationCaseUsage",
+                "RequirementDefinition",
+                "RequirementUsage",
+            )
+            and verifier
+        ):
             try:
                 gdef = g.get_definition()
             except Exception:
@@ -2997,10 +3142,10 @@ def _extract_verifies(model):
                 for ref in refs:
                     verifies.append((verifier, _last_segment(ref)))
 
-        for child in getattr(element, 'children', None) or []:
+        for child in getattr(element, "children", None) or []:
             _scan(child)
 
-    for child in getattr(model, 'children', []) or []:
+    for child in getattr(model, "children", []) or []:
         _scan(child)
 
     return verifies
@@ -3010,11 +3155,14 @@ def _find_state_in_children(element, state_name):
     """Find a child state element by name within a parent's children tree."""
     if state_name is None:
         return None
-    children = getattr(element, 'children', None)
+    children = getattr(element, "children", None)
     if not children:
         return None
     for child in children:
-        if getattr(child, 'sysml_type', '') == 'state' and getattr(child, 'name', None) == state_name:
+        if (
+            getattr(child, "sysml_type", "") == "state"
+            and getattr(child, "name", None) == state_name
+        ):
             return child
         # Recurse into nested states
         found = _find_state_in_children(child, state_name)
@@ -3040,22 +3188,22 @@ def _extract_state_transitions(model):
         visited.add(elem_id)
 
         if isinstance(element, (Model, Package)):
-            for child in getattr(element, 'children', []):
+            for child in getattr(element, "children", []):
                 _scan(child)
             return
 
-        if getattr(element, 'sysml_type', '') == 'state':
+        if getattr(element, "sysml_type", "") == "state":
             # Extract transitions from this state
-            state_transitions = getattr(element, 'transitions', [])
+            state_transitions = getattr(element, "transitions", [])
             for trans in state_transitions:
-                source_name = getattr(trans, 'source', None)
-                target_name = getattr(trans, 'target', None)
+                source_name = getattr(trans, "source", None)
+                target_name = getattr(trans, "target", None)
 
                 from_elem = None
                 to_elem = None
 
                 # Resolve source: look in same parent scope first
-                parent = getattr(element, 'parent', None)
+                parent = getattr(element, "parent", None)
                 if source_name and parent:
                     from_elem = _find_state_in_children(parent, source_name)
                 # Fall back to model-wide search
@@ -3075,14 +3223,14 @@ def _extract_state_transitions(model):
                 transitions.append((from_elem, to_elem, trans))
 
             # Recurse into nested states
-            for child in getattr(element, 'children', []):
+            for child in getattr(element, "children", []):
                 _scan(child)
 
         # Also recurse into non-state children (for states inside parts, etc.)
-        for child in getattr(element, 'children', []):
+        for child in getattr(element, "children", []):
             _scan(child)
 
-    for child in getattr(model, 'children', []):
+    for child in getattr(model, "children", []):
         _scan(child)
 
     return transitions
@@ -3091,10 +3239,10 @@ def _extract_state_transitions(model):
 def _format_transition_label(transition):
     """Format a transition's trigger, guard, and effect into a PlantUML label."""
     parts = []
-    trigger = getattr(transition, 'trigger', None)
-    guard = getattr(transition, 'guard', None)
-    effect = getattr(transition, 'effect', None)
-    name = getattr(transition, 'name', None)
+    trigger = getattr(transition, "trigger", None)
+    guard = getattr(transition, "guard", None)
+    effect = getattr(transition, "effect", None)
+    name = getattr(transition, "name", None)
 
     if trigger:
         parts.append(trigger)
@@ -3118,16 +3266,23 @@ def _expand_with_state_transitions(model, included_ids):
                 if other:
                     included_ids.add(id(other))
                 # Also add the parent state that owns this transition
-                parent = getattr(trans, 'parent', None)
+                parent = getattr(trans, "parent", None)
                 if parent:
                     included_ids.add(id(parent))
 
 
-def as_state_transition_view(model, focus=None, elements=None, style="bw",
-                              direction="TB", include_legend=False,
-                              max_depth=None, show_external=False,
-                              auto_include_transitions=True,
-                              custom_style=None):
+def as_state_transition_view(
+    model,
+    focus=None,
+    elements=None,
+    style="bw",
+    direction="TB",
+    include_legend=False,
+    max_depth=None,
+    show_external=False,
+    auto_include_transitions=True,
+    custom_style=None,
+):
     """Generate a State Transition View (STV) diagram.
 
     Corresponds to SysML v2 ``StateTransitionView``, which specializes
@@ -3163,34 +3318,38 @@ def as_state_transition_view(model, focus=None, elements=None, style="bw",
 
     # Style - use state styling
     if style == "bw":
-        lines.extend([
-            "skinparam monochrome true",
-            "skinparam wrapWidth 300",
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Helvetica",
-        ])
+        lines.extend(
+            [
+                "skinparam monochrome true",
+                "skinparam wrapWidth 300",
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Helvetica",
+            ]
+        )
     else:
-        lines.extend([
-            "<style>",
-            "root {",
-            "    BackGroundColor white",
-            "    FontName Helvetica",
-            "    FontSize 13",
-            "}",
-            "state {",
-            "    LineColor #444444",
-            "    LineThickness 1.5",
-            "    BackgroundColor white",
-            "    Padding 10",
-            "}",
-            "arrow {",
-            "    LineColor #555555",
-            "    LineThickness 1.5",
-            "}",
-            "</style>",
-            "",
-            "skinparam wrapWidth 400",
-        ])
+        lines.extend(
+            [
+                "<style>",
+                "root {",
+                "    BackGroundColor white",
+                "    FontName Helvetica",
+                "    FontSize 13",
+                "}",
+                "state {",
+                "    LineColor #444444",
+                "    LineThickness 1.5",
+                "    BackgroundColor white",
+                "    Padding 10",
+                "}",
+                "arrow {",
+                "    LineColor #555555",
+                "    LineThickness 1.5",
+                "}",
+                "</style>",
+                "",
+                "skinparam wrapWidth 400",
+            ]
+        )
 
     if custom_style:
         lines.append("")
@@ -3207,16 +3366,21 @@ def as_state_transition_view(model, focus=None, elements=None, style="bw",
     header = _make_diagram_header(
         "stv", model, focus=focus, elements=elements, label="State Transition View"
     )
-    lines.append(f'title {header}')
+    lines.append(f"title {header}")
     lines.append("")
     lines.append("hide circle")
     lines.append("")
 
     # Build inclusion set
-    gen = PlantUMLGenerator(model, style=style, focus=focus,
-                            elements=elements, max_depth=max_depth,
-                            include_legend=False,
-                            show_external=show_external)
+    gen = PlantUMLGenerator(
+        model,
+        style=style,
+        focus=focus,
+        elements=elements,
+        max_depth=max_depth,
+        include_legend=False,
+        show_external=show_external,
+    )
     gen._build_inclusion_set()
 
     # Auto-expand with state transitions
@@ -3239,27 +3403,29 @@ def as_state_transition_view(model, focus=None, elements=None, style="bw",
     # Find first child state for initial state marker and terminal states for final marker
     first_state_alias = None
     terminal_states = []
-    focus_name = getattr(focus, 'name', None) if focus else None
-    
+    focus_name = getattr(focus, "name", None) if focus else None
+
     # Render state elements using PlantUML state keyword for proper state
     # diagram support; composite states nest their children via state blocks
     # (official stv notation — v0.67.0)
     type_by_alias = {}
     name_by_alias = {}
     for alias, name, stereotype, elem, is_included in elements_list:
-        type_by_alias[alias] = getattr(elem, 'sysml_type', '')
+        type_by_alias[alias] = getattr(elem, "sysml_type", "")
         name_by_alias[alias] = name
 
     # State containment hierarchy (composite edges between states)
     state_children = {}
     for src, arrow, dst, label, is_external in relationships:
-        if (not is_external and arrow == ARROW_STYLES["composite"]
-                and type_by_alias.get(src) == 'state'
-                and type_by_alias.get(dst) == 'state'):
+        if (
+            not is_external
+            and arrow == ARROW_STYLES["composite"]
+            and type_by_alias.get(src) == "state"
+            and type_by_alias.get(dst) == "state"
+        ):
             state_children.setdefault(src, []).append(dst)
 
-    nested_child_aliases = {c for kids in state_children.values()
-                            for c in kids}
+    nested_child_aliases = {c for kids in state_children.values() for c in kids}
     emitted = set()
 
     def _emit_state_block(alias, depth):
@@ -3273,22 +3439,24 @@ def as_state_transition_view(model, focus=None, elements=None, style="bw",
             lines.append(f'{pad}state "{name}" as {alias} {{')
             for kid in kids:
                 _emit_state_block(kid, depth + 1)
-            lines.append(f'{pad}}}')
+            lines.append(f"{pad}}}")
         else:
             lines.append(f'{pad}state "{name}" as {alias}')
         # Track terminal states for final marker
-        if name in ('Stopped', 'Error', 'Final'):
+        if name in ("Stopped", "Error", "Final"):
             terminal_states.append(alias)
         # Skip the focus element itself (parent container); find first
         # child state for the initial marker
-        if (first_state_alias is None
-                and name not in ('Stopped', 'Error', 'Final')
-                and name != focus_name):
+        if (
+            first_state_alias is None
+            and name not in ("Stopped", "Error", "Final")
+            and name != focus_name
+        ):
             first_state_alias = alias
 
     for alias, name, stereotype, elem, is_included in elements_list:
         sysml_type = type_by_alias[alias]
-        if sysml_type == 'state':
+        if sysml_type == "state":
             if alias in emitted or alias in nested_child_aliases:
                 continue
             # Use state keyword for proper state diagram support (initial/final markers)
@@ -3313,9 +3481,9 @@ def as_state_transition_view(model, focus=None, elements=None, style="bw",
         if is_external and not show_external:
             continue
         if is_external:
-            lines.append(f'{src} ..> {dst}')
+            lines.append(f"{src} ..> {dst}")
         else:
-            lines.append(f'{src} --> {dst}')
+            lines.append(f"{src} --> {dst}")
 
     lines.append("")
 
@@ -3335,35 +3503,35 @@ def as_state_transition_view(model, focus=None, elements=None, style="bw",
         to_alias = id_map.get(to_id)
         if from_alias and to_alias:
             label_text = _format_transition_label(trans)
-            lines.append(f'{from_alias} --> {to_alias} : {label_text}')
+            lines.append(f"{from_alias} --> {to_alias} : {label_text}")
 
     lines.append("")
 
     # Add final state marker (bullseye) for terminal states
     for terminal_alias in terminal_states:
-        lines.append(f'{terminal_alias} --> [*]')
+        lines.append(f"{terminal_alias} --> [*]")
     if terminal_states:
         lines.append("")
 
     if include_legend:
-        lines.extend([
-            "legend right",
-            "  <b>State Transition Legend</b>",
-            "  State Transition: -->",
-            "  Composite states: nested state blocks",
-            "endlegend",
-        ])
+        lines.extend(
+            [
+                "legend right",
+                "  <b>State Transition Legend</b>",
+                "  State Transition: -->",
+                "  Composite states: nested state blocks",
+                "endlegend",
+            ]
+        )
         lines.append("")
 
     lines.append("@enduml")
     return "\n".join(lines)
 
 
-
-
-
-def as_tree_diagram(model, focus=None, style="bw", direction="TB",
-                    max_depth=None, custom_style=None):
+def as_tree_diagram(
+    model, focus=None, style="bw", direction="TB", max_depth=None, custom_style=None
+):
     """Generate a tree diagram showing hierarchical containment.
 
     Uses nested PlantUML containers to show the ownership hierarchy
@@ -3387,62 +3555,66 @@ def as_tree_diagram(model, focus=None, style="bw", direction="TB",
     lines.append("")
 
     if style == "bw":
-        lines.extend([
-            "skinparam monochrome true",
-            "skinparam wrapWidth 300",
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Helvetica",
-            "",
-            "skinparam rectangle<<part def>> {",
-            "    RoundCorner 0",
-            "}",
-            "skinparam rectangle<<part>> {",
-            "    RoundCorner 15",
-            "}",
-            "skinparam rectangle<<item def>> {",
-            "    RoundCorner 0",
-            "}",
-            "skinparam rectangle<<item>> {",
-            "    RoundCorner 15",
-            "}",
-            "skinparam rectangle<<action def>> {",
-            "    RoundCorner 0",
-            "}",
-            "skinparam rectangle<<action>> {",
-            "    RoundCorner 15",
-            "}",
-            "skinparam rectangle<<view def>> {",
-            "    RoundCorner 0",
-            "}",
-            "skinparam rectangle<<view>> {",
-            "    RoundCorner 15",
-            "}",
-        ])
+        lines.extend(
+            [
+                "skinparam monochrome true",
+                "skinparam wrapWidth 300",
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Helvetica",
+                "",
+                "skinparam rectangle<<part def>> {",
+                "    RoundCorner 0",
+                "}",
+                "skinparam rectangle<<part>> {",
+                "    RoundCorner 15",
+                "}",
+                "skinparam rectangle<<item def>> {",
+                "    RoundCorner 0",
+                "}",
+                "skinparam rectangle<<item>> {",
+                "    RoundCorner 15",
+                "}",
+                "skinparam rectangle<<action def>> {",
+                "    RoundCorner 0",
+                "}",
+                "skinparam rectangle<<action>> {",
+                "    RoundCorner 15",
+                "}",
+                "skinparam rectangle<<view def>> {",
+                "    RoundCorner 0",
+                "}",
+                "skinparam rectangle<<view>> {",
+                "    RoundCorner 15",
+                "}",
+            ]
+        )
     else:
-        lines.extend([
-            "<style>",
-            "root {",
-            "    BackGroundColor white",
-            "    FontName Helvetica",
-            "    FontSize 13",
-            "}",
-            "rectangle {",
-            "    LineColor #444444",
-            "    LineThickness 1.5",
-            "    BackgroundColor white",
-            "    Padding 10",
-            "}",
-            "</style>",
-            "",
-            "skinparam wrapWidth 400",
-            "",
-            "skinparam rectangle<<part def>> {",
-            "    RoundCorner 0",
-            "}",
-            "skinparam rectangle<<part>> {",
-            "    RoundCorner 15",
-            "}",
-        ])
+        lines.extend(
+            [
+                "<style>",
+                "root {",
+                "    BackGroundColor white",
+                "    FontName Helvetica",
+                "    FontSize 13",
+                "}",
+                "rectangle {",
+                "    LineColor #444444",
+                "    LineThickness 1.5",
+                "    BackgroundColor white",
+                "    Padding 10",
+                "}",
+                "</style>",
+                "",
+                "skinparam wrapWidth 400",
+                "",
+                "skinparam rectangle<<part def>> {",
+                "    RoundCorner 0",
+                "}",
+                "skinparam rectangle<<part>> {",
+                "    RoundCorner 15",
+                "}",
+            ]
+        )
 
     if custom_style:
         lines.append("")
@@ -3456,10 +3628,8 @@ def as_tree_diagram(model, focus=None, style="bw", direction="TB",
         lines.append("top to bottom direction")
     lines.append("")
 
-    header = _make_diagram_header(
-        "gv", model, focus=focus, label="Tree Diagram"
-    )
-    lines.append(f'title {header}')
+    header = _make_diagram_header("gv", model, focus=focus, label="Tree Diagram")
+    lines.append(f"title {header}")
     lines.append("")
     lines.append("hide circle")
     lines.append("")
@@ -3478,17 +3648,17 @@ def as_tree_diagram(model, focus=None, style="bw", direction="TB",
             return []
 
         result = []
-        sysml_type = getattr(element, 'sysml_type', '')
-        is_def = getattr(element, 'is_definition', False)
+        sysml_type = getattr(element, "sysml_type", "")
+        is_def = getattr(element, "is_definition", False)
 
         # Skip Model and Package containers
         if isinstance(element, (Model, Package)):
-            children = getattr(element, 'children', [])
+            children = getattr(element, "children", [])
             for child in children:
                 result.extend(render_tree(child, depth))
             return result
 
-        name = getattr(element, 'name', None) or "unnamed"
+        name = getattr(element, "name", None) or "unnamed"
         name = name.replace('"', "''")
 
         stereotype_map = DEFINITION_STEREOTYPES if is_def else USAGE_STEREOTYPES
@@ -3496,14 +3666,14 @@ def as_tree_diagram(model, focus=None, style="bw", direction="TB",
         stereotype = f"<<{label}>>"
 
         keyword = "rectangle"
-        if sysml_type == 'state':
+        if sysml_type == "state":
             keyword = "rectangle"  # avoid PlantUML state-shape constraints
-        elif sysml_type == 'view':
+        elif sysml_type == "view":
             keyword = "folder"
 
         alias = _get_element_id(element, id_map)
 
-        children = getattr(element, 'children', [])
+        children = getattr(element, "children", [])
         if children:
             result.append(f'{keyword} "{name}" as {alias} {stereotype} {{')
             for child in children:
@@ -3554,16 +3724,20 @@ def as_element_table(model, focus=None, style="bw", custom_style=None):
     lines.append("")
 
     if style == "bw":
-        lines.extend([
-            "skinparam monochrome true",
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Helvetica",
-        ])
+        lines.extend(
+            [
+                "skinparam monochrome true",
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Helvetica",
+            ]
+        )
     else:
-        lines.extend([
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Helvetica",
-        ])
+        lines.extend(
+            [
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Helvetica",
+            ]
+        )
 
     if custom_style:
         lines.append("")
@@ -3571,10 +3745,8 @@ def as_element_table(model, focus=None, style="bw", custom_style=None):
 
     lines.append("")
 
-    header = _make_diagram_header(
-        "grv", model, focus=focus, label="Element Table"
-    )
-    lines.append(f'title {header}')
+    header = _make_diagram_header("grv", model, focus=focus, label="Element Table")
+    lines.append(f"title {header}")
     lines.append("")
 
     # Collect elements
@@ -3597,16 +3769,16 @@ def as_element_table(model, focus=None, style="bw", custom_style=None):
                 collect(child, parent_name=parent_name)
             return
 
-        name = getattr(element, 'name', None) or "unnamed"
-        sysml_type = getattr(element, 'sysml_type', '') or ""
-        is_def = getattr(element, 'is_definition', False)
+        name = getattr(element, "name", None) or "unnamed"
+        sysml_type = getattr(element, "sysml_type", "") or ""
+        is_def = getattr(element, "is_definition", False)
         kind = "def" if is_def else "usage"
         stereotype_map = DEFINITION_STEREOTYPES if is_def else USAGE_STEREOTYPES
         label = stereotype_map.get(sysml_type, sysml_type)
 
         elements.append((name, label, kind, parent_name or "(root)"))
 
-        children = getattr(element, 'children', [])
+        children = getattr(element, "children", [])
         for child in children:
             collect(child, parent_name=name)
 
@@ -3619,20 +3791,24 @@ def as_element_table(model, focus=None, style="bw", custom_style=None):
     # Generate table using rectangle-based layout for PlantUML 1.2024.7+ compatibility
     if elements:
         # Header row
-        lines.append('rectangle "<b>Name</b>|<b>Type</b>|<b>Kind</b>|<b>Parent</b>" as HEADER #LightGray')
-        
+        lines.append(
+            'rectangle "<b>Name</b>|<b>Type</b>|<b>Kind</b>|<b>Parent</b>" as HEADER #LightGray'
+        )
+
         # Data rows
         for i, (name, label, kind, parent) in enumerate(elements):
             safe_name = name.replace("|", "\\|").replace('"', "''")
             safe_label = label.replace("|", "\\|")
             safe_kind = kind.replace("|", "\\|")
             safe_parent = parent.replace("|", "\\|")
-            lines.append(f'rectangle "{safe_name}|{safe_label}|{safe_kind}|{safe_parent}" as R{i}')
-        
+            lines.append(
+                f'rectangle "{safe_name}|{safe_label}|{safe_kind}|{safe_parent}" as R{i}'
+            )
+
         # Connect rows with hidden lines for proper layout
-        lines.append(f'HEADER -[hidden]- R0')
+        lines.append(f"HEADER -[hidden]- R0")
         for i in range(len(elements) - 1):
-            lines.append(f'R{i} -[hidden]- R{i+1}')
+            lines.append(f"R{i} -[hidden]- R{i+1}")
 
     lines.append("")
     lines.append("@enduml")
@@ -3661,17 +3837,21 @@ def as_textual_notation(model, focus=None, style="bw", custom_style=None):
     lines.append("")
 
     if style == "bw":
-        lines.extend([
-            "skinparam monochrome true",
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Helvetica",
-            "skinparam defaultFontName Monospaced",
-        ])
+        lines.extend(
+            [
+                "skinparam monochrome true",
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Helvetica",
+                "skinparam defaultFontName Monospaced",
+            ]
+        )
     else:
-        lines.extend([
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Monospaced",
-        ])
+        lines.extend(
+            [
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Monospaced",
+            ]
+        )
 
     if custom_style:
         lines.append("")
@@ -3679,10 +3859,8 @@ def as_textual_notation(model, focus=None, style="bw", custom_style=None):
 
     lines.append("")
 
-    header = _make_diagram_header(
-        "gv", model, focus=focus, label="Textual Notation"
-    )
-    lines.append(f'title {header}')
+    header = _make_diagram_header("gv", model, focus=focus, label="Textual Notation")
+    lines.append(f"title {header}")
     lines.append("")
 
     # Build textual representation
@@ -3705,16 +3883,16 @@ def as_textual_notation(model, focus=None, style="bw", custom_style=None):
                 build_text(child, indent)
             return
 
-        name = getattr(element, 'name', None) or "unnamed"
-        sysml_type = getattr(element, 'sysml_type', '') or ""
-        is_def = getattr(element, 'is_definition', False)
+        name = getattr(element, "name", None) or "unnamed"
+        sysml_type = getattr(element, "sysml_type", "") or ""
+        is_def = getattr(element, "is_definition", False)
         stereotype_map = DEFINITION_STEREOTYPES if is_def else USAGE_STEREOTYPES
         label = stereotype_map.get(sysml_type, sysml_type)
 
         prefix = "  " * indent
         text_lines.append(f"{prefix}{label} {name}")
 
-        children = getattr(element, 'children', [])
+        children = getattr(element, "children", [])
         for child in children:
             build_text(child, indent + 1)
 
@@ -3734,10 +3912,19 @@ def as_textual_notation(model, focus=None, style="bw", custom_style=None):
     return "\n".join(lines)
 
 
-def as_general_view(model, focus=None, elements=None, style="bw", direction="TB",
-                    include_legend=False, max_depth=None, show_external=False,
-                    custom_style=None, show_multiplicity=False,
-                    auto_include_connections=False):
+def as_general_view(
+    model,
+    focus=None,
+    elements=None,
+    style="bw",
+    direction="TB",
+    include_legend=False,
+    max_depth=None,
+    show_external=False,
+    custom_style=None,
+    show_multiplicity=False,
+    auto_include_connections=False,
+):
     """Generate a General View (GV) diagram.
 
     Corresponds to SysML v2 ``GeneralView`` (short name ``gv``).
@@ -3768,173 +3955,177 @@ def as_general_view(model, focus=None, elements=None, style="bw", direction="TB"
     lines.append("")
 
     if style == "bw":
-        lines.extend([
-            "skinparam monochrome true",
-            "skinparam wrapWidth 300",
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Helvetica",
-            "",
-            "skinparam rectangle<<part def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<part>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<action def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<action>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<state def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<state>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<port def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<port>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<interface def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<interface>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<item def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<item>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<attribute def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<attribute>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<connection def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<connection>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<flow def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<flow>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<requirement def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<requirement>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<use case def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<use case>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<constraint def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<constraint>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<calculation def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<calculation>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<enumeration def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<enumeration>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<allocation def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<allocation>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<view def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<view>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam folder<<view def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam folder<<view>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-        ])
+        lines.extend(
+            [
+                "skinparam monochrome true",
+                "skinparam wrapWidth 300",
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Helvetica",
+                "",
+                "skinparam rectangle<<part def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<part>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<action def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<action>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<state def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<state>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<port def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<port>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<interface def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<interface>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<item def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<item>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<attribute def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<attribute>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<connection def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<connection>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<flow def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<flow>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<requirement def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<requirement>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<use case def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<use case>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<constraint def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<constraint>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<calculation def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<calculation>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<enumeration def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<enumeration>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<allocation def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<allocation>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<view def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<view>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam folder<<view def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam folder<<view>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+            ]
+        )
     else:
-        lines.extend([
-            "<style>",
-            "root {",
-            "    BackGroundColor white",
-            "    FontName Helvetica",
-            "    FontSize 13",
-            "}",
-            "rectangle {",
-            "    LineColor #444444",
-            "    LineThickness 1.5",
-            "    BackgroundColor white",
-            "    Padding 10",
-            "}",
-            "folder {",
-            "    LineColor #444444",
-            "    LineThickness 1.5",
-            "    BackgroundColor white",
-            "    Padding 10",
-            "}",
-            "</style>",
-            "",
-            "skinparam wrapWidth 400",
-        ])
+        lines.extend(
+            [
+                "<style>",
+                "root {",
+                "    BackGroundColor white",
+                "    FontName Helvetica",
+                "    FontSize 13",
+                "}",
+                "rectangle {",
+                "    LineColor #444444",
+                "    LineThickness 1.5",
+                "    BackgroundColor white",
+                "    Padding 10",
+                "}",
+                "folder {",
+                "    LineColor #444444",
+                "    LineThickness 1.5",
+                "    BackgroundColor white",
+                "    Padding 10",
+                "}",
+                "</style>",
+                "",
+                "skinparam wrapWidth 400",
+            ]
+        )
 
     if custom_style:
         lines.append("")
@@ -3951,15 +4142,20 @@ def as_general_view(model, focus=None, elements=None, style="bw", direction="TB"
     header = _make_diagram_header(
         "gv", model, focus=focus, elements=elements, label="General View"
     )
-    lines.append(f'title {header}')
+    lines.append(f"title {header}")
     lines.append("")
     lines.append("hide circle")
     lines.append("")
 
-    gen = PlantUMLGenerator(model, style=style, focus=focus,
-                            elements=elements, max_depth=max_depth,
-                            include_legend=False,
-                            show_external=show_external)
+    gen = PlantUMLGenerator(
+        model,
+        style=style,
+        focus=focus,
+        elements=elements,
+        max_depth=max_depth,
+        include_legend=False,
+        show_external=show_external,
+    )
     gen._build_inclusion_set()
     gen._traverse(gen.model)
 
@@ -3967,25 +4163,42 @@ def as_general_view(model, focus=None, elements=None, style="bw", direction="TB"
     elements_list = gen.elements
     relationships = gen.relationships
 
-    gv_types = {"part", "port", "interface", "item", "attribute",
-                "connection", "flow", "allocation", "action", "state",
-                "requirement", "use_case", "constraint", "calculation",
-                "enumeration", "view", "viewpoint", "concern", "metadata"}
+    gv_types = {
+        "part",
+        "port",
+        "interface",
+        "item",
+        "attribute",
+        "connection",
+        "flow",
+        "allocation",
+        "action",
+        "state",
+        "requirement",
+        "use_case",
+        "constraint",
+        "calculation",
+        "enumeration",
+        "view",
+        "viewpoint",
+        "concern",
+        "metadata",
+    }
 
     for alias, name, stereotype, elem, is_included in elements_list:
-        sysml_type = getattr(elem, 'sysml_type', '')
+        sysml_type = getattr(elem, "sysml_type", "")
         if sysml_type in gv_types:
             keyword = "rectangle"
-            if sysml_type == 'state':
+            if sysml_type == "state":
                 keyword = "rectangle"  # avoid PlantUML state-shape constraints
                 stereotype = "<<state>>"
-            elif sysml_type == 'view':
+            elif sysml_type == "view":
                 keyword = "folder"
             label = name
             if show_multiplicity:
                 mul = _get_multiplicity_label(elem)
                 if mul:
-                    label = f'{name} {mul}'
+                    label = f"{name} {mul}"
             lines.append(f'{keyword} "{label}" as {alias} {stereotype}')
 
     lines.append("")
@@ -3996,9 +4209,9 @@ def as_general_view(model, focus=None, elements=None, style="bw", direction="TB"
         if is_external:
             arrow = f"-[dotted,thickness=1,#999999]{arrow.lstrip('-')}"
         if label:
-            lines.append(f'{src} {arrow} {dst} : {label}')
+            lines.append(f"{src} {arrow} {dst} : {label}")
         else:
-            lines.append(f'{src} {arrow} {dst}')
+            lines.append(f"{src} {arrow} {dst}")
 
     lines.append("")
 
@@ -4006,61 +4219,69 @@ def as_general_view(model, focus=None, elements=None, style="bw", direction="TB"
     # (official: thick plain line, no arrowhead — ConnectionUsage)
     if auto_include_connections:
         for from_names, to_names, conn_name in _extract_connections(model):
-            from_elem = (_find_element_by_qualified_name(model, from_names)
-                         if from_names else None)
-            to_elem = (_find_element_by_qualified_name(model, to_names)
-                       if to_names else None)
+            from_elem = (
+                _find_element_by_qualified_name(model, from_names)
+                if from_names
+                else None
+            )
+            to_elem = (
+                _find_element_by_qualified_name(model, to_names) if to_names else None
+            )
             # NOTE: grammar objects may be falsy (they define __len__ for
             # children) — membership checks must use "is not None" (v0.67.0)
-            from_alias = (id_map.get(id(from_elem))
-                          if from_elem is not None else None)
-            to_alias = (id_map.get(id(to_elem))
-                        if to_elem is not None else None)
+            from_alias = id_map.get(id(from_elem)) if from_elem is not None else None
+            to_alias = id_map.get(id(to_elem)) if to_elem is not None else None
             if from_alias and to_alias:
                 if conn_name:
                     lines.append(
                         f'{from_alias} {ARROW_STYLES["connector"]} '
-                        f'{to_alias} : {conn_name}')
+                        f"{to_alias} : {conn_name}"
+                    )
                 else:
-                    lines.append(
-                        f'{from_alias} {ARROW_STYLES["connector"]} {to_alias}')
+                    lines.append(f'{from_alias} {ARROW_STYLES["connector"]} {to_alias}')
         lines.append("")
 
     if include_legend:
-        lines.extend([
-            "legend right",
-            "  <b>General View Legend</b>",
-            "  Relationship: Notation",
-            "  Composite (owns): *--",
-            "  Shared (contains): o--",
-            "  Owning Membership: +--",
-            "  Feature Typing: --:|> ",
-            "  | Specialization | --|> |",
-            "  | Redefinition | --||> |",
-            "  Binding (==): -[thickness=5]-",
-            "  Connection: -[thickness=3]-",
-            "  Flow Transfer: -->",
-            "  Succession Flow: ..>",
-            "  Allocation: -[thickness=5,dotted]->",
-            "  Dependency: ..>>",
-            "  Send Action: ..>>",
-            "  Accept Action: <<..",
-            "  Variant: +---",
-            "  Metadata: ..@",
-            "endlegend",
-        ])
+        lines.extend(
+            [
+                "legend right",
+                "  <b>General View Legend</b>",
+                "  Relationship: Notation",
+                "  Composite (owns): *--",
+                "  Shared (contains): o--",
+                "  Owning Membership: +--",
+                "  Feature Typing: --:|> ",
+                "  | Specialization | --|> |",
+                "  | Redefinition | --||> |",
+                "  Binding (==): -[thickness=5]-",
+                "  Connection: -[thickness=3]-",
+                "  Flow Transfer: -->",
+                "  Succession Flow: ..>",
+                "  Allocation: -[thickness=5,dotted]->",
+                "  Dependency: ..>>",
+                "  Send Action: ..>>",
+                "  Accept Action: <<..",
+                "  Variant: +---",
+                "  Metadata: ..@",
+                "endlegend",
+            ]
+        )
         lines.append("")
 
     lines.append("@enduml")
     return "\n".join(lines)
 
 
-
-
-
-def as_package_view(model, focus=None, style="bw", direction="TB",
-                    include_legend=False, max_depth=None,
-                    show_external=False, custom_style=None):
+def as_package_view(
+    model,
+    focus=None,
+    style="bw",
+    direction="TB",
+    include_legend=False,
+    max_depth=None,
+    show_external=False,
+    custom_style=None,
+):
     """Generate a Package View diagram.
 
     A specialization of GeneralView that filters on Package,
@@ -4085,97 +4306,101 @@ def as_package_view(model, focus=None, style="bw", direction="TB",
     lines.append("")
 
     if style == "bw":
-        lines.extend([
-            "skinparam monochrome true",
-            "skinparam wrapWidth 300",
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Helvetica",
-            "",
-            "skinparam rectangle<<package>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<part def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<part>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<item def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<item>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<action def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<action>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<attribute def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<attribute>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<requirement def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<requirement>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<view def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam rectangle<<view>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-            "skinparam folder<<view def>> {",
-            "    RoundCorner 0",
-            "    BackgroundColor white",
-            "}",
-            "skinparam folder<<view>> {",
-            "    RoundCorner 15",
-            "    BackgroundColor white",
-            "}",
-        ])
+        lines.extend(
+            [
+                "skinparam monochrome true",
+                "skinparam wrapWidth 300",
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Helvetica",
+                "",
+                "skinparam rectangle<<package>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<part def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<part>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<item def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<item>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<action def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<action>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<attribute def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<attribute>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<requirement def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<requirement>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<view def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam rectangle<<view>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+                "skinparam folder<<view def>> {",
+                "    RoundCorner 0",
+                "    BackgroundColor white",
+                "}",
+                "skinparam folder<<view>> {",
+                "    RoundCorner 15",
+                "    BackgroundColor white",
+                "}",
+            ]
+        )
     else:
-        lines.extend([
-            "<style>",
-            "root {",
-            "    BackGroundColor white",
-            "    FontName Helvetica",
-            "    FontSize 13",
-            "}",
-            "rectangle {",
-            "    LineColor #444444",
-            "    LineThickness 1.5",
-            "    BackgroundColor white",
-            "    Padding 10",
-            "}",
-            "folder {",
-            "    LineColor #444444",
-            "    LineThickness 1.5",
-            "    BackgroundColor white",
-            "    Padding 10",
-            "}",
-            "</style>",
-            "",
-            "skinparam wrapWidth 400",
-        ])
+        lines.extend(
+            [
+                "<style>",
+                "root {",
+                "    BackGroundColor white",
+                "    FontName Helvetica",
+                "    FontSize 13",
+                "}",
+                "rectangle {",
+                "    LineColor #444444",
+                "    LineThickness 1.5",
+                "    BackgroundColor white",
+                "    Padding 10",
+                "}",
+                "folder {",
+                "    LineColor #444444",
+                "    LineThickness 1.5",
+                "    BackgroundColor white",
+                "    Padding 10",
+                "}",
+                "</style>",
+                "",
+                "skinparam wrapWidth 400",
+            ]
+        )
 
     if custom_style:
         lines.append("")
@@ -4189,10 +4414,8 @@ def as_package_view(model, focus=None, style="bw", direction="TB",
         lines.append("top to bottom direction")
     lines.append("")
 
-    header = _make_diagram_header(
-        "gv", model, focus=focus, label="Package View"
-    )
-    lines.append(f'title {header}')
+    header = _make_diagram_header("gv", model, focus=focus, label="Package View")
+    lines.append(f"title {header}")
     lines.append("")
     lines.append("hide circle")
     lines.append("")
@@ -4200,7 +4423,7 @@ def as_package_view(model, focus=None, style="bw", direction="TB",
     elements_seen = []
 
     def collect_children(element):
-        children = getattr(element, 'children', [])
+        children = getattr(element, "children", [])
         for child in children:
             if isinstance(child, Package):
                 collect_children(child)
@@ -4224,11 +4447,15 @@ def as_package_view(model, focus=None, style="bw", direction="TB",
 
     all_elements = [elem for elem in elements_seen]
 
-    gen = PlantUMLGenerator(model, style=style, focus=focus,
-                            elements=all_elements if all_elements else None,
-                            max_depth=max_depth,
-                            include_legend=False,
-                            show_external=show_external)
+    gen = PlantUMLGenerator(
+        model,
+        style=style,
+        focus=focus,
+        elements=all_elements if all_elements else None,
+        max_depth=max_depth,
+        include_legend=False,
+        show_external=show_external,
+    )
     gen._build_inclusion_set()
     gen._traverse(gen.model)
 
@@ -4236,10 +4463,24 @@ def as_package_view(model, focus=None, style="bw", direction="TB",
     relationships = gen.relationships
     included_ids = gen._included_ids
 
-    pv_types = {"part", "item", "attribute", "action", "state",
-                "requirement", "view", "viewpoint", "port",
-                "interface", "connection", "flow", "constraint",
-                "calculation", "enumeration", "allocation"}
+    pv_types = {
+        "part",
+        "item",
+        "attribute",
+        "action",
+        "state",
+        "requirement",
+        "view",
+        "viewpoint",
+        "port",
+        "interface",
+        "connection",
+        "flow",
+        "constraint",
+        "calculation",
+        "enumeration",
+        "allocation",
+    }
 
     # Namespace enclosure (pilot VStructure.casePackage): packages render
     # as ``package "Name" { members }`` blocks with their owned members
@@ -4253,10 +4494,12 @@ def as_package_view(model, focus=None, style="bw", direction="TB",
             # Packages ARE the namespace structure being viewed; the
             # inclusion set (built from all_elements) excludes them.
             return True
-        return (id(element) in included_ids
-                and getattr(element, 'sysml_type', '') in pv_types)
+        return (
+            id(element) in included_ids
+            and getattr(element, "sysml_type", "") in pv_types
+        )
 
-    ordered = []   # (element, parent_package_or_None, depth) in DFS order
+    ordered = []  # (element, parent_package_or_None, depth) in DFS order
 
     def _dfs(element, parent_pkg, depth):
         if _renders(element):
@@ -4264,18 +4507,19 @@ def as_package_view(model, focus=None, style="bw", direction="TB",
             if isinstance(element, Package):
                 if max_depth is not None and depth + 1 > max_depth:
                     return
-                for child in getattr(element, 'children', None) or []:
+                for child in getattr(element, "children", None) or []:
                     _dfs(child, element, depth + 1)
         # Non-package members do not open their namespace here: their
         # features stay inside the definition box on a package view.
 
-    for child in getattr(model, 'children', None) or []:
+    for child in getattr(model, "children", None) or []:
         _dfs(child, None, 0)
 
     children_of = {}
     for elem, par, d in ordered:
-        children_of.setdefault(id(par) if par is not None else None,
-                               []).append((elem, d))
+        children_of.setdefault(id(par) if par is not None else None, []).append(
+            (elem, d)
+        )
 
     def _emit(elem, depth):
         # _get_element_id assigns aliases on demand: the traversal does
@@ -4283,7 +4527,7 @@ def as_package_view(model, focus=None, style="bw", direction="TB",
         alias = _get_element_id(elem, id_map)
         pad = "    " * depth
         if isinstance(elem, Package):
-            name = (getattr(elem, 'name', None) or "unnamed").replace('"', "''")
+            name = (getattr(elem, "name", None) or "unnamed").replace('"', "''")
             kids = children_of.get(id(elem), [])
             if kids:
                 lines.append(f'{pad}package "{name}" as {alias} {{')
@@ -4293,11 +4537,11 @@ def as_package_view(model, focus=None, style="bw", direction="TB",
             else:
                 lines.append(f'{pad}package "{name}" as {alias}')
         else:
-            sysml_type = getattr(elem, 'sysml_type', '')
+            sysml_type = getattr(elem, "sysml_type", "")
             stereotype = _get_stereotype(elem, style=style)
             label = _typed_label(elem, model)
             keyword = "rectangle"
-            if sysml_type == 'view':
+            if sysml_type == "view":
                 keyword = "folder"
             lines.append(f'{pad}{keyword} "{label}" as {alias} {stereotype}')
 
@@ -4310,8 +4554,11 @@ def as_package_view(model, focus=None, style="bw", direction="TB",
     # Keep only relationships between rendered namespace members:
     # typing, specialization, redefinition.  Containment is conveyed by
     # the enclosure above (official notation), not by *-- edges.
-    member_arrows = {ARROW_STYLES["typing"], ARROW_STYLES["specialization"],
-                     ARROW_STYLES["redefinition"]}
+    member_arrows = {
+        ARROW_STYLES["typing"],
+        ARROW_STYLES["specialization"],
+        ARROW_STYLES["redefinition"],
+    }
     for src, arrow, dst, label, is_external in relationships:
         if arrow not in member_arrows:
             continue
@@ -4321,27 +4568,26 @@ def as_package_view(model, focus=None, style="bw", direction="TB",
             arrow = f"-[dotted,thickness=1,#999999]{arrow.lstrip('-')}"
         # Typing info already sits in the usage labels (name : Type); the
         # pilot draws typing/specialization arrows unlabeled.
-        lines.append(f'{src} {arrow} {dst}')
+        lines.append(f"{src} {arrow} {dst}")
 
     lines.append("")
 
     if include_legend:
-        lines.extend([
-            "legend right",
-            "  <b>Package View Legend</b>",
-            "  Relationship: Notation",
-            "  Namespace Containment: enclosure",
-            "  Feature Typing: --:|> ",
-            "  | Specialization | --|> |",
-            "endlegend",
-        ])
+        lines.extend(
+            [
+                "legend right",
+                "  <b>Package View Legend</b>",
+                "  Relationship: Notation",
+                "  Namespace Containment: enclosure",
+                "  Feature Typing: --:|> ",
+                "  | Specialization | --|> |",
+                "endlegend",
+            ]
+        )
         lines.append("")
 
     lines.append("@enduml")
     return "\n".join(lines)
-
-
-
 
 
 # ============================================================
@@ -4351,6 +4597,7 @@ def as_package_view(model, focus=None, style="bw", direction="TB",
 # Three specializations: Tabular View, Data Value Tabular View,
 # and Relationship Matrix View.
 # ============================================================
+
 
 # Shared element collection helper for grid views
 def _collect_grid_elements(model, focus=None):
@@ -4369,31 +4616,31 @@ def _collect_grid_elements(model, focus=None):
         visited.add(elem_id)
 
         if isinstance(element, Model):
-            for child in getattr(element, 'children', []):
+            for child in getattr(element, "children", []):
                 collect(child, parent_name=None)
             return
 
         if isinstance(element, Package):
-            for child in getattr(element, 'children', []):
+            for child in getattr(element, "children", []):
                 collect(child, parent_name=parent_name)
             return
 
-        name = getattr(element, 'name', None) or "unnamed"
-        sysml_type = getattr(element, 'sysml_type', '') or ""
-        is_def = getattr(element, 'is_definition', False)
+        name = getattr(element, "name", None) or "unnamed"
+        sysml_type = getattr(element, "sysml_type", "") or ""
+        is_def = getattr(element, "is_definition", False)
         kind = "def" if is_def else "usage"
         stereotype_map = DEFINITION_STEREOTYPES if is_def else USAGE_STEREOTYPES
         label = stereotype_map.get(sysml_type, sysml_type)
 
         results.append((element, name, label, kind, parent_name or "(root)"))
 
-        for child in getattr(element, 'children', []):
+        for child in getattr(element, "children", []):
             collect(child, parent_name=name)
 
     if focus is not None:
         collect(focus)
     else:
-        for child in getattr(model, 'children', []):
+        for child in getattr(model, "children", []):
             collect(child)
 
     return results
@@ -4412,38 +4659,40 @@ def _escape_html(text):
     if text is None:
         return ""
     text = str(text)
-    return (text.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace('"', "&quot;"))
+    return (
+        text.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+    )
 
 
 def _format_table_rows_plantuml(header, rows):
     """Format a PlantUML table from header and rows using rectangle-based layout.
-    
+
     Uses rectangle elements with | separated labels connected by [hidden] edges,
     compatible with PlantUML 1.2024.7+ (unlike deprecated salt syntax).
     """
     lines = []
     if not rows:
         return lines
-    
+
     # Header row with bold labels
     safe_header = [str(h).replace("|", "\\|").replace('"', "''") for h in header]
     header_label = "<b>" + "|</b><b>".join(safe_header) + "</b>"
     lines.append(f'rectangle "{header_label}" as HEADER #LightGray')
-    
+
     # Data rows
     for i, row in enumerate(rows):
         safe_row = [str(c).replace("|", "\\|").replace('"', "''") for c in row]
         row_label = "|".join(safe_row)
         lines.append(f'rectangle "{row_label}" as R{i}')
-    
+
     # Connect rows with hidden lines for proper layout
-    lines.append('HEADER -[hidden]- R0')
+    lines.append("HEADER -[hidden]- R0")
     for i in range(len(rows) - 1):
-        lines.append(f'R{i} -[hidden]- R{i+1}')
-    
+        lines.append(f"R{i} -[hidden]- R{i+1}")
+
     return lines
 
 
@@ -4470,6 +4719,7 @@ def _format_table_rows_markdown(header, rows, align=None):
     line up when viewed in a monospace font.
     """
     from sysmlpy.mdtables import format_table
+
     safe_rows = [[_escape_markdown(c) for c in row] for row in rows]
     return format_table(header, safe_rows, align)
 
@@ -4501,11 +4751,11 @@ def _detect_value_unit(element):
     Returns:
         (value_str, unit_str) tuple.
     """
-    if getattr(element, 'sysml_type', '') != 'attribute':
+    if getattr(element, "sysml_type", "") != "attribute":
         return ("", "")
     try:
         value = element.get_value()
-        if hasattr(value, 'magnitude') and hasattr(value, 'units'):
+        if hasattr(value, "magnitude") and hasattr(value, "units"):
             mag = value.magnitude
             unit_str = str(value.units)
             if isinstance(mag, float):
@@ -4523,8 +4773,14 @@ def _detect_value_unit(element):
 DEFAULT_TABULAR_COLUMNS = ["Name", "Type", "Kind", "Parent", "Typed By", "Specializes"]
 
 
-def as_tabular_view(model, focus=None, style="bw", output_format="markdown",
-                    columns=None, custom_style=None):
+def as_tabular_view(
+    model,
+    focus=None,
+    style="bw",
+    output_format="markdown",
+    columns=None,
+    custom_style=None,
+):
     """Generate a Tabular View — a GridView specialization.
 
     Presents exposed model elements in a table with configurable columns.
@@ -4591,7 +4847,9 @@ def as_tabular_view(model, focus=None, style="bw", output_format="markdown",
         parts = _format_table_rows_html(header, rows, table_class="tabular-view")
         if custom_style:
             css_lines = ["<style>"]
-            css_lines.extend(custom_style if isinstance(custom_style, list) else [custom_style])
+            css_lines.extend(
+                custom_style if isinstance(custom_style, list) else [custom_style]
+            )
             css_lines.append("</style>")
             parts = css_lines + parts
         return "\n".join(parts)
@@ -4602,16 +4860,20 @@ def as_tabular_view(model, focus=None, style="bw", output_format="markdown",
     lines.append("")
 
     if style == "bw":
-        lines.extend([
-            "skinparam monochrome true",
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Helvetica",
-        ])
+        lines.extend(
+            [
+                "skinparam monochrome true",
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Helvetica",
+            ]
+        )
     else:
-        lines.extend([
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Helvetica",
-        ])
+        lines.extend(
+            [
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Helvetica",
+            ]
+        )
 
     if custom_style:
         lines.append("")
@@ -4622,7 +4884,7 @@ def as_tabular_view(model, focus=None, style="bw", output_format="markdown",
     diagram_title = _make_diagram_header(
         "grv", model, focus=focus, label="Tabular View"
     )
-    lines.append(f'title {diagram_title}')
+    lines.append(f"title {diagram_title}")
     lines.append("")
 
     lines.extend(_format_table_rows_plantuml(header, rows))
@@ -4639,9 +4901,14 @@ def as_tabular_view(model, focus=None, style="bw", output_format="markdown",
 DATA_VALUE_COLUMNS = ["Element", "Attribute", "Value", "Unit", "Type"]
 
 
-def as_data_value_tabular_view(model, focus=None, style="bw",
-                               output_format="markdown",
-                               include_units=True, custom_style=None):
+def as_data_value_tabular_view(
+    model,
+    focus=None,
+    style="bw",
+    output_format="markdown",
+    include_units=True,
+    custom_style=None,
+):
     """Generate a Data Value Tabular View — a GridView specialization.
 
     Presents attribute elements and their values in a table.
@@ -4664,8 +4931,8 @@ def as_data_value_tabular_view(model, focus=None, style="bw",
     rows = []
 
     for element, name, label, kind, parent_name in elements:
-        sysml_type = getattr(element, 'sysml_type', '')
-        if sysml_type != 'attribute':
+        sysml_type = getattr(element, "sysml_type", "")
+        if sysml_type != "attribute":
             continue
         val_str, unit_str = _detect_value_unit(element)
         if not include_units:
@@ -4688,7 +4955,9 @@ def as_data_value_tabular_view(model, focus=None, style="bw",
         parts = _format_table_rows_html(header, rows, table_class="data-value-view")
         if custom_style:
             css_lines = ["<style>"]
-            css_lines.extend(custom_style if isinstance(custom_style, list) else [custom_style])
+            css_lines.extend(
+                custom_style if isinstance(custom_style, list) else [custom_style]
+            )
             css_lines.append("</style>")
             parts = css_lines + parts
         return "\n".join(parts)
@@ -4699,16 +4968,20 @@ def as_data_value_tabular_view(model, focus=None, style="bw",
     lines.append("")
 
     if style == "bw":
-        lines.extend([
-            "skinparam monochrome true",
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Helvetica",
-        ])
+        lines.extend(
+            [
+                "skinparam monochrome true",
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Helvetica",
+            ]
+        )
     else:
-        lines.extend([
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Helvetica",
-        ])
+        lines.extend(
+            [
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Helvetica",
+            ]
+        )
 
     if custom_style:
         lines.append("")
@@ -4719,7 +4992,7 @@ def as_data_value_tabular_view(model, focus=None, style="bw",
     diagram_title = _make_diagram_header(
         "grv", model, focus=focus, label="Data Value Tabular View"
     )
-    lines.append(f'title {diagram_title}')
+    lines.append(f"title {diagram_title}")
     lines.append("")
 
     lines.extend(_format_table_rows_plantuml(header, rows))
@@ -4765,40 +5038,50 @@ def _get_relationship_between(source, target, model):
         return []
 
     # Check composite containment: source is parent of target
-    parent = getattr(target, 'parent', None)
+    parent = getattr(target, "parent", None)
     if parent is not None and id(parent) == source_id:
         rels.append("composite")
 
     # Check typing: source types target
-    typedby = getattr(target, 'typedby', None)
+    typedby = getattr(target, "typedby", None)
     if typedby is not None and id(typedby) == source_id:
         rels.append("typing")
 
     # Check specialization via grammar
     source_specs = _get_specializes_names(source)
-    target_name = getattr(target, 'name', None)
+    target_name = getattr(target, "name", None)
     if target_name and target_name in source_specs:
         rels.append("specialization")
 
     target_specs = _get_specializes_names(target)
-    source_name = getattr(source, 'name', None)
+    source_name = getattr(source, "name", None)
     if source_name and source_name in target_specs:
         rels.append("specialization")
 
     # Check parent relationship (shared containment - siblings)
-    source_parent = getattr(source, 'parent', None)
-    target_parent = getattr(target, 'parent', None)
-    if source_parent is not None and target_parent is not None and id(source_parent) == id(target_parent):
+    source_parent = getattr(source, "parent", None)
+    target_parent = getattr(target, "parent", None)
+    if (
+        source_parent is not None
+        and target_parent is not None
+        and id(source_parent) == id(target_parent)
+    ):
         if source_id != target_id:
             rels.append("shared")
 
     return rels
 
 
-def as_relationship_matrix_view(model, focus=None, style="bw",
-                                output_format="markdown",
-                                row_type=None, col_type=None,
-                                symmetric=True, custom_style=None):
+def as_relationship_matrix_view(
+    model,
+    focus=None,
+    style="bw",
+    output_format="markdown",
+    row_type=None,
+    col_type=None,
+    symmetric=True,
+    custom_style=None,
+):
     """Generate a Relationship Matrix View — a GridView specialization.
 
     Presents a matrix/grid showing relationships between model elements.
@@ -4840,21 +5123,20 @@ def as_relationship_matrix_view(model, focus=None, style="bw",
     # "elements on both axes, relationships in cells" — allocations,
     # connectors and satisfy wrappers are the relationships displayed.
     def _is_relationship_usage(e):
-        if getattr(e, 'sysml_type', '') in ('allocation', 'connection'):
+        if getattr(e, "sysml_type", "") in ("allocation", "connection"):
             return True
-        g = getattr(e, 'grammar', None)
-        gc = g.__class__.__name__ if g is not None else ''
-        return gc in ('SatisfyRequirementUsage', 'VerifyRequirementUsage')
+        g = getattr(e, "grammar", None)
+        gc = g.__class__.__name__ if g is not None else ""
+        return gc in ("SatisfyRequirementUsage", "VerifyRequirementUsage")
 
-    all_elems = [e for e, _, _, _, _ in elements
-                 if not _is_relationship_usage(e)]
+    all_elems = [e for e, _, _, _, _ in elements if not _is_relationship_usage(e)]
     row_elems = all_elems
     col_elems = all_elems if symmetric else all_elems
 
     if row_type:
-        row_elems = [e for e in row_elems if getattr(e, 'sysml_type', '') == row_type]
+        row_elems = [e for e in row_elems if getattr(e, "sysml_type", "") == row_type]
     if col_type:
-        col_elems = [e for e in col_elems if getattr(e, 'sysml_type', '') == col_type]
+        col_elems = [e for e in col_elems if getattr(e, "sysml_type", "") == col_type]
     if symmetric:
         col_elems = row_elems
 
@@ -4862,14 +5144,14 @@ def as_relationship_matrix_view(model, focus=None, style="bw",
     # (element names): the header must carry it too, or every data row
     # has one cell more than the header and GFM renderers silently
     # drop the last column (fixed v0.96.0).
-    header = [""] + [getattr(e, 'name', '?') or '?' for e in col_elems]
+    header = [""] + [getattr(e, "name", "?") or "?" for e in col_elems]
     matrix_rows = []
     for src in row_elems:
-        src_name = getattr(src, 'name', None) or "unnamed"
+        src_name = getattr(src, "name", None) or "unnamed"
         row = [src_name]
         for tgt in col_elems:
             rels = _get_relationship_between(src, tgt, model)
-            tgt_name = getattr(tgt, 'name', None) or "unnamed"
+            tgt_name = getattr(tgt, "name", None) or "unnamed"
             direct_kinds = direct.get((src_name, tgt_name))
             if direct_kinds:
                 rels = list(dict.fromkeys(list(rels) + sorted(direct_kinds)))
@@ -4915,11 +5197,17 @@ def as_relationship_matrix_view(model, focus=None, style="bw",
         parts.append("</table>")
         if custom_style:
             css_lines = ["<style>"]
-            css_lines.extend(custom_style if isinstance(custom_style, list) else [custom_style])
+            css_lines.extend(
+                custom_style if isinstance(custom_style, list) else [custom_style]
+            )
             css_lines.append("</style>")
             parts = css_lines + parts
         parts.append("")
-        parts.append("<!-- Legend: " + ", ".join(f"{k}={v}" for k, v in RELATIONSHIP_LABELS.items()) + " -->")
+        parts.append(
+            "<!-- Legend: "
+            + ", ".join(f"{k}={v}" for k, v in RELATIONSHIP_LABELS.items())
+            + " -->"
+        )
         return "\n".join(parts)
 
     # PlantUML output — rectangle-based matrix for modern PlantUML compatibility
@@ -4928,16 +5216,20 @@ def as_relationship_matrix_view(model, focus=None, style="bw",
     lines.append("")
 
     if style == "bw":
-        lines.extend([
-            "skinparam monochrome true",
-            "skinparam defaultFontSize 11",
-            "skinparam defaultFontName Helvetica",
-        ])
+        lines.extend(
+            [
+                "skinparam monochrome true",
+                "skinparam defaultFontSize 11",
+                "skinparam defaultFontName Helvetica",
+            ]
+        )
     else:
-        lines.extend([
-            "skinparam defaultFontSize 11",
-            "skinparam defaultFontName Helvetica",
-        ])
+        lines.extend(
+            [
+                "skinparam defaultFontSize 11",
+                "skinparam defaultFontName Helvetica",
+            ]
+        )
 
     if custom_style:
         lines.append("")
@@ -4948,7 +5240,7 @@ def as_relationship_matrix_view(model, focus=None, style="bw",
     diagram_title = _make_diagram_header(
         "grv", model, focus=focus, label="Relationship Matrix View"
     )
-    lines.append(f'title {diagram_title}')
+    lines.append(f"title {diagram_title}")
     lines.append("")
 
     # Build matrix using rectangle-based layout
@@ -4957,17 +5249,17 @@ def as_relationship_matrix_view(model, focus=None, style="bw",
         safe_header = [str(h).replace("|", "\\|").replace('"', "''") for h in header]
         header_label = "<b>|</b><b>" + "</b>|<b>".join(safe_header) + "</b>"
         lines.append(f'rectangle "{header_label}" as MAT_HEADER #LightGray')
-        
+
         # Data rows
         for i, row in enumerate(matrix_rows):
             safe_row = [str(c).replace("|", "\\|").replace('"', "''") for c in row]
             row_label = "|".join(safe_row)
             lines.append(f'rectangle "{row_label}" as M{i}')
-        
+
         # Connect rows
-        lines.append('MAT_HEADER -[hidden]- M0')
+        lines.append("MAT_HEADER -[hidden]- M0")
         for i in range(len(matrix_rows) - 1):
-            lines.append(f'M{i} -[hidden]- M{i+1}')
+            lines.append(f"M{i} -[hidden]- M{i+1}")
 
     lines.append("")
 
@@ -4987,8 +5279,15 @@ def as_relationship_matrix_view(model, focus=None, style="bw",
 # 7. Sequence View
 # ============================================================
 
-def as_sequence_view(model, focus=None, elements=None, style="bw",
-                     auto_include_flows=True, custom_style=None):
+
+def as_sequence_view(
+    model,
+    focus=None,
+    elements=None,
+    style="bw",
+    auto_include_flows=True,
+    custom_style=None,
+):
     """Generate a Sequence Diagram View.
 
     Maps SysML v2 action flows and message passing between parts/actions
@@ -5011,16 +5310,20 @@ def as_sequence_view(model, focus=None, elements=None, style="bw",
     lines.append("")
 
     if style == "bw":
-        lines.extend([
-            "skinparam monochrome true",
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Helvetica",
-        ])
+        lines.extend(
+            [
+                "skinparam monochrome true",
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Helvetica",
+            ]
+        )
     else:
-        lines.extend([
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Helvetica",
-        ])
+        lines.extend(
+            [
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Helvetica",
+            ]
+        )
 
     if custom_style:
         lines.append("")
@@ -5031,20 +5334,26 @@ def as_sequence_view(model, focus=None, elements=None, style="bw",
     header = _make_diagram_header(
         "sv", model, focus=focus, elements=elements, label="Sequence View"
     )
-    lines.append(f'title {header}')
+    lines.append(f"title {header}")
     lines.append("")
-    
+
     # Collect participants (lifelines)
-    gen = PlantUMLGenerator(model, style=style, focus=focus,
-                            elements=elements, max_depth=None,
-                            include_legend=False, show_external=True)
+    gen = PlantUMLGenerator(
+        model,
+        style=style,
+        focus=focus,
+        elements=elements,
+        max_depth=None,
+        include_legend=False,
+        show_external=True,
+    )
     gen._build_inclusion_set()
     gen._traverse(gen.model)
 
     participants = []
     for alias, name, stereotype, elem, is_included in gen.elements:
-        sysml_type = getattr(elem, 'sysml_type', '')
-        if sysml_type in ('part', 'action', 'state'):
+        sysml_type = getattr(elem, "sysml_type", "")
+        if sysml_type in ("part", "action", "state"):
             participants.append((alias, name, sysml_type))
 
     # Deduplicate by alias
@@ -5075,9 +5384,9 @@ def as_sequence_view(model, focus=None, elements=None, style="bw",
                 to_alias = alias
         if from_alias and to_alias:
             arrow = "->"
-            msg_line = f'{from_alias} {arrow} {to_alias}'
+            msg_line = f"{from_alias} {arrow} {to_alias}"
             if label:
-                msg_line += f' : {label}'
+                msg_line += f" : {label}"
             messages.append(msg_line)
 
     # Also add messages from action successions in grammar bodies
@@ -5105,34 +5414,37 @@ def _add_succession_messages(model, messages, participants):
             return
         visited.add(elem_id)
 
-        grammar = getattr(element, 'grammar', None)
-        if grammar and hasattr(grammar, 'body') and grammar.body:
+        grammar = getattr(element, "grammar", None)
+        if grammar and hasattr(grammar, "body") and grammar.body:
             _scan_body(grammar.body, element)
 
-        for child in getattr(element, 'children', []):
+        for child in getattr(element, "children", []):
             _scan(child)
 
     def _scan_body(body, parent):
-        for child in getattr(body, 'children', []):
-            if child.__class__.__name__ in ('SuccessionMember', 'GuardedSuccession'):
+        for child in getattr(body, "children", []):
+            if child.__class__.__name__ in ("SuccessionMember", "GuardedSuccession"):
                 _extract_succession(child, parent)
-            elif child.__class__.__name__ == 'DefinitionBodyItem':
-                for inner in getattr(child, 'children', []):
-                    if inner.__class__.__name__ in ('SuccessionMember', 'GuardedSuccession'):
+            elif child.__class__.__name__ == "DefinitionBodyItem":
+                for inner in getattr(child, "children", []):
+                    if inner.__class__.__name__ in (
+                        "SuccessionMember",
+                        "GuardedSuccession",
+                    ):
                         _extract_succession(inner, parent)
                     _scan_body(inner, parent)
             else:
                 _scan_body(child, parent)
 
     def _extract_succession(succ, parent):
-        source_name = getattr(succ, 'source', None)
-        target_name = getattr(succ, 'target', None)
+        source_name = getattr(succ, "source", None)
+        target_name = getattr(succ, "target", None)
         if not source_name or not target_name:
-            if hasattr(succ, 'children') and succ.children:
+            if hasattr(succ, "children") and succ.children:
                 for c in succ.children:
-                    if hasattr(c, 'source') and c.source:
+                    if hasattr(c, "source") and c.source:
                         source_name = c.source
-                    if hasattr(c, 'target') and c.target:
+                    if hasattr(c, "target") and c.target:
                         target_name = c.target
         if source_name and target_name:
             from_alias = None
@@ -5143,7 +5455,7 @@ def _add_succession_messages(model, messages, participants):
                 if name == target_name:
                     to_alias = alias
             if from_alias and to_alias:
-                msg = f'{from_alias} -> {to_alias} : succession'
+                msg = f"{from_alias} -> {to_alias} : succession"
                 if msg not in messages:
                     messages.append(msg)
 
@@ -5154,8 +5466,8 @@ def _add_succession_messages(model, messages, participants):
 # 8. Case / Use-Case View
 # ============================================================
 
-def as_case_view(model, focus=None, elements=None, style="bw",
-                 custom_style=None):
+
+def as_case_view(model, focus=None, elements=None, style="bw", custom_style=None):
     """Generate a Case / Use-Case Diagram View.
 
     Maps SysML v2 actions (as use cases) and external parts (as actors)
@@ -5176,16 +5488,20 @@ def as_case_view(model, focus=None, elements=None, style="bw",
     lines.append("")
 
     if style == "bw":
-        lines.extend([
-            "skinparam monochrome true",
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Helvetica",
-        ])
+        lines.extend(
+            [
+                "skinparam monochrome true",
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Helvetica",
+            ]
+        )
     else:
-        lines.extend([
-            "skinparam defaultFontSize 12",
-            "skinparam defaultFontName Helvetica",
-        ])
+        lines.extend(
+            [
+                "skinparam defaultFontSize 12",
+                "skinparam defaultFontName Helvetica",
+            ]
+        )
 
     if custom_style:
         lines.append("")
@@ -5196,25 +5512,31 @@ def as_case_view(model, focus=None, elements=None, style="bw",
     header = _make_diagram_header(
         "gv", model, focus=focus, elements=elements, label="Case View"
     )
-    lines.append(f'title {header}')
+    lines.append(f"title {header}")
     lines.append("")
-    
+
     # Collect elements
-    gen = PlantUMLGenerator(model, style=style, focus=focus,
-                            elements=elements, max_depth=None,
-                            include_legend=False, show_external=True)
+    gen = PlantUMLGenerator(
+        model,
+        style=style,
+        focus=focus,
+        elements=elements,
+        max_depth=None,
+        include_legend=False,
+        show_external=True,
+    )
     gen._build_inclusion_set()
     gen._traverse(gen.model)
 
     actors = []
     usecases = []
     for alias, name, stereotype, elem, is_included in gen.elements:
-        sysml_type = getattr(elem, 'sysml_type', '')
-        if sysml_type == 'part':
-            parent = getattr(elem, 'parent', None)
-            if parent and getattr(parent, 'sysml_type', '') != 'part':
+        sysml_type = getattr(elem, "sysml_type", "")
+        if sysml_type == "part":
+            parent = getattr(elem, "parent", None)
+            if parent and getattr(parent, "sysml_type", "") != "part":
                 actors.append((alias, name))
-        elif sysml_type == 'action':
+        elif sysml_type == "action":
             usecases.append((alias, name))
 
     # Deduplicate
@@ -5224,7 +5546,7 @@ def as_case_view(model, focus=None, elements=None, style="bw",
     usecases = [u for u in usecases if not (u[0] in seen or seen.add(u[0]))]
 
     # System boundary
-    focus_name = getattr(focus, 'name', None) if focus else None
+    focus_name = getattr(focus, "name", None) if focus else None
     system_name = focus_name or "System"
     lines.append(f'rectangle "{system_name}" {{')
 
@@ -5244,15 +5566,14 @@ def as_case_view(model, focus=None, elements=None, style="bw",
     else:
         for a_alias, _ in actors:
             for u_alias, _ in usecases:
-                lines.append(f'{a_alias} --> {u_alias}')
+                lines.append(f"{a_alias} --> {u_alias}")
 
     lines.append("")
     lines.append("@enduml")
     return "\n".join(lines)
 
 
-def as_browser_view(model, focus=None, elements=None, style="bw",
-                    custom_style=None):
+def as_browser_view(model, focus=None, elements=None, style="bw", custom_style=None):
     """Generate a Browser View (bv) — hierarchical membership tree.
 
     Walks the model element tree and renders it as a PlantUML Work
@@ -5275,16 +5596,20 @@ def as_browser_view(model, focus=None, elements=None, style="bw",
     lines.append("")
 
     if style == "bw":
-        lines.extend([
-            "skinparam monochrome true",
-            "skinparam defaultFontSize 11",
-            "skinparam defaultFontName Helvetica",
-        ])
+        lines.extend(
+            [
+                "skinparam monochrome true",
+                "skinparam defaultFontSize 11",
+                "skinparam defaultFontName Helvetica",
+            ]
+        )
     else:
-        lines.extend([
-            "skinparam defaultFontSize 11",
-            "skinparam defaultFontName Helvetica",
-        ])
+        lines.extend(
+            [
+                "skinparam defaultFontSize 11",
+                "skinparam defaultFontName Helvetica",
+            ]
+        )
 
     if custom_style:
         lines.append("")
@@ -5295,9 +5620,9 @@ def as_browser_view(model, focus=None, elements=None, style="bw",
     header = _make_diagram_header(
         "bv", model, focus=focus, elements=elements, label="Browser View"
     )
-    lines.append(f'title {header}')
+    lines.append(f"title {header}")
     lines.append("")
-    
+
     # Determine the root(s) to walk
     roots: list = []
     if focus is not None:
@@ -5316,20 +5641,20 @@ def as_browser_view(model, focus=None, elements=None, style="bw",
             return  # guard against cycles
         seen.add(eid)
 
-        name = getattr(element, 'name', '') or ''
-        sysml_type = getattr(element, 'sysml_type', None)
+        name = getattr(element, "name", "") or ""
+        sysml_type = getattr(element, "sysml_type", None)
         if sysml_type is None:
             sysml_type = type(element).__name__
 
-        prefix = '*' * (depth + 1)
+        prefix = "*" * (depth + 1)
         if name:
-            label = f'<<{sysml_type}>> {name}'
+            label = f"<<{sysml_type}>> {name}"
         else:
-            label = f'<<{sysml_type}>>'
+            label = f"<<{sysml_type}>>"
 
-        lines.append(f'{prefix} {label}')
+        lines.append(f"{prefix} {label}")
 
-        children = getattr(element, 'children', None)
+        children = getattr(element, "children", None)
         if children:
             for child in children:
                 _walk(child, depth + 1)

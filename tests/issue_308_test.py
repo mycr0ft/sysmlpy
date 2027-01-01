@@ -10,14 +10,14 @@
 import sysmlpy as sp
 from sysmlpy.evaluator import check_constraints
 
-SRC = '''package Defaults {
+SRC = """package Defaults {
   attribute limitValue : ScalarValues::Integer = 5;
 }
 package Demo {
   private import Defaults::*;
   part device { attribute limitValue : ScalarValues::Integer = 9; }
   constraint checkLimit { limitValue == 5 }
-}'''
+}"""
 
 
 def _sole(src):
@@ -33,12 +33,12 @@ def test_imported_value_wins_over_a_qualified_only_nested_feature():
 
 
 def test_qualified_import_path_keeps_working():
-    res = _sole(SRC.replace('limitValue == 5', 'Defaults::limitValue == 5'))
+    res = _sole(SRC.replace("limitValue == 5", "Defaults::limitValue == 5"))
     assert res.passed, (res.value, res.error)
 
 
 def test_misspelled_name_is_still_an_evaluation_error():
     # Negative control: the fix must not turn unknown names into values.
-    res = _sole(SRC.replace('limitValue == 5', 'limitValu == 5'))
+    res = _sole(SRC.replace("limitValue == 5", "limitValu == 5"))
     assert res.errored
-    assert 'limitValu' in (res.error or ''), res.error
+    assert "limitValu" in (res.error or ""), res.error

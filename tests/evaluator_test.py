@@ -130,7 +130,7 @@ class TestEvaluateExpression:
         ev = lambda e: evaluate_expression(
             e, model=model(), element="VehicleSpec::Vehicle"
         )
-        assert ev("sqrt(mass)") == 1200 ** 0.5
+        assert ev("sqrt(mass)") == 1200**0.5
         assert ev("abs(-5)") == 5
         assert ev("min(mass, 100)") == 100
         assert ev("max(mass, 5000)") == 5000
@@ -139,22 +139,27 @@ class TestEvaluateExpression:
 
     def test_feature_chain(self):
         v = evaluate_expression(
-            "wheels.radius * 2", model=model(),
+            "wheels.radius * 2",
+            model=model(),
             element="VehicleSpec::Vehicle",
         )
         assert v == 0.6 * ureg.meter
 
     def test_bindings(self):
         v = evaluate_expression(
-            "mass * speed", model=model(),
-            element="VehicleSpec::Vehicle", bindings={"speed": 80},
+            "mass * speed",
+            model=model(),
+            element="VehicleSpec::Vehicle",
+            bindings={"speed": 80},
         )
         assert v == 96000
 
     def test_unit_bindings(self):
         v = evaluate_expression(
-            "mass / 4", model=model(),
-            element="VehicleSpec::Vehicle", bindings={"mass": 1200 * ureg.kg},
+            "mass / 4",
+            model=model(),
+            element="VehicleSpec::Vehicle",
+            bindings={"mass": 1200 * ureg.kg},
         )
         assert v == 300 * ureg.kilogram
 
@@ -169,14 +174,16 @@ class TestEvaluateExpression:
     def test_unknown_function(self):
         with pytest.raises(UnsupportedExpressionError):
             evaluate_expression(
-                "frobnicate(mass)", model=model(),
+                "frobnicate(mass)",
+                model=model(),
                 element="VehicleSpec::Vehicle",
             )
 
     def test_dimensionality_error(self):
         with pytest.raises(EvaluationError):
             evaluate_expression(
-                "mass + speed", model=model(),
+                "mass + speed",
+                model=model(),
                 element="VehicleSpec::Vehicle",
                 bindings={"mass": 1200 * ureg.kg, "speed": 25.0},
             )
@@ -197,9 +204,7 @@ class TestEvaluateCalculation:
         assert evaluate_calculation(model(), "powerTimes2") == 60000.0
 
     def test_calc_with_bindings(self):
-        v = evaluate_calculation(
-            model(), "powerTimes2", bindings={"speed": 10.0}
-        )
+        v = evaluate_calculation(model(), "powerTimes2", bindings={"speed": 10.0})
         assert v == 24000.0
 
     def test_unknown_calc(self):
@@ -207,8 +212,7 @@ class TestEvaluateCalculation:
             evaluate_calculation(model(), "nope")
 
     def test_package_level_calc(self):
-        m = loads("package P { attribute m : Real := 3; "
-                  "calc def twice { m * 2 } }")
+        m = loads("package P { attribute m : Real := 3; " "calc def twice { m * 2 } }")
         assert evaluate_calculation(m, "twice") == 6
 
 
@@ -244,8 +248,10 @@ class TestCheckConstraints:
         assert len(report.passed) == 1
 
     def test_errored_constraint(self):
-        m = loads("package P { part def V { attribute a : Real := 1; "
-                  "constraint c { a > b } } }")
+        m = loads(
+            "package P { part def V { attribute a : Real := 1; "
+            "constraint c { a > b } } }"
+        )
         report = check_constraints(m)
         assert len(report.errored) == 1
         assert report.errored[0].error
@@ -280,13 +286,11 @@ class TestModelRoundTrip:
 
     def test_load_files_merge(self, tmp_path):
         f1 = tmp_path / "a.sysml"
-        f1.write_text(loads(
-            "package P { part def V { attribute m : Real := 2; } }"
-        ).dump())
+        f1.write_text(
+            loads("package P { part def V { attribute m : Real := 2; } }").dump()
+        )
         f2 = tmp_path / "b.sysml"
-        f2.write_text(loads(
-            "package P { constraint c { m > 1 } }"
-        ).dump())
+        f2.write_text(loads("package P { constraint c { m > 1 } }").dump())
         m = load_files([str(f1), str(f2)])
         report = check_constraints(m)
         assert len(report.passed) == 1
@@ -306,77 +310,158 @@ class TestEvalCommand:
 
     def test_expr(self, model_file, capsys):
         from sysmlpy.__main__ import main
-        assert main([
-            "eval", str(model_file), "--expr", "mass * 2",
-            "--element", "VehicleSpec::Vehicle",
-        ]) == 0
+
+        assert (
+            main(
+                [
+                    "eval",
+                    str(model_file),
+                    "--expr",
+                    "mass * 2",
+                    "--element",
+                    "VehicleSpec::Vehicle",
+                ]
+            )
+            == 0
+        )
         assert capsys.readouterr().out.strip() == "2400"
 
     def test_expr_with_set(self, model_file, capsys):
         from sysmlpy.__main__ import main
-        assert main([
-            "eval", str(model_file), "--expr", "mass * speed",
-            "--element", "VehicleSpec::Vehicle", "--set", "speed=80",
-        ]) == 0
+
+        assert (
+            main(
+                [
+                    "eval",
+                    str(model_file),
+                    "--expr",
+                    "mass * speed",
+                    "--element",
+                    "VehicleSpec::Vehicle",
+                    "--set",
+                    "speed=80",
+                ]
+            )
+            == 0
+        )
         assert capsys.readouterr().out.strip() == "96000"
 
     def test_expr_with_unit_set(self, model_file, capsys):
         from sysmlpy.__main__ import main
-        assert main([
-            "eval", str(model_file), "--expr", "mass / 4",
-            "--element", "VehicleSpec::Vehicle", "--set", "mass=1200 kg",
-        ]) == 0
+
+        assert (
+            main(
+                [
+                    "eval",
+                    str(model_file),
+                    "--expr",
+                    "mass / 4",
+                    "--element",
+                    "VehicleSpec::Vehicle",
+                    "--set",
+                    "mass=1200 kg",
+                ]
+            )
+            == 0
+        )
         assert "kilogram" in capsys.readouterr().out
 
     def test_expr_unknown_name_exit_1(self, model_file):
         from sysmlpy.__main__ import main
-        assert main([
-            "eval", str(model_file), "--expr", "bogus * 2",
-        ]) == 1
+
+        assert (
+            main(
+                [
+                    "eval",
+                    str(model_file),
+                    "--expr",
+                    "bogus * 2",
+                ]
+            )
+            == 1
+        )
 
     def test_constraints_fail_exit_1_by_default(self, model_file, capsys):
         # the fixture's c3 (mass > 5000) fails with mass=1200
         from sysmlpy.__main__ import main
+
         assert main(["eval", str(model_file), "--constraints"]) == 1
         assert "1 failed" in capsys.readouterr().out
 
     def test_constraints_fail_exit_1(self, model_file):
         from sysmlpy.__main__ import main
-        assert main([
-            "eval", str(model_file), "--constraints", "--set", "mass=50",
-        ]) == 1
+
+        assert (
+            main(
+                [
+                    "eval",
+                    str(model_file),
+                    "--constraints",
+                    "--set",
+                    "mass=50",
+                ]
+            )
+            == 1
+        )
 
     def test_values_default(self, model_file, capsys):
         from sysmlpy.__main__ import main
+
         assert main(["eval", str(model_file)]) == 0
         out = capsys.readouterr().out
         assert "mass = 1200" in out
 
     def test_output_file(self, model_file, tmp_path):
         from sysmlpy.__main__ import main
+
         out = tmp_path / "report.txt"
         # c2 caps mass*speed at 30000 — satisfy all three together
-        assert main([
-            "eval", str(model_file), "--constraints", "-o", str(out),
-            "--set", "mass=6000", "--set", "speed=0.1",
-        ]) == 0
+        assert (
+            main(
+                [
+                    "eval",
+                    str(model_file),
+                    "--constraints",
+                    "-o",
+                    str(out),
+                    "--set",
+                    "mass=6000",
+                    "--set",
+                    "speed=0.1",
+                ]
+            )
+            == 0
+        )
         assert "PASS" in out.read_text(encoding="utf-8")
 
     def test_missing_file_exit_2(self, tmp_path):
         from sysmlpy.__main__ import main
+
         assert main(["eval", str(tmp_path / "nope.sysml")]) == 2
 
     def test_parse_error_exit_2(self, tmp_path):
         f = tmp_path / "broken.sysml"
         f.write_text("package P { part def Broken {")
         from sysmlpy.__main__ import main
+
         assert main(["eval", str(f), "--constraints"]) == 2
 
     def test_bad_set_exit_2(self, model_file):
         from sysmlpy.__main__ import main
-        assert main([
-            "eval", str(model_file), "--expr", "mass", "--set", "nonsense",
-        ]) == 2
+
+        assert (
+            main(
+                [
+                    "eval",
+                    str(model_file),
+                    "--expr",
+                    "mass",
+                    "--set",
+                    "nonsense",
+                ]
+            )
+            == 2
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -387,6 +472,7 @@ class TestEvalCommand:
 class TestPublicApi:
     def test_exports(self):
         import sysmlpy
+
         assert sysmlpy.evaluate_expression is evaluate_expression
         assert sysmlpy.evaluate_calculation is evaluate_calculation
         assert sysmlpy.collect_values is collect_values

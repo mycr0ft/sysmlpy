@@ -22,12 +22,14 @@ package P {
 
 @pytest.mark.parametrize(
     "value, expected",
-    [("msg", []), ("request", ["UNRESOLVED_EXPRESSION_IDENTIFIER"]), ("unknown", ["UNRESOLVED_EXPRESSION_IDENTIFIER"])],
+    [
+        ("msg", []),
+        ("request", ["UNRESOLVED_EXPRESSION_IDENTIFIER"]),
+        ("unknown", ["UNRESOLVED_EXPRESSION_IDENTIFIER"]),
+    ],
 )
 def test_only_the_redefining_parameter_is_in_scope(value, expected):
-    issues = sp.analyze(
-        sp.loads(SOURCE.replace("VALUE", value)), style_checks=False
-    )
+    issues = sp.analyze(sp.loads(SOURCE.replace("VALUE", value)), style_checks=False)
     assert [issue.code for issue in issues.errors] == expected
     if expected:
         assert issues.errors[0].reference == value

@@ -4,7 +4,9 @@ import sysmlpy
 
 
 def _dump(body):
-    return " ".join(sysmlpy.loads("package P { part def T { " + body + " } }").dump().split())
+    return " ".join(
+        sysmlpy.loads("package P { part def T { " + body + " } }").dump().split()
+    )
 
 
 def test_two_comments_both_kept():

@@ -616,6 +616,7 @@ def test_interface_body_get_definition_roundtrip():
     """InterfaceBody.get_definition must produce a dict that InterfaceBody
     can re-parse; this is the exact contract issue #1 broke."""
     from sysmlpy.grammar.classes import InterfaceBody
+
     body = InterfaceBody({"name": "InterfaceBody", "item": []})
     roundtripped = InterfaceBody(body.get_definition())
     assert roundtripped.items == []
@@ -675,6 +676,7 @@ def test_standard_library_isqbase_regression_gh3():
     file (ISQBase.sysml) must now load without raising."""
     import os
     from pathlib import Path
+
     path = Path("src/sysmlpy/library/domain/Quantities and Units/ISQBase.sysml")
     if not path.exists():
         pytest.skip(f"ISQBase.sysml not present at {path}")
@@ -2673,8 +2675,10 @@ def test_dependency_statement_bare_regression_gh4():
     assert "b to A" in dumped
     # And the raw visitor dict now contains a Dependency entry
     from sysmlpy import load_grammar_antlr
+
     raw = load_grammar_antlr(text)
     import json
+
     assert "Dependency" in json.dumps(raw)
     # Round-trip
     b = loads(dumped)
@@ -2737,12 +2741,14 @@ def test_dependency_definition_element_dispatch_regression_gh4():
     """Structural test: DefinitionElement must dispatch Dependency (issue #4)."""
     import json
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         part b;
         requirement A;
         dependency b to A;
     }"""
     raw = load_grammar_antlr(text)
+
     # Walk the dict to confirm a Dependency node exists and is reachable
     def find(node, target):
         if isinstance(node, dict):
@@ -2750,12 +2756,15 @@ def test_dependency_definition_element_dispatch_regression_gh4():
                 return node
             for v in node.values():
                 r = find(v, target) if isinstance(v, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         elif isinstance(node, list):
             for it in node:
                 r = find(it, target) if isinstance(it, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         return None
+
     dep = find(raw, "Dependency")
     assert dep is not None, "Dependency dict missing from visitor output"
     assert "clients" in dep
@@ -2768,6 +2777,7 @@ def test_dependency_qualified_endpoints_split_regression_gh4_pr7():
     under ``clients`` / ``suppliers``."""
     import json
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         dependency Sub::Client to Other::Supplier;
     }"""
@@ -2779,14 +2789,17 @@ def test_dependency_qualified_endpoints_split_regression_gh4_pr7():
                 return node
             for v in node.values():
                 r = find(v, target) if isinstance(v, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         elif isinstance(node, list):
             for it in node:
                 r = find(it, target) if isinstance(it, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         return None
 
     deps = []
+
     def collect(node):
         if isinstance(node, dict):
             if node.get("name") == "Dependency":
@@ -2796,6 +2809,7 @@ def test_dependency_qualified_endpoints_split_regression_gh4_pr7():
         elif isinstance(node, list):
             for it in node:
                 collect(it) if isinstance(it, (dict, list)) else None
+
     collect(raw)
     assert len(deps) == 1
     dep = deps[0]
@@ -2808,6 +2822,7 @@ def test_dependency_named_multi_client_supplier_regression_gh4_pr7():
     clients and suppliers via the ``from`` keyword must round-trip
     with the correct name on ``identification``."""
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         dependency Use from Client1, Client2 to Supplier1;
     }"""
@@ -2819,14 +2834,17 @@ def test_dependency_named_multi_client_supplier_regression_gh4_pr7():
                 return node
             for v in node.values():
                 r = find(v, target) if isinstance(v, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         elif isinstance(node, list):
             for it in node:
                 r = find(it, target) if isinstance(it, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         return None
 
     deps = []
+
     def collect(node):
         if isinstance(node, dict):
             if node.get("name") == "Dependency":
@@ -2836,6 +2854,7 @@ def test_dependency_named_multi_client_supplier_regression_gh4_pr7():
         elif isinstance(node, list):
             for it in node:
                 collect(it) if isinstance(it, (dict, list)) else None
+
     collect(raw)
     assert len(deps) == 1
     dep = deps[0]
@@ -2858,6 +2877,7 @@ def test_dependency_bare_round_trip_regression_gh4_pr7():
     assert "b to A" in dumped
     # Re-load and inspect grammar tree
     from sysmlpy import load_grammar_antlr
+
     raw = load_grammar_antlr(dumped)
 
     def find(node, target):
@@ -2866,14 +2886,17 @@ def test_dependency_bare_round_trip_regression_gh4_pr7():
                 return node
             for v in node.values():
                 r = find(v, target) if isinstance(v, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         elif isinstance(node, list):
             for it in node:
                 r = find(it, target) if isinstance(it, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         return None
 
     deps = []
+
     def collect(node):
         if isinstance(node, dict):
             if node.get("name") == "Dependency":
@@ -2883,6 +2906,7 @@ def test_dependency_bare_round_trip_regression_gh4_pr7():
         elif isinstance(node, list):
             for it in node:
                 collect(it) if isinstance(it, (dict, list)) else None
+
     collect(raw)
     assert len(deps) == 1
     dep = deps[0]
@@ -2906,6 +2930,7 @@ def test_allocation_endpoints_bare_regression_gh5():
     # And the raw visitor dict must carry ConnectorPart / BinaryConnectorPart
     import json
     from sysmlpy import load_grammar_antlr
+
     raw = load_grammar_antlr(text)
     raw_str = json.dumps(raw)
     assert "ConnectorPart" in raw_str
@@ -2964,6 +2989,7 @@ def test_allocation_dict_has_connector_part_gh5():
     across connector-bearing usages), not just identification."""
     import json
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         part b;
         requirement A;
@@ -2977,19 +3003,21 @@ def test_allocation_dict_has_connector_part_gh5():
                 return node
             for v in node.values():
                 r = find(v, target) if isinstance(v, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         elif isinstance(node, list):
             for it in node:
                 r = find(it, target) if isinstance(it, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         return None
 
     alloc = find(raw, "AllocationUsage")
     assert alloc is not None, "AllocationUsage missing from visitor output"
     # PR #6 alignment: emit under the `part` key (same as ConnectionUsage).
-    assert "part" in alloc, (
-        f"AllocationUsage has no `part` key; got keys: {list(alloc.keys())}"
-    )
+    assert (
+        "part" in alloc
+    ), f"AllocationUsage has no `part` key; got keys: {list(alloc.keys())}"
     assert alloc["part"]["part"]["name"] == "BinaryConnectorPart"
 
 
@@ -2999,6 +3027,7 @@ def test_allocation_dotted_endpoints_regression_gh5_pr6():
     must also survive."""
     import json
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         part t { part array; }
         requirement A;
@@ -3012,11 +3041,13 @@ def test_allocation_dotted_endpoints_regression_gh5_pr6():
                 return node
             for v in node.values():
                 r = find(v, target) if isinstance(v, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         elif isinstance(node, list):
             for it in node:
                 r = find(it, target) if isinstance(it, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         return None
 
     alloc = find(raw, "AllocationUsage")
@@ -3048,7 +3079,11 @@ def _find_part_child(model, part_name):
     than the lower-level load_grammar so the public-API tree is exercised."""
     pkg = model.children[0]
     for c in pkg.children:
-        if hasattr(c, 'name') and c.name == part_name and type(c).__name__ in ('Part', 'Item'):
+        if (
+            hasattr(c, "name")
+            and c.name == part_name
+            and type(c).__name__ in ("Part", "Item")
+        ):
             return c.children
     return []
 
@@ -3065,9 +3100,7 @@ def test_assert_constraint_survives_part_def_load_v046_phase0():
     a = model_loads(text)
     cs = _find_part_child(a, "Wheel")
     types = [type(c).__name__ for c in cs]
-    assert "Constraint" in types, (
-        f"Constraint not in public API children; got {types}"
-    )
+    assert "Constraint" in types, f"Constraint not in public API children; got {types}"
 
 
 def test_constraint_usage_survives_part_def_load_v046_phase0():
@@ -3079,7 +3112,7 @@ def test_constraint_usage_survives_part_def_load_v046_phase0():
     }"""
     a = model_loads(text)
     cs = _find_part_child(a, "Wheel")
-    assert any(type(c).__name__ == 'Constraint' for c in cs)
+    assert any(type(c).__name__ == "Constraint" for c in cs)
 
 
 def test_calculation_usage_survives_part_def_load_v046_phase0():
@@ -3091,7 +3124,7 @@ def test_calculation_usage_survives_part_def_load_v046_phase0():
     }"""
     a = model_loads(text)
     cs = _find_part_child(a, "Vehicle")
-    assert any(type(c).__name__ == 'Calculation' for c in cs)
+    assert any(type(c).__name__ == "Calculation" for c in cs)
 
 
 def test_state_usage_survives_part_def_load_v046_phase0():
@@ -3103,7 +3136,7 @@ def test_state_usage_survives_part_def_load_v046_phase0():
     }"""
     a = model_loads(text)
     cs = _find_part_child(a, "Pump")
-    assert any(type(c).__name__ == 'State' for c in cs)
+    assert any(type(c).__name__ == "State" for c in cs)
 
 
 def test_action_usage_survives_part_def_load_v046_phase0():
@@ -3115,7 +3148,7 @@ def test_action_usage_survives_part_def_load_v046_phase0():
     }"""
     a = model_loads(text)
     cs = _find_part_child(a, "Controller")
-    assert any(type(c).__name__ == 'Action' for c in cs)
+    assert any(type(c).__name__ == "Action" for c in cs)
 
 
 def test_requirement_usage_survives_part_def_load_v046_phase0():
@@ -3127,7 +3160,7 @@ def test_requirement_usage_survives_part_def_load_v046_phase0():
     }"""
     a = model_loads(text)
     cs = _find_part_child(a, "Spec")
-    assert any(type(c).__name__ == 'Requirement' for c in cs)
+    assert any(type(c).__name__ == "Requirement" for c in cs)
 
 
 def test_satisfy_requirement_survives_part_def_load_v046_phase0():
@@ -3141,7 +3174,7 @@ def test_satisfy_requirement_survives_part_def_load_v046_phase0():
     }"""
     a = model_loads(text)
     cs = _find_part_child(a, "Verifier")
-    assert any(type(c).__name__ == 'Requirement' for c in cs)
+    assert any(type(c).__name__ == "Requirement" for c in cs)
 
 
 def test_allocation_survives_part_def_load_v046_phase0():
@@ -3156,7 +3189,7 @@ def test_allocation_survives_part_def_load_v046_phase0():
     }"""
     a = model_loads(text)
     cs = _find_part_child(a, "Container")
-    assert any(type(c).__name__ == 'Allocation' for c in cs)
+    assert any(type(c).__name__ == "Allocation" for c in cs)
 
 
 def test_interface_usage_survives_part_def_load_v046_phase0():
@@ -3169,7 +3202,7 @@ def test_interface_usage_survives_part_def_load_v046_phase0():
     }"""
     a = model_loads(text)
     cs = _find_part_child(a, "Bus")
-    assert any(type(c).__name__ == 'Interface' for c in cs)
+    assert any(type(c).__name__ == "Interface" for c in cs)
 
 
 def test_assert_constraint_survives_item_def_load_v046_phase0():
@@ -3203,6 +3236,7 @@ def test_metadata_braced_body_features_regression_gh8():
     the raw body text."""
     import json
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         analysis study;
         metadata verificationBinding about study {
@@ -3211,23 +3245,27 @@ def test_metadata_braced_body_features_regression_gh8():
         }
     }"""
     raw = load_grammar_antlr(text)
+
     def find(node, target):
         if isinstance(node, dict):
             if node.get("name") == target:
                 return node
             for v in node.values():
                 r = find(v, target) if isinstance(v, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         elif isinstance(node, list):
             for it in node:
                 r = find(it, target) if isinstance(it, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         return None
+
     mf = find(raw, "MetadataFeature")
     assert mf is not None, "MetadataFeature missing from visitor output"
-    assert "bodyFeatures" in mf, (
-        f"MetadataFeature has no bodyFeatures; got keys: {list(mf.keys())}"
-    )
+    assert (
+        "bodyFeatures" in mf
+    ), f"MetadataFeature has no bodyFeatures; got keys: {list(mf.keys())}"
     bf = mf["bodyFeatures"]
     assert len(bf) == 2, f"expected 2 features, got {len(bf)}"
     names = [f.get("name") for f in bf]
@@ -3254,19 +3292,24 @@ def test_metadata_braced_body_round_trip_regression_gh8():
     assert "engine" in dumped and "costSeconds" in dumped
     b = loads(dumped)
     from sysmlpy import load_grammar_antlr
+
     raw_after = load_grammar_antlr(dumped)
+
     def find(node, target):
         if isinstance(node, dict):
             if node.get("name") == target:
                 return node
             for v in node.values():
                 r = find(v, target) if isinstance(v, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         elif isinstance(node, list):
             for it in node:
                 r = find(it, target) if isinstance(it, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         return None
+
     mf = find(raw_after, "MetadataFeature")
     assert mf is not None
     bf = mf["bodyFeatures"]
@@ -3277,23 +3320,28 @@ def test_metadata_braced_body_round_trip_regression_gh8():
 def test_metadata_semi_body_features_empty_regression_gh8():
     """Issue #8: the `;` form must emit an empty bodyFeatures list."""
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         analysis study;
         metadata verificationBinding about study;
     }"""
     raw = load_grammar_antlr(text)
+
     def find(node, target):
         if isinstance(node, dict):
             if node.get("name") == target:
                 return node
             for v in node.values():
                 r = find(v, target) if isinstance(v, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         elif isinstance(node, list):
             for it in node:
                 r = find(it, target) if isinstance(it, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         return None
+
     mf = find(raw, "MetadataFeature")
     assert mf["body"] == ";"
     assert mf["bodyFeatures"] == []
@@ -3303,24 +3351,29 @@ def test_metadata_redefines_in_body_regression_gh8():
     """Issue #8: the `redefines X = ...` form must surface
     `redefines=True` on the bodyFeatures entry."""
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         metadata Classified {
             redefines classificationLevel = 42;
         }
     }"""
     raw = load_grammar_antlr(text)
+
     def find(node, target):
         if isinstance(node, dict):
             if node.get("name") == target:
                 return node
             for v in node.values():
                 r = find(v, target) if isinstance(v, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         elif isinstance(node, list):
             for it in node:
                 r = find(it, target) if isinstance(it, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         return None
+
     mf = find(raw, "MetadataFeature")
     bf = mf["bodyFeatures"]
     assert len(bf) == 1
@@ -3332,24 +3385,29 @@ def test_metadata_specialization_in_body_regression_gh8():
     """Issue #8: the `: Type = value` form must surface the
     specialization text on the bodyFeatures entry."""
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         metadata Classified {
             classificationLevel : Real = 0.5;
         }
     }"""
     raw = load_grammar_antlr(text)
+
     def find(node, target):
         if isinstance(node, dict):
             if node.get("name") == target:
                 return node
             for v in node.values():
                 r = find(v, target) if isinstance(v, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         elif isinstance(node, list):
             for it in node:
                 r = find(it, target) if isinstance(it, (dict, list)) else None
-                if r: return r
+                if r:
+                    return r
         return None
+
     mf = find(raw, "MetadataFeature")
     bf = mf["bodyFeatures"]
     assert len(bf) == 1
@@ -3376,11 +3434,13 @@ def _find_first_dict(node, target):
             return node
         for v in node.values():
             r = _find_first_dict(v, target) if isinstance(v, (dict, list)) else None
-            if r: return r
+            if r:
+                return r
     elif isinstance(node, list):
         for it in node:
             r = _find_first_dict(it, target) if isinstance(it, (dict, list)) else None
-            if r: return r
+            if r:
+                return r
     return None
 
 
@@ -3389,6 +3449,7 @@ def test_expression_capture_binary_equality_v046_phase1():
     layer with operator `==` and two FeatureReferenceExpression operands,
     not a single FeatureReferenceMember with names=['radius==zero']."""
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         part def W {
             attribute radius : Real;
@@ -3399,12 +3460,10 @@ def test_expression_capture_binary_equality_v046_phase1():
     eq = _find_first_dict(raw, "EqualityExpression")
     assert eq is not None, "EqualityExpression layer missing entirely"
     ops = eq.get("operation", [])
-    assert len(ops) >= 1, (
-        f"EqualityExpression has no operation; got: {eq!r}"
-    )
-    assert ops[0]["operator"] == "==", (
-        f"EqualityOperand operator is not '=='; got: {ops[0]!r}"
-    )
+    assert len(ops) >= 1, f"EqualityExpression has no operation; got: {eq!r}"
+    assert (
+        ops[0]["operator"] == "=="
+    ), f"EqualityOperand operator is not '=='; got: {ops[0]!r}"
     ops = eq.get("operation", [])
     assert len(ops) == 1, f"expected 1 EqualityOperand, got {len(ops)}"
     # The operand dict must be a ClassificationExpression chain
@@ -3417,9 +3476,9 @@ def test_expression_capture_binary_equality_v046_phase1():
     # Round-trip via Model
     a = loads(text)
     dumped = classtree(a).dump()
-    assert "radius == zero" in dumped or "radius==zero" in dumped, (
-        f"binary operator lost from dump; got: {dumped!r}"
-    )
+    assert (
+        "radius == zero" in dumped or "radius==zero" in dumped
+    ), f"binary operator lost from dump; got: {dumped!r}"
     loads(dumped)
 
 
@@ -3427,6 +3486,7 @@ def test_expression_capture_invocation_v046_phase1():
     """Phase 1: `size(edges) == 18` must emit an InvocationExpression for
     `size(edges)` plus an EqualityExpression for `== 18`."""
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         part def Shape {
             attribute edges;
@@ -3442,9 +3502,7 @@ def test_expression_capture_invocation_v046_phase1():
     assert eq_ops and eq_ops[0]["operator"] == "=="
     a = loads(text)
     dumped = classtree(a).dump()
-    assert "size(edges)" in dumped.replace(" ", ""), (
-        f"invocation lost; got: {dumped!r}"
-    )
+    assert "size(edges)" in dumped.replace(" ", ""), f"invocation lost; got: {dumped!r}"
     loads(dumped)
 
 
@@ -3452,6 +3510,7 @@ def test_expression_capture_feature_chain_v046_phase1():
     """Phase 1: `wheel1.mass > 0` must emit a FeatureChainExpression for
     `wheel1.mass` and a RelationalExpression for `> 0`."""
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         part def Vehicle {
             part wheel1 { attribute mass; }
@@ -3462,9 +3521,9 @@ def test_expression_capture_feature_chain_v046_phase1():
     rel = _find_first_dict(raw, "RelationalExpression")
     assert rel is not None, "RelationalExpression missing for `>`"
     rel_ops = rel.get("operation", [])
-    assert rel_ops and rel_ops[0]["operator"] == ">", (
-        f"RelationalOperand operator is not '>'; got: {rel_ops[0]!r}"
-    )
+    assert (
+        rel_ops and rel_ops[0]["operator"] == ">"
+    ), f"RelationalOperand operator is not '>'; got: {rel_ops[0]!r}"
     a = loads(text)
     dumped = classtree(a).dump()
     # Both `wheel1.mass` and `>` must appear in the dump
@@ -3480,6 +3539,7 @@ def test_expression_capture_arithmetic_precedence_v046_phase1():
     The test confirms all three operators are captured somewhere in the
     structured output (the location depends on the parse tree)."""
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         part def E {
             attribute a; attribute b; attribute c;
@@ -3487,9 +3547,11 @@ def test_expression_capture_arithmetic_precedence_v046_phase1():
         }
     }"""
     raw = load_grammar_antlr(text)
+
     # All three operators must be captured somewhere in the chain
     def _find_op(d, layer):
         out = []
+
         def _w(x):
             if isinstance(x, dict):
                 if x.get("name") == layer:
@@ -3501,14 +3563,31 @@ def test_expression_capture_arithmetic_precedence_v046_phase1():
                 for it in x:
                     if isinstance(it, (dict, list)):
                         _w(it)
+
         _w(d)
         return out
+
     mul_nodes = _find_op(raw, "MultiplicativeExpression")
     add_nodes = _find_op(raw, "AdditiveExpression")
     eq_nodes = _find_op(raw, "EqualityExpression")
-    mul_ops = [op for n in mul_nodes for op in n.get("operation", []) if op.get("operator") == "*"]
-    add_ops = [op for n in add_nodes for op in n.get("operation", []) if op.get("operator") == "+"]
-    eq_ops = [op for n in eq_nodes for op in n.get("operation", []) if op.get("operator") == "=="]
+    mul_ops = [
+        op
+        for n in mul_nodes
+        for op in n.get("operation", [])
+        if op.get("operator") == "*"
+    ]
+    add_ops = [
+        op
+        for n in add_nodes
+        for op in n.get("operation", [])
+        if op.get("operator") == "+"
+    ]
+    eq_ops = [
+        op
+        for n in eq_nodes
+        for op in n.get("operation", [])
+        if op.get("operator") == "=="
+    ]
     assert mul_ops, f"no '*' operator found; got: mul_nodes={len(mul_nodes)}"
     assert add_ops, f"no '+' operator found; got: add_nodes={len(add_nodes)}"
     assert eq_ops, f"no '==' operator found; got: eq_nodes={len(eq_nodes)}"
@@ -3523,6 +3602,7 @@ def test_expression_capture_unary_minus_v046_phase1():
     """Phase 1: `-x == 0` must emit a UnaryExpression with operator `-`
     plus an EqualityExpression for `== 0`."""
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         part def E {
             attribute x;
@@ -3533,6 +3613,7 @@ def test_expression_capture_unary_minus_v046_phase1():
     # There may be multiple UnaryExpression nodes (one per unary slot in
     # the chain); find the populated one with operator `-`.
     unary_nodes = []
+
     def _collect_all(node, target, out):
         if isinstance(node, dict):
             if node.get("name") == target:
@@ -3544,6 +3625,7 @@ def test_expression_capture_unary_minus_v046_phase1():
             for it in node:
                 if isinstance(it, (dict, list)):
                     _collect_all(it, target, out)
+
     _collect_all(raw, "UnaryExpression", unary_nodes)
     assert any(u.get("operator") == "-" for u in unary_nodes), (
         f"no UnaryExpression with operator '-' found; got: "
@@ -3565,6 +3647,7 @@ def test_expression_capture_not_operator_v046_phase1():
     """Phase 1: `not flag == true` must emit a UnaryExpression with
     operator `not`."""
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         part def E {
             attribute flag;
@@ -3573,6 +3656,7 @@ def test_expression_capture_not_operator_v046_phase1():
     }"""
     raw = load_grammar_antlr(text)
     unary_nodes = []
+
     def _collect_all(node, target, out):
         if isinstance(node, dict):
             if node.get("name") == target:
@@ -3584,6 +3668,7 @@ def test_expression_capture_not_operator_v046_phase1():
             for it in node:
                 if isinstance(it, (dict, list)):
                     _collect_all(it, target, out)
+
     _collect_all(raw, "UnaryExpression", unary_nodes)
     assert any(u.get("operator") == "not" for u in unary_nodes), (
         f"no UnaryExpression with operator 'not' found; got: "
@@ -3603,6 +3688,7 @@ def test_expression_capture_logical_and_v046_phase1():
     chain layout, so the structured emit falls back to text preservation).
     The dump must round-trip the original text."""
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         part def E {
             attribute a; attribute b;
@@ -3612,6 +3698,7 @@ def test_expression_capture_logical_and_v046_phase1():
     raw = load_grammar_antlr(text)
     # The AndExpression layer exists in the chain shape (even if empty)
     and_nodes = []
+
     def _collect(d, name, out):
         if isinstance(d, dict):
             if d.get("name") == name:
@@ -3623,6 +3710,7 @@ def test_expression_capture_logical_and_v046_phase1():
             for it in d:
                 if isinstance(it, (dict, list)):
                     _collect(it, name, out)
+
     _collect(raw, "AndExpression", and_nodes)
     assert and_nodes, "AndExpression layer not present in chain"
     a = loads(text)
@@ -3637,6 +3725,7 @@ def test_expression_capture_logical_or_v046_phase1():
     chain layout, so the structured emit falls back to text preservation).
     The dump must round-trip the original text."""
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         part def E {
             attribute a; attribute b;
@@ -3645,6 +3734,7 @@ def test_expression_capture_logical_or_v046_phase1():
     }"""
     raw = load_grammar_antlr(text)
     or_nodes = []
+
     def _collect(d, name, out):
         if isinstance(d, dict):
             if d.get("name") == name:
@@ -3656,6 +3746,7 @@ def test_expression_capture_logical_or_v046_phase1():
             for it in d:
                 if isinstance(it, (dict, list)):
                     _collect(it, name, out)
+
     _collect(raw, "OrExpression", or_nodes)
     assert or_nodes, "OrExpression layer not present in chain"
     a = loads(text)
@@ -3670,6 +3761,7 @@ def test_expression_dict_not_collapsed_v046_phase1():
     concatenated as 'radius==zero'. The two identifiers must be
     separately addressable as FeatureReferenceExpression operands."""
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         part def W {
             attribute radius : Real;
@@ -3695,8 +3787,7 @@ def test_expression_dict_not_collapsed_v046_phase1():
     frms = []
     find_all(raw, "FeatureReferenceMember", frms)
     bad = [
-        f for f in frms
-        if f.get("memberElement", {}).get("names") == ["radius==zero"]
+        f for f in frms if f.get("memberElement", {}).get("names") == ["radius==zero"]
     ]
     assert not bad, (
         f"`radius == zero` was collapsed into a single FeatureReferenceMember; "
@@ -3718,6 +3809,7 @@ def test_expression_capture_conditional_ternary_v046_phase1():
     validated end-to-end.
     """
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         part def E {
             attribute a;
@@ -3726,6 +3818,7 @@ def test_expression_capture_conditional_ternary_v046_phase1():
         }
     }"""
     raw = load_grammar_antlr(text)
+
     # The ConditionalExpression layer is part of the chain shape; verify
     # it exists somewhere in the output (even if empty, it must be present).
     def _has_layer(node, target):
@@ -3740,14 +3833,16 @@ def test_expression_capture_conditional_ternary_v046_phase1():
                 if isinstance(it, (dict, list)) and _has_layer(it, target):
                     return True
         return False
-    assert _has_layer(raw, "ConditionalExpression"), (
-        "ConditionalExpression layer not present in chain"
-    )
+
+    assert _has_layer(
+        raw, "ConditionalExpression"
+    ), "ConditionalExpression layer not present in chain"
 
 
 def test_expression_capture_range_v046_phase1():
     """Phase 1: `0..n` must emit a RangeExpression with operator `..`."""
     from sysmlpy import load_grammar_antlr
+
     text = """package P {
         part def E {
             attribute n;
@@ -3760,14 +3855,15 @@ def test_expression_capture_range_v046_phase1():
     rng = _find_first_dict(raw, "RangeExpression")
     assert rng is not None, "RangeExpression missing"
     if rng.get("operator") is not None and rng["operator"]:
-        assert rng["operator"][0] == "..", (
-            f"RangeExpression operator is not '..'; got: {rng['operator']!r}"
-        )
+        assert (
+            rng["operator"][0] == ".."
+        ), f"RangeExpression operator is not '..'; got: {rng['operator']!r}"
 
 
 # ---------------------------------------------------------------------------
 # v0.87.0: round-trip fidelity close-out
 # ---------------------------------------------------------------------------
+
 
 def test_view_filter_member_roundtrip():
     """``filter @e1;`` in a view body must survive the round-trip.
@@ -3956,6 +4052,7 @@ def test_prefixed_usage_typings_roundtrip():
 # v0.88.0: control-flow member fidelity + usage-body imports
 # ---------------------------------------------------------------------------
 
+
 def test_usage_body_import_roundtrip():
     """Imports are legal in usage bodies (``part p1 { private import
     Q::*; }``) — previously silently dropped on dump."""
@@ -3975,8 +4072,11 @@ def test_usage_body_import_roundtrip():
 def test_usage_body_import_visibilities_roundtrip():
     """public/protected/recursive import forms round-trip in usage
     bodies."""
-    for body in ("public import Q::*;", "protected import Q::E;",
-                 "private import Q::*::**;"):
+    for body in (
+        "public import Q::*;",
+        "protected import Q::E;",
+        "private import Q::*::**;",
+    ):
         text = "package Q { part def E; } package P { part p1 { %s } }" % body
         a = model_loads(text)
         b = classtree(a)

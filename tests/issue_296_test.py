@@ -29,7 +29,6 @@ from sysmlpy import SysMLSyntaxError, loads
 from sysmlpy.antlr_visitor import parse_to_dict
 from sysmlpy.grammar import classes as C
 
-
 ISSUE_SRC = """package Demo {
     attribute def Sig;
     state def Mode {
@@ -120,8 +119,7 @@ def test_model_dump_keeps_accept_then_target():
 
 
 def test_get_definition_writes_succession_into_its_own_slot():
-    ttu_dict = find_target_transition(parse_to_dict(
-        state_body("accept Sig then t;")))
+    ttu_dict = find_target_transition(parse_to_dict(state_body("accept Sig then t;")))
     ttu = C.TargetTransitionUsage(ttu_dict)
     assert member_slots(ttu.get_definition()) == {
         "ownedRelationship1": "TriggerActionMember",
@@ -133,8 +131,9 @@ def test_get_definition_writes_succession_into_its_own_slot():
 
 def test_get_definition_keeps_effect_and_succession_apart():
     """Trigger + effect fills slots 1/3/4, not 1/2/3."""
-    ttu_dict = find_target_transition(parse_to_dict(
-        state_body("accept Sig do action D then t;")))
+    ttu_dict = find_target_transition(
+        parse_to_dict(state_body("accept Sig do action D then t;"))
+    )
     ttu = C.TargetTransitionUsage(ttu_dict)
     assert member_slots(ttu.get_definition()) == {
         "ownedRelationship1": "TriggerActionMember",
@@ -214,18 +213,14 @@ def test_explicit_transition_usage_form_is_unchanged():
     leave its emitted text alone.
     """
     dumped = loads(TRANSITION_SRC).dump()
-    assert (
-        "transition first a accept Sig if true do action D then b;"
-        in squash(dumped)
-    )
+    assert "transition first a accept Sig if true do action D then b;" in squash(dumped)
     assert loads(dumped).dump() == dumped
 
 
 def test_compacted_legacy_dict_still_loads():
     """A dict written by the pre-fix get_definition() put a succession
     in the guard slot; reading it must still yield a full transition."""
-    ttu_dict = find_target_transition(parse_to_dict(
-        state_body("accept Sig then t;")))
+    ttu_dict = find_target_transition(parse_to_dict(state_body("accept Sig then t;")))
     succession = ttu_dict["ownedRelationship4"]
     assert succession["name"] == "TransitionSuccessionMember"
 

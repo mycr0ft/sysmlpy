@@ -32,8 +32,11 @@ package P {
 
 
 def _flags(source):
-    return [issue for issue in sp.analyze(sp.loads(source), style_checks=False)
-            if issue.code == CODE]
+    return [
+        issue
+        for issue in sp.analyze(sp.loads(source), style_checks=False)
+        if issue.code == CODE
+    ]
 
 
 def test_subsetting_return_and_body_local_feature_are_typed():

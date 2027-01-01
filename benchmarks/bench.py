@@ -77,7 +77,8 @@ def synthetic(parts=300):
     body = "\n".join(
         f"part def Comp{i} {{ attribute a{i} : Real := {i}; "
         f"part def Sub{i} {{ attribute b : Boolean; }} }}"
-        for i in range(parts))
+        for i in range(parts)
+    )
     return "package Big { " + body + " }"
 
 
@@ -104,6 +105,7 @@ def _time(fn, repeat, warmup=1):
 
 def case_parse_synthetic(repeat):
     import sysmlpy
+
     text = synthetic()
     return _time(lambda: sysmlpy.parse(text), repeat)
 
@@ -111,6 +113,7 @@ def case_parse_synthetic(repeat):
 def case_parse_library(repeat):
     """Parse every library file (no element build)."""
     import sysmlpy
+
     texts = [p.read_text(encoding="utf-8") for p in library_files()]
 
     def run():
@@ -123,6 +126,7 @@ def case_parse_library(repeat):
 def case_model_library(repeat):
     """Parse + build the public element tree for every library file."""
     import sysmlpy
+
     texts = [p.read_text(encoding="utf-8") for p in library_files()]
 
     def run():
@@ -136,6 +140,7 @@ def case_load_files_library(repeat):
     """One model from all 58 files — the shape #34 considers for a
     library-wide table."""
     import sysmlpy
+
     paths = [str(p) for p in library_files()]
 
     def run():
@@ -146,6 +151,7 @@ def case_load_files_library(repeat):
 
 def case_analyze_fixtures(repeat):
     import sysmlpy
+
     models = [sysmlpy.loads(p.read_text(encoding="utf-8")) for p in fixture_models()]
 
     def run():
@@ -157,6 +163,7 @@ def case_analyze_fixtures(repeat):
 
 def case_dump_library(repeat):
     import sysmlpy
+
     models = [sysmlpy.loads(p.read_text(encoding="utf-8")) for p in library_files()]
 
     def run():
@@ -169,6 +176,7 @@ def case_dump_library(repeat):
 def case_interchange_export(repeat):
     import sysmlpy
     from sysmlpy.interchange import to_interchange
+
     models = [sysmlpy.loads(p.read_text(encoding="utf-8")) for p in fixture_models()]
 
     def run():
@@ -181,6 +189,7 @@ def case_interchange_export(repeat):
 def case_interchange_roundtrip(repeat):
     import sysmlpy
     from sysmlpy.interchange import from_interchange, to_interchange
+
     models = [sysmlpy.loads(p.read_text(encoding="utf-8")) for p in fixture_models()]
 
     def run():
@@ -193,6 +202,7 @@ def case_interchange_roundtrip(repeat):
 def case_library_index(repeat):
     """Build the library symbol index (the analyzer's pre-filter)."""
     from sysmlpy.semantic import LibrarySymbolIndex
+
     LibrarySymbolIndex.clear_cache()
 
     def run():
@@ -205,6 +215,7 @@ def case_library_index(repeat):
 def case_library_tables(repeat):
     """Per-namespace tables for the facade-heavy namespaces (#34's subject)."""
     from sysmlpy.semantic import LibrarySymbolIndex
+
     names = ["ISQ", "ISQBase", "ScalarValues", "VectorFunctions"]
 
     def run():
@@ -218,8 +229,17 @@ def case_library_tables(repeat):
 def case_library_exists(repeat):
     """Qualified-name truth lookups (`exists_in_loaded_model`)."""
     from sysmlpy.semantic import LibrarySymbolIndex
-    names = ["ISQ::time", "ISQ::mass", "ScalarValues::Real", "VectorOf",
-             "kg", "ft", "Btu_IT", "Gy"]
+
+    names = [
+        "ISQ::time",
+        "ISQ::mass",
+        "ScalarValues::Real",
+        "VectorOf",
+        "kg",
+        "ft",
+        "Btu_IT",
+        "Gy",
+    ]
     LibrarySymbolIndex.clear_cache()
 
     def run():
@@ -280,13 +300,17 @@ def run_cold(name, repeat):
     env["PYTHONPATH"] = str(SRC)
     out = subprocess.run(
         [sys.executable, "-c", _CHILD.format(src=str(SRC), name=name, repeat=repeat)],
-        capture_output=True, text=True, env=env, cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=str(ROOT),
     )
     for line in out.stdout.splitlines():
         if line.startswith("RESULT "):
-            return json.loads(line[len("RESULT "):])
+            return json.loads(line[len("RESULT ") :])
     raise RuntimeError(
-        f"cold run of {name} produced no result:\n{out.stdout[-1500:]}\n{out.stderr[-1500:]}")
+        f"cold run of {name} produced no result:\n{out.stdout[-1500:]}\n{out.stderr[-1500:]}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -305,15 +329,26 @@ def fmt(s):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--quick", action="store_true",
-                    help="fewer repeats, skip the expensive library/gate cases")
-    ap.add_argument("--cold", action="store_true",
-                    help="run each case in a fresh process with a throwaway DFA cache")
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument(
+        "--quick",
+        action="store_true",
+        help="fewer repeats, skip the expensive library/gate cases",
+    )
+    ap.add_argument(
+        "--cold",
+        action="store_true",
+        help="run each case in a fresh process with a throwaway DFA cache",
+    )
     ap.add_argument("--only", nargs="+", metavar="CASE", help="run only these cases")
-    ap.add_argument("--repeat", type=int, default=None,
-                    help="repeats per case (default 3, or 1 with --quick)")
+    ap.add_argument(
+        "--repeat",
+        type=int,
+        default=None,
+        help="repeats per case (default 3, or 1 with --quick)",
+    )
     ap.add_argument("--json", metavar="PATH", help="write results JSON here")
     ap.add_argument("--list", action="store_true", help="list cases and exit")
     args = ap.parse_args(argv)
@@ -328,8 +363,7 @@ def main(argv=None):
             print(f"  {name:26} {' '.join(tags)}")
         return 0
 
-    selected = args.only or [n for n in CASES
-                             if not (args.quick and n in QUICK_SKIP)]
+    selected = args.only or [n for n in CASES if not (args.quick and n in QUICK_SKIP)]
     unknown = [n for n in selected if n not in CASES]
     if unknown:
         ap.error(f"unknown case(s): {', '.join(unknown)}")
@@ -346,8 +380,10 @@ def main(argv=None):
         "cases": {},
     }
 
-    print(f"sysmlpy {results['version']}  |  python {results['python']}  |  "
-          f"{results['mode']}  |  repeat {repeat}\n")
+    print(
+        f"sysmlpy {results['version']}  |  python {results['python']}  |  "
+        f"{results['mode']}  |  repeat {repeat}\n"
+    )
     header = f"{'case':26} {'min':>10} {'median':>10} {'max':>10}  n"
     print(header)
     print("-" * len(header))
@@ -363,8 +399,10 @@ def main(argv=None):
             results["cases"][name] = {"error": f"{type(exc).__name__}: {exc}"}
             continue
         results["cases"][name] = res
-        print(f"{name:26} {fmt(res['min']):>10} {fmt(res['median']):>10} "
-              f"{fmt(res['max']):>10}  {res['n']}")
+        print(
+            f"{name:26} {fmt(res['min']):>10} {fmt(res['median']):>10} "
+            f"{fmt(res['max']):>10}  {res['n']}"
+        )
 
     if args.json:
         out = Path(args.json)

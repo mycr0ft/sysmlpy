@@ -52,7 +52,9 @@ def test_issue_209_triple_not_equal_on_same_occurrence():
 
 def test_issue_209_distinct_occurrences_stay_unequal():
     """Negative control: a different action is not the same occurrence."""
-    r = _result("mirror == separate", """
+    r = _result(
+        "mirror == separate",
+        """
     package P {{
         action def Host {{
             action separate [1];
@@ -61,7 +63,8 @@ def test_issue_209_distinct_occurrences_stay_unequal():
             assert constraint {{ {expression} }}
         }}
     }}
-    """)
+    """,
+    )
     assert (r.value, r.error) == (False, None)
 
 
@@ -74,7 +77,9 @@ def test_issue_209_unknown_name_stays_unevaluable():
 
 def test_issue_209_value_equality_unchanged():
     """Negative control: plain ``==`` on values keeps its behaviour."""
-    equal = _result("p == p", """
+    equal = _result(
+        "p == p",
+        """
     package P {{
         part q {{
             attribute p = 1;
@@ -82,9 +87,12 @@ def test_issue_209_value_equality_unchanged():
             assert constraint {{ {expression} }}
         }}
     }}
-    """)
+    """,
+    )
     assert (equal.value, equal.error) == (True, None)
-    unequal = _result("p == r", """
+    unequal = _result(
+        "p == r",
+        """
     package P {{
         part q {{
             attribute p = 1;
@@ -92,5 +100,6 @@ def test_issue_209_value_equality_unchanged():
             assert constraint {{ {expression} }}
         }}
     }}
-    """)
+    """,
+    )
     assert (unequal.value, unequal.error) == (False, None)

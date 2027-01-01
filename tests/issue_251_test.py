@@ -1,4 +1,5 @@
 """Issue #251: negation of an unbound Boolean must be MISSING_INPUT."""
+
 import sysmlpy
 
 

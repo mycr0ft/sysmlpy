@@ -105,9 +105,20 @@ def test_reference_value_keeps_a_structured_expression():
     assert expression["ownedRelationship"][0]["name"] == "FeatureValue"
 
 
-@pytest.mark.parametrize("src", [SRC_REFERENCE, SRC_LITERAL, SRC_CHAIN,
-                                 SRC_ARITH, SRC_EMPTY, SRC_HASH, SRC_NAMED,
-                                 SRC_USAGE_BODY, SRC_ABOUT])
+@pytest.mark.parametrize(
+    "src",
+    [
+        SRC_REFERENCE,
+        SRC_LITERAL,
+        SRC_CHAIN,
+        SRC_ARITH,
+        SRC_EMPTY,
+        SRC_HASH,
+        SRC_NAMED,
+        SRC_USAGE_BODY,
+        SRC_ABOUT,
+    ],
+)
 def test_every_application_round_trips(src):
     _round_trips(src)
 
@@ -170,8 +181,7 @@ def test_graph_carries_body_features_as_reference_usages():
     document = to_interchange(model, stable_ids=True)
     by_id = {node["@id"]: node for node in document["@graph"]}
 
-    annotations = [n for n in document["@graph"]
-                   if n.get("@type") == "MetadataUsage"]
+    annotations = [n for n in document["@graph"] if n.get("@type") == "MetadataUsage"]
     assert annotations, "the annotation is in the graph"
     annotation = annotations[0]
     assert annotation["bodyFeatures"], "body members are nodes"
@@ -191,8 +201,7 @@ def test_graph_carries_body_features_as_reference_usages():
 def test_graph_still_states_the_annotation_edge_and_sigil():
     model = sysmlpy.loads(SRC_LITERAL)
     document = to_interchange(model, stable_ids=True)
-    annotation = [n for n in document["@graph"]
-                  if n.get("@type") == "MetadataUsage"][0]
+    annotation = [n for n in document["@graph"] if n.get("@type") == "MetadataUsage"][0]
     assert annotation["declaredKeyword"] == "@"
     assert annotation["annotatedElement"], "anchor edge from issue #36"
 

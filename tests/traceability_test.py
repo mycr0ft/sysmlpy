@@ -100,7 +100,8 @@ class TestVerificationRoundTrip:
         assert "verification massCheck : MassCheck" in d1
         assert loads(d1).dump() == d1
         vc = [
-            c for c in m.children[0].children
+            c
+            for c in m.children[0].children
             if type(c).__name__ == "VerificationCase"
             and type(c.grammar).__name__ == "VerificationCaseUsage"
         ]
@@ -109,8 +110,7 @@ class TestVerificationRoundTrip:
 
     def test_verify_member_in_requirement_usage(self):
         m = loads(
-            "package P { requirement def R; requirement r1 : R "
-            "{ verify v1; } }"
+            "package P { requirement def R; requirement r1 : R " "{ verify v1; } }"
         )
         d1 = m.dump()
         assert "verify v1" in d1
@@ -128,8 +128,7 @@ class TestVerificationRoundTrip:
 
     def test_satisfy_roundtrip(self):
         m = loads(
-            "package P { requirement r1; part def V { part w; "
-            "satisfy r1 by w; } }"
+            "package P { requirement r1; part def V { part w; " "satisfy r1 by w; } }"
         )
         d1 = m.dump()
         assert "satisfy r1 by w" in d1
@@ -139,32 +138,40 @@ class TestVerificationRoundTrip:
 class TestRequirementExtraction:
 
     def test_subject_anonymous(self):
-        m = loads("package P { part def Vehicle; requirement def R "
-                  "{ subject : Vehicle; } }")
+        m = loads(
+            "package P { part def Vehicle; requirement def R "
+            "{ subject : Vehicle; } }"
+        )
         req = [c for c in m.children[0].children if c.name == "R"][0]
         assert req.subject == ("Vehicle", "Vehicle")
 
     def test_subject_named(self):
-        m = loads("package P { part def Vehicle; requirement def R "
-                  "{ subject v : Vehicle; } }")
+        m = loads(
+            "package P { part def Vehicle; requirement def R "
+            "{ subject v : Vehicle; } }"
+        )
         req = [c for c in m.children[0].children if c.name == "R"][0]
         assert req.subject == ("v", "Vehicle")
 
     def test_verified_by_reference_form(self):
-        m = loads("package P { requirement def R; requirement r1 : R "
-                  "{ verify v1; } }")
+        m = loads(
+            "package P { requirement def R; requirement r1 : R " "{ verify v1; } }"
+        )
         req = [c for c in m.children[0].children if c.name == "r1"][0]
         assert req.verified_by == ["v1"]
 
     def test_verified_by_declaration_form(self):
-        m = loads("package P { requirement def R; verification def VDef; "
-                  "requirement r1 : R { verify requirement v2 : VDef; } }")
+        m = loads(
+            "package P { requirement def R; verification def VDef; "
+            "requirement r1 : R { verify requirement v2 : VDef; } }"
+        )
         req = [c for c in m.children[0].children if c.name == "r1"][0]
         assert req.verified_by == ["v2"]
 
     def test_doc_extraction(self):
-        m = loads("package P { requirement def R "
-                  "{ doc /* the requirement text */ } }")
+        m = loads(
+            "package P { requirement def R " "{ doc /* the requirement text */ } }"
+        )
         req = [c for c in m.children[0].children if c.name == "R"][0]
         assert req.doc == "the requirement text"
 
@@ -233,23 +240,25 @@ class TestExtractTraceability:
     def test_forward_reference_creates_trace(self):
         # `satisfy futureReq by w;` where futureReq is declared nowhere
         # still shows up as an edge so the report is complete.
-        m = loads("package P { part def V { part w; "
-                  "satisfy futureReq by w; } }")
+        m = loads("package P { part def V { part w; " "satisfy futureReq by w; } }")
         report = extract_traceability(m)
         t = report.by_name("futureReq")
         assert t is not None
         assert t.satisfied_by == ["P::V::w"]
 
     def test_qualified_satisfy_reference_resolves(self):
-        m = loads("package P { requirement totalMass; "
-                  "part def V { part w; satisfy P::totalMass by w; } }")
+        m = loads(
+            "package P { requirement totalMass; "
+            "part def V { part w; satisfy P::totalMass by w; } }"
+        )
         report = extract_traceability(m)
         t = report.by_name("totalMass")
         assert t.satisfied_by == ["P::V::w"]
 
     def test_partial_status(self):
-        m = loads("package P { requirement def R; requirement r1 : R "
-                  "{ verify v1; } }")
+        m = loads(
+            "package P { requirement def R; requirement r1 : R " "{ verify v1; } }"
+        )
         report = extract_traceability(m)
         assert report.by_name("r1").status == "partial"
 
@@ -361,13 +370,11 @@ class TestPublicApi:
 
     def test_works_with_load_files(self, tmp_path):
         f1 = tmp_path / "req.sysml"
-        f1.write_text(loads(
-            "package P { requirement r1; part def V; }"
-        ).dump())
+        f1.write_text(loads("package P { requirement r1; part def V; }").dump())
         f2 = tmp_path / "sat.sysml"
-        f2.write_text(loads(
-            "package P { part def V { part w; satisfy r1 by w; } }"
-        ).dump())
+        f2.write_text(
+            loads("package P { part def V { part w; satisfy r1 by w; } }").dump()
+        )
         model = sysmlpy.load_files([str(f1), str(f2)])
         report = extract_traceability(model)
         t = report.by_name("r1")
@@ -386,12 +393,14 @@ class TestTraceCommand:
         f = tmp_path / "m.sysml"
         f.write_text(loads(FULL_MODEL).dump())
         from sysmlpy.__main__ import main
+
         assert main(["trace", str(f)]) == 0
 
     def test_trace_fail_on_uncovered_exit_1(self, tmp_path):
         f = tmp_path / "m.sysml"
         f.write_text(loads(FULL_MODEL).dump())
         from sysmlpy.__main__ import main
+
         assert main(["trace", str(f), "--fail-on", "uncovered"]) == 1
 
     def test_trace_fail_on_uncovered_clean_exit_0(self, tmp_path):
@@ -404,12 +413,14 @@ class TestTraceCommand:
     verification v1 : VDef;
 }""").dump())
         from sysmlpy.__main__ import main
+
         assert main(["trace", str(f), "--fail-on", "uncovered"]) == 0
 
     def test_trace_json(self, tmp_path, capsys):
         f = tmp_path / "m.sysml"
         f.write_text(loads(FULL_MODEL).dump())
         from sysmlpy.__main__ import main
+
         assert main(["trace", str(f), "--format", "json"]) == 0
         data = json.loads(capsys.readouterr().out)
         assert data["summary"]["total"] == 3
@@ -419,6 +430,7 @@ class TestTraceCommand:
         f = tmp_path / "m.sysml"
         f.write_text(loads(FULL_MODEL).dump())
         from sysmlpy.__main__ import main
+
         assert main(["trace", str(f), "--format", "markdown"]) == 0
         assert re.search(r"\| Requirement\s+\|", capsys.readouterr().out)
 
@@ -427,20 +439,21 @@ class TestTraceCommand:
         f.write_text(loads(FULL_MODEL).dump())
         out = tmp_path / "report.md"
         from sysmlpy.__main__ import main
-        assert main(
-            ["trace", str(f), "--format", "markdown", "-o", str(out)]
-        ) == 0
+
+        assert main(["trace", str(f), "--format", "markdown", "-o", str(out)]) == 0
         content = out.read_text(encoding="utf-8")
         assert re.search(r"\| Requirement\s+\|", content)
 
     def test_trace_missing_file_exit_2(self, tmp_path):
         from sysmlpy.__main__ import main
+
         assert main(["trace", str(tmp_path / "nope.sysml")]) == 2
 
     def test_trace_syntax_error_exit_2(self, tmp_path):
         f = tmp_path / "broken.sysml"
         f.write_text("package P { requirement def Broken {")
         from sysmlpy.__main__ import main
+
         assert main(["trace", str(f)]) == 2
 
     def test_trace_via_subprocess(self, tmp_path):

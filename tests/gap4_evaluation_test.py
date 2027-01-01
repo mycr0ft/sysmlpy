@@ -113,6 +113,7 @@ INSTANCE_REDEFINITION_MODEL = """package P {
 
 # -- constants ---------------------------------------------------------------
 
+
 def test_constant_expression_without_model():
     assert evaluate_expression("1 + 2 * 3") == 7
 
@@ -122,6 +123,7 @@ def test_constant_expression_against_model():
 
 
 # -- feature chains ----------------------------------------------------------
+
 
 def test_usage_chain_from_package_scope():
     model = loads(CHAIN_MODEL)
@@ -135,8 +137,7 @@ def test_usage_chain_through_rebound_instance():
 
 def test_usage_chain_in_element_scope():
     model = loads(CHAIN_MODEL)
-    value = evaluate_expression("a.m0 + s2.m0", model=model,
-                               element="Rocket::vehicle")
+    value = evaluate_expression("a.m0 + s2.m0", model=model, element="Rocket::vehicle")
     assert value == 200.0
 
 
@@ -155,6 +156,7 @@ def test_collect_values_includes_instance_chain():
 
 # -- nested chains -----------------------------------------------------------
 
+
 def test_nested_chain_two_levels_deep():
     model = loads(NESTED_MODEL)
     assert evaluate_expression("vehicle::a.engine.thrust", model=model) == 250.0
@@ -162,8 +164,9 @@ def test_nested_chain_two_levels_deep():
 
 def test_nested_chain_three_levels_deep():
     model = loads(NESTED_MODEL)
-    value = evaluate_expression("a.engine.turbopump.rpm", model=model,
-                                element="Rocket::vehicle")
+    value = evaluate_expression(
+        "a.engine.turbopump.rpm", model=model, element="Rocket::vehicle"
+    )
     assert value == 9000.0
 
 
@@ -187,6 +190,7 @@ def test_chain_into_structure_is_not_a_value():
 
 # -- redefined defaults ------------------------------------------------------
 
+
 def test_redefined_default_overrides_inherited():
     model = loads(REDEFINITION_MODEL)
     assert evaluate_expression("f.m0", model=model) == 250.0
@@ -209,6 +213,7 @@ def test_redefined_and_inherited_defaults_sum():
 
 # -- instance-level redefinition ---------------------------------------------
 
+
 def test_instance_redefinition_overrides_nested_default():
     model = loads(INSTANCE_REDEFINITION_MODEL)
     assert evaluate_expression("e.turbopump.rpm", model=model) == 12000.0
@@ -225,6 +230,7 @@ def test_instance_keeps_inherited_sibling_feature():
 
 
 # -- multiplicity ------------------------------------------------------------
+
 
 def test_multiplicity_one_selects_the_value():
     model = loads(MULTIPLICITY_MODEL)
@@ -251,6 +257,7 @@ def test_multiplicity_zero_selects_nothing():
 
 
 # -- diagnostics -------------------------------------------------------------
+
 
 def test_unknown_name_lists_available_names():
     model = loads(CHAIN_MODEL)

@@ -27,7 +27,9 @@ def test_two_step_chain_resolves():
 
 
 def test_two_step_chain_typo_is_still_reported():
-    assert _codes(HEAD + " n.ownedMember.typo } }") == ["UNRESOLVED_EXPRESSION_IDENTIFIER"]
+    assert _codes(HEAD + " n.ownedMember.typo } }") == [
+        "UNRESOLVED_EXPRESSION_IDENTIFIER"
+    ]
 
 
 def test_head_typo_is_still_reported():

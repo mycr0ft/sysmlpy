@@ -6,10 +6,10 @@ The generated `interaction` rule originally rejected every
 `interaction def X { ... }` form (and even a bare `interaction T;`).
 These tests pin the fixed forms end-to-end: parse -> dict -> model.
 """
+
 import pytest
 
 import sysmlpy
-
 
 SRC = """package P {
   item def SensorData;
@@ -22,9 +22,7 @@ SRC = """package P {
 
 SRC_USAGE = "package P { interaction Talk; }"
 
-SRC_MSG_ANYWHERE = (
-    "package P { part def H { message m2 of Data from here to there; } }"
-)
+SRC_MSG_ANYWHERE = "package P { part def H { message m2 of Data from here to there; } }"
 
 
 def find(model, cls_name, name=None):

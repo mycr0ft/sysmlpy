@@ -5,6 +5,7 @@ ANTLR4 to dictionary converter for SysML v2.0.
 This module converts the ANTLR4 parse tree to a dictionary format
 for use with the sysmlpy class hierarchy.
 """
+
 import re
 import threading
 import uuid
@@ -12,14 +13,12 @@ import uuid
 # Issue #264: the ANTLR lexer's REAL-rule pattern. Full-match text is
 # carried verbatim as the LiteralReal value (no float64 conversion) so
 # real literals round trip exactly.
-_REAL_LITERAL_TEXT_RE = re.compile(
-    r"(?:[0-9]*\.[0-9]+|[0-9]+)(?:[eE][+-]?[0-9]+)?"
-)
+_REAL_LITERAL_TEXT_RE = re.compile(r"(?:[0-9]*\.[0-9]+|[0-9]+)(?:[eE][+-]?[0-9]+)?")
 
 
 def _extract_name_shortname(name_text):
     """Given a name text, return (name, shortname) tuple.
-    
+
     This function is only called for single-name identifications without
     angle brackets. In that case the name is always a declaredName.
     Short names require explicit < > in source, handled at call sites.
@@ -29,17 +28,17 @@ def _extract_name_shortname(name_text):
 
 def _extract_name_from_ident(ident):
     """Extract (name, shortname) from an Identification context.
-    
+
     Parameters
     ----------
     ident : antlr4 ParserRuleContext
         Identification context from ANTLR parser.
-    
+
     Returns
     -------
     tuple
         (name, shortname) tuple. Returns (None, None) if no name found.
-    
+
     Handles:
     - `name` → (name, None)
     - `<shortname> name` → (name, shortname)
@@ -49,18 +48,18 @@ def _extract_name_from_ident(ident):
     shortname = None
     if ident is None:
         return name, shortname
-    
-    if hasattr(ident, 'qualifiedIdentification') and ident.qualifiedIdentification():
+
+    if hasattr(ident, "qualifiedIdentification") and ident.qualifiedIdentification():
         qn = ident.qualifiedIdentification()
-        if hasattr(qn, 'name') and qn.name():
+        if hasattr(qn, "name") and qn.name():
             names = qn.name()
             if isinstance(names, list):
                 name = "::".join([n.getText() for n in names])
             else:
                 name = names.getText()
         return name, shortname
-    
-    if hasattr(ident, 'name'):
+
+    if hasattr(ident, "name"):
         name_list = ident.name()
         if name_list and isinstance(name_list, list):
             if len(name_list) == 2:
@@ -68,17 +67,17 @@ def _extract_name_from_ident(ident):
                 name = name_list[1].getText()
             elif len(name_list) == 1:
                 name_text = name_list[0].getText()
-                if hasattr(ident, 'LT') and ident.LT() is not None:
+                if hasattr(ident, "LT") and ident.LT() is not None:
                     shortname = name_text
                 else:
                     name = name_text
-    
+
     return name, shortname
 
 
 def _get_usage_identification(ctx):
     """Extract (name, shortname) from a usage context by navigating to usageDeclaration().identification().
-    
+
     The ctx can be either a usage context (with usageDeclaration) or an occurrence usage element context (with usage() method).
     Returns (name, shortname) tuple.
     """
@@ -86,121 +85,124 @@ def _get_usage_identification(ctx):
     shortname = None
     if ctx is None:
         return name, shortname
-    
+
     # Try to get usageDeclaration directly from ctx (if ctx is a usage context)
     usage_decl = None
-    if hasattr(ctx, 'usageDeclaration') and ctx.usageDeclaration():
+    if hasattr(ctx, "usageDeclaration") and ctx.usageDeclaration():
         usage_decl = ctx.usageDeclaration()
-    elif hasattr(ctx, 'usage') and ctx.usage():
+    elif hasattr(ctx, "usage") and ctx.usage():
         usage = ctx.usage()
-        if hasattr(usage, 'usageDeclaration') and usage.usageDeclaration():
+        if hasattr(usage, "usageDeclaration") and usage.usageDeclaration():
             usage_decl = usage.usageDeclaration()
-    
-    if usage_decl and hasattr(usage_decl, 'identification') and usage_decl.identification():
+
+    if (
+        usage_decl
+        and hasattr(usage_decl, "identification")
+        and usage_decl.identification()
+    ):
         ident = usage_decl.identification()
         name, shortname = _extract_name_from_ident(ident)
-    
+
     return name, shortname
 
 
 def _get_subclassification_part(ctx):
     """Extract SubclassificationPart dict from a definition context.
-    
+
     Handles 'part def Foo :> Bar, Baz' — returns the :> clause as a dict,
     or None if there is no subclassification.
-    
-    Handles both regular definitions (via definition().definitionDeclaration()) 
+
+    Handles both regular definitions (via definition().definitionDeclaration())
     and enumeration definitions (via definitionDeclaration() directly).
     """
     defn = None
     dd = None
-    
+
     # Try direct definitionDeclaration first (for enumeration definitions, etc.)
-    if hasattr(ctx, 'definitionDeclaration') and ctx.definitionDeclaration():
+    if hasattr(ctx, "definitionDeclaration") and ctx.definitionDeclaration():
         dd = ctx.definitionDeclaration()
     # Then try nested definition() for regular definitions
-    if dd is None and hasattr(ctx, 'definition') and ctx.definition():
+    if dd is None and hasattr(ctx, "definition") and ctx.definition():
         defn = ctx.definition()
-        if hasattr(defn, 'definitionDeclaration') and defn.definitionDeclaration():
+        if hasattr(defn, "definitionDeclaration") and defn.definitionDeclaration():
             dd = defn.definitionDeclaration()
-    
+
     if dd is None:
         return None
-    
-    if not (hasattr(dd, 'subclassificationPart') and dd.subclassificationPart()):
+
+    if not (hasattr(dd, "subclassificationPart") and dd.subclassificationPart()):
         return None
-    
+
     sc = dd.subclassificationPart()
     owned = []
-    if hasattr(sc, 'ownedSubclassification'):
+    if hasattr(sc, "ownedSubclassification"):
         for osc in sc.ownedSubclassification():
-            if hasattr(osc, 'qualifiedName') and osc.qualifiedName():
+            if hasattr(osc, "qualifiedName") and osc.qualifiedName():
                 qn_text = osc.qualifiedName().getText()
                 qn_names = qn_text.split("::")
-                owned.append({
-                    "name": "OwnedSubclassification",
-                    "superclassifier": {"name": "QualifiedName", "names": qn_names}
-                })
-    
+                owned.append(
+                    {
+                        "name": "OwnedSubclassification",
+                        "superclassifier": {"name": "QualifiedName", "names": qn_names},
+                    }
+                )
+
     if not owned:
         return None
-    
-    return {
-        "name": "SubclassificationPart",
-        "ownedRelationship": owned
-    }
+
+    return {"name": "SubclassificationPart", "ownedRelationship": owned}
 
 
 def _get_definition_identification(ctx):
     """Extract (name, shortname) from a definition context by navigating definition().definitionDeclaration().identification().
-    
+
     Returns (name, shortname) tuple.
     """
     name = None
     shortname = None
     if ctx is None:
         return name, shortname
-    
+
     # Try different paths to find definitionDeclaration
     defn = None
-    if hasattr(ctx, 'definition') and ctx.definition():
+    if hasattr(ctx, "definition") and ctx.definition():
         defn = ctx.definition()
-    
+
     dd = None
-    if defn and hasattr(defn, 'definitionDeclaration') and defn.definitionDeclaration():
+    if defn and hasattr(defn, "definitionDeclaration") and defn.definitionDeclaration():
         dd = defn.definitionDeclaration()
-    elif hasattr(ctx, 'definitionDeclaration') and ctx.definitionDeclaration():
+    elif hasattr(ctx, "definitionDeclaration") and ctx.definitionDeclaration():
         dd = ctx.definitionDeclaration()
-    
-    if dd and hasattr(dd, 'identification') and dd.identification():
+
+    if dd and hasattr(dd, "identification") and dd.identification():
         ident = dd.identification()
         name, shortname = _extract_name_from_ident(ident)
-    
+
     return name, shortname
 
 
 def _build_identification_dict(ident_ctx):
     """Build an identification dictionary from an ANTLR IdentificationContext.
-    
+
     Returns a dict like {"name": "Identification", "declaredName": ..., "declaredShortName": ...}
     or None if there is no identification.
     """
     if ident_ctx is None:
         return None
-    
+
     name = None
     shortname = None
-    
-    if hasattr(ident_ctx, 'name'):
+
+    if hasattr(ident_ctx, "name"):
         name, shortname = _extract_name_from_ident(ident_ctx)
-    
+
     if name is None and shortname is None:
         return None
-    
+
     return {
         "name": "Identification",
         "declaredShortName": shortname,
-        "declaredName": name
+        "declaredName": name,
     }
 
 
@@ -229,13 +231,13 @@ def _visit_documentation_dict(ctx):
         "body": body,
         "identification": identification,
         "locale": locale,
-        "ownedRelationship": []
+        "ownedRelationship": [],
     }
 
 
 def _visit_comment_dict(ctx):
     """Visit a comment context and return a CommentSysML dictionary.
-    
+
     Grammar: (COMMENT identification? ( ABOUT annotation ( COMMA annotation)*)?)? (LOCALE DOUBLE_STRING)? REGULAR_COMMENT
     """
     body = None
@@ -262,51 +264,53 @@ def _visit_comment_dict(ctx):
             ann_ctx = ctx.annotation(ann_idx)
             if ann_ctx and ann_ctx.qualifiedName():
                 qn_text = ann_ctx.qualifiedName().getText()
-                annotations.append({
-                    "name": "Annotation",
-                    "annotatedElement": {
-                        "name": "QualifiedName",
-                        "names": qn_text.split("::")
+                annotations.append(
+                    {
+                        "name": "Annotation",
+                        "annotatedElement": {
+                            "name": "QualifiedName",
+                            "names": qn_text.split("::"),
+                        },
                     }
-                })
-    
+                )
+
     return {
         "name": "CommentSysML",
         "body": body,
         "identification": identification,
         "locale": locale,
-        "ownedRelationship": annotations
+        "ownedRelationship": annotations,
     }
 
 
 def _visit_textual_representation_dict(ctx):
     """Visit a textualRepresentation context and return a TextualRepresentation dictionary.
-    
+
     Grammar: (REP identification?)? LANGUAGE DOUBLE_STRING REGULAR_COMMENT
     """
     identification = None
     if ctx.identification():
         identification = _build_identification_dict(ctx.identification())
-    
+
     language = ""
     if ctx.DOUBLE_STRING():
         language = ctx.DOUBLE_STRING().getText().strip('"')
-    
+
     body = ""
     if ctx.REGULAR_COMMENT():
         body = ctx.REGULAR_COMMENT().getText()
-    
+
     return {
         "name": "TextualRepresentation",
         "identification": identification,
         "language": language,
-        "body": body
+        "body": body,
     }
 
 
 def _visit_metadata_feature_dict(ctx):
     """Visit a metadataFeature context and return a MetadataFeature dictionary.
-    
+
     Grammar: (prefixMetadataMember)* (AT_SIGN | METADATA) metadataFeatureDeclaration (
         ABOUT annotation ( COMMA annotation)*
     )? metadataBody
@@ -314,7 +318,7 @@ def _visit_metadata_feature_dict(ctx):
     prefix_members = []
     for pm in ctx.prefixMetadataMember():
         prefix_members.append(_visit_prefix_metadata_member_dict(pm))
-    
+
     identification = None
     owned_feature_typing = None
     if ctx.metadataFeatureDeclaration():
@@ -322,22 +326,26 @@ def _visit_metadata_feature_dict(ctx):
         if mfd.identification():
             identification = _build_identification_dict(mfd.identification())
         if mfd.ownedFeatureTyping():
-            owned_feature_typing = _visit_owned_feature_typing_dict(mfd.ownedFeatureTyping())
-    
+            owned_feature_typing = _visit_owned_feature_typing_dict(
+                mfd.ownedFeatureTyping()
+            )
+
     annotations = []
     if ctx.ABOUT():
         for ann_idx in range(len(ctx.annotation())):
             ann_ctx = ctx.annotation(ann_idx)
             if ann_ctx and ann_ctx.qualifiedName():
                 qn_text = ann_ctx.qualifiedName().getText()
-                annotations.append({
-                    "name": "Annotation",
-                    "annotatedElement": {
-                        "name": "QualifiedName",
-                        "names": qn_text.split("::")
+                annotations.append(
+                    {
+                        "name": "Annotation",
+                        "annotatedElement": {
+                            "name": "QualifiedName",
+                            "names": qn_text.split("::"),
+                        },
                     }
-                })
-    
+                )
+
     body = ""
     body_features = []
     if ctx.metadataBody():
@@ -404,7 +412,7 @@ def _visit_metadata_body_features(mb_ctx):
     features = []
 
     # First alternative: metadataBodyElement list (the common path).
-    if hasattr(mb_ctx, 'metadataBodyElement') and mb_ctx.metadataBodyElement():
+    if hasattr(mb_ctx, "metadataBodyElement") and mb_ctx.metadataBodyElement():
         for elem in mb_ctx.metadataBodyElement():
             entry = _visit_metadata_body_element(elem)
             if entry is not None:
@@ -415,18 +423,24 @@ def _visit_metadata_body_features(mb_ctx):
     # matches exactly one of the two alternatives; if the first
     # alternative returned nothing, try the heterogeneous shapes.
     if not features:
-        for attr in ('definitionMember', 'metadataBodyUsageMember',
-                     'aliasMember', 'importRule'):
+        for attr in (
+            "definitionMember",
+            "metadataBodyUsageMember",
+            "aliasMember",
+            "importRule",
+        ):
             if hasattr(mb_ctx, attr) and getattr(mb_ctx, attr)():
                 items = getattr(mb_ctx, attr)()
                 if not isinstance(items, list):
                     items = [items]
                 for item in items:
-                    features.append({
-                        "name": None,
-                        "value": None,
-                        "text": item.getText(),
-                    })
+                    features.append(
+                        {
+                            "name": None,
+                            "value": None,
+                            "text": item.getText(),
+                        }
+                    )
 
     return features
 
@@ -439,20 +453,23 @@ def _visit_metadata_body_element(elem_ctx):
     text = elem_ctx.getText()
 
     # Common case: metadataBodyFeatureMember -> metadataBodyFeature.
-    if hasattr(elem_ctx, 'metadataBodyFeatureMember') and elem_ctx.metadataBodyFeatureMember():
+    if (
+        hasattr(elem_ctx, "metadataBodyFeatureMember")
+        and elem_ctx.metadataBodyFeatureMember()
+    ):
         fbm = elem_ctx.metadataBodyFeatureMember()
-        if hasattr(fbm, 'metadataBodyFeature') and fbm.metadataBodyFeature():
+        if hasattr(fbm, "metadataBodyFeature") and fbm.metadataBodyFeature():
             f = fbm.metadataBodyFeature()
             # Feature name from ownedRedefinition (qualifiedName).
             name_text = None
-            if hasattr(f, 'ownedRedefinition') and f.ownedRedefinition():
+            if hasattr(f, "ownedRedefinition") and f.ownedRedefinition():
                 name_text = f.ownedRedefinition().getText()
             # Value text from valuePart (e.g. '="demo"' or '=0.5').
             # Preserve the operator so downstream tools can decide
             # whether '=' vs ':=' vs 'default =' was used.
             value_text = None
             value_part = None
-            if hasattr(f, 'valuePart') and f.valuePart():
+            if hasattr(f, "valuePart") and f.valuePart():
                 value_text = f.valuePart().getText()
                 # Issue #42: capture the value through the expression path the
                 # attribute defaults use, so `w = z;` carries a reference
@@ -467,13 +484,15 @@ def _visit_metadata_body_element(elem_ctx):
             # downstream consumers that need to distinguish redefines
             # vs new feature declarations.
             specialization = None
-            if hasattr(f, 'featureSpecializationPart') and f.featureSpecializationPart():
+            if (
+                hasattr(f, "featureSpecializationPart")
+                and f.featureSpecializationPart()
+            ):
                 specialization = f.featureSpecializationPart().getText()
-            is_feature_keyword = (
-                hasattr(f, 'FEATURE') and f.FEATURE() is not None
-            )
+            is_feature_keyword = hasattr(f, "FEATURE") and f.FEATURE() is not None
             is_redefines = (
-                hasattr(f, 'REDEFINES') and getattr(f, 'REDEFINES', lambda: None)() is not None
+                hasattr(f, "REDEFINES")
+                and getattr(f, "REDEFINES", lambda: None)() is not None
             )
             return {
                 "name": name_text,
@@ -498,25 +517,25 @@ def _visit_prefix_metadata_member_dict(ctx):
     """Visit a prefixMetadataMember context."""
     visibility = ""
     direction = ""
-    
+
     if ctx.PRIVATE():
         visibility = "private"
     elif ctx.PROTECTED():
         visibility = "protected"
     elif ctx.PUBLIC():
         visibility = "public"
-    
+
     if ctx.IN():
         direction = "in"
     elif ctx.OUT():
         direction = "out"
     elif ctx.INOUT():
         direction = "inout"
-    
+
     return {
         "name": "PrefixMetadataMember",
         "visibility": visibility,
-        "direction": direction
+        "direction": direction,
     }
 
 
@@ -524,8 +543,8 @@ def _visit_owned_feature_typing_dict(ctx):
     """Visit an ownedFeatureTyping context and return an OwnedFeatureTyping dictionary."""
     if ctx is None:
         return None
-    
-    if hasattr(ctx, 'qualifiedName') and ctx.qualifiedName():
+
+    if hasattr(ctx, "qualifiedName") and ctx.qualifiedName():
         qns = ctx.qualifiedName()
         if not isinstance(qns, list):
             qns = [qns]
@@ -538,54 +557,55 @@ def _visit_owned_feature_typing_dict(ctx):
                 "name": "OwnedFeatureTyping",
                 "type": {
                     "name": "FeatureType",
-                    "type": {
-                        "name": "QualifiedName",
-                        "names": names
-                    },
-                    "ownedRelatedElement": []
+                    "type": {"name": "QualifiedName", "names": names},
+                    "ownedRelatedElement": [],
                 },
-                "ownedRelatedElement": []
+                "ownedRelatedElement": [],
             }
     return None
 
 
 def _visit_annotating_element_dict(annot_elem_ctx):
     """Visit an annotating element context and return an AnnotatingElement dictionary.
-    
+
     Dispatches to documentation, comment, textualRepresentation, or metadataFeature.
     """
     if annot_elem_ctx is None:
         return None
-    
+
     inner = None
-    if hasattr(annot_elem_ctx, 'documentation') and annot_elem_ctx.documentation():
+    if hasattr(annot_elem_ctx, "documentation") and annot_elem_ctx.documentation():
         inner = _visit_documentation_dict(annot_elem_ctx.documentation())
-    elif hasattr(annot_elem_ctx, 'comment') and annot_elem_ctx.comment():
+    elif hasattr(annot_elem_ctx, "comment") and annot_elem_ctx.comment():
         inner = _visit_comment_dict(annot_elem_ctx.comment())
-    elif hasattr(annot_elem_ctx, 'textualRepresentation') and annot_elem_ctx.textualRepresentation():
-        inner = _visit_textual_representation_dict(annot_elem_ctx.textualRepresentation())
-    elif hasattr(annot_elem_ctx, 'metadataFeature') and annot_elem_ctx.metadataFeature():
+    elif (
+        hasattr(annot_elem_ctx, "textualRepresentation")
+        and annot_elem_ctx.textualRepresentation()
+    ):
+        inner = _visit_textual_representation_dict(
+            annot_elem_ctx.textualRepresentation()
+        )
+    elif (
+        hasattr(annot_elem_ctx, "metadataFeature") and annot_elem_ctx.metadataFeature()
+    ):
         inner = _visit_metadata_feature_dict(annot_elem_ctx.metadataFeature())
-    
+
     if inner is None:
         return None
-    
-    return {
-        "name": "AnnotatingElement",
-        "ownedRelatedElement": inner
-    }
+
+    return {"name": "AnnotatingElement", "ownedRelatedElement": inner}
 
 
 def parse_to_dict(source, library=None, rescue_language="English"):
     """Parse SysML source and return a dictionary.
-    
+
     Parameters
     ----------
     source : str or file-like
         Either a string containing SysML v2.0 code, or a file object.
     library : str or Path, optional
         Path to SysML v2 library files for resolving imports.
-    
+
     Returns
     -------
     dict
@@ -595,8 +615,9 @@ def parse_to_dict(source, library=None, rescue_language="English"):
 
     previous = _set_parse_source(source)
     try:
-        tree = antlr_parser.parse(source, library=library,
-                            rescue_language=rescue_language)
+        tree = antlr_parser.parse(
+            source, library=library, rescue_language=rescue_language
+        )
         return _visit_root_namespace_dict(tree)
     finally:
         # Restore, don't clear: a nested visit (or a second parse on this
@@ -607,19 +628,16 @@ def parse_to_dict(source, library=None, rescue_language="English"):
 def _visit_root_namespace_dict(tree):
     """Visit the root namespace (top-level) which can have multiple packageBodyElements."""
     body_elements = []
-    
-    if hasattr(tree, 'packageBodyElement'):
+
+    if hasattr(tree, "packageBodyElement"):
         elements = tree.packageBodyElement()
         if elements:
             for elem_ctx in elements:
                 elem_dict = _visit_package_body_element_dict(elem_ctx)
                 if elem_dict:
                     body_elements.append(elem_dict)
-    
-    return {
-        "name": "PackageBodyElement",
-        "ownedRelationship": body_elements
-    }
+
+    return {"name": "PackageBodyElement", "ownedRelationship": body_elements}
 
 
 def _visit_package_dict(tree):
@@ -629,7 +647,7 @@ def _visit_package_dict(tree):
     pkg_shortname = None
     if tree.packageDeclaration():
         decl = tree.packageDeclaration()
-        if hasattr(decl, 'identification'):
+        if hasattr(decl, "identification"):
             ident = decl.identification()
             if ident:
                 # Handle identification: LT name GT name | LT name GT | name
@@ -639,7 +657,7 @@ def _visit_package_dict(tree):
     body_elements = []
     if tree.packageBody():
         body = tree.packageBody()
-        if hasattr(body, 'packageBodyElement'):
+        if hasattr(body, "packageBodyElement"):
             elements = body.packageBodyElement()
             for elem_ctx in elements:
                 elem_dict = _visit_package_body_element_dict(elem_ctx)
@@ -663,17 +681,17 @@ def _visit_package_dict(tree):
                             "identification": {
                                 "name": "Identification",
                                 "declaredShortName": pkg_shortname,
-                                "declaredName": pkg_name
-                            }
+                                "declaredName": pkg_name,
+                            },
                         },
                         "body": {
                             "name": "PackageBody",
-                            "ownedRelationship": body_elements
-                        }
-                    }
-                }
+                            "ownedRelationship": body_elements,
+                        },
+                    },
+                },
             }
-        ]
+        ],
     }
 
     return result
@@ -685,7 +703,7 @@ def _visit_visibility_indicator_dict(vis_ctx):
         "name": "VisibilityIndicator",
         "private": "private" if vis_ctx.PRIVATE() else "",
         "protected": "protected" if vis_ctx.PROTECTED() else "",
-        "public": "public" if vis_ctx.PUBLIC() else ""
+        "public": "public" if vis_ctx.PUBLIC() else "",
     }
 
 
@@ -693,7 +711,9 @@ def _visit_import_rule_dict(import_ctx):
     """Visit an import rule context and return an Import dictionary."""
     visibility_dict = None
     if import_ctx.visibilityIndicator():
-        visibility_dict = _visit_visibility_indicator_dict(import_ctx.visibilityIndicator())
+        visibility_dict = _visit_visibility_indicator_dict(
+            import_ctx.visibilityIndicator()
+        )
 
     is_import_all = import_ctx.ALL() is not None
 
@@ -716,14 +736,14 @@ def _visit_import_rule_dict(import_ctx):
                 "prefix": {
                     "name": "ImportPrefix",
                     "visibility": visibility_dict,
-                    "isImportAll": is_import_all
+                    "isImportAll": is_import_all,
                 },
                 "membership": {
                     "name": "ImportedMembership",
                     "importedMembership": {"name": "QualifiedName", "names": qn_names},
-                    "isRecursive": is_recursive
-                }
-            }
+                    "isRecursive": is_recursive,
+                },
+            },
         }
 
     elif imp_dec.namespaceImport():
@@ -746,15 +766,15 @@ def _visit_import_rule_dict(import_ctx):
                         "prefix": {
                             "name": "ImportPrefix",
                             "visibility": visibility_dict,
-                            "isImportAll": is_import_all
+                            "isImportAll": is_import_all,
                         },
                         "ownedRelatedElement": [],
                         "namespace": {
                             "name": "ImportedNamespace",
                             "namespace": {"name": "QualifiedName", "names": qn_names},
-                            "isRecursive": is_recursive
-                        }
-                    }
+                            "isRecursive": is_recursive,
+                        },
+                    },
                 }
             elif fpd is not None and fpd.membershipImport() is not None:
                 mi = fpd.membershipImport()
@@ -769,14 +789,17 @@ def _visit_import_rule_dict(import_ctx):
                         "prefix": {
                             "name": "ImportPrefix",
                             "visibility": visibility_dict,
-                            "isImportAll": is_import_all
+                            "isImportAll": is_import_all,
                         },
                         "membership": {
                             "name": "ImportedMembership",
-                            "importedMembership": {"name": "QualifiedName", "names": qn_names},
-                            "isRecursive": is_recursive
-                        }
-                    }
+                            "importedMembership": {
+                                "name": "QualifiedName",
+                                "names": qn_names,
+                            },
+                            "isRecursive": is_recursive,
+                        },
+                    },
                 }
             # Fallback: return a generic import
             return {
@@ -787,11 +810,11 @@ def _visit_import_rule_dict(import_ctx):
                     "prefix": {
                         "name": "ImportPrefix",
                         "visibility": visibility_dict,
-                        "isImportAll": is_import_all
+                        "isImportAll": is_import_all,
                     },
                     "ownedRelatedElement": [],
-                    "namespace": None
-                }
+                    "namespace": None,
+                },
             }
 
         qn_text = ns.qualifiedName().getText()
@@ -808,15 +831,15 @@ def _visit_import_rule_dict(import_ctx):
                     "prefix": {
                         "name": "ImportPrefix",
                         "visibility": visibility_dict,
-                        "isImportAll": is_import_all
+                        "isImportAll": is_import_all,
                     },
                     "ownedRelatedElement": [],
                     "namespace": {
                         "name": "ImportedNamespace",
                         "namespace": {"name": "QualifiedName", "names": qn_names},
-                        "isRecursive": has_star_star
-                    }
-                }
+                        "isRecursive": has_star_star,
+                    },
+                },
             }
         else:
             return {
@@ -827,17 +850,23 @@ def _visit_import_rule_dict(import_ctx):
                     "prefix": {
                         "name": "ImportPrefix",
                         "visibility": visibility_dict,
-                        "isImportAll": is_import_all
+                        "isImportAll": is_import_all,
                     },
                     "membership": {
                         "name": "ImportedMembership",
-                        "importedMembership": {"name": "QualifiedName", "names": qn_names},
-                        "isRecursive": False
-}
-                }
+                        "importedMembership": {
+                            "name": "QualifiedName",
+                            "names": qn_names,
+                        },
+                        "isRecursive": False,
+                    },
+                },
             }
-        
-        if hasattr(behav_elem, 'assertConstraintUsage') and behav_elem.assertConstraintUsage():
+
+        if (
+            hasattr(behav_elem, "assertConstraintUsage")
+            and behav_elem.assertConstraintUsage()
+        ):
             ctx = behav_elem.assertConstraintUsage()
             result = _make_assert_constraint_usage_dict(ctx, None)
             if result:
@@ -847,12 +876,15 @@ def _visit_import_rule_dict(import_ctx):
                         "name": "OccurrenceUsageElement",
                         "ownedRelatedElement": {
                             "name": "BehaviorUsageElement",
-                            "ownedRelationship": result
-}
+                            "ownedRelationship": result,
+                        },
+                    },
                 }
-            }
-        
-        if hasattr(behav_elem, 'assertConstraintUsage') and behav_elem.assertConstraintUsage():
+
+        if (
+            hasattr(behav_elem, "assertConstraintUsage")
+            and behav_elem.assertConstraintUsage()
+        ):
             ctx = behav_elem.assertConstraintUsage()
             result = _make_assert_constraint_usage_dict(ctx, None)
             if result:
@@ -862,14 +894,14 @@ def _visit_import_rule_dict(import_ctx):
                         "name": "OccurrenceUsageElement",
                         "ownedRelatedElement": {
                             "name": "BehaviorUsageElement",
-                            "ownedRelationship": result
-                        }
-                    }
+                            "ownedRelationship": result,
+                        },
+                    },
                 }
             return None
-    
+
     return None
-    
+
     return None
 
 
@@ -879,7 +911,7 @@ def _visit_alias_member_dict(alias_ctx):
     name = None
     has_short_name = alias_ctx.LT() is not None
 
-    name_list = alias_ctx.name() if hasattr(alias_ctx, 'name') else None
+    name_list = alias_ctx.name() if hasattr(alias_ctx, "name") else None
     if name_list and isinstance(name_list, list):
         if len(name_list) >= 2:
             short_name = name_list[0].getText() if name_list[0] else None
@@ -894,24 +926,26 @@ def _visit_alias_member_dict(alias_ctx):
 
     # Extract visibility from memberPrefix
     prefix = None
-    if hasattr(alias_ctx, 'memberPrefix') and alias_ctx.memberPrefix():
+    if hasattr(alias_ctx, "memberPrefix") and alias_ctx.memberPrefix():
         mp = alias_ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
 
     # Extract body annotations (e.g. block comments inside alias body)
     body_owned = []
-    if hasattr(alias_ctx, 'relationshipBody') and alias_ctx.relationshipBody():
+    if hasattr(alias_ctx, "relationshipBody") and alias_ctx.relationshipBody():
         rb = alias_ctx.relationshipBody()
         for child in rb.children:
-            if type(child).__name__ == 'RelationshipOwnedElementContext':
+            if type(child).__name__ == "RelationshipOwnedElementContext":
                 for c2 in child.children:
-                    if type(c2).__name__ == 'OwnedAnnotationContext':
+                    if type(c2).__name__ == "OwnedAnnotationContext":
                         for c3 in c2.children:
-                            if type(c3).__name__ == 'AnnotatingElementContext':
+                            if type(c3).__name__ == "AnnotatingElementContext":
                                 # Issue #179: dispatch documentation vs
                                 # comment vs textualRepresentation instead
                                 # of stuffing the raw text (which includes
@@ -921,10 +955,12 @@ def _visit_alias_member_dict(alias_ctx):
                                 annot = _visit_annotating_element_dict(c3)
                                 if annot is None:
                                     continue
-                                body_owned.append({
-                                    "name": "OwnedAnnotation",
-                                    "ownedRelatedElement": [annot]
-                                })
+                                body_owned.append(
+                                    {
+                                        "name": "OwnedAnnotation",
+                                        "ownedRelatedElement": [annot],
+                                    }
+                                )
 
     return {
         "name": "AliasMember",
@@ -932,49 +968,51 @@ def _visit_alias_member_dict(alias_ctx):
         "body": {"name": "RelationshipBody", "ownedRelationship": body_owned},
         "memberShortName": short_name,
         "memberName": name,
-        "memberElement": {"name": "QualifiedName", "names": qn_text.split("::")}
+        "memberElement": {"name": "QualifiedName", "names": qn_text.split("::")},
     }
 
 
 def _visit_package_body_element_dict(elem_ctx):
     """Visit a package body element and return a dictionary."""
     # Check for importRule first
-    if hasattr(elem_ctx, 'importRule') and elem_ctx.importRule():
+    if hasattr(elem_ctx, "importRule") and elem_ctx.importRule():
         return _visit_import_rule_dict(elem_ctx.importRule())
 
     # Check for aliasMember
-    if hasattr(elem_ctx, 'aliasMember') and elem_ctx.aliasMember():
+    if hasattr(elem_ctx, "aliasMember") and elem_ctx.aliasMember():
         return _visit_alias_member_dict(elem_ctx.aliasMember())
 
-    if not hasattr(elem_ctx, 'packageMember'):
+    if not hasattr(elem_ctx, "packageMember"):
         return None
-    
+
     member = elem_ctx.packageMember()
     if not member:
         return None
-    
+
     # Get prefix if present (memberPrefix = (visibilityIndicator)?)
     prefix = None
-    if hasattr(member, 'memberPrefix'):
+    if hasattr(member, "memberPrefix"):
         mp = member.memberPrefix()
-        if mp and hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if mp and hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     # Check if it's a definition or usage element
-    if hasattr(member, 'definitionElement'):
+    if hasattr(member, "definitionElement"):
         def_elem = member.definitionElement()
         if def_elem:
             return _visit_definition_element_dict(def_elem, prefix)
-    
+
     # Check usage element (only if definition was falsy or absent)
-    if hasattr(member, 'usageElement'):
+    if hasattr(member, "usageElement"):
         usage_elem = member.usageElement()
         if usage_elem:
             return _visit_usage_element_dict(usage_elem, prefix)
-    
+
     return None
 
 
@@ -982,36 +1020,43 @@ def _visit_definition_element_dict(def_elem_ctx, prefix=None):
     """Visit a definition element context and return a dictionary."""
     # Try different definition types
     # Check package first (nested packages)
-    if hasattr(def_elem_ctx, 'package') and def_elem_ctx.package():
+    if hasattr(def_elem_ctx, "package") and def_elem_ctx.package():
         ctx = def_elem_ctx.package()
         return _make_nested_package_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'libraryPackage') and def_elem_ctx.libraryPackage():
+    elif hasattr(def_elem_ctx, "libraryPackage") and def_elem_ctx.libraryPackage():
         # `library package` / `standard library package` shares the
         # declaration/body structure of `package Foo { ... }`. Pass flags so
         # the round-trip dict preserves the exact keywords (issue #170:
         # `library package` without `standard` previously dumped as plain
         # `package`, and `standard library package` did too).
         ctx = def_elem_ctx.libraryPackage()
-        is_standard = bool(hasattr(ctx, 'STANDARD') and ctx.STANDARD())
+        is_standard = bool(hasattr(ctx, "STANDARD") and ctx.STANDARD())
         return _make_nested_package_dict(
-            ctx, prefix, is_library=True, is_standard_library=is_standard)
-    elif hasattr(def_elem_ctx, 'dependency') and def_elem_ctx.dependency():
+            ctx, prefix, is_library=True, is_standard_library=is_standard
+        )
+    elif hasattr(def_elem_ctx, "dependency") and def_elem_ctx.dependency():
         # Issue #4: dependency statements were silently dropped. The grammar
         # class Dependency is fully implemented but no visitor dispatch
         # constructed it.
         ctx = def_elem_ctx.dependency()
         return _make_dependency_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'itemDefinition') and def_elem_ctx.itemDefinition():
+    elif hasattr(def_elem_ctx, "itemDefinition") and def_elem_ctx.itemDefinition():
         ctx = def_elem_ctx.itemDefinition()
         return _make_item_definition_dict(ctx, prefix)
-    if hasattr(def_elem_ctx, 'interactionDefinition') and def_elem_ctx.interactionDefinition():
+    if (
+        hasattr(def_elem_ctx, "interactionDefinition")
+        and def_elem_ctx.interactionDefinition()
+    ):
         ctx = def_elem_ctx.interactionDefinition()
         d3 = _make_part_definition_dict(ctx, prefix)
         if d3 is not None:
             inner = d3["ownedRelatedElement"]["ownedRelatedElement"]
             inner["name"] = "InteractionDefinition"
         return d3
-    elif hasattr(def_elem_ctx, 'occurrenceDefinition') and def_elem_ctx.occurrenceDefinition():
+    elif (
+        hasattr(def_elem_ctx, "occurrenceDefinition")
+        and def_elem_ctx.occurrenceDefinition()
+    ):
         # Issue #62: `occurrence def X;` shares PartDefinition's shape, so
         # reuse the maker and relabel the inner definition dict.
         ctx = def_elem_ctx.occurrenceDefinition()
@@ -1020,79 +1065,130 @@ def _visit_definition_element_dict(def_elem_ctx, prefix=None):
             inner = d3["ownedRelatedElement"]["ownedRelatedElement"]
             inner["name"] = "OccurrenceDefinition"
         return d3
-    elif hasattr(def_elem_ctx, 'partDefinition') and def_elem_ctx.partDefinition():
+    elif hasattr(def_elem_ctx, "partDefinition") and def_elem_ctx.partDefinition():
         ctx = def_elem_ctx.partDefinition()
         return _make_part_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'attributeDefinition') and def_elem_ctx.attributeDefinition():
+    elif (
+        hasattr(def_elem_ctx, "attributeDefinition")
+        and def_elem_ctx.attributeDefinition()
+    ):
         ctx = def_elem_ctx.attributeDefinition()
         return _make_attribute_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'portDefinition') and def_elem_ctx.portDefinition():
+    elif hasattr(def_elem_ctx, "portDefinition") and def_elem_ctx.portDefinition():
         ctx = def_elem_ctx.portDefinition()
         return _make_port_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'requirementDefinition') and def_elem_ctx.requirementDefinition():
+    elif (
+        hasattr(def_elem_ctx, "requirementDefinition")
+        and def_elem_ctx.requirementDefinition()
+    ):
         ctx = def_elem_ctx.requirementDefinition()
         return _make_requirement_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'useCaseDefinition') and def_elem_ctx.useCaseDefinition():
+    elif (
+        hasattr(def_elem_ctx, "useCaseDefinition") and def_elem_ctx.useCaseDefinition()
+    ):
         ctx = def_elem_ctx.useCaseDefinition()
         return _make_use_case_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'actionDefinition') and def_elem_ctx.actionDefinition():
+    elif hasattr(def_elem_ctx, "actionDefinition") and def_elem_ctx.actionDefinition():
         ctx = def_elem_ctx.actionDefinition()
         return _make_action_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'stateDefinition') and def_elem_ctx.stateDefinition():
+    elif hasattr(def_elem_ctx, "stateDefinition") and def_elem_ctx.stateDefinition():
         ctx = def_elem_ctx.stateDefinition()
         return _make_state_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'flowConnectionDefinition') and def_elem_ctx.flowConnectionDefinition():
+    elif (
+        hasattr(def_elem_ctx, "flowConnectionDefinition")
+        and def_elem_ctx.flowConnectionDefinition()
+    ):
         ctx = def_elem_ctx.flowConnectionDefinition()
         return _make_flow_connection_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'flowDefinition') and def_elem_ctx.flowDefinition():
+    elif hasattr(def_elem_ctx, "flowDefinition") and def_elem_ctx.flowDefinition():
         ctx = def_elem_ctx.flowDefinition()
         return _make_flow_connection_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'calculationDefinition') and def_elem_ctx.calculationDefinition():
+    elif (
+        hasattr(def_elem_ctx, "calculationDefinition")
+        and def_elem_ctx.calculationDefinition()
+    ):
         ctx = def_elem_ctx.calculationDefinition()
         return _make_calculation_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'interfaceDefinition') and def_elem_ctx.interfaceDefinition():
+    elif (
+        hasattr(def_elem_ctx, "interfaceDefinition")
+        and def_elem_ctx.interfaceDefinition()
+    ):
         ctx = def_elem_ctx.interfaceDefinition()
         return _make_interface_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'connectionDefinition') and def_elem_ctx.connectionDefinition():
+    elif (
+        hasattr(def_elem_ctx, "connectionDefinition")
+        and def_elem_ctx.connectionDefinition()
+    ):
         ctx = def_elem_ctx.connectionDefinition()
         return _make_connection_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'constraintDefinition') and def_elem_ctx.constraintDefinition():
+    elif (
+        hasattr(def_elem_ctx, "constraintDefinition")
+        and def_elem_ctx.constraintDefinition()
+    ):
         ctx = def_elem_ctx.constraintDefinition()
         return _make_constraint_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'enumerationDefinition') and def_elem_ctx.enumerationDefinition():
+    elif (
+        hasattr(def_elem_ctx, "enumerationDefinition")
+        and def_elem_ctx.enumerationDefinition()
+    ):
         ctx = def_elem_ctx.enumerationDefinition()
         return _make_enumeration_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'allocationDefinition') and def_elem_ctx.allocationDefinition():
+    elif (
+        hasattr(def_elem_ctx, "allocationDefinition")
+        and def_elem_ctx.allocationDefinition()
+    ):
         ctx = def_elem_ctx.allocationDefinition()
         return _make_allocation_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'metadataDefinition') and def_elem_ctx.metadataDefinition():
+    elif (
+        hasattr(def_elem_ctx, "metadataDefinition")
+        and def_elem_ctx.metadataDefinition()
+    ):
         ctx = def_elem_ctx.metadataDefinition()
         return _make_metadata_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'renderingDefinition') and def_elem_ctx.renderingDefinition():
+    elif (
+        hasattr(def_elem_ctx, "renderingDefinition")
+        and def_elem_ctx.renderingDefinition()
+    ):
         ctx = def_elem_ctx.renderingDefinition()
         return _make_rendering_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'individualDefinition') and def_elem_ctx.individualDefinition():
+    elif (
+        hasattr(def_elem_ctx, "individualDefinition")
+        and def_elem_ctx.individualDefinition()
+    ):
         ctx = def_elem_ctx.individualDefinition()
         return _make_individual_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'viewDefinition') and def_elem_ctx.viewDefinition():
+    elif hasattr(def_elem_ctx, "viewDefinition") and def_elem_ctx.viewDefinition():
         ctx = def_elem_ctx.viewDefinition()
         return _make_view_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'viewpointDefinition') and def_elem_ctx.viewpointDefinition():
+    elif (
+        hasattr(def_elem_ctx, "viewpointDefinition")
+        and def_elem_ctx.viewpointDefinition()
+    ):
         ctx = def_elem_ctx.viewpointDefinition()
         return _make_viewpoint_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'concernDefinition') and def_elem_ctx.concernDefinition():
+    elif (
+        hasattr(def_elem_ctx, "concernDefinition") and def_elem_ctx.concernDefinition()
+    ):
         ctx = def_elem_ctx.concernDefinition()
         return _make_concern_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'caseDefinition') and def_elem_ctx.caseDefinition():
+    elif hasattr(def_elem_ctx, "caseDefinition") and def_elem_ctx.caseDefinition():
         ctx = def_elem_ctx.caseDefinition()
         return _make_case_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'analysisCaseDefinition') and def_elem_ctx.analysisCaseDefinition():
+    elif (
+        hasattr(def_elem_ctx, "analysisCaseDefinition")
+        and def_elem_ctx.analysisCaseDefinition()
+    ):
         ctx = def_elem_ctx.analysisCaseDefinition()
         return _make_analysis_case_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'verificationCaseDefinition') and def_elem_ctx.verificationCaseDefinition():
+    elif (
+        hasattr(def_elem_ctx, "verificationCaseDefinition")
+        and def_elem_ctx.verificationCaseDefinition()
+    ):
         ctx = def_elem_ctx.verificationCaseDefinition()
         return _make_verification_case_definition_dict(ctx, prefix)
-    elif hasattr(def_elem_ctx, 'annotatingElement') and def_elem_ctx.annotatingElement():
+    elif (
+        hasattr(def_elem_ctx, "annotatingElement") and def_elem_ctx.annotatingElement()
+    ):
         ann_ctx = def_elem_ctx.annotatingElement()
         ann_dict = _visit_annotating_element_dict(ann_ctx)
         if ann_dict is None:
@@ -1102,10 +1198,10 @@ def _visit_definition_element_dict(def_elem_ctx, prefix=None):
             "prefix": prefix,
             "ownedRelatedElement": {
                 "name": "DefinitionElement",
-                "ownedRelatedElement": ann_dict
-            }
+                "ownedRelatedElement": ann_dict,
+            },
         }
-    
+
     return None
 
 
@@ -1113,16 +1209,16 @@ def _make_item_definition_dict(ctx, member_prefix=None):
     """Create an ItemDefinition dictionary."""
     name, shortname = _get_definition_identification(ctx)
     occ_prefix = _get_occurrence_definition_prefix(ctx)
-    
+
     # Get body items
     body_items = []
-    if hasattr(ctx, 'definition'):
+    if hasattr(ctx, "definition"):
         defn = ctx.definition()
-        if defn and hasattr(defn, 'definitionBody'):
+        if defn and hasattr(defn, "definitionBody"):
             body_ctx = defn.definitionBody()
             if body_ctx:
                 body_items = _visit_definition_body_dict(body_ctx)
-    
+
     return {
         "name": "PackageMember",
         "prefix": member_prefix,
@@ -1138,22 +1234,23 @@ def _make_item_definition_dict(ctx, member_prefix=None):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "subclassificationpart": _get_subclassification_part(ctx)
+                        "subclassificationpart": _get_subclassification_part(ctx),
                     },
                     "body": {
                         "name": "DefinitionBody",
-                        "ownedRelatedElement": body_items
-                    }
-                }
-            }
-        }
+                        "ownedRelatedElement": body_items,
+                    },
+                },
+            },
+        },
     }
 
 
-def _make_nested_package_dict(ctx, prefix=None, is_standard_library=False,
-                              is_library=False):
+def _make_nested_package_dict(
+    ctx, prefix=None, is_standard_library=False, is_library=False
+):
     """Create a Package dictionary for a nested package.
 
     Similar to _visit_package_dict but returns a PackageMember wrapped result.
@@ -1166,24 +1263,24 @@ def _make_nested_package_dict(ctx, prefix=None, is_standard_library=False,
     """
     pkg_name = None
     pkg_shortname = None
-    if hasattr(ctx, 'packageDeclaration') and ctx.packageDeclaration():
+    if hasattr(ctx, "packageDeclaration") and ctx.packageDeclaration():
         decl = ctx.packageDeclaration()
-        if hasattr(decl, 'identification'):
+        if hasattr(decl, "identification"):
             ident = decl.identification()
             if ident:
                 pkg_name, pkg_shortname = _extract_name_from_ident(ident)
-    
+
     # Process body elements
     body_elements = []
-    if hasattr(ctx, 'packageBody') and ctx.packageBody():
+    if hasattr(ctx, "packageBody") and ctx.packageBody():
         body = ctx.packageBody()
-        if hasattr(body, 'packageBodyElement'):
+        if hasattr(body, "packageBodyElement"):
             elements = body.packageBodyElement()
             for elem_ctx in elements:
                 elem_dict = _visit_package_body_element_dict(elem_ctx)
                 if elem_dict:
                     body_elements.append(elem_dict)
-    
+
     return {
         "name": "PackageMember",
         "prefix": None,
@@ -1199,15 +1296,12 @@ def _make_nested_package_dict(ctx, prefix=None, is_standard_library=False,
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": pkg_shortname,
-                        "declaredName": pkg_name
-                    }
+                        "declaredName": pkg_name,
+                    },
                 },
-                "body": {
-                    "name": "PackageBody",
-                    "ownedRelationship": body_elements
-                }
-            }
-        }
+                "body": {"name": "PackageBody", "ownedRelationship": body_elements},
+            },
+        },
     }
 
 
@@ -1227,49 +1321,53 @@ def _get_occurrence_usage_prefix(ctx):
     # prefix-metadata collection below has a defined value (issue #24)
     oup = None
 
-    if hasattr(ctx, 'occurrenceUsagePrefix') and ctx.occurrenceUsagePrefix():
+    if hasattr(ctx, "occurrenceUsagePrefix") and ctx.occurrenceUsagePrefix():
         oup = ctx.occurrenceUsagePrefix()
-        if hasattr(oup, 'basicUsagePrefix') and oup.basicUsagePrefix():
+        if hasattr(oup, "basicUsagePrefix") and oup.basicUsagePrefix():
             bup = oup.basicUsagePrefix()
-            is_reference = hasattr(bup, 'REF') and bup.REF() is not None
+            is_reference = hasattr(bup, "REF") and bup.REF() is not None
             # Extract direction and end from refPrefix
-            if hasattr(bup, 'refPrefix') and bup.refPrefix():
+            if hasattr(bup, "refPrefix") and bup.refPrefix():
                 rp = bup.refPrefix()
                 # v0.99.0: usage-level 'abstract'/'variation' — the
                 # Vehicle-Example corpus puts them on plain usages
                 # (``variation part engine``); previously dropped.
-                is_abstract = (hasattr(rp, 'ABSTRACT')
-                               and rp.ABSTRACT() is not None)
-                is_variation = (hasattr(rp, 'VARIATION')
-                                and rp.VARIATION() is not None)
-                if hasattr(rp, 'featureDirection') and rp.featureDirection():
+                is_abstract = hasattr(rp, "ABSTRACT") and rp.ABSTRACT() is not None
+                is_variation = hasattr(rp, "VARIATION") and rp.VARIATION() is not None
+                if hasattr(rp, "featureDirection") and rp.featureDirection():
                     fd = rp.featureDirection()
                     direction_in = "in " if fd.IN() is not None else ""
                     direction_out = "out" if fd.OUT() is not None else ""
                     direction_inout = "inout" if fd.INOUT() is not None else ""
                 # Check for END keyword
-                if hasattr(rp, 'END') and rp.END() is not None:
+                if hasattr(rp, "END") and rp.END() is not None:
                     is_end = True
-        
+
         # Extract INDIVIDUAL keyword
-        if hasattr(oup, 'INDIVIDUAL') and oup.INDIVIDUAL() is not None:
+        if hasattr(oup, "INDIVIDUAL") and oup.INDIVIDUAL() is not None:
             is_individual = True
-        
+
         # Extract portionKind (SNAPSHOT or TIMESLICE)
-        if hasattr(oup, 'portionKind') and oup.portionKind():
+        if hasattr(oup, "portionKind") and oup.portionKind():
             pk_ctx = oup.portionKind()
-            if hasattr(pk_ctx, 'SNAPSHOT') and pk_ctx.SNAPSHOT() is not None:
+            if hasattr(pk_ctx, "SNAPSHOT") and pk_ctx.SNAPSHOT() is not None:
                 portion_kind = "snapshot"
-            elif hasattr(pk_ctx, 'TIMESLICE') and pk_ctx.TIMESLICE() is not None:
+            elif hasattr(pk_ctx, "TIMESLICE") and pk_ctx.TIMESLICE() is not None:
                 portion_kind = "timeslice"
-    
+
     has_direction = any([direction_in, direction_out, direction_inout])
 
     prefix_metadata = _collect_prefix_metadata(oup) if oup is not None else []
-    if (not is_reference and not has_direction and not is_end
-            and not is_individual and portion_kind is None
-            and not is_abstract and not is_variation
-            and not prefix_metadata):
+    if (
+        not is_reference
+        and not has_direction
+        and not is_end
+        and not is_individual
+        and portion_kind is None
+        and not is_abstract
+        and not is_variation
+        and not prefix_metadata
+    ):
         return None
 
     ref_prefix = None
@@ -1280,28 +1378,25 @@ def _get_occurrence_usage_prefix(ctx):
                 "name": "FeatureDirection",
                 "in": direction_in,
                 "out": direction_out,
-                "inout": direction_inout
+                "inout": direction_inout,
             },
             "isAbstract": "abstract" if is_abstract else None,
             "isVariation": "variation" if is_variation else None,
             "isReadOnly": None,
             "isDerived": None,
-            "isEnd": "end" if is_end else None
+            "isEnd": "end" if is_end else None,
         }
-    
+
     portion_kind_dict = None
     if portion_kind is not None:
-        portion_kind_dict = {
-            "name": "PortionKind",
-            "kind": portion_kind
-        }
-    
+        portion_kind_dict = {"name": "PortionKind", "kind": portion_kind}
+
     return {
         "name": "OccurrenceUsagePrefix",
         "prefix": {
             "name": "BasicUsagePrefix",
             "prefix": ref_prefix,
-            "isReference": is_reference
+            "isReference": is_reference,
         },
         "isIndividual": "individual" if is_individual else None,
         "portionKind": portion_kind_dict,
@@ -1313,7 +1408,7 @@ def _get_occurrence_usage_prefix(ctx):
 
 def _make_portion_usage_prefix(ctx):
     """Build an OccurrenceUsagePrefix dict from a PortionUsageContext.
-    
+
     PortionUsageContext has basicUsagePrefix directly (not via occurrenceUsagePrefix),
     plus optional INDIVIDUAL and required portionKind.
     """
@@ -1325,27 +1420,27 @@ def _make_portion_usage_prefix(ctx):
     is_individual = False
     portion_kind = None
 
-    if hasattr(ctx, 'basicUsagePrefix') and ctx.basicUsagePrefix():
+    if hasattr(ctx, "basicUsagePrefix") and ctx.basicUsagePrefix():
         bup = ctx.basicUsagePrefix()
-        is_reference = hasattr(bup, 'REF') and bup.REF() is not None
-        if hasattr(bup, 'refPrefix') and bup.refPrefix():
+        is_reference = hasattr(bup, "REF") and bup.REF() is not None
+        if hasattr(bup, "refPrefix") and bup.refPrefix():
             rp = bup.refPrefix()
-            if hasattr(rp, 'featureDirection') and rp.featureDirection():
+            if hasattr(rp, "featureDirection") and rp.featureDirection():
                 fd = rp.featureDirection()
                 direction_in = "in " if fd.IN() is not None else ""
                 direction_out = "out" if fd.OUT() is not None else ""
                 direction_inout = "inout" if fd.INOUT() is not None else ""
-            if hasattr(rp, 'END') and rp.END() is not None:
+            if hasattr(rp, "END") and rp.END() is not None:
                 is_end = True
 
-    if hasattr(ctx, 'INDIVIDUAL') and ctx.INDIVIDUAL() is not None:
+    if hasattr(ctx, "INDIVIDUAL") and ctx.INDIVIDUAL() is not None:
         is_individual = True
 
-    if hasattr(ctx, 'portionKind') and ctx.portionKind():
+    if hasattr(ctx, "portionKind") and ctx.portionKind():
         pk_ctx = ctx.portionKind()
-        if hasattr(pk_ctx, 'SNAPSHOT') and pk_ctx.SNAPSHOT() is not None:
+        if hasattr(pk_ctx, "SNAPSHOT") and pk_ctx.SNAPSHOT() is not None:
             portion_kind = "snapshot"
-        elif hasattr(pk_ctx, 'TIMESLICE') and pk_ctx.TIMESLICE() is not None:
+        elif hasattr(pk_ctx, "TIMESLICE") and pk_ctx.TIMESLICE() is not None:
             portion_kind = "timeslice"
 
     ref_prefix = None
@@ -1357,32 +1452,29 @@ def _make_portion_usage_prefix(ctx):
                 "name": "FeatureDirection",
                 "in": direction_in,
                 "out": direction_out,
-                "inout": direction_inout
+                "inout": direction_inout,
             },
             "isAbstract": None,
             "isVariation": None,
             "isReadOnly": None,
             "isDerived": None,
-            "isEnd": "end" if is_end else None
+            "isEnd": "end" if is_end else None,
         }
 
     portion_kind_dict = None
     if portion_kind is not None:
-        portion_kind_dict = {
-            "name": "PortionKind",
-            "kind": portion_kind
-        }
+        portion_kind_dict = {"name": "PortionKind", "kind": portion_kind}
 
     return {
         "name": "OccurrenceUsagePrefix",
         "prefix": {
             "name": "BasicUsagePrefix",
             "prefix": ref_prefix,
-            "isReference": is_reference
+            "isReference": is_reference,
         },
         "isIndividual": "individual" if is_individual else None,
         "portionKind": portion_kind_dict,
-        "usageExtension": []
+        "usageExtension": [],
     }
 
 
@@ -1412,23 +1504,30 @@ def _collect_prefix_metadata(prefix_ctx, out=None):
             for sub in getattr(child, "children", None) or []:
                 if type(sub).__name__ == "PrefixMetadataFeatureContext":
                     feature = sub
-            if (feature is not None and hasattr(feature, "ownedFeatureTyping")
-                    and feature.ownedFeatureTyping()):
-                out.append({
-                    "name": "MetadataFeature",
-                    "prefixMetadataMember": [],
-                    "identification": None,
-                    "ownedFeatureTyping":
-                        _visit_owned_feature_typing_dict(feature.ownedFeatureTyping()),
-                    "ownedRelationship_about": [],
-                    # `#M part def Y;` — the prefix form's sigil (issue #36)
-                    "declaredKeyword": "#",
-                    "body": "",
-                    "bodyFeatures": [],
-                })
+            if (
+                feature is not None
+                and hasattr(feature, "ownedFeatureTyping")
+                and feature.ownedFeatureTyping()
+            ):
+                out.append(
+                    {
+                        "name": "MetadataFeature",
+                        "prefixMetadataMember": [],
+                        "identification": None,
+                        "ownedFeatureTyping": _visit_owned_feature_typing_dict(
+                            feature.ownedFeatureTyping()
+                        ),
+                        "ownedRelationship_about": [],
+                        # `#M part def Y;` — the prefix form's sigil (issue #36)
+                        "declaredKeyword": "#",
+                        "body": "",
+                        "bodyFeatures": [],
+                    }
+                )
         else:
             _collect_prefix_metadata(child, out)
     return out
+
 
 def _get_occurrence_definition_prefix(ctx):
     """Extract OccurrenceDefinitionPrefix from a definition context (for 'abstract' etc.)."""
@@ -1437,17 +1536,17 @@ def _get_occurrence_definition_prefix(ctx):
     is_individual = False
 
     odp_ctx = None
-    if hasattr(ctx, 'occurrenceDefinitionPrefix') and ctx.occurrenceDefinitionPrefix():
+    if hasattr(ctx, "occurrenceDefinitionPrefix") and ctx.occurrenceDefinitionPrefix():
         odp = ctx.occurrenceDefinitionPrefix()
-        if hasattr(odp, 'basicDefinitionPrefix') and odp.basicDefinitionPrefix():
+        if hasattr(odp, "basicDefinitionPrefix") and odp.basicDefinitionPrefix():
             bdp = odp.basicDefinitionPrefix()
-            is_abstract = hasattr(bdp, 'ABSTRACT') and bdp.ABSTRACT() is not None
-            is_variation = hasattr(bdp, 'VARIATION') and bdp.VARIATION() is not None
+            is_abstract = hasattr(bdp, "ABSTRACT") and bdp.ABSTRACT() is not None
+            is_variation = hasattr(bdp, "VARIATION") and bdp.VARIATION() is not None
         # Issue #120: the grammar puts INDIVIDUAL on the occurrence prefix
         # itself (``basicDefinitionPrefix? ( INDIVIDUAL ...)?``), not inside
         # basicDefinitionPrefix, so it was never read and ``loads()`` dropped
         # the keyword from ``individual requirement def R;``.
-        is_individual = hasattr(odp, 'INDIVIDUAL') and odp.INDIVIDUAL() is not None
+        is_individual = hasattr(odp, "INDIVIDUAL") and odp.INDIVIDUAL() is not None
         odp_ctx = odp
     # not every definition kind carries an occurrence prefix
     prefix_metadata = _collect_prefix_metadata(odp_ctx)
@@ -1457,28 +1556,36 @@ def _get_occurrence_definition_prefix(ctx):
     # (basicDefinitionPrefix? definitionExtensionKeyword*), so
     # `abstract attribute def A;` and `#M attribute def A;` always landed
     # in the branch above with odp_ctx=None and lost their prefix.
-    if odp_ctx is None and hasattr(ctx, 'definitionPrefix') \
-            and ctx.definitionPrefix():
+    if odp_ctx is None and hasattr(ctx, "definitionPrefix") and ctx.definitionPrefix():
         dp = ctx.definitionPrefix()
-        if hasattr(dp, 'basicDefinitionPrefix') and dp.basicDefinitionPrefix():
+        if hasattr(dp, "basicDefinitionPrefix") and dp.basicDefinitionPrefix():
             bdp = dp.basicDefinitionPrefix()
-            is_abstract = hasattr(bdp, 'ABSTRACT') and bdp.ABSTRACT() is not None
-            is_variation = hasattr(bdp, 'VARIATION') and bdp.VARIATION() is not None
+            is_abstract = hasattr(bdp, "ABSTRACT") and bdp.ABSTRACT() is not None
+            is_variation = hasattr(bdp, "VARIATION") and bdp.VARIATION() is not None
         prefix_metadata = _collect_prefix_metadata(dp)
 
-    if not is_abstract and not is_variation and not is_individual and not prefix_metadata:
+    if (
+        not is_abstract
+        and not is_variation
+        and not is_individual
+        and not prefix_metadata
+    ):
         return None
-    
+
     return {
         "name": "OccurrenceDefinitionPrefix",
         # omit BasicDefinitionPrefix when neither keyword is present — a
         # prefix dict of all-None crashed BasicDefinitionPrefix.dump on the
         # round trip (issue #24 work)
-        "prefix": None if (not is_abstract and not is_variation) else {
-            "name": "BasicDefinitionPrefix",
-            "isAbstract": "abstract" if is_abstract else None,
-            "isVariation": "variation" if is_variation else None,
-        },
+        "prefix": (
+            None
+            if (not is_abstract and not is_variation)
+            else {
+                "name": "BasicDefinitionPrefix",
+                "isAbstract": "abstract" if is_abstract else None,
+                "isVariation": "variation" if is_variation else None,
+            }
+        ),
         "isIndividual": "individual" if is_individual else None,
         "ownedRelationship": [],
         "keyword": [],
@@ -1486,24 +1593,25 @@ def _get_occurrence_definition_prefix(ctx):
         "prefixMetadata": prefix_metadata,
     }
 
+
 def _make_part_definition_dict(ctx, member_prefix=None):
     """Create a PartDefinition dictionary.
-    
+
     member_prefix: MemberPrefix dict (visibility) to place on PackageMember.prefix.
     The OccurrenceDefinitionPrefix (abstract) is extracted from the ANTLR context.
     """
     name, shortname = _get_definition_identification(ctx)
     occ_prefix = _get_occurrence_definition_prefix(ctx)
-    
+
     # Get body items
     body_items = []
-    if hasattr(ctx, 'definition'):
+    if hasattr(ctx, "definition"):
         defn = ctx.definition()
-        if defn and hasattr(defn, 'definitionBody'):
+        if defn and hasattr(defn, "definitionBody"):
             body_ctx = defn.definitionBody()
             if body_ctx:
                 body_items = _visit_definition_body_dict(body_ctx)
-    
+
     result = {
         "name": "PackageMember",
         "prefix": member_prefix,
@@ -1519,19 +1627,19 @@ def _make_part_definition_dict(ctx, member_prefix=None):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "subclassificationpart": _get_subclassification_part(ctx)
+                        "subclassificationpart": _get_subclassification_part(ctx),
                     },
                     "body": {
                         "name": "DefinitionBody",
-                        "ownedRelatedElement": body_items
-                    }
-                }
-            }
-        }
+                        "ownedRelatedElement": body_items,
+                    },
+                },
+            },
+        },
     }
-    
+
     return result
 
 
@@ -1545,7 +1653,7 @@ def _make_attribute_definition_dict(ctx, member_prefix=None):
         defn = ctx.definition()
         if hasattr(defn, "definitionBody") and defn.definitionBody():
             body_items = _visit_definition_body_dict(defn.definitionBody())
-    
+
     return {
         "name": "PackageMember",
         "prefix": member_prefix,
@@ -1561,17 +1669,17 @@ def _make_attribute_definition_dict(ctx, member_prefix=None):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "subclassificationpart": _get_subclassification_part(ctx)
+                        "subclassificationpart": _get_subclassification_part(ctx),
                     },
                     "body": {
                         "name": "DefinitionBody",
-                        "ownedRelatedElement": body_items
-                    }
-                }
-            }
-        }
+                        "ownedRelatedElement": body_items,
+                    },
+                },
+            },
+        },
     }
 
 
@@ -1588,36 +1696,40 @@ def _make_port_definition_dict(ctx, member_prefix=None):
     # is dropped, matching the behaviour before issue #169/#171 (those fixes
     # only target definitions whose classes read OccurrenceDefinitionPrefix).
     port_prefix = None
-    if hasattr(ctx, 'definitionPrefix') and ctx.definitionPrefix() is not None:
+    if hasattr(ctx, "definitionPrefix") and ctx.definitionPrefix() is not None:
         keywords = []
         for keyword in ctx.definitionPrefix().definitionExtensionKeyword() or []:
             members = []
             if keyword.prefixMetadataMember() is not None:
-                members.append({
-                    "name": "PrefixMetadataMember",
-                    "visibility": "",
-                    "direction": "",
-                })
-            keywords.append({
-                "name": "DefinitionExtensionKeyword",
-                "ownedRelationship": members,
-            })
+                members.append(
+                    {
+                        "name": "PrefixMetadataMember",
+                        "visibility": "",
+                        "direction": "",
+                    }
+                )
+            keywords.append(
+                {
+                    "name": "DefinitionExtensionKeyword",
+                    "ownedRelationship": members,
+                }
+            )
         if keywords:
             port_prefix = {
                 "name": "DefinitionPrefix",
                 "prefix": None,
                 "keyword": keywords,
             }
-    
+
     # Get body items
     body_items = []
-    if hasattr(ctx, 'definition'):
+    if hasattr(ctx, "definition"):
         defn = ctx.definition()
-        if defn and hasattr(defn, 'definitionBody'):
+        if defn and hasattr(defn, "definitionBody"):
             body_ctx = defn.definitionBody()
             if body_ctx:
                 body_items = _visit_definition_body_dict(body_ctx)
-    
+
     return {
         "name": "PackageMember",
         "prefix": member_prefix,
@@ -1633,39 +1745,39 @@ def _make_port_definition_dict(ctx, member_prefix=None):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "subclassificationpart": _get_subclassification_part(ctx)
+                        "subclassificationpart": _get_subclassification_part(ctx),
                     },
                     "body": {
                         "name": "DefinitionBody",
-                        "ownedRelatedElement": body_items
-                    }
-                }
-            }
-        }
+                        "ownedRelatedElement": body_items,
+                    },
+                },
+            },
+        },
     }
 
 
 def _make_requirement_definition_dict(ctx, member_prefix=None):
     """Create a RequirementDefinition dictionary.
-    
+
     RequirementDefinition uses requirementBody (not definitionBody).
     """
     name, shortname = _get_definition_identification(ctx)
     occ_prefix = _get_occurrence_definition_prefix(ctx)
-    
+
     body_items = []
     if hasattr(ctx, "requirementBody") and ctx.requirementBody():
         body_ctx = ctx.requirementBody()
         body_items = _visit_requirement_body_dict(body_ctx)
-    
+
     # v0.101.0 (issue #27): an unnamed member keeps declaredName None —
     # minted "Requirement_"+uuid tokens churned identity maps and leaked
     # into dumps rebuilt from the visitor dict.
     if False:
         name = None
-    
+
     return {
         "name": "PackageMember",
         "prefix": member_prefix,
@@ -1679,16 +1791,13 @@ def _make_requirement_definition_dict(ctx, member_prefix=None):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": name
+                        "declaredName": name,
                     },
-                    "subclassificationpart": _get_subclassification_part(ctx)
+                    "subclassificationpart": _get_subclassification_part(ctx),
                 },
-                "body": {
-                    "name": "RequirementBody",
-                    "item": body_items
-                }
-            }
-        }
+                "body": {"name": "RequirementBody", "item": body_items},
+            },
+        },
     }
 
 
@@ -1712,7 +1821,7 @@ def _make_use_case_definition_dict(ctx, member_prefix=None):
     # into dumps rebuilt from the visitor dict.
     if False:
         name = None
-    
+
     # Note: UseCaseDefinition uses 'declaration' not 'definition'
     return {
         "name": "PackageMember",
@@ -1727,46 +1836,46 @@ def _make_use_case_definition_dict(ctx, member_prefix=None):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": name
+                        "declaredName": name,
                     },
-                    "subclassificationpart": _get_subclassification_part(ctx)
+                    "subclassificationpart": _get_subclassification_part(ctx),
                 },
                 "body": {
                     "name": "CaseBody",
                     "item": body_items,
-                    "ownedRelationship": None
-                }
-            }
-        }
+                    "ownedRelationship": None,
+                },
+            },
+        },
     }
 
 
 def _make_use_case_usage_dict(ctx, prefix=None):
     """Create a UseCaseUsage dictionary.
-    
+
     Grammar: useCaseUsage: occurrenceUsagePrefix USE CASE constraintUsageDeclaration caseBody
     UseCaseUsage class expects: prefix, declaration (CalculationUsageDeclaration), body (CaseBody)
     """
     name = None
     shortname = None
     typed_by = None
-    
+
     # Extract name from constraintUsageDeclaration
     cud = None
-    if hasattr(ctx, 'constraintUsageDeclaration') and ctx.constraintUsageDeclaration():
+    if hasattr(ctx, "constraintUsageDeclaration") and ctx.constraintUsageDeclaration():
         cud = ctx.constraintUsageDeclaration()
-    
+
     ud = None
-    if cud and hasattr(cud, 'usageDeclaration') and cud.usageDeclaration():
+    if cud and hasattr(cud, "usageDeclaration") and cud.usageDeclaration():
         ud = cud.usageDeclaration()
     # issue #89: includeUseCaseUsage carries a bare usageDeclaration rather
     # than a constraintUsageDeclaration, so the name was dropped.
-    if ud is None and hasattr(ctx, 'usageDeclaration') and ctx.usageDeclaration():
+    if ud is None and hasattr(ctx, "usageDeclaration") and ctx.usageDeclaration():
         ud = ctx.usageDeclaration()
-    
-    if ud and hasattr(ud, 'identification') and ud.identification():
+
+    if ud and hasattr(ud, "identification") and ud.identification():
         ident = ud.identification()
-        if hasattr(ident, 'name'):
+        if hasattr(ident, "name"):
             name_list = ident.name()
             if name_list and isinstance(name_list, list):
                 if len(name_list) == 2:
@@ -1775,24 +1884,24 @@ def _make_use_case_usage_dict(ctx, prefix=None):
                 elif len(name_list) == 1:
                     name_text = name_list[0].getText()
                     name, shortname = _extract_name_shortname(name_text)
-    
+
     # Extract typed_by from specialization
     typed_by = _get_action_usage_typed_by(ctx)
     if typed_by is None:
         typed_by = _get_action_usage_subsetted_by(ctx)
-    
+
     spec_full = _full_specialization_for_ctx(ctx)
     if spec_full is not None:
         specialization = spec_full
     else:
         specialization = _build_specialization(typed_by) if typed_by else None
     occ_prefix = _get_occurrence_usage_prefix(ctx) if ctx else None
-    
+
     # Get case body items
     body_items = []
-    if hasattr(ctx, 'caseBody') and ctx.caseBody():
+    if hasattr(ctx, "caseBody") and ctx.caseBody():
         body_items = _visit_case_body_items(ctx.caseBody())
-    
+
     return {
         "name": "PackageMember",
         "prefix": None,
@@ -1814,24 +1923,21 @@ def _make_use_case_usage_dict(ctx, prefix=None):
                                     "identification": {
                                         "name": "Identification",
                                         "declaredShortName": shortname,
-                                        "declaredName": name
+                                        "declaredName": name,
                                     },
-                                    "specialization": specialization
-                                }
+                                    "specialization": specialization,
+                                },
                             },
-                            "valuepart": None
+                            "valuepart": None,
                         },
-                        "body": {
-                            "name": "CaseBody",
-                            "item": body_items
-                        },
+                        "body": {"name": "CaseBody", "item": body_items},
                         # issue #89: the same context class serves
                         # `include use case X;` and `include someRef;`
                         "include": _include_kind_of(ctx),
-                    }
-                }
-            }
-        }
+                    },
+                },
+            },
+        },
     }
 
 
@@ -1906,12 +2012,16 @@ def _make_include_use_case_usage_dict(ctx, prefix=None):
     if usage is not None:
         usage["include"] = include_kind
         feat = ((usage.get("declaration") or {}).get("declaration") or {}).get(
-            "declaration") or {}
-        ident = feat.setdefault("identification", {
-            "name": "Identification",
-            "declaredShortName": None,
-            "declaredName": None,
-        })
+            "declaration"
+        ) or {}
+        ident = feat.setdefault(
+            "identification",
+            {
+                "name": "Identification",
+                "declaredShortName": None,
+                "declaredName": None,
+            },
+        )
         if reference_name and not ident.get("declaredName"):
             if include_kind == "ref":
                 # Issue #356: the shorthand ``include Cases::scan;`` names the
@@ -1919,8 +2029,7 @@ def _make_include_use_case_usage_dict(ctx, prefix=None):
                 # Keeping the qualified text as the declared name made the new
                 # usage unreachable as ``scan``, so ``scan.specimen`` inside the
                 # including case failed to resolve.
-                ident["declaredName"] = _implicit_name_from_reference(
-                    reference_name)
+                ident["declaredName"] = _implicit_name_from_reference(reference_name)
                 # the qualified target still has to be dumped verbatim
                 usage["reference"] = reference_name.strip()
                 # Issue #363: the shorthand puts its ``:>> baseCase`` on the
@@ -1929,11 +2038,13 @@ def _make_include_use_case_usage_dict(ctx, prefix=None):
                 # specialization. Rebuild it from the rule's own
                 # featureSpecializationPart.
                 if not feat.get("specialization") and hasattr(
-                        ctx, "featureSpecializationPart"):
+                    ctx, "featureSpecializationPart"
+                ):
                     fsp = ctx.featureSpecializationPart()
                     if fsp:
                         feat["specialization"] = _build_full_specialization_from_fsp(
-                            fsp)
+                            fsp
+                        )
             else:
                 ident["declaredName"] = reference_name.strip()
     return result
@@ -1954,7 +2065,7 @@ def _implicit_name_from_reference(reference):
 
 def _make_message_dict(ctx, prefix=None):
     """Create a Message dictionary.
-    
+
     Grammar: message: occurrenceUsagePrefix MESSAGE messageDeclaration definitionBody
     Message class expects: prefix, declaration (MessageDeclaration), body (DefinitionBody)
     """
@@ -1963,19 +2074,19 @@ def _make_message_dict(ctx, prefix=None):
     of_item = None
     from_event = None
     to_event = None
-    
+
     # Extract from messageDeclaration
     msg_decl = None
-    if hasattr(ctx, 'messageDeclaration') and ctx.messageDeclaration():
+    if hasattr(ctx, "messageDeclaration") and ctx.messageDeclaration():
         msg_decl = ctx.messageDeclaration()
-        
+
         # Get usageDeclaration for name
         ud = None
-        if hasattr(msg_decl, 'usageDeclaration') and msg_decl.usageDeclaration():
+        if hasattr(msg_decl, "usageDeclaration") and msg_decl.usageDeclaration():
             ud = msg_decl.usageDeclaration()
-            if ud and hasattr(ud, 'identification') and ud.identification():
+            if ud and hasattr(ud, "identification") and ud.identification():
                 ident = ud.identification()
-                if hasattr(ident, 'name'):
+                if hasattr(ident, "name"):
                     name_list = ident.name()
                     if name_list and isinstance(name_list, list):
                         if len(name_list) == 2:
@@ -1984,35 +2095,38 @@ def _make_message_dict(ctx, prefix=None):
                         elif len(name_list) == 1:
                             name_text = name_list[0].getText()
                             name, shortname = _extract_name_shortname(name_text)
-        
+
         # Get OF item
-        if hasattr(msg_decl, 'flowPayloadFeatureMember') and msg_decl.flowPayloadFeatureMember():
+        if (
+            hasattr(msg_decl, "flowPayloadFeatureMember")
+            and msg_decl.flowPayloadFeatureMember()
+        ):
             of_item = msg_decl.flowPayloadFeatureMember()
-        
+
         # Get FROM/TO events
-        if hasattr(msg_decl, 'messageEventMember') and msg_decl.messageEventMember():
+        if hasattr(msg_decl, "messageEventMember") and msg_decl.messageEventMember():
             events = msg_decl.messageEventMember()
             if isinstance(events, list) and len(events) >= 2:
                 from_event = events[0]
                 to_event = events[1]
             elif isinstance(events, list) and len(events) == 1:
                 to_event = events[0]
-    
+
     occ_prefix = _get_occurrence_usage_prefix(ctx) if ctx else None
-    
+
     # Get definition body items
     body_items = []
-    if hasattr(ctx, 'definitionBody') and ctx.definitionBody():
+    if hasattr(ctx, "definitionBody") and ctx.definitionBody():
         body_items = _visit_definition_body_dict(ctx.definitionBody())
-    
+
     # Build message declaration dict
     msg_decl_dict = {
         "name": "MessageDeclaration",
         "declaration": None,
         "valuepart": None,
-        "ownedRelationship": []
+        "ownedRelationship": [],
     }
-    
+
     if ud:
         msg_decl_dict["declaration"] = {
             "name": "UsageDeclaration",
@@ -2021,12 +2135,12 @@ def _make_message_dict(ctx, prefix=None):
                 "identification": {
                     "name": "Identification",
                     "declaredShortName": shortname,
-                    "declaredName": name
+                    "declaredName": name,
                 },
-                "specialization": None
-            }
+                "specialization": None,
+            },
         }
-    
+
     # the 'of <type>' payload (the FlowPayloadFeatureMember)
     if of_item is not None:
         ptext = None
@@ -2044,7 +2158,7 @@ def _make_message_dict(ctx, prefix=None):
         if ptext:
             msg_decl_dict["ownedRelationship_of"] = {
                 "name": "FlowPayloadFeatureMember",
-                "declaredName": ptext.split(".")[0].strip()
+                "declaredName": ptext.split(".")[0].strip(),
             }
 
     # Build from/to events (each carries its ownedReferenceSubsetting
@@ -2053,27 +2167,37 @@ def _make_message_dict(ctx, prefix=None):
         ev = {"name": "MessageEvent", "ownedRelationship": []}
         if event_ctx is None:
             return ev
-        me = (event_ctx.messageEvent() if hasattr(event_ctx, 'messageEvent')
-              and callable(getattr(event_ctx, 'messageEvent')) else None)
-        if me is not None and hasattr(me, 'ownedReferenceSubsetting') \
-                and me.ownedReferenceSubsetting():
-            ors = _build_owned_reference_subsetting_dict(
-                me.ownedReferenceSubsetting())
+        me = (
+            event_ctx.messageEvent()
+            if hasattr(event_ctx, "messageEvent")
+            and callable(getattr(event_ctx, "messageEvent"))
+            else None
+        )
+        if (
+            me is not None
+            and hasattr(me, "ownedReferenceSubsetting")
+            and me.ownedReferenceSubsetting()
+        ):
+            ors = _build_owned_reference_subsetting_dict(me.ownedReferenceSubsetting())
             if ors:
                 ev["ownedRelationship"].append(ors)
         return ev
 
     if from_event:
-        msg_decl_dict["ownedRelationship"].append({
-            "name": "MessageEventMember",
-            "ownedRelatedElement": [_msg_event_dict(from_event)]
-        })
+        msg_decl_dict["ownedRelationship"].append(
+            {
+                "name": "MessageEventMember",
+                "ownedRelatedElement": [_msg_event_dict(from_event)],
+            }
+        )
     if to_event:
-        msg_decl_dict["ownedRelationship"].append({
-            "name": "MessageEventMember",
-            "ownedRelatedElement": [_msg_event_dict(to_event)]
-        })
-    
+        msg_decl_dict["ownedRelationship"].append(
+            {
+                "name": "MessageEventMember",
+                "ownedRelatedElement": [_msg_event_dict(to_event)],
+            }
+        )
+
     return {
         "name": "PackageMember",
         "prefix": None,
@@ -2089,12 +2213,12 @@ def _make_message_dict(ctx, prefix=None):
                         "declaration": msg_decl_dict,
                         "body": {
                             "name": "DefinitionBody",
-                            "ownedRelatedElement": body_items
-                        }
-                    }
-                }
-            }
-        }
+                            "ownedRelatedElement": body_items,
+                        },
+                    },
+                },
+            },
+        },
     }
 
 
@@ -2106,9 +2230,11 @@ def _make_interface_definition_dict(ctx, member_prefix=None):
     body_items = []
     if hasattr(ctx, "interfaceBody") and ctx.interfaceBody():
         body_ctx = ctx.interfaceBody()
-        if hasattr(body_ctx, 'interfaceBodyItem') and body_ctx.interfaceBodyItem():
+        if hasattr(body_ctx, "interfaceBodyItem") and body_ctx.interfaceBodyItem():
             for item_ctx in body_ctx.interfaceBodyItem():
-                item_dict = _visit_definition_body_item_dict(item_ctx, is_interface=True)
+                item_dict = _visit_definition_body_item_dict(
+                    item_ctx, is_interface=True
+                )
                 if item_dict:
                     body_items.append(item_dict)
     # v0.101.0 (issue #27): an unnamed member keeps declaredName None —
@@ -2116,7 +2242,7 @@ def _make_interface_definition_dict(ctx, member_prefix=None):
     # into dumps rebuilt from the visitor dict.
     if False:
         name = None
-    
+
     return {
         "name": "PackageMember",
         "prefix": member_prefix,
@@ -2132,23 +2258,23 @@ def _make_interface_definition_dict(ctx, member_prefix=None):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "subclassificationpart": _get_subclassification_part(ctx)
+                        "subclassificationpart": _get_subclassification_part(ctx),
                     },
                     "body": {
                         "name": "DefinitionBody",
-                        "ownedRelatedElement": body_items
-                    }
-                }
-            }
-        }
+                        "ownedRelatedElement": body_items,
+                    },
+                },
+            },
+        },
     }
 
 
 def _make_action_definition_dict(ctx, member_prefix=None):
     """Create an ActionDefinition dictionary.
-    
+
     ActionDefinition uses 'declaration' directly (not wrapped in 'definition').
     """
     # ActionDefinition's identification is at ctx.definitionDeclaration().identification()
@@ -2156,12 +2282,12 @@ def _make_action_definition_dict(ctx, member_prefix=None):
     shortname = None
     if ctx is not None:
         dd = None
-        if hasattr(ctx, 'definitionDeclaration') and ctx.definitionDeclaration():
+        if hasattr(ctx, "definitionDeclaration") and ctx.definitionDeclaration():
             dd = ctx.definitionDeclaration()
-        
-        if dd and hasattr(dd, 'identification') and dd.identification():
+
+        if dd and hasattr(dd, "identification") and dd.identification():
             ident = dd.identification()
-            if hasattr(ident, 'name'):
+            if hasattr(ident, "name"):
                 name_list = ident.name()
                 if name_list and isinstance(name_list, list):
                     if len(name_list) == 2:
@@ -2169,21 +2295,21 @@ def _make_action_definition_dict(ctx, member_prefix=None):
                         name = name_list[1].getText()
                     elif len(name_list) == 1:
                         name_text = name_list[0].getText()
-                        if hasattr(ident, 'LT') and ident.LT() is not None:
+                        if hasattr(ident, "LT") and ident.LT() is not None:
                             shortname = name_text
                         else:
                             name = name_text
-    
+
     # Extract action body items from actionBody (not definitionBody)
     body_items = []
-    if hasattr(ctx, 'actionBody') and ctx.actionBody():
+    if hasattr(ctx, "actionBody") and ctx.actionBody():
         action_body = ctx.actionBody()
-        if hasattr(action_body, 'actionBodyItem') and action_body.actionBodyItem():
+        if hasattr(action_body, "actionBodyItem") and action_body.actionBodyItem():
             for abi_ctx in action_body.actionBodyItem():
                 item_dict = _visit_action_body_item(abi_ctx)
                 if item_dict:
                     body_items.append(item_dict)
-    
+
     occ_prefix = _get_occurrence_definition_prefix(ctx)
     return {
         "name": "PackageMember",
@@ -2198,50 +2324,47 @@ def _make_action_definition_dict(ctx, member_prefix=None):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": name
+                        "declaredName": name,
                     },
-                    "subclassificationpart": _get_subclassification_part(ctx)
+                    "subclassificationpart": _get_subclassification_part(ctx),
                 },
-                "body": {
-                    "name": "ActionBody",
-                    "items": body_items
-                }
-            }
-        }
+                "body": {"name": "ActionBody", "items": body_items},
+            },
+        },
     }
 
 
 def _visit_action_body_items(ctx):
     """Extract ActionBodyItem dicts from an actionDefinition or actionUsage context.
-    
+
     Processes actionBody().actionBodyItem() items, handling nonBehaviorBodyItem
     (in/out parameters, attributes) and actionBehaviorMember (nested actions).
     """
     if ctx is None:
         return []
-    
+
     action_body = None
-    if hasattr(ctx, 'actionBody') and ctx.actionBody():
+    if hasattr(ctx, "actionBody") and ctx.actionBody():
         action_body = ctx.actionBody()
-    
+
     if action_body is None:
         return []
-    
+
     items = []
-    if not (hasattr(action_body, 'actionBodyItem') and action_body.actionBodyItem()):
+    if not (hasattr(action_body, "actionBodyItem") and action_body.actionBodyItem()):
         return []
-    
+
     for abi_ctx in action_body.actionBodyItem():
         item_dict = _visit_action_body_item(abi_ctx)
         if item_dict:
             items.append(item_dict)
-    
+
     return items
 
 
 def _visit_action_body_item(abi_ctx):
     """Visit a single actionBodyItem and return an ActionBodyItem dict.
-    
+
     Grammar:
       actionBodyItem
         : nonBehaviorBodyItem
@@ -2249,174 +2372,165 @@ def _visit_action_body_item(abi_ctx):
         | (sourceSuccessionMember)? actionBehaviorMember (actionTargetSuccessionMember)*
         | guardedSuccessionMember
         ;
-    
+
     The sourceSuccessionMember ('then') is a prefix to actionBehaviorMember.
     """
     if abi_ctx is None:
         return None
-    
+
     # Handle nonBehaviorBodyItem (in/out params, attributes, imports, bindings)
-    if hasattr(abi_ctx, 'nonBehaviorBodyItem') and abi_ctx.nonBehaviorBodyItem():
+    if hasattr(abi_ctx, "nonBehaviorBodyItem") and abi_ctx.nonBehaviorBodyItem():
         nbi = abi_ctx.nonBehaviorBodyItem()
         inner = _visit_non_behavior_body_item(nbi)
         if inner:
-            return {
-                "name": "ActionBodyItem",
-                "ownedRelationship": [inner]
-            }
-    
+            return {"name": "ActionBodyItem", "ownedRelationship": [inner]}
+
     # Handle initialNodeMember (first X) with optional actionTargetSuccessionMember (then Y) suffixes
-    if hasattr(abi_ctx, 'initialNodeMember') and abi_ctx.initialNodeMember():
+    if hasattr(abi_ctx, "initialNodeMember") and abi_ctx.initialNodeMember():
         relationships = []
         inm = abi_ctx.initialNodeMember()
         inner = _visit_initial_node_member(inm)
         if inner:
             relationships.append(inner)
-        
+
         # Handle actionTargetSuccessionMember suffixes
-        if hasattr(abi_ctx, 'actionTargetSuccessionMember'):
+        if hasattr(abi_ctx, "actionTargetSuccessionMember"):
             for atsm in abi_ctx.actionTargetSuccessionMember():
                 inner = _visit_action_target_succession_member(atsm)
                 if inner:
                     relationships.append(inner)
-        
+
         if relationships:
-            return {
-                "name": "ActionBodyItem",
-                "ownedRelationship": relationships
-            }
-    
+            return {"name": "ActionBodyItem", "ownedRelationship": relationships}
+
     # Handle actionBehaviorMember (nested actions), possibly with sourceSuccessionMember prefix
     # and actionTargetSuccessionMember suffix
-    if hasattr(abi_ctx, 'actionBehaviorMember') and abi_ctx.actionBehaviorMember():
+    if hasattr(abi_ctx, "actionBehaviorMember") and abi_ctx.actionBehaviorMember():
         relationships = []
         # Check for sourceSuccessionMember prefix ('then')
-        if hasattr(abi_ctx, 'sourceSuccessionMember') and abi_ctx.sourceSuccessionMember():
-            relationships.append({
-                "name": "EmptySuccessionMember",
-                "ownedRelatedElement": [{
-                    "name": "EmptySuccession",
-                    "ownedRelationship": []
-                }]
-            })
+        if (
+            hasattr(abi_ctx, "sourceSuccessionMember")
+            and abi_ctx.sourceSuccessionMember()
+        ):
+            relationships.append(
+                {
+                    "name": "EmptySuccessionMember",
+                    "ownedRelatedElement": [
+                        {"name": "EmptySuccession", "ownedRelationship": []}
+                    ],
+                }
+            )
         abm = abi_ctx.actionBehaviorMember()
         inner = _visit_action_behavior_member(abm)
         if inner:
             relationships.append(inner)
-        
+
         # Handle actionTargetSuccessionMember suffixes
-        if hasattr(abi_ctx, 'actionTargetSuccessionMember'):
+        if hasattr(abi_ctx, "actionTargetSuccessionMember"):
             for atsm in abi_ctx.actionTargetSuccessionMember():
                 inner = _visit_action_target_succession_member(atsm)
                 if inner:
                     relationships.append(inner)
-        
+
         if relationships:
-            return {
-                "name": "ActionBodyItem",
-                "ownedRelationship": relationships
-            }
-    
+            return {"name": "ActionBodyItem", "ownedRelationship": relationships}
+
     # Handle guardedSuccessionMember
-    if hasattr(abi_ctx, 'guardedSuccessionMember') and abi_ctx.guardedSuccessionMember():
+    if (
+        hasattr(abi_ctx, "guardedSuccessionMember")
+        and abi_ctx.guardedSuccessionMember()
+    ):
         gsm = abi_ctx.guardedSuccessionMember()
         inner = _visit_guarded_succession_member(gsm)
         if inner:
-            return {
-                "name": "ActionBodyItem",
-                "ownedRelationship": [inner]
-            }
-    
+            return {"name": "ActionBodyItem", "ownedRelationship": [inner]}
+
     return None
 
 
 def _visit_action_behavior_member(abm_ctx):
     """Visit an actionBehaviorMember context and return a member dict.
-    
+
     actionBehaviorMember can be:
     - actionNodeMember (send action, accept action, etc.)
     - behaviorUsageMember (nested action usage)
     """
     if abm_ctx is None:
         return None
-    
+
     # Handle behaviorUsageMember (nested action usage)
-    if hasattr(abm_ctx, 'behaviorUsageMember') and abm_ctx.behaviorUsageMember():
+    if hasattr(abm_ctx, "behaviorUsageMember") and abm_ctx.behaviorUsageMember():
         bum = abm_ctx.behaviorUsageMember()
         return _visit_behavior_usage_member(bum)
-    
+
     # Handle actionNodeMember
-    if hasattr(abm_ctx, 'actionNodeMember') and abm_ctx.actionNodeMember():
+    if hasattr(abm_ctx, "actionNodeMember") and abm_ctx.actionNodeMember():
         anm = abm_ctx.actionNodeMember()
         return _visit_action_node_member(anm)
-    
+
     return None
 
 
 def _visit_source_succession_member(ssm_ctx):
     """Visit a sourceSuccessionMember context.
-    
+
     This handles 'then action ...' constructs and flow connections with succession.
     """
     if ssm_ctx is None:
         return None
-    
+
     result_items = []
-    
+
     # Handle succession (flow connections)
-    if hasattr(ssm_ctx, 'succession') and ssm_ctx.succession():
+    if hasattr(ssm_ctx, "succession") and ssm_ctx.succession():
         succ = ssm_ctx.succession()
         inner = _visit_succession(succ)
         if inner:
             result_items.append(inner)
-    
+
     # Handle actionBehaviorMember after 'then'
-    if hasattr(ssm_ctx, 'actionBehaviorMember') and ssm_ctx.actionBehaviorMember():
+    if hasattr(ssm_ctx, "actionBehaviorMember") and ssm_ctx.actionBehaviorMember():
         abm = ssm_ctx.actionBehaviorMember()
         inner = _visit_action_behavior_member(abm)
         if inner:
             result_items.append(inner)
-    
+
     if len(result_items) == 1:
-        return {
-            "name": "ActionBodyItem",
-            "ownedRelationship": result_items[0]
-        }
+        return {"name": "ActionBodyItem", "ownedRelationship": result_items[0]}
     elif len(result_items) > 1:
         # Return single ActionBodyItem with multiple ownedRelationship items
-        return {
-            "name": "ActionBodyItem",
-            "ownedRelationship": result_items
-        }
-    
+        return {"name": "ActionBodyItem", "ownedRelationship": result_items}
+
     return None
 
 
 def _visit_initial_node_member(inm_ctx):
     """Visit an initialNodeMember context and return an InitialNodeMember dict.
-    
+
     initialNodeMember: memberPrefix FIRST qualifiedName relationshipBody
     """
     if inm_ctx is None:
         return None
-    
+
     prefix = None
-    if hasattr(inm_ctx, 'memberPrefix') and inm_ctx.memberPrefix():
+    if hasattr(inm_ctx, "memberPrefix") and inm_ctx.memberPrefix():
         mp = inm_ctx.memberPrefix()
-        if mp and hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if mp and hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     name = None
-    if hasattr(inm_ctx, 'qualifiedName') and inm_ctx.qualifiedName():
+    if hasattr(inm_ctx, "qualifiedName") and inm_ctx.qualifiedName():
         name = inm_ctx.qualifiedName().getText()
 
     # relationshipBody may carry its own ";" (e.g. `first A3;` followed by
     # further succession members in the same actionBodyItem).
     has_semi = False
-    if hasattr(inm_ctx, 'relationshipBody') and inm_ctx.relationshipBody():
+    if hasattr(inm_ctx, "relationshipBody") and inm_ctx.relationshipBody():
         rb = inm_ctx.relationshipBody()
         if rb.SEMI() is not None:
             has_semi = True
@@ -2428,8 +2542,8 @@ def _visit_initial_node_member(inm_ctx):
             "name": "InitialNode",
             "declaredName": name,
             "hasSemi": has_semi,
-            "ownedRelationship": []
-        }
+            "ownedRelationship": [],
+        },
     }
 
 
@@ -2445,63 +2559,80 @@ def _visit_action_target_succession_member(atsm_ctx):
         return None
 
     prefix = None
-    if hasattr(atsm_ctx, 'memberPrefix') and atsm_ctx.memberPrefix():
+    if hasattr(atsm_ctx, "memberPrefix") and atsm_ctx.memberPrefix():
         mp = atsm_ctx.memberPrefix()
-        if mp and hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if mp and hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
 
     keyword = "then"
     name = None
     condition = None
     has_semi = False
-    if hasattr(atsm_ctx, 'actionTargetSuccession') and atsm_ctx.actionTargetSuccession():
+    if (
+        hasattr(atsm_ctx, "actionTargetSuccession")
+        and atsm_ctx.actionTargetSuccession()
+    ):
         ats = atsm_ctx.actionTargetSuccession()
 
         def _usage_body_has_semi(ats):
-            ub = ats.usageBody() if hasattr(ats, 'usageBody') else None
+            ub = ats.usageBody() if hasattr(ats, "usageBody") else None
             if ub is not None:
-                db = ub.definitionBody() if hasattr(ub, 'definitionBody') else None
-                if db is not None and hasattr(db, 'SEMI') and db.SEMI():
+                db = ub.definitionBody() if hasattr(ub, "definitionBody") else None
+                if db is not None and hasattr(db, "SEMI") and db.SEMI():
                     return True
             return False
 
         # `else done` form (defaultTargetSuccession)
-        if hasattr(ats, 'defaultTargetSuccession') and ats.defaultTargetSuccession():
+        if hasattr(ats, "defaultTargetSuccession") and ats.defaultTargetSuccession():
             keyword = "else"
             dts = ats.defaultTargetSuccession()
             has_semi = _usage_body_has_semi(ats)
-            if hasattr(dts, 'transitionSuccessionMember') and dts.transitionSuccessionMember():
+            if (
+                hasattr(dts, "transitionSuccessionMember")
+                and dts.transitionSuccessionMember()
+            ):
                 tsm2 = dts.transitionSuccessionMember()
-                if hasattr(tsm2, 'transitionSuccession') and tsm2.transitionSuccession():
+                if (
+                    hasattr(tsm2, "transitionSuccession")
+                    and tsm2.transitionSuccession()
+                ):
                     ts2 = tsm2.transitionSuccession()
-                    if hasattr(ts2, 'connectorEndMember') and ts2.connectorEndMember():
+                    if hasattr(ts2, "connectorEndMember") and ts2.connectorEndMember():
                         cem2 = ts2.connectorEndMember()
                         if cem2 is not None:
                             name = _extract_connector_end_name(cem2)
         # `if <cond> then X` form (guardedTargetSuccession)
-        elif hasattr(ats, 'guardedTargetSuccession') and ats.guardedTargetSuccession():
+        elif hasattr(ats, "guardedTargetSuccession") and ats.guardedTargetSuccession():
             gts = ats.guardedTargetSuccession()
             has_semi = _usage_body_has_semi(ats)
-            if hasattr(gts, 'guardExpressionMember') and gts.guardExpressionMember():
+            if hasattr(gts, "guardExpressionMember") and gts.guardExpressionMember():
                 gem = gts.guardExpressionMember()
-                if hasattr(gem, 'ownedExpression') and gem.ownedExpression():
+                if hasattr(gem, "ownedExpression") and gem.ownedExpression():
                     condition = gem.ownedExpression().getText()
-            if hasattr(gts, 'transitionSuccessionMember') and gts.transitionSuccessionMember():
+            if (
+                hasattr(gts, "transitionSuccessionMember")
+                and gts.transitionSuccessionMember()
+            ):
                 tsm3 = gts.transitionSuccessionMember()
-                if hasattr(tsm3, 'transitionSuccession') and tsm3.transitionSuccession():
+                if (
+                    hasattr(tsm3, "transitionSuccession")
+                    and tsm3.transitionSuccession()
+                ):
                     ts3 = tsm3.transitionSuccession()
-                    if hasattr(ts3, 'connectorEndMember') and ts3.connectorEndMember():
+                    if hasattr(ts3, "connectorEndMember") and ts3.connectorEndMember():
                         cem3 = ts3.connectorEndMember()
                         if cem3 is not None:
                             name = _extract_connector_end_name(cem3)
         # Standard `then X` form (targetSuccession)
-        elif hasattr(ats, 'targetSuccession') and ats.targetSuccession():
+        elif hasattr(ats, "targetSuccession") and ats.targetSuccession():
             ts = ats.targetSuccession()
             has_semi = _usage_body_has_semi(ats)
-            if hasattr(ts, 'connectorEndMember') and ts.connectorEndMember():
+            if hasattr(ts, "connectorEndMember") and ts.connectorEndMember():
                 cem = ts.connectorEndMember()
                 if cem is not None:
                     name = _extract_connector_end_name(cem)
@@ -2515,8 +2646,8 @@ def _visit_action_target_succession_member(atsm_ctx):
             "declaredName": name,
             "condition": condition,
             "hasSemi": has_semi,
-            "ownedRelationship": []
-        }
+            "ownedRelationship": [],
+        },
     }
 
 
@@ -2529,17 +2660,17 @@ def _extract_connector_end_name(ce_member_ctx):
     if ce_member_ctx is None:
         return None
     ce = None
-    if hasattr(ce_member_ctx, 'connectorEnd'):
+    if hasattr(ce_member_ctx, "connectorEnd"):
         ce = ce_member_ctx.connectorEnd()
     if ce is None:
         return None
 
-    if hasattr(ce, 'name') and ce.name():
+    if hasattr(ce, "name") and ce.name():
         return ce.name().getText()
 
     # `then m` / `then some.chain` carry an ownedReferenceSubsetting whose
     # qualifiedName holds the target (possibly dotted).
-    if hasattr(ce, 'ownedReferenceSubsetting') and ce.ownedReferenceSubsetting():
+    if hasattr(ce, "ownedReferenceSubsetting") and ce.ownedReferenceSubsetting():
         return ce.ownedReferenceSubsetting().getText()
 
     return None
@@ -2547,63 +2678,68 @@ def _extract_connector_end_name(ce_member_ctx):
 
 def _visit_guarded_succession_member(gsm_ctx):
     """Visit a guardedSuccessionMember context and return a GuardedSuccessionMember dict.
-    
+
     guardedSuccessionMember: memberPrefix guardedSuccession
     guardedSuccession: (SUCCESSION usageDeclaration?)? FIRST featureChainMember guardExpressionMember THEN transitionSuccessionMember usageBody
     """
     if gsm_ctx is None:
         return None
-    
+
     prefix = None
-    if hasattr(gsm_ctx, 'memberPrefix') and gsm_ctx.memberPrefix():
+    if hasattr(gsm_ctx, "memberPrefix") and gsm_ctx.memberPrefix():
         mp = gsm_ctx.memberPrefix()
-        if mp and hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if mp and hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     keyword = "succession"
     declared_name = None
     has_semi = False
     source_name = None
     condition = None
     target_name = None
-    
-    if hasattr(gsm_ctx, 'guardedSuccession') and gsm_ctx.guardedSuccession():
+
+    if hasattr(gsm_ctx, "guardedSuccession") and gsm_ctx.guardedSuccession():
         gs = gsm_ctx.guardedSuccession()
-        
+
         # Extract source name from featureChainMember (qualified name chain)
-        if hasattr(gs, 'featureChainMember') and gs.featureChainMember():
+        if hasattr(gs, "featureChainMember") and gs.featureChainMember():
             source_name = gs.featureChainMember().getText()
-        
+
         # Extract condition from guardExpressionMember (if expression)
-        if hasattr(gs, 'guardExpressionMember') and gs.guardExpressionMember():
+        if hasattr(gs, "guardExpressionMember") and gs.guardExpressionMember():
             gem = gs.guardExpressionMember()
-            if hasattr(gem, 'ownedExpression') and gem.ownedExpression():
+            if hasattr(gem, "ownedExpression") and gem.ownedExpression():
                 condition = gem.ownedExpression().getText()
-        
+
         # Extract declared name from optional usageDeclaration (`succession S ...`)
-        if hasattr(gs, 'usageDeclaration') and gs.usageDeclaration():
+        if hasattr(gs, "usageDeclaration") and gs.usageDeclaration():
             ud = gs.usageDeclaration()
-            if hasattr(ud, 'identification') and ud.identification():
+            if hasattr(ud, "identification") and ud.identification():
                 ident = ud.identification()
-                if hasattr(ident, 'name') and ident.name():
+                if hasattr(ident, "name") and ident.name():
                     declared_name = ident.name()[-1].getText()
 
         # Extract target name from transitionSuccessionMember
-        if hasattr(gs, 'transitionSuccessionMember') and gs.transitionSuccessionMember():
+        if (
+            hasattr(gs, "transitionSuccessionMember")
+            and gs.transitionSuccessionMember()
+        ):
             tsm = gs.transitionSuccessionMember()
-            if hasattr(tsm, 'transitionSuccession') and tsm.transitionSuccession():
+            if hasattr(tsm, "transitionSuccession") and tsm.transitionSuccession():
                 ts = tsm.transitionSuccession()
-                if hasattr(ts, 'connectorEndMember') and ts.connectorEndMember():
+                if hasattr(ts, "connectorEndMember") and ts.connectorEndMember():
                     target_name = _extract_connector_end_name(ts.connectorEndMember())
 
         # Whether the trailing usageBody carries its own ";"
-        ub = gs.usageBody() if hasattr(gs, 'usageBody') else None
+        ub = gs.usageBody() if hasattr(gs, "usageBody") else None
         if ub is not None:
-            db = ub.definitionBody() if hasattr(ub, 'definitionBody') else None
-            if db is not None and hasattr(db, 'SEMI') and db.SEMI():
+            db = ub.definitionBody() if hasattr(ub, "definitionBody") else None
+            if db is not None and hasattr(db, "SEMI") and db.SEMI():
                 has_semi = True
 
     return {
@@ -2617,8 +2753,8 @@ def _visit_guarded_succession_member(gsm_ctx):
             "condition": condition,
             "targetName": target_name,
             "hasSemi": has_semi,
-            "ownedRelationship": []
-        }
+            "ownedRelationship": [],
+        },
     }
 
 
@@ -2632,7 +2768,9 @@ def _wrap_as_behavior_usage_member(usage_dict, prefix):
     """
     node = usage_dict
     while isinstance(node, dict) and node.get("name") in (
-        "PackageMember", "UsageElement", "OccurrenceUsageElement"
+        "PackageMember",
+        "UsageElement",
+        "OccurrenceUsageElement",
     ):
         nxt = node.get("ownedRelatedElement")
         if not isinstance(nxt, dict):
@@ -2647,27 +2785,29 @@ def _wrap_as_behavior_usage_member(usage_dict, prefix):
 
 def _visit_behavior_usage_member(bum_ctx):
     """Visit a behaviorUsageMember context (nested action usage).
-    
+
     behaviorUsageMember: memberPrefix behaviorUsageElement
     """
     if bum_ctx is None:
         return None
-    
+
     prefix = None
-    if hasattr(bum_ctx, 'memberPrefix') and bum_ctx.memberPrefix():
+    if hasattr(bum_ctx, "memberPrefix") and bum_ctx.memberPrefix():
         mp = bum_ctx.memberPrefix()
-        if mp and hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if mp and hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
-    if hasattr(bum_ctx, 'behaviorUsageElement') and bum_ctx.behaviorUsageElement():
+
+    if hasattr(bum_ctx, "behaviorUsageElement") and bum_ctx.behaviorUsageElement():
         bue = bum_ctx.behaviorUsageElement()
-        if hasattr(bue, 'actionUsage') and bue.actionUsage():
+        if hasattr(bue, "actionUsage") and bue.actionUsage():
             ctx = bue.actionUsage()
             return _make_action_usage_element(ctx, prefix)
-        elif hasattr(bue, 'calculationUsage') and bue.calculationUsage():
+        elif hasattr(bue, "calculationUsage") and bue.calculationUsage():
             ctx = bue.calculationUsage()
             result = _make_calculation_usage_dict(ctx, prefix)
             if result and result.get("name") == "PackageMember":
@@ -2679,10 +2819,10 @@ def _visit_behavior_usage_member(bum_ctx):
                         return {
                             "name": "BehaviorUsageMember",
                             "prefix": prefix,
-                            "ownedRelatedElement": occ.get("ownedRelatedElement")
+                            "ownedRelatedElement": occ.get("ownedRelatedElement"),
                         }
             return result
-        elif hasattr(bue, 'constraintUsage') and bue.constraintUsage():
+        elif hasattr(bue, "constraintUsage") and bue.constraintUsage():
             ctx = bue.constraintUsage()
             result = _make_constraint_usage_dict(ctx, prefix)
             if result and result.get("name") == "PackageMember":
@@ -2693,24 +2833,25 @@ def _visit_behavior_usage_member(bum_ctx):
                         return {
                             "name": "BehaviorUsageMember",
                             "prefix": prefix,
-                            "ownedRelatedElement": occ.get("ownedRelatedElement")
+                            "ownedRelatedElement": occ.get("ownedRelatedElement"),
                         }
             return result
-        elif hasattr(bue, 'useCaseUsage') and bue.useCaseUsage():
+        elif hasattr(bue, "useCaseUsage") and bue.useCaseUsage():
             # `use case leg;` inside a case body (issue #89) was dropped:
             # behaviorUsageElement has sixteen alternatives and only the
             # action/calculation/constraint/requirement ones had arms.
             result = _make_use_case_usage_dict(bue.useCaseUsage(), prefix)
             return _wrap_as_behavior_usage_member(result, prefix)
-        elif hasattr(bue, 'includeUseCaseUsage') and bue.includeUseCaseUsage():
+        elif hasattr(bue, "includeUseCaseUsage") and bue.includeUseCaseUsage():
             # `include use case visit;` (issue #89), same missing arm. The
             # loader has no IncludeUseCaseUsage node, so the usage is kept as
             # a UseCaseUsage carrying include=True (or "ref" for the
             # `include someRef;` spelling) and dumps its own keyword back.
             result = _make_include_use_case_usage_dict(
-                bue.includeUseCaseUsage(), prefix)
+                bue.includeUseCaseUsage(), prefix
+            )
             return _wrap_as_behavior_usage_member(result, prefix)
-        elif hasattr(bue, 'requirementUsage') and bue.requirementUsage():
+        elif hasattr(bue, "requirementUsage") and bue.requirementUsage():
             # `requirement r1;` inside an action or state body (issue #92): the
             # branch was missing, so the whole member vanished.  Reuse the
             # requirement usage builder and wrap it the same way the
@@ -2724,25 +2865,35 @@ def _visit_behavior_usage_member(bum_ctx):
                         return {
                             "name": "BehaviorUsageMember",
                             "prefix": prefix,
-                            "ownedRelatedElement": occ.get("ownedRelatedElement")
+                            "ownedRelatedElement": occ.get("ownedRelatedElement"),
                         }
             return result
-        elif hasattr(bue, 'assertConstraintUsage') and bue.assertConstraintUsage():
-            return _make_assert_constraint_usage_dict(bue.assertConstraintUsage(), prefix)
-        elif hasattr(bue, 'satisfyRequirementUsage') and bue.satisfyRequirementUsage():
-            return _make_satisfy_requirement_usage_dict(bue.satisfyRequirementUsage(), prefix)
-        elif hasattr(bue, 'verificationCaseUsage') and bue.verificationCaseUsage():
-            return _make_nested_verification_case_usage_dict(bue.verificationCaseUsage(), prefix)
-        elif hasattr(bue, 'performActionUsage') and bue.performActionUsage():
+        elif hasattr(bue, "assertConstraintUsage") and bue.assertConstraintUsage():
+            return _make_assert_constraint_usage_dict(
+                bue.assertConstraintUsage(), prefix
+            )
+        elif hasattr(bue, "satisfyRequirementUsage") and bue.satisfyRequirementUsage():
+            return _make_satisfy_requirement_usage_dict(
+                bue.satisfyRequirementUsage(), prefix
+            )
+        elif hasattr(bue, "verificationCaseUsage") and bue.verificationCaseUsage():
+            return _make_nested_verification_case_usage_dict(
+                bue.verificationCaseUsage(), prefix
+            )
+        elif hasattr(bue, "performActionUsage") and bue.performActionUsage():
             # `then perform body;` inside an action body (issue #40): the member
             # was dropped entirely, leaving a bare `then ;` that does not parse.
             ctx = bue.performActionUsage()
             decl = None
-            if hasattr(ctx, 'performActionUsageDeclaration') and ctx.performActionUsageDeclaration():
+            if (
+                hasattr(ctx, "performActionUsageDeclaration")
+                and ctx.performActionUsageDeclaration()
+            ):
                 decl = _visit_perform_action_usage_declaration(
-                    ctx.performActionUsageDeclaration())
+                    ctx.performActionUsageDeclaration()
+                )
             body = {"name": "ActionBody", "items": []}
-            if hasattr(ctx, 'actionBody') and ctx.actionBody():
+            if hasattr(ctx, "actionBody") and ctx.actionBody():
                 visited = _visit_action_body(ctx.actionBody())
                 if visited:
                     body = visited
@@ -2760,13 +2911,13 @@ def _visit_behavior_usage_member(bum_ctx):
                     },
                 },
             }
-    
+
     return None
 
 
 def _make_assert_constraint_usage_dict(acu_ctx, prefix=None):
     """Create an AssertConstraintUsage dictionary.
-    
+
     Grammar:
       assertConstraintUsage
         : occurrenceUsagePrefix ASSERT (NOT)? (
@@ -2777,39 +2928,48 @@ def _make_assert_constraint_usage_dict(acu_ctx, prefix=None):
     """
     if acu_ctx is None:
         return None
-    
+
     is_negated = False
     occ_prefix = _get_occurrence_usage_prefix(acu_ctx)
-    
-    if hasattr(acu_ctx, 'NOT') and acu_ctx.NOT():
+
+    if hasattr(acu_ctx, "NOT") and acu_ctx.NOT():
         is_negated = True
-    
+
     body_parts = _visit_calculation_body_items(acu_ctx)
-    
+
     owned_relationship = []
     fsp = None
-    
-    if hasattr(acu_ctx, 'ownedReferenceSubsetting') and acu_ctx.ownedReferenceSubsetting():
+
+    if (
+        hasattr(acu_ctx, "ownedReferenceSubsetting")
+        and acu_ctx.ownedReferenceSubsetting()
+    ):
         ors = _build_owned_reference_subsetting_dict(acu_ctx.ownedReferenceSubsetting())
         if ors:
             owned_relationship.append(ors)
-        
-        if hasattr(acu_ctx, 'featureSpecializationPart') and acu_ctx.featureSpecializationPart():
+
+        if (
+            hasattr(acu_ctx, "featureSpecializationPart")
+            and acu_ctx.featureSpecializationPart()
+        ):
             fsp_ctx = acu_ctx.featureSpecializationPart()
             fsp = _build_full_specialization_from_fsp(fsp_ctx)
-    
+
     declaration = None
-    if hasattr(acu_ctx, 'constraintUsageDeclaration') and acu_ctx.constraintUsageDeclaration():
+    if (
+        hasattr(acu_ctx, "constraintUsageDeclaration")
+        and acu_ctx.constraintUsageDeclaration()
+    ):
         cud = acu_ctx.constraintUsageDeclaration()
         name = None
         shortname = None
         typed_by = None
-        
-        if hasattr(cud, 'usageDeclaration') and cud.usageDeclaration():
+
+        if hasattr(cud, "usageDeclaration") and cud.usageDeclaration():
             ud = cud.usageDeclaration()
-            if hasattr(ud, 'identification') and ud.identification():
+            if hasattr(ud, "identification") and ud.identification():
                 ident = ud.identification()
-                if hasattr(ident, 'name'):
+                if hasattr(ident, "name"):
                     name_list = ident.name()
                     if name_list and isinstance(name_list, list):
                         if len(name_list) == 2:
@@ -2818,21 +2978,21 @@ def _make_assert_constraint_usage_dict(acu_ctx, prefix=None):
                         elif len(name_list) == 1:
                             name_text = name_list[0].getText()
                             name, shortname = _extract_name_shortname(name_text)
-            
+
             typed_by = _get_action_usage_typed_by(cud)
             if typed_by is None:
                 typed_by = _get_action_usage_subsetted_by(cud)
-        
+
         specialization = _build_specialization(typed_by) if typed_by else None
-        
+
         valuepart = None
-        if hasattr(cud, 'valuePart') and cud.valuePart():
+        if hasattr(cud, "valuePart") and cud.valuePart():
             vp = cud.valuePart()
-            if hasattr(vp, 'ownedExpression') and vp.ownedExpression():
+            if hasattr(vp, "ownedExpression") and vp.ownedExpression():
                 expr = _visit_owned_expression(vp.ownedExpression())
                 if expr:
                     valuepart = {"name": "ValuePart", "ownedRelationship": expr}
-        
+
         declaration = {
             "name": "UsageDeclaration",
             "declaration": {
@@ -2840,15 +3000,15 @@ def _make_assert_constraint_usage_dict(acu_ctx, prefix=None):
                 "identification": {
                     "name": "Identification",
                     "declaredShortName": shortname,
-                    "declaredName": name
+                    "declaredName": name,
                 },
-                "specialization": specialization
-            }
+                "specialization": specialization,
+            },
         }
-        
+
         if valuepart:
             declaration["valuepart"] = valuepart
-    
+
     return {
         "name": "AssertConstraintUsage",
         "prefix": occ_prefix or prefix,
@@ -2856,16 +3016,13 @@ def _make_assert_constraint_usage_dict(acu_ctx, prefix=None):
         "ownedRelationship": owned_relationship,
         "featurespecializationpart": fsp,
         "declaration": declaration,
-        "body": {
-            "name": "CalculationBody",
-            "part": body_parts
-        }
+        "body": {"name": "CalculationBody", "part": body_parts},
     }
 
 
 def _make_satisfy_requirement_usage_dict(sru_ctx, prefix=None):
     """Create a SatisfyRequirementUsage dictionary.
-    
+
     Grammar:
       satisfyRequirementUsage
         : occurrenceUsagePrefix (ASSERT ( NOT)? | NOT)? SATISFY (
@@ -2876,40 +3033,46 @@ def _make_satisfy_requirement_usage_dict(sru_ctx, prefix=None):
     """
     if sru_ctx is None:
         return None
-    
+
     is_assert = False
     is_negated = False
     occ_prefix = _get_occurrence_usage_prefix(sru_ctx)
-    
+
     # Check for ASSERT ( NOT)? | NOT
-    if hasattr(sru_ctx, 'ASSERT') and sru_ctx.ASSERT():
+    if hasattr(sru_ctx, "ASSERT") and sru_ctx.ASSERT():
         is_assert = True
-        if hasattr(sru_ctx, 'NOT') and sru_ctx.NOT():
+        if hasattr(sru_ctx, "NOT") and sru_ctx.NOT():
             is_negated = True
-    elif hasattr(sru_ctx, 'NOT') and sru_ctx.NOT():
+    elif hasattr(sru_ctx, "NOT") and sru_ctx.NOT():
         is_negated = True
-    
+
     # Determine if using ownedReferenceSubsetting or REQUIREMENT keyword
     ors = None
     fsp = None
     declaration = None
-    
-    if hasattr(sru_ctx, 'ownedReferenceSubsetting') and sru_ctx.ownedReferenceSubsetting():
+
+    if (
+        hasattr(sru_ctx, "ownedReferenceSubsetting")
+        and sru_ctx.ownedReferenceSubsetting()
+    ):
         ors = _build_owned_reference_subsetting_dict(sru_ctx.ownedReferenceSubsetting())
-        
-        if hasattr(sru_ctx, 'featureSpecializationPart') and sru_ctx.featureSpecializationPart():
+
+        if (
+            hasattr(sru_ctx, "featureSpecializationPart")
+            and sru_ctx.featureSpecializationPart()
+        ):
             fsp_ctx = sru_ctx.featureSpecializationPart()
             fsp = _build_full_specialization_from_fsp(fsp_ctx)
-    elif hasattr(sru_ctx, 'REQUIREMENT') and sru_ctx.REQUIREMENT():
-        if hasattr(sru_ctx, 'usageDeclaration') and sru_ctx.usageDeclaration():
+    elif hasattr(sru_ctx, "REQUIREMENT") and sru_ctx.REQUIREMENT():
+        if hasattr(sru_ctx, "usageDeclaration") and sru_ctx.usageDeclaration():
             ud = sru_ctx.usageDeclaration()
             name = None
             shortname = None
             typed_by = None
-            
-            if hasattr(ud, 'identification') and ud.identification():
+
+            if hasattr(ud, "identification") and ud.identification():
                 ident = ud.identification()
-                if hasattr(ident, 'name'):
+                if hasattr(ident, "name"):
                     name_list = ident.name()
                     if name_list and isinstance(name_list, list):
                         if len(name_list) == 2:
@@ -2918,7 +3081,7 @@ def _make_satisfy_requirement_usage_dict(sru_ctx, prefix=None):
                         elif len(name_list) == 1:
                             name_text = name_list[0].getText()
                             name, shortname = _extract_name_shortname(name_text)
-            
+
             typed_by = _get_action_usage_typed_by(sru_ctx)
             if typed_by is None:
                 typed_by = _get_action_usage_subsetted_by(sru_ctx)
@@ -2928,13 +3091,16 @@ def _make_satisfy_requirement_usage_dict(sru_ctx, prefix=None):
             # featureSpecializationPart; reading only typed_by dropped the
             # multiplicity (and any redefinitions/subsettings/references).
             specialization = None
-            if hasattr(ud, 'featureSpecializationPart') \
-                    and ud.featureSpecializationPart():
+            if (
+                hasattr(ud, "featureSpecializationPart")
+                and ud.featureSpecializationPart()
+            ):
                 specialization = _build_full_specialization_from_fsp(
-                    ud.featureSpecializationPart())
+                    ud.featureSpecializationPart()
+                )
             if specialization is None and typed_by:
                 specialization = _build_specialization(typed_by)
-            
+
             declaration = {
                 "name": "UsageDeclaration",
                 "declaration": {
@@ -2942,12 +3108,12 @@ def _make_satisfy_requirement_usage_dict(sru_ctx, prefix=None):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": name
+                        "declaredName": name,
                     },
-                    "specialization": specialization
-                }
+                    "specialization": specialization,
+                },
             }
-    
+
     # Extract valuePart (``satisfy s1 : R = 3;``)
     # valuePart : featureValue ; featureValue : (EQ | COLON_EQ |
     # DEFAULT …) ownedExpression — use the shared extractor, which
@@ -2955,18 +3121,21 @@ def _make_satisfy_requirement_usage_dict(sru_ctx, prefix=None):
     # flags (v0.88.0 — previously read vp.ownedExpression() directly,
     # which is one level too high, so the value was dropped).
     valuepart = None
-    if hasattr(sru_ctx, 'valuePart') and sru_ctx.valuePart():
+    if hasattr(sru_ctx, "valuePart") and sru_ctx.valuePart():
         valuepart = _visit_value_part(sru_ctx.valuePart())
-    
+
     # Extract satisfactionSubjectMember (after 'by')
     ssm = None
-    if hasattr(sru_ctx, 'satisfactionSubjectMember') and sru_ctx.satisfactionSubjectMember():
+    if (
+        hasattr(sru_ctx, "satisfactionSubjectMember")
+        and sru_ctx.satisfactionSubjectMember()
+    ):
         ssm_ctx = sru_ctx.satisfactionSubjectMember()
         ssm = _visit_satisfaction_subject_member(ssm_ctx)
-    
+
     # Extract requirementBody
     body = _visit_requirement_body(sru_ctx)
-    
+
     return {
         "name": "SatisfyRequirementUsage",
         "prefix": occ_prefix or prefix,
@@ -2977,13 +3146,13 @@ def _make_satisfy_requirement_usage_dict(sru_ctx, prefix=None):
         "declaration": declaration,
         "valuepart": valuepart,
         "ssm": ssm,
-        "body": body
+        "body": body,
     }
 
 
 def _visit_satisfaction_subject_member(ssm_ctx):
     """Visit a satisfactionSubjectMember context.
-    
+
     Grammar:
       satisfactionSubjectMember : satisfactionParameter ;
       satisfactionParameter : satisfactionFeatureValue ;
@@ -2992,16 +3161,19 @@ def _visit_satisfaction_subject_member(ssm_ctx):
     """
     if ssm_ctx is None:
         return None
-    
-    if hasattr(ssm_ctx, 'satisfactionParameter') and ssm_ctx.satisfactionParameter():
+
+    if hasattr(ssm_ctx, "satisfactionParameter") and ssm_ctx.satisfactionParameter():
         sp_ctx = ssm_ctx.satisfactionParameter()
-        if hasattr(sp_ctx, 'satisfactionFeatureValue') and sp_ctx.satisfactionFeatureValue():
+        if (
+            hasattr(sp_ctx, "satisfactionFeatureValue")
+            and sp_ctx.satisfactionFeatureValue()
+        ):
             sfv_ctx = sp_ctx.satisfactionFeatureValue()
-            
+
             # Try to extract qualified name from SatisfactionReferenceExpression
             for child in sfv_ctx.getChildren():
                 child_name = type(child).__name__
-                if 'Reference' in child_name or 'Expression' in child_name:
+                if "Reference" in child_name or "Expression" in child_name:
                     qn_text = child.getText()
                     return {
                         "name": "SatisfactionSubjectMember",
@@ -3015,20 +3187,20 @@ def _visit_satisfaction_subject_member(ssm_ctx):
                                         "name": "FeatureChainMember",
                                         "memberElement": {
                                             "name": "QualifiedName",
-                                            "names": [qn_text]
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                                            "names": [qn_text],
+                                        },
+                                    },
+                                },
+                            },
+                        },
                     }
-    
+
     return None
 
 
 def _visit_requirement_body(ctx):
     """Visit a requirementBody context.
-    
+
     Grammar:
       requirementBody
         : LBRACE requirementBodyItem* RBRACE
@@ -3037,8 +3209,8 @@ def _visit_requirement_body(ctx):
     """
     if ctx is None:
         return {"name": "RequirementBody", "ownedRelationship": []}
-    
-    if hasattr(ctx, 'requirementBodyItem') and ctx.requirementBodyItem():
+
+    if hasattr(ctx, "requirementBodyItem") and ctx.requirementBodyItem():
         items = ctx.requirementBodyItem()
         if not isinstance(items, list):
             items = [items]
@@ -3048,7 +3220,7 @@ def _visit_requirement_body(ctx):
             if result:
                 owned_relationship.append(result)
         return {"name": "RequirementBody", "ownedRelationship": owned_relationship}
-    
+
     return {"name": "RequirementBody", "ownedRelationship": []}
 
 
@@ -3056,11 +3228,11 @@ def _visit_requirement_body_item(item_ctx):
     """Visit a requirementBodyItem context."""
     if item_ctx is None:
         return None
-    
+
     # Check for various usage types inside requirement body
-    if hasattr(item_ctx, 'behaviorUsageMember') and item_ctx.behaviorUsageMember():
+    if hasattr(item_ctx, "behaviorUsageMember") and item_ctx.behaviorUsageMember():
         return _visit_behavior_usage_member(item_ctx.behaviorUsageMember())
-    
+
     return None
 
 
@@ -3068,31 +3240,30 @@ def _visit_action_node_member(anm_ctx):
     """Visit an actionNodeMember context (send action, accept action, if/while/for/control, etc.)."""
     if anm_ctx is None:
         return None
-    
+
     # Extract memberPrefix
     prefix = None
-    if hasattr(anm_ctx, 'memberPrefix') and anm_ctx.memberPrefix():
+    if hasattr(anm_ctx, "memberPrefix") and anm_ctx.memberPrefix():
         mp = anm_ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     # Dispatch through actionNode for control flow nodes
-    if hasattr(anm_ctx, 'actionNode') and anm_ctx.actionNode():
+    if hasattr(anm_ctx, "actionNode") and anm_ctx.actionNode():
         an = anm_ctx.actionNode()
         node_dict = _visit_action_node(an)
         if node_dict:
             return {
                 "name": "ActionNodeMember",
                 "prefix": prefix,
-                "ownedRelatedElement": {
-                    "name": "ActionNode",
-                    "node": node_dict
-                }
+                "ownedRelatedElement": {"name": "ActionNode", "node": node_dict},
             }
-    
+
     return None
 
 
@@ -3100,60 +3271,60 @@ def _visit_action_node(an_ctx):
     """Visit an actionNode context and return the inner node dict."""
     if an_ctx is None:
         return None
-    
-    if hasattr(an_ctx, 'sendNode') and an_ctx.sendNode():
+
+    if hasattr(an_ctx, "sendNode") and an_ctx.sendNode():
         return _visit_send_node(an_ctx.sendNode())
-    
-    if hasattr(an_ctx, 'acceptNode') and an_ctx.acceptNode():
+
+    if hasattr(an_ctx, "acceptNode") and an_ctx.acceptNode():
         return _visit_accept_node(an_ctx.acceptNode())
-    
-    if hasattr(an_ctx, 'assignmentNode') and an_ctx.assignmentNode():
+
+    if hasattr(an_ctx, "assignmentNode") and an_ctx.assignmentNode():
         return _visit_assignment_node(an_ctx.assignmentNode())
-    
-    if hasattr(an_ctx, 'terminateNode') and an_ctx.terminateNode():
+
+    if hasattr(an_ctx, "terminateNode") and an_ctx.terminateNode():
         return _visit_terminate_node(an_ctx.terminateNode())
-    
-    if hasattr(an_ctx, 'ifNode') and an_ctx.ifNode():
+
+    if hasattr(an_ctx, "ifNode") and an_ctx.ifNode():
         return _visit_if_node(an_ctx.ifNode())
-    
-    if hasattr(an_ctx, 'whileLoopNode') and an_ctx.whileLoopNode():
+
+    if hasattr(an_ctx, "whileLoopNode") and an_ctx.whileLoopNode():
         return _visit_while_loop_node(an_ctx.whileLoopNode())
-    
-    if hasattr(an_ctx, 'forLoopNode') and an_ctx.forLoopNode():
+
+    if hasattr(an_ctx, "forLoopNode") and an_ctx.forLoopNode():
         return _visit_for_loop_node(an_ctx.forLoopNode())
-    
-    if hasattr(an_ctx, 'controlNode') and an_ctx.controlNode():
+
+    if hasattr(an_ctx, "controlNode") and an_ctx.controlNode():
         return _visit_control_node(an_ctx.controlNode())
-    
+
     return None
 
 
 def _visit_action_body_parameter(ctx):
     """Visit an actionBodyParameter context and return an ActionBody dict.
-    
+
     actionBodyParameter: (ACTION usageDeclaration?)? LBRACE actionBodyItem* RBRACE
     """
     if ctx is None:
         return {"name": "ActionBody", "item": []}
-    
+
     items = []
-    if hasattr(ctx, 'actionBodyItem'):
+    if hasattr(ctx, "actionBodyItem"):
         body_items = ctx.actionBodyItem()
         if body_items and isinstance(body_items, list):
             for item_ctx in body_items:
                 item_dict = _visit_action_body_item(item_ctx)
                 if item_dict:
                     items.append(item_dict)
-    
+
     return {"name": "ActionBody", "item": items}
 
 
 def _visit_if_node(ctx):
     """Visit an ifNode context.
-    
+
     ifNode: actionNodePrefix IF expressionParameterMember actionBodyParameterMember
             (ELSE (actionBodyParameterMember | ifNodeParameterMember))?
-    
+
     expressionParameterMember: ownedExpression
     actionBodyParameterMember: actionBodyParameter
     actionBodyParameter: (ACTION usageDeclaration?)? LBRACE actionBodyItem* RBRACE
@@ -3161,53 +3332,57 @@ def _visit_if_node(ctx):
     """
     if ctx is None:
         return None
-    
+
     result = {
         "name": "IfNode",
         "prefix": None,
         "condition": None,
         "thenBody": None,
         "elseBody": None,
-        "elseIf": None
+        "elseIf": None,
     }
-    
+
     # Extract prefix from actionNodePrefix
-    if hasattr(ctx, 'actionNodePrefix') and ctx.actionNodePrefix():
+    if hasattr(ctx, "actionNodePrefix") and ctx.actionNodePrefix():
         anp = ctx.actionNodePrefix()
         result["prefix"] = _get_occurrence_usage_prefix(anp)
-    
+
     # Extract condition from expressionParameterMember
-    if hasattr(ctx, 'expressionParameterMember') and ctx.expressionParameterMember():
+    if hasattr(ctx, "expressionParameterMember") and ctx.expressionParameterMember():
         epm = ctx.expressionParameterMember()
-        if hasattr(epm, 'ownedExpression') and epm.ownedExpression():
+        if hasattr(epm, "ownedExpression") and epm.ownedExpression():
             result["condition"] = epm.ownedExpression().getText()
-    
+
     # Extract then-body from actionBodyParameterMember(0)
     bodies = None
-    if hasattr(ctx, 'actionBodyParameterMember'):
+    if hasattr(ctx, "actionBodyParameterMember"):
         bodies = ctx.actionBodyParameterMember()
         if bodies and len(bodies) > 0:
             abp = bodies[0]
-            if hasattr(abp, 'actionBodyParameter') and abp.actionBodyParameter():
-                result["thenBody"] = _visit_action_body_parameter(abp.actionBodyParameter())
-    
+            if hasattr(abp, "actionBodyParameter") and abp.actionBodyParameter():
+                result["thenBody"] = _visit_action_body_parameter(
+                    abp.actionBodyParameter()
+                )
+
     # Handle optional ELSE clause
-    if hasattr(ctx, 'ELSE') and ctx.ELSE():
+    if hasattr(ctx, "ELSE") and ctx.ELSE():
         if bodies and len(bodies) > 1:
             abp = bodies[1]
-            if hasattr(abp, 'actionBodyParameter') and abp.actionBodyParameter():
-                result["elseBody"] = _visit_action_body_parameter(abp.actionBodyParameter())
-        elif hasattr(ctx, 'ifNodeParameterMember') and ctx.ifNodeParameterMember():
+            if hasattr(abp, "actionBodyParameter") and abp.actionBodyParameter():
+                result["elseBody"] = _visit_action_body_parameter(
+                    abp.actionBodyParameter()
+                )
+        elif hasattr(ctx, "ifNodeParameterMember") and ctx.ifNodeParameterMember():
             inpm = ctx.ifNodeParameterMember()
-            if hasattr(inpm, 'ifNode') and inpm.ifNode():
+            if hasattr(inpm, "ifNode") and inpm.ifNode():
                 result["elseIf"] = _visit_if_node(inpm.ifNode())
-    
+
     return result
 
 
 def _visit_while_loop_node(ctx):
     """Visit a whileLoopNode context.
-    
+
     whileLoopNode: actionNodePrefix
                    (WHILE expressionParameterMember | LOOP emptyParameterMember)
                    actionBodyParameterMember
@@ -3215,7 +3390,7 @@ def _visit_while_loop_node(ctx):
     """
     if ctx is None:
         return None
-    
+
     result = {
         "name": "WhileLoopNode",
         "prefix": None,
@@ -3223,23 +3398,25 @@ def _visit_while_loop_node(ctx):
         "keyword": "while",
         "condition": None,
         "body": None,
-        "until": None
+        "until": None,
     }
-    
-    if hasattr(ctx, 'actionNodePrefix') and ctx.actionNodePrefix():
+
+    if hasattr(ctx, "actionNodePrefix") and ctx.actionNodePrefix():
         anp = ctx.actionNodePrefix()
         result["prefix"] = _get_occurrence_usage_prefix(anp)
         # A named loop carries its `action <name>` header in the optional
         # actionNodeUsageDeclaration; keep it so the name survives a dump
         # (issue #333).
-        if (hasattr(anp, 'actionNodeUsageDeclaration')
-                and anp.actionNodeUsageDeclaration()):
+        if (
+            hasattr(anp, "actionNodeUsageDeclaration")
+            and anp.actionNodeUsageDeclaration()
+        ):
             aud = anp.actionNodeUsageDeclaration()
             action_node_decl = {
                 "name": "ActionNodeUsageDeclaration",
-                "declaration": None
+                "declaration": None,
             }
-            if hasattr(aud, 'usageDeclaration') and aud.usageDeclaration():
+            if hasattr(aud, "usageDeclaration") and aud.usageDeclaration():
                 ud = aud.usageDeclaration()
                 if ud:
                     name, shortname = _get_usage_identification_from_ud(ud)
@@ -3250,86 +3427,89 @@ def _visit_while_loop_node(ctx):
                             "identification": {
                                 "name": "Identification",
                                 "declaredShortName": shortname,
-                                "declaredName": name
+                                "declaredName": name,
                             },
-                            "specialization": None
-                        }
+                            "specialization": None,
+                        },
                     }
             result["declaration"] = action_node_decl
-    
-    if hasattr(ctx, 'WHILE') and ctx.WHILE():
+
+    if hasattr(ctx, "WHILE") and ctx.WHILE():
         result["keyword"] = "while"
-        if hasattr(ctx, 'expressionParameterMember'):
+        if hasattr(ctx, "expressionParameterMember"):
             epms = ctx.expressionParameterMember()
             if epms and len(epms) > 0:
                 epm = epms[0]
-                if hasattr(epm, 'ownedExpression') and epm.ownedExpression():
+                if hasattr(epm, "ownedExpression") and epm.ownedExpression():
                     result["condition"] = epm.ownedExpression().getText()
-    elif hasattr(ctx, 'LOOP') and ctx.LOOP():
+    elif hasattr(ctx, "LOOP") and ctx.LOOP():
         result["keyword"] = "loop"
-    
-    if hasattr(ctx, 'actionBodyParameterMember') and ctx.actionBodyParameterMember():
+
+    if hasattr(ctx, "actionBodyParameterMember") and ctx.actionBodyParameterMember():
         abpm = ctx.actionBodyParameterMember()
-        if hasattr(abpm, 'actionBodyParameter') and abpm.actionBodyParameter():
+        if hasattr(abpm, "actionBodyParameter") and abpm.actionBodyParameter():
             result["body"] = _visit_action_body_parameter(abpm.actionBodyParameter())
-    
-    if hasattr(ctx, 'UNTIL') and ctx.UNTIL():
-        if hasattr(ctx, 'expressionParameterMember'):
+
+    if hasattr(ctx, "UNTIL") and ctx.UNTIL():
+        if hasattr(ctx, "expressionParameterMember"):
             epms = ctx.expressionParameterMember()
             if epms and len(epms) > 0:
                 # The last expression parameter member is the UNTIL condition
                 epm = epms[-1]
-                if hasattr(epm, 'ownedExpression') and epm.ownedExpression():
+                if hasattr(epm, "ownedExpression") and epm.ownedExpression():
                     until_text = epm.ownedExpression().getText()
                     if until_text and until_text.strip():
                         result["until"] = until_text.strip()
                         # Also strip trailing semicolon that might come from getText
-                        if result["until"].endswith(';'):
+                        if result["until"].endswith(";"):
                             result["until"] = result["until"][:-1].strip()
-    
+
     return result
 
 
 def _visit_for_loop_node(ctx):
     """Visit a forLoopNode context.
-    
+
     forLoopNode: actionNodePrefix
                  FOR forVariableDeclarationMember IN nodeParameterMember
                  actionBodyParameterMember
     """
     if ctx is None:
         return None
-    
+
     result = {
         "name": "ForLoopNode",
         "prefix": None,
         "variable": None,
         "collection": None,
-        "body": None
+        "body": None,
     }
-    
-    if hasattr(ctx, 'actionNodePrefix') and ctx.actionNodePrefix():
+
+    if hasattr(ctx, "actionNodePrefix") and ctx.actionNodePrefix():
         result["prefix"] = _get_occurrence_usage_prefix(ctx.actionNodePrefix())
-    
-    if hasattr(ctx, 'forVariableDeclarationMember') and ctx.forVariableDeclarationMember():
+
+    if (
+        hasattr(ctx, "forVariableDeclarationMember")
+        and ctx.forVariableDeclarationMember()
+    ):
         fvdm = ctx.forVariableDeclarationMember()
         text_val = None
-        if hasattr(fvdm, 'usageDeclaration') and fvdm.usageDeclaration():
+        if hasattr(fvdm, "usageDeclaration") and fvdm.usageDeclaration():
             text_val = fvdm.usageDeclaration().getText()
         else:
             text_val = fvdm.getText()
         if text_val and text_val.strip():
             result["variable"] = text_val.strip()
-    
-    if hasattr(ctx, 'nodeParameterMember') and ctx.nodeParameterMember():
+
+    if hasattr(ctx, "nodeParameterMember") and ctx.nodeParameterMember():
         npm = ctx.nodeParameterMember()
         text_val = npm.getText()
         if text_val and text_val.strip():
             result["collection"] = text_val.strip()
-    
-    if hasattr(ctx, 'actionBodyParameterMember') and ctx.actionBodyParameterMember():
+
+    if hasattr(ctx, "actionBodyParameterMember") and ctx.actionBodyParameterMember():
         abpm = ctx.actionBodyParameterMember()
-        if hasattr(abpm, 'actionBodyParameter') and abpm.actionBodyParameter():
+        if hasattr(abpm, "actionBodyParameter") and abpm.actionBodyParameter():
             result["body"] = _visit_action_body_parameter(abpm.actionBodyParameter())
 
     # ``ForLoopNode`` builds its text from ``declaration``; without it the
@@ -3349,47 +3529,47 @@ def _visit_for_loop_node(ctx):
 
 def _visit_control_node(ctx):
     """Visit a controlNode context.
-    
+
     controlNode: mergeNode | decisionNode | joinNode | forkNode
-    
+
     Each sub-node has: controlNodePrefix keyword (usageDeclaration)? actionBody
     """
     if ctx is None:
         return None
-    
+
     result = {
         "name": "ControlNode",
         "prefix": None,
         "keyword": None,
         "declaredName": None,
-        "body": None
+        "body": None,
     }
 
     sub = None
-    if hasattr(ctx, 'mergeNode') and ctx.mergeNode():
+    if hasattr(ctx, "mergeNode") and ctx.mergeNode():
         sub = ctx.mergeNode()
         result["keyword"] = "merge"
-    elif hasattr(ctx, 'decisionNode') and ctx.decisionNode():
+    elif hasattr(ctx, "decisionNode") and ctx.decisionNode():
         sub = ctx.decisionNode()
         result["keyword"] = "decide"
-    elif hasattr(ctx, 'joinNode') and ctx.joinNode():
+    elif hasattr(ctx, "joinNode") and ctx.joinNode():
         sub = ctx.joinNode()
         result["keyword"] = "join"
-    elif hasattr(ctx, 'forkNode') and ctx.forkNode():
+    elif hasattr(ctx, "forkNode") and ctx.forkNode():
         sub = ctx.forkNode()
         result["keyword"] = "fork"
 
     if sub is not None:
-        if hasattr(sub, 'controlNodePrefix') and sub.controlNodePrefix():
+        if hasattr(sub, "controlNodePrefix") and sub.controlNodePrefix():
             result["prefix"] = _get_occurrence_usage_prefix(sub.controlNodePrefix())
-        if hasattr(sub, 'usageDeclaration') and sub.usageDeclaration():
+        if hasattr(sub, "usageDeclaration") and sub.usageDeclaration():
             ud = sub.usageDeclaration()
-            if hasattr(ud, 'identification') and ud.identification():
+            if hasattr(ud, "identification") and ud.identification():
                 ident = ud.identification()
-                if hasattr(ident, 'name') and ident.name():
+                if hasattr(ident, "name") and ident.name():
                     name_list = ident.name()
                     result["declaredName"] = name_list[-1].getText()
-        if hasattr(sub, 'actionBody') and sub.actionBody():
+        if hasattr(sub, "actionBody") and sub.actionBody():
             result["body"] = _visit_action_body(sub.actionBody())
 
     return result
@@ -3412,13 +3592,10 @@ def _visit_send_node(ctx):
     # Build declaration dict matching SendNodeDeclaration shape
     decl = None
     action_node_decl = None
-    if hasattr(ctx, 'actionNodeUsageDeclaration') and ctx.actionNodeUsageDeclaration():
+    if hasattr(ctx, "actionNodeUsageDeclaration") and ctx.actionNodeUsageDeclaration():
         aud = ctx.actionNodeUsageDeclaration()
-        action_node_decl = {
-            "name": "ActionNodeUsageDeclaration",
-            "declaration": None
-        }
-        if hasattr(aud, 'usageDeclaration') and aud.usageDeclaration():
+        action_node_decl = {"name": "ActionNodeUsageDeclaration", "declaration": None}
+        if hasattr(aud, "usageDeclaration") and aud.usageDeclaration():
             ud = aud.usageDeclaration()
             if ud:
                 name, shortname = _get_usage_identification_from_ud(ud)
@@ -3429,18 +3606,15 @@ def _visit_send_node(ctx):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "specialization": None
-                    }
+                        "specialization": None,
+                    },
                 }
-    elif hasattr(ctx, 'actionUsageDeclaration') and ctx.actionUsageDeclaration():
+    elif hasattr(ctx, "actionUsageDeclaration") and ctx.actionUsageDeclaration():
         aud = ctx.actionUsageDeclaration()
-        action_node_decl = {
-            "name": "ActionNodeUsageDeclaration",
-            "declaration": None
-        }
-        if hasattr(aud, 'usageDeclaration') and aud.usageDeclaration():
+        action_node_decl = {"name": "ActionNodeUsageDeclaration", "declaration": None}
+        if hasattr(aud, "usageDeclaration") and aud.usageDeclaration():
             ud = aud.usageDeclaration()
             if ud:
                 name, shortname = _get_usage_identification_from_ud(ud)
@@ -3451,37 +3625,32 @@ def _visit_send_node(ctx):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "specialization": None
-                    }
+                        "specialization": None,
+                    },
                 }
 
     node_param = None
-    if hasattr(ctx, 'nodeParameterMember') and ctx.nodeParameterMember():
+    if hasattr(ctx, "nodeParameterMember") and ctx.nodeParameterMember():
         node_param = _visit_node_parameter_member(ctx.nodeParameterMember())
 
     sender_receiver = None
-    if hasattr(ctx, 'senderReceiverPart') and ctx.senderReceiverPart():
+    if hasattr(ctx, "senderReceiverPart") and ctx.senderReceiverPart():
         sender_receiver = _visit_sender_receiver_part(ctx.senderReceiverPart())
 
     decl = {
         "name": "SendNodeDeclaration",
         "declaration": action_node_decl,
         "nodeParameter": node_param,
-        "senderReceiver": sender_receiver
+        "senderReceiver": sender_receiver,
     }
 
     body = None
-    if hasattr(ctx, 'actionBody') and ctx.actionBody():
+    if hasattr(ctx, "actionBody") and ctx.actionBody():
         body = _visit_action_body(ctx.actionBody())
 
-    return {
-        "name": "SendNode",
-        "prefix": prefix,
-        "declaration": decl,
-        "body": body
-    }
+    return {"name": "SendNode", "prefix": prefix, "declaration": decl, "body": body}
 
 
 def _visit_accept_node(ctx):
@@ -3496,19 +3665,14 @@ def _visit_accept_node(ctx):
     prefix = _get_occurrence_usage_prefix(ctx)
 
     decl = None
-    if hasattr(ctx, 'acceptNodeDeclaration') and ctx.acceptNodeDeclaration():
+    if hasattr(ctx, "acceptNodeDeclaration") and ctx.acceptNodeDeclaration():
         decl = _visit_accept_node_declaration(ctx.acceptNodeDeclaration())
 
     body = None
-    if hasattr(ctx, 'actionBody') and ctx.actionBody():
+    if hasattr(ctx, "actionBody") and ctx.actionBody():
         body = _visit_action_body(ctx.actionBody())
 
-    return {
-        "name": "AcceptNode",
-        "prefix": prefix,
-        "declaration": decl,
-        "body": body
-    }
+    return {"name": "AcceptNode", "prefix": prefix, "declaration": decl, "body": body}
 
 
 def _visit_assignment_node(ctx):
@@ -3523,18 +3687,18 @@ def _visit_assignment_node(ctx):
     prefix = _get_occurrence_usage_prefix(ctx)
 
     decl = None
-    if hasattr(ctx, 'assignmentNodeDeclaration') and ctx.assignmentNodeDeclaration():
+    if hasattr(ctx, "assignmentNodeDeclaration") and ctx.assignmentNodeDeclaration():
         decl = _visit_assignment_node_declaration(ctx.assignmentNodeDeclaration())
 
     body = None
-    if hasattr(ctx, 'actionBody') and ctx.actionBody():
+    if hasattr(ctx, "actionBody") and ctx.actionBody():
         body = _visit_action_body(ctx.actionBody())
 
     return {
         "name": "AssignmentNode",
         "prefix": prefix,
         "declaration": decl,
-        "body": body
+        "body": body,
     }
 
 
@@ -3549,13 +3713,10 @@ def _visit_terminate_node(ctx):
     prefix = _get_occurrence_usage_prefix(ctx)
 
     action_node_decl = None
-    if hasattr(ctx, 'actionNodeUsageDeclaration') and ctx.actionNodeUsageDeclaration():
+    if hasattr(ctx, "actionNodeUsageDeclaration") and ctx.actionNodeUsageDeclaration():
         aud = ctx.actionNodeUsageDeclaration()
-        action_node_decl = {
-            "name": "ActionNodeUsageDeclaration",
-            "declaration": None
-        }
-        if hasattr(aud, 'usageDeclaration') and aud.usageDeclaration():
+        action_node_decl = {"name": "ActionNodeUsageDeclaration", "declaration": None}
+        if hasattr(aud, "usageDeclaration") and aud.usageDeclaration():
             ud = aud.usageDeclaration()
             if ud:
                 name, shortname = _get_usage_identification_from_ud(ud)
@@ -3566,18 +3727,18 @@ def _visit_terminate_node(ctx):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "specialization": None
-                    }
+                        "specialization": None,
+                    },
                 }
 
     target = None
-    if hasattr(ctx, 'nodeParameterMember') and ctx.nodeParameterMember():
+    if hasattr(ctx, "nodeParameterMember") and ctx.nodeParameterMember():
         target = _visit_node_parameter_member(ctx.nodeParameterMember())
 
     body = None
-    if hasattr(ctx, 'actionBody') and ctx.actionBody():
+    if hasattr(ctx, "actionBody") and ctx.actionBody():
         body = _visit_action_body(ctx.actionBody())
 
     return {
@@ -3585,7 +3746,7 @@ def _visit_terminate_node(ctx):
         "prefix": prefix,
         "declaration": action_node_decl,
         "target": target,
-        "body": body
+        "body": body,
     }
 
 
@@ -3593,11 +3754,11 @@ def _visit_succession(succ_ctx):
     """Visit a succession context (flow connections)."""
     if succ_ctx is None:
         return None
-    
+
     # Handle succession usage
-    if hasattr(succ_ctx, 'successionUsage') and succ_ctx.successionUsage():
+    if hasattr(succ_ctx, "successionUsage") and succ_ctx.successionUsage():
         return _make_succession_usage_dict(succ_ctx.successionUsage())
-    
+
     return None
 
 
@@ -3617,13 +3778,13 @@ def _make_action_usage_element(ctx, member_prefix=None):
     # Get name from actionUsageDeclaration -> usageDeclaration -> identification
     if ctx.actionUsageDeclaration():
         aud = ctx.actionUsageDeclaration()
-        if hasattr(aud, 'usageDeclaration') and aud.usageDeclaration():
+        if hasattr(aud, "usageDeclaration") and aud.usageDeclaration():
             ud = aud.usageDeclaration()
             if isinstance(ud, list):
                 ud = ud[0] if ud else None
-            if ud and hasattr(ud, 'identification') and ud.identification():
+            if ud and hasattr(ud, "identification") and ud.identification():
                 ident = ud.identification()
-                if hasattr(ident, 'name'):
+                if hasattr(ident, "name"):
                     name_list = ident.name()
                     if name_list and isinstance(name_list, list):
                         if len(name_list) == 2:
@@ -3636,10 +3797,10 @@ def _make_action_usage_element(ctx, member_prefix=None):
                 typed_by = _get_action_usage_typed_by(ctx)
                 if typed_by is None:
                     typed_by = _get_action_usage_subsetted_by(ctx)
-    
+
     # Get body items
     action_items = _visit_action_body_items(ctx)
-    
+
     # Full specialization (Typings + Subsettings + Redefinitions +
     # References); typed-by fallback for odd contexts.
     spec_full = _full_specialization_for_ctx(ctx)
@@ -3653,7 +3814,7 @@ def _make_action_usage_element(ctx, member_prefix=None):
     valuepart = None
     if ctx is not None and ctx.actionUsageDeclaration():
         aud = ctx.actionUsageDeclaration()
-        if hasattr(aud, 'valuePart'):
+        if hasattr(aud, "valuePart"):
             vp_ctx = aud.valuePart()
             if isinstance(vp_ctx, list):
                 vp_ctx = vp_ctx[0] if vp_ctx else None
@@ -3677,19 +3838,16 @@ def _make_action_usage_element(ctx, member_prefix=None):
                             "identification": {
                                 "name": "Identification",
                                 "declaredShortName": shortname,
-                                "declaredName": name
+                                "declaredName": name,
                             },
-                            "specialization": specialization
-                        }
+                            "specialization": specialization,
+                        },
                     },
-                    "valuepart": valuepart
+                    "valuepart": valuepart,
                 },
-                "body": {
-                    "name": "ActionBody",
-                    "items": action_items
-                }
-            }
-        }
+                "body": {"name": "ActionBody", "items": action_items},
+            },
+        },
     }
 
 
@@ -3697,18 +3855,18 @@ def _make_succession_usage_dict(ctx, prefix=None):
     """Create a succession usage dictionary for flow connections."""
     if ctx is None:
         return None
-    
+
     name = None
-    if hasattr(ctx, 'identification') and ctx.identification():
+    if hasattr(ctx, "identification") and ctx.identification():
         ident = ctx.identification()
-        if hasattr(ident, 'name'):
+        if hasattr(ident, "name"):
             name_list = ident.name()
             if name_list and isinstance(name_list, list):
                 name = name_list[0].getText() if len(name_list) >= 1 else None
-    
+
     # Get succession items
     succession_items = []
-    if hasattr(ctx, 'successionItem') and ctx.successionItem():
+    if hasattr(ctx, "successionItem") and ctx.successionItem():
         items = ctx.successionItem()
         if not isinstance(items, list):
             items = [items]
@@ -3716,7 +3874,7 @@ def _make_succession_usage_dict(ctx, prefix=None):
             item_dict = _visit_succession_item(item)
             if item_dict:
                 succession_items.append(item_dict)
-    
+
     return {
         "name": "SuccessionItemUsage",
         "prefix": prefix,
@@ -3725,10 +3883,10 @@ def _make_succession_usage_dict(ctx, prefix=None):
             "identification": {
                 "name": "Identification",
                 "declaredShortName": None,
-                "declaredName": name
+                "declaredName": name,
             },
-            "items": succession_items
-        }
+            "items": succession_items,
+        },
     }
 
 
@@ -3736,23 +3894,19 @@ def _visit_succession_item(item_ctx):
     """Visit a succession item (source -> target connection)."""
     if item_ctx is None:
         return None
-    
+
     source = None
     target = None
-    
-    if hasattr(item_ctx, 'source') and item_ctx.source():
+
+    if hasattr(item_ctx, "source") and item_ctx.source():
         source = _visit_relationship_end(item_ctx.source())
-    
-    if hasattr(item_ctx, 'target') and item_ctx.target():
+
+    if hasattr(item_ctx, "target") and item_ctx.target():
         target = _visit_relationship_end(item_ctx.target())
-    
+
     if source or target:
-        return {
-            "name": "SuccessionItem",
-            "source": source,
-            "target": target
-        }
-    
+        return {"name": "SuccessionItem", "source": source, "target": target}
+
     return None
 
 
@@ -3760,20 +3914,17 @@ def _visit_relationship_end(end_ctx):
     """Visit a relationship end (for flow connections)."""
     if end_ctx is None:
         return None
-    
+
     # Handle feature path (e.g., focus.image)
-    if hasattr(end_ctx, 'featurePath') and end_ctx.featurePath():
+    if hasattr(end_ctx, "featurePath") and end_ctx.featurePath():
         fp = end_ctx.featurePath()
         names = []
-        if hasattr(fp, 'qualifiedName') and fp.qualifiedName():
+        if hasattr(fp, "qualifiedName") and fp.qualifiedName():
             qn = fp.qualifiedName()
-            if hasattr(qn, 'name') and qn.name():
+            if hasattr(qn, "name") and qn.name():
                 names = [n.getText() for n in qn.name()]
-        return {
-            "name": "FeaturePath",
-            "names": names
-        }
-    
+        return {"name": "FeaturePath", "names": names}
+
     return None
 
 
@@ -3781,83 +3932,84 @@ def _build_flow_end_member_dict(flow_end_ctx):
     """Build a FlowEndMember dict from a FlowEndMemberContext."""
     if flow_end_ctx is None:
         return None
-    
+
     fes_list = []
     ffm_list = []
-    
+
     # flowEndMember -> flowEnd
     # flowEnd : qualifiedName (DOT qualifiedName)*
     # For "focus.image", first qualifiedName is subsetting, rest are features
-    if hasattr(flow_end_ctx, 'flowEnd') and flow_end_ctx.flowEnd():
+    if hasattr(flow_end_ctx, "flowEnd") and flow_end_ctx.flowEnd():
         flow_end = flow_end_ctx.flowEnd()
-        if hasattr(flow_end, 'qualifiedName') and flow_end.qualifiedName():
+        if hasattr(flow_end, "qualifiedName") and flow_end.qualifiedName():
             qnames = flow_end.qualifiedName()
             if not isinstance(qnames, list):
                 qnames = [qnames]
-            
+
             # First qualifiedName -> FlowEndSubsetting
             if len(qnames) >= 1:
                 qn = qnames[0]
-                if hasattr(qn, 'name') and qn.name():
+                if hasattr(qn, "name") and qn.name():
                     names = [n.getText() for n in qn.name()]
-                    fes_list.append({
-                        "name": "FlowEndSubsetting",
-                        "referencedFeature": {
-                            "name": "QualifiedName",
-                            "names": names
-                        },
-                        "ownedRelatedElement": []
-                    })
-            
+                    fes_list.append(
+                        {
+                            "name": "FlowEndSubsetting",
+                            "referencedFeature": {
+                                "name": "QualifiedName",
+                                "names": names,
+                            },
+                            "ownedRelatedElement": [],
+                        }
+                    )
+
             # Remaining qualifiedNames -> FlowFeatureMember
             for qn in qnames[1:]:
-                if hasattr(qn, 'name') and qn.name():
+                if hasattr(qn, "name") and qn.name():
                     names = [n.getText() for n in qn.name()]
-                    ffm_list.append({
-                        "name": "FlowFeatureMember",
-                        "ownedRelatedElement": [{
-                            "name": "FlowFeature",
-                            "ownedRelationship": [{
-                                "name": "FlowRedefinition",
-                                "redefinedFeature": {
-                                    "name": "QualifiedName",
-                                    "names": names
+                    ffm_list.append(
+                        {
+                            "name": "FlowFeatureMember",
+                            "ownedRelatedElement": [
+                                {
+                                    "name": "FlowFeature",
+                                    "ownedRelationship": [
+                                        {
+                                            "name": "FlowRedefinition",
+                                            "redefinedFeature": {
+                                                "name": "QualifiedName",
+                                                "names": names,
+                                            },
+                                        }
+                                    ],
                                 }
-                            }]
-                        }]
-                    })
-    
+                            ],
+                        }
+                    )
+
     # Create FlowEnd dict
-    flow_end_dict = {
-        "name": "FlowEnd",
-        "fes": fes_list,
-        "ffm": ffm_list
-    }
-    
-    return {
-        "name": "FlowEndMember",
-        "ownedRelatedElement": [flow_end_dict]
-    }
+    flow_end_dict = {"name": "FlowEnd", "fes": fes_list, "ffm": ffm_list}
+
+    return {"name": "FlowEndMember", "ownedRelatedElement": [flow_end_dict]}
 
 
 def _visit_calculation_body_items(ctx):
     """Extract CalculationBodyPart dicts from a constraint/calculation definition context.
-    
+
     Processes calculationBody().calculationBodyPart() items, handling calculationBodyItem
     (in/out parameters, attributes) and result expressions.
     """
     if ctx is None:
         return []
-    
+
     calc_body = None
-    if hasattr(ctx, 'calculationBody') and ctx.calculationBody():
+    if hasattr(ctx, "calculationBody") and ctx.calculationBody():
         calc_body = ctx.calculationBody()
-    
+
     if calc_body is None:
         return []
-    
+
     parts = []
-    if hasattr(calc_body, 'calculationBodyPart') and calc_body.calculationBodyPart():
+    if hasattr(calc_body, "calculationBodyPart") and calc_body.calculationBodyPart():
         part_ctx_list = calc_body.calculationBodyPart()
         if not isinstance(part_ctx_list, list):
             part_ctx_list = [part_ctx_list]
@@ -3866,7 +4018,7 @@ def _visit_calculation_body_items(ctx):
                 part_dict = _visit_calculation_body_part(part_ctx)
                 if part_dict:
                     parts.append(part_dict)
-    
+
     return parts
 
 
@@ -3874,58 +4026,59 @@ def _visit_calculation_body_part(part_ctx):
     """Visit a single CalculationBodyPart and return a dict."""
     if part_ctx is None:
         return None
-    
+
     items = []
     rem = []
-    
+
     # Handle calculationBodyItem
-    if hasattr(part_ctx, 'calculationBodyItem') and part_ctx.calculationBodyItem():
+    if hasattr(part_ctx, "calculationBodyItem") and part_ctx.calculationBodyItem():
         for cbi_ctx in part_ctx.calculationBodyItem():
             item_dict = _visit_calculation_body_item(cbi_ctx)
             if item_dict:
                 items.append(item_dict)
-    
+
     # Handle resultExpressionMember (e.g. "sum(partMasses) <= massLimit")
-    if hasattr(part_ctx, 'resultExpressionMember') and part_ctx.resultExpressionMember():
+    if (
+        hasattr(part_ctx, "resultExpressionMember")
+        and part_ctx.resultExpressionMember()
+    ):
         rem_ctx = part_ctx.resultExpressionMember()
         rem_dict = _visit_result_expression_member(rem_ctx)
         if rem_dict:
             rem.append(rem_dict)
-    
-    return {
-        "name": "CalculationBodyPart",
-        "item": items,
-        "ownedRelationship": rem
-    }
+
+    return {"name": "CalculationBodyPart", "item": items, "ownedRelationship": rem}
 
 
 def _visit_result_expression_member(rem_ctx):
     """Visit a resultExpressionMember context.
-    
+
     Grammar:
       resultExpressionMember : memberPrefix ownedExpression ;
     """
     if rem_ctx is None:
         return None
-    
+
     prefix = None
-    if hasattr(rem_ctx, 'memberPrefix') and rem_ctx.memberPrefix():
+    if hasattr(rem_ctx, "memberPrefix") and rem_ctx.memberPrefix():
         mp = rem_ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     owned_expr = None
-    if hasattr(rem_ctx, 'ownedExpression') and rem_ctx.ownedExpression():
+    if hasattr(rem_ctx, "ownedExpression") and rem_ctx.ownedExpression():
         oe_ctx = rem_ctx.ownedExpression()
         owned_expr = _visit_owned_expression(oe_ctx)
-    
+
     return {
         "name": "ResultExpressionMember",
         "prefix": prefix,
-        "ownedRelatedElement": owned_expr
+        "ownedRelatedElement": owned_expr,
     }
 
 
@@ -3933,64 +4086,66 @@ def _visit_calculation_body_item(cbi_ctx):
     """Visit a single CalculationBodyItem and return a CalculationBodyItem dict."""
     if cbi_ctx is None:
         return None
-    
+
     # Handle actionBodyItem (which contains nonBehaviorBodyItem)
-    if hasattr(cbi_ctx, 'actionBodyItem') and cbi_ctx.actionBodyItem():
+    if hasattr(cbi_ctx, "actionBodyItem") and cbi_ctx.actionBodyItem():
         abi = cbi_ctx.actionBodyItem()
         action_item = _visit_action_body_item(abi)
         if action_item:
             return {
                 "name": "CalculationBodyItem",
                 "item": action_item,
-                "ownedRelationship": None
+                "ownedRelationship": None,
             }
-    
+
     # Handle returnParameterMember
-    if hasattr(cbi_ctx, 'returnParameterMember') and cbi_ctx.returnParameterMember():
+    if hasattr(cbi_ctx, "returnParameterMember") and cbi_ctx.returnParameterMember():
         rpm = cbi_ctx.returnParameterMember()
         inner = _visit_return_parameter_member(rpm)
         if inner:
             return {
                 "name": "CalculationBodyItem",
                 "item": None,
-                "ownedRelationship": inner
+                "ownedRelationship": inner,
             }
-    
+
     return None
 
 
 def _visit_return_parameter_member(rpm_ctx):
     """Visit a returnParameterMember.
-    
+
     Grammar:
       returnParameterMember : memberPrefix RETURN usageElement ;
       usageElement : nonOccurrenceUsageElement | occurrenceUsageElement ;
     """
     if rpm_ctx is None:
         return None
-    
+
     prefix = None
-    if hasattr(rpm_ctx, 'memberPrefix') and rpm_ctx.memberPrefix():
+    if hasattr(rpm_ctx, "memberPrefix") and rpm_ctx.memberPrefix():
         mp = rpm_ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     # Find usageElement
     usage_element_dict = None
-    if hasattr(rpm_ctx, 'usageElement') and rpm_ctx.usageElement():
+    if hasattr(rpm_ctx, "usageElement") and rpm_ctx.usageElement():
         ue = rpm_ctx.usageElement()
         # Check if non-occurrence or occurrence
-        if hasattr(ue, 'nonOccurrenceUsageElement') and ue.nonOccurrenceUsageElement():
+        if hasattr(ue, "nonOccurrenceUsageElement") and ue.nonOccurrenceUsageElement():
             non_occ = ue.nonOccurrenceUsageElement()
             inner = _visit_nested_non_occurrence_usage(non_occ)
             if inner:
                 if inner.get("name") == "NonOccurrenceUsageElement":
                     usage_element_dict = {
                         "name": "UsageElement",
-                        "ownedRelatedElement": inner
+                        "ownedRelatedElement": inner,
                     }
                 else:
                     # Wrap raw element in NonOccurrenceUsageElement
@@ -3998,10 +4153,10 @@ def _visit_return_parameter_member(rpm_ctx):
                         "name": "UsageElement",
                         "ownedRelatedElement": {
                             "name": "NonOccurrenceUsageElement",
-                            "ownedRelatedElement": inner
-                        }
+                            "ownedRelatedElement": inner,
+                        },
                     }
-        elif hasattr(ue, 'occurrenceUsageElement') and ue.occurrenceUsageElement():
+        elif hasattr(ue, "occurrenceUsageElement") and ue.occurrenceUsageElement():
             occ = ue.occurrenceUsageElement()
             inner = _visit_nested_occurrence_usage(occ)
             if inner:
@@ -4010,13 +4165,13 @@ def _visit_return_parameter_member(rpm_ctx):
                 else:
                     usage_element_dict = {
                         "name": "UsageElement",
-                        "ownedRelatedElement": inner
+                        "ownedRelatedElement": inner,
                     }
-    
+
     return {
         "name": "ReturnParameterMember",
         "prefix": prefix,
-        "ownedRelatedElement": usage_element_dict
+        "ownedRelatedElement": usage_element_dict,
     }
 
 
@@ -4024,15 +4179,15 @@ def _visit_non_behavior_body_item(nbi_ctx):
     """Visit a nonBehaviorBodyItem - similar to definitionBodyItem but inside action body."""
     if nbi_ctx is None:
         return None
-    
+
     # Handle nonOccurrenceUsageMember (in/out params, attributes)
     for child in nbi_ctx.children:
         cname = type(child).__name__
-        
-        if cname == 'NonOccurrenceUsageMemberContext':
+
+        if cname == "NonOccurrenceUsageMemberContext":
             # Navigate: NonOccurrenceUsageMember -> NonOccurrenceUsageElement -> usage
             for c2 in child.children:
-                if type(c2).__name__ == 'NonOccurrenceUsageElementContext':
+                if type(c2).__name__ == "NonOccurrenceUsageElementContext":
                     inner = _visit_nested_non_occurrence_usage(c2)
                     if inner:
                         if inner.get("name") == "NonOccurrenceUsageElement":
@@ -4042,41 +4197,45 @@ def _visit_non_behavior_body_item(nbi_ctx):
                         return {
                             "name": "NonOccurrenceUsageMember",
                             "prefix": None,
-                            "ownedRelatedElement": owned
+                            "ownedRelatedElement": owned,
                         }
-        
-        elif cname == 'DefinitionMemberContext':
+
+        elif cname == "DefinitionMemberContext":
             # Handle comments/documentation/textual representations inside
             # bodies.  Structure: DefinitionMember -> DefinitionElement ->
             # AnnotatingElement -> Comment | Documentation | TextualRepresentation
             for c2 in child.children:
-                if type(c2).__name__ == 'DefinitionElementContext':
+                if type(c2).__name__ == "DefinitionElementContext":
                     # Issue #164: `dependency A to B;` inside a verification /
                     # case body is a DefinitionElement child and fell through
                     # the annotating-only walk below, deleting the whole
                     # statement.
-                    if hasattr(c2, 'dependency') and c2.dependency():
+                    if hasattr(c2, "dependency") and c2.dependency():
                         dep = _make_dependency_dict(c2.dependency())
                         if dep:
-                            return dep["ownedRelatedElement"][
-                                "ownedRelatedElement"]
+                            return dep["ownedRelatedElement"]["ownedRelatedElement"]
                     for c3 in c2.children:
-                        if type(c3).__name__ == 'AnnotatingElementContext':
-                            if hasattr(c3, 'comment') and c3.comment():
+                        if type(c3).__name__ == "AnnotatingElementContext":
+                            if hasattr(c3, "comment") and c3.comment():
                                 comment = _visit_comment_dict(c3.comment())
                                 if comment:
                                     return comment
-                            elif hasattr(c3, 'documentation') and c3.documentation():
+                            elif hasattr(c3, "documentation") and c3.documentation():
                                 doc = _visit_documentation_dict(c3.documentation())
                                 if doc:
                                     return doc
-                            elif hasattr(c3, 'textualRepresentation') and c3.textualRepresentation():
+                            elif (
+                                hasattr(c3, "textualRepresentation")
+                                and c3.textualRepresentation()
+                            ):
                                 # `rep language "English" /* body text */` —
                                 # a constraint/calc body expressed in another
                                 # language (v0.80.0).  Keep the raw text (with
                                 # /* */ markers) so classes.TextualRepresentation
                                 # dumps it back verbatim.
-                                tr = _visit_textual_representation_dict(c3.textualRepresentation())
+                                tr = _visit_textual_representation_dict(
+                                    c3.textualRepresentation()
+                                )
                                 if tr:
                                     return tr
                     # TODO F5: any other definition kind inside a body
@@ -4097,17 +4256,20 @@ def _visit_non_behavior_body_item(nbi_ctx):
                         if nested_def.get("name") == "PackageMember":
                             inner_element = nested_def.get("ownedRelatedElement", {})
                             member_prefix = None
-                            if hasattr(child, 'memberPrefix') and child.memberPrefix():
+                            if hasattr(child, "memberPrefix") and child.memberPrefix():
                                 mp = child.memberPrefix()
                                 if isinstance(mp, list):
                                     mp = mp[0]
-                                if (mp is not None
-                                        and hasattr(mp, 'visibilityIndicator')
-                                        and mp.visibilityIndicator()):
+                                if (
+                                    mp is not None
+                                    and hasattr(mp, "visibilityIndicator")
+                                    and mp.visibilityIndicator()
+                                ):
                                     member_prefix = {
                                         "name": "MemberPrefix",
                                         "visibility": _visit_visibility_indicator_dict(
-                                            mp.visibilityIndicator()),
+                                            mp.visibilityIndicator()
+                                        ),
                                     }
                             return {
                                 "name": "DefinitionMember",
@@ -4116,7 +4278,7 @@ def _visit_non_behavior_body_item(nbi_ctx):
                             }
                         return nested_def
 
-        elif cname == 'VariantUsageMemberContext':
+        elif cname == "VariantUsageMemberContext":
             # `variant gen4;` / `variant 'six cyl' { ... }` inside an action
             # body (issue #32): nonBehaviorBodyItem -> VariantUsageMember ->
             # VariantUsageElement -> VariantReference.  The definition-body
@@ -4125,7 +4287,7 @@ def _visit_non_behavior_body_item(nbi_ctx):
             # : A { variant g1; }` lost its variants entirely.
             el = None
             for c2 in child.children:
-                if type(c2).__name__ == 'VariantUsageElementContext':
+                if type(c2).__name__ == "VariantUsageElementContext":
                     el = _visit_variant_usage_element(c2)
                     break
             if el is not None:
@@ -4135,11 +4297,11 @@ def _visit_non_behavior_body_item(nbi_ctx):
                     "ownedRelatedElement": [el],
                 }
 
-        elif cname == 'StructureUsageMemberContext':
+        elif cname == "StructureUsageMemberContext":
             # Handle occurrence usages (parts, items, ports)
             for c2 in child.children:
                 c2name = type(c2).__name__
-                if c2name == 'OccurrenceUsageElementContext':
+                if c2name == "OccurrenceUsageElementContext":
                     inner = _visit_nested_occurrence_usage(c2)
                     if inner:
                         if inner.get("name") == "UsageElement":
@@ -4153,9 +4315,9 @@ def _visit_non_behavior_body_item(nbi_ctx):
                         return {
                             "name": "OccurrenceUsageMember",
                             "prefix": None,
-                            "ownedRelatedElement": owned
+                            "ownedRelatedElement": owned,
                         }
-                elif c2name == 'StructureUsageElementContext':
+                elif c2name == "StructureUsageElementContext":
                     # StructureUsageElementContext is the direct child of StructureUsageMemberContext
                     inner = _visit_nested_occurrence_usage(c2)
                     if inner:
@@ -4170,18 +4332,18 @@ def _visit_non_behavior_body_item(nbi_ctx):
                         return {
                             "name": "OccurrenceUsageMember",
                             "prefix": None,
-                            "ownedRelatedElement": owned
+                            "ownedRelatedElement": owned,
                         }
-    
+
     return None
 
 
 def _make_state_definition_dict(ctx, member_prefix=None):
     """Create a StateDefinition dictionary.
-    
+
     StateDefinition has the pattern:
     state def Name { body }
-    
+
     Uses 'declaration' directly (DefinitionDeclaration) and 'body' (StateDefBody).
     """
     # StateDefinition's declaration is at ctx.definitionDeclaration()
@@ -4189,12 +4351,12 @@ def _make_state_definition_dict(ctx, member_prefix=None):
     shortname = None
     if ctx is not None:
         dd = None
-        if hasattr(ctx, 'definitionDeclaration') and ctx.definitionDeclaration():
+        if hasattr(ctx, "definitionDeclaration") and ctx.definitionDeclaration():
             dd = ctx.definitionDeclaration()
-        
-        if dd and hasattr(dd, 'identification') and dd.identification():
+
+        if dd and hasattr(dd, "identification") and dd.identification():
             ident = dd.identification()
-            if hasattr(ident, 'name'):
+            if hasattr(ident, "name"):
                 name_list = ident.name()
                 if name_list and isinstance(name_list, list):
                     if len(name_list) == 2:
@@ -4203,12 +4365,12 @@ def _make_state_definition_dict(ctx, member_prefix=None):
                     elif len(name_list) == 1:
                         name_text = name_list[0].getText()
                         name, shortname = _extract_name_shortname(name_text)
-    
+
     occ_prefix = _get_occurrence_definition_prefix(ctx)
-    
+
     # Parse state body
     body = _visit_state_def_body(ctx)
-    
+
     return {
         "name": "PackageMember",
         "prefix": member_prefix,
@@ -4222,13 +4384,13 @@ def _make_state_definition_dict(ctx, member_prefix=None):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": name
+                        "declaredName": name,
                     },
-                    "subclassificationpart": _get_subclassification_part(ctx)
+                    "subclassificationpart": _get_subclassification_part(ctx),
                 },
-                "body": body
-            }
-        }
+                "body": body,
+            },
+        },
     }
 
 
@@ -4236,29 +4398,29 @@ def _visit_state_def_body(ctx):
     """Visit a stateDefBody context and return a StateDefBody dict."""
     if ctx is None:
         return {"name": "StateDefBody", "part": None, "isParallel": None}
-    
+
     # ctx might be a StateDefinitionContext, not a StateDefBodyContext
     # Try to navigate to stateDefBody first
     body_ctx = ctx
-    if hasattr(ctx, 'stateDefBody') and ctx.stateDefBody():
+    if hasattr(ctx, "stateDefBody") and ctx.stateDefBody():
         body_ctx = ctx.stateDefBody()
         if isinstance(body_ctx, list):
             body_ctx = body_ctx[0]
-    
+
     # Check if it's empty (SEMI)
-    if hasattr(body_ctx, 'SEMI') and body_ctx.SEMI():
+    if hasattr(body_ctx, "SEMI") and body_ctx.SEMI():
         return {"name": "StateDefBody", "part": None, "isParallel": None}
-    
+
     # Check for parallel keyword
     is_parallel = False
-    if hasattr(body_ctx, 'PARALLEL') and body_ctx.PARALLEL():
+    if hasattr(body_ctx, "PARALLEL") and body_ctx.PARALLEL():
         is_parallel = True
-    
+
     # Parse state body items
     # If LBRACE is present (explicit braces), create a part even if empty
-    has_braces = hasattr(body_ctx, 'LBRACE') and body_ctx.LBRACE()
+    has_braces = hasattr(body_ctx, "LBRACE") and body_ctx.LBRACE()
     part = None
-    if hasattr(body_ctx, 'stateBodyItem'):
+    if hasattr(body_ctx, "stateBodyItem"):
         items = body_ctx.stateBodyItem()
         if items and isinstance(items, list):
             body_items = []
@@ -4266,33 +4428,26 @@ def _visit_state_def_body(ctx):
                 item_dict = _visit_state_body_item(item_ctx)
                 if item_dict:
                     body_items.append(item_dict)
-            
+
             if body_items:
-                part = {
-                    "name": "StateBodyPart",
-                    "item": body_items
-                }
-    
+                part = {"name": "StateBodyPart", "item": body_items}
+
     # If explicit braces but no items, create an empty StateBodyPart
     if part is None and has_braces:
         part = {"name": "StateBodyPart", "item": []}
-    
-    return {
-        "name": "StateDefBody",
-        "part": part,
-        "isParallel": is_parallel
-    }
+
+    return {"name": "StateDefBody", "part": part, "isParallel": is_parallel}
 
 
 def _visit_state_body_item(ctx):
     """Visit a stateBodyItem context and return a StateBodyItem dict."""
     if ctx is None:
         return None
-    
+
     owned_rel = []
-    
+
     # Check for nonBehaviorBodyItem
-    if hasattr(ctx, 'nonBehaviorBodyItem') and ctx.nonBehaviorBodyItem():
+    if hasattr(ctx, "nonBehaviorBodyItem") and ctx.nonBehaviorBodyItem():
         items = ctx.nonBehaviorBodyItem()
         if not isinstance(items, list):
             items = [items]
@@ -4300,9 +4455,9 @@ def _visit_state_body_item(ctx):
             item_dict = _visit_state_non_behavior_body_item(item)
             if item_dict:
                 owned_rel.append(item_dict)
-    
+
     # Check for behaviorUsageMember (state usages)
-    if hasattr(ctx, 'behaviorUsageMember') and ctx.behaviorUsageMember():
+    if hasattr(ctx, "behaviorUsageMember") and ctx.behaviorUsageMember():
         items = ctx.behaviorUsageMember()
         if not isinstance(items, list):
             items = [items]
@@ -4310,9 +4465,9 @@ def _visit_state_body_item(ctx):
             item_dict = _visit_state_behavior_usage_member(item)
             if item_dict:
                 owned_rel.append(item_dict)
-    
+
     # Check for transitionUsageMember
-    if hasattr(ctx, 'transitionUsageMember') and ctx.transitionUsageMember():
+    if hasattr(ctx, "transitionUsageMember") and ctx.transitionUsageMember():
         items = ctx.transitionUsageMember()
         if not isinstance(items, list):
             items = [items]
@@ -4320,9 +4475,9 @@ def _visit_state_body_item(ctx):
             item_dict = _visit_transition_usage_member(item)
             if item_dict:
                 owned_rel.append(item_dict)
-    
+
     # Check for entryActionMember
-    if hasattr(ctx, 'entryActionMember') and ctx.entryActionMember():
+    if hasattr(ctx, "entryActionMember") and ctx.entryActionMember():
         items = ctx.entryActionMember()
         if not isinstance(items, list):
             items = [items]
@@ -4330,9 +4485,9 @@ def _visit_state_body_item(ctx):
             item_dict = _visit_entry_action_member(item)
             if item_dict:
                 owned_rel.append(item_dict)
-    
+
     # Check for doActionMember
-    if hasattr(ctx, 'doActionMember') and ctx.doActionMember():
+    if hasattr(ctx, "doActionMember") and ctx.doActionMember():
         items = ctx.doActionMember()
         if not isinstance(items, list):
             items = [items]
@@ -4340,9 +4495,9 @@ def _visit_state_body_item(ctx):
             item_dict = _visit_do_action_member(item)
             if item_dict:
                 owned_rel.append(item_dict)
-    
+
     # Check for exitActionMember
-    if hasattr(ctx, 'exitActionMember') and ctx.exitActionMember():
+    if hasattr(ctx, "exitActionMember") and ctx.exitActionMember():
         items = ctx.exitActionMember()
         if not isinstance(items, list):
             items = [items]
@@ -4350,9 +4505,9 @@ def _visit_state_body_item(ctx):
             item_dict = _visit_exit_action_member(item)
             if item_dict:
                 owned_rel.append(item_dict)
-    
+
     # Check for sourceSuccessionMember followed by behaviorUsageMember
-    if hasattr(ctx, 'sourceSuccessionMember') and ctx.sourceSuccessionMember():
+    if hasattr(ctx, "sourceSuccessionMember") and ctx.sourceSuccessionMember():
         items = ctx.sourceSuccessionMember()
         if not isinstance(items, list):
             items = [items]
@@ -4360,9 +4515,12 @@ def _visit_state_body_item(ctx):
             item_dict = _visit_source_succession_member(item)
             if item_dict:
                 owned_rel.append(item_dict)
-    
+
     # Check for targetTransitionUsageMember
-    if hasattr(ctx, 'targetTransitionUsageMember') and ctx.targetTransitionUsageMember():
+    if (
+        hasattr(ctx, "targetTransitionUsageMember")
+        and ctx.targetTransitionUsageMember()
+    ):
         items = ctx.targetTransitionUsageMember()
         if not isinstance(items, list):
             items = [items]
@@ -4370,9 +4528,9 @@ def _visit_state_body_item(ctx):
             item_dict = _visit_target_transition_usage_member(item)
             if item_dict:
                 owned_rel.append(item_dict)
-    
+
     # Check for entryTransitionMember
-    if hasattr(ctx, 'entryTransitionMember') and ctx.entryTransitionMember():
+    if hasattr(ctx, "entryTransitionMember") and ctx.entryTransitionMember():
         items = ctx.entryTransitionMember()
         if not isinstance(items, list):
             items = [items]
@@ -4380,38 +4538,37 @@ def _visit_state_body_item(ctx):
             item_dict = _visit_entry_transition_member(item)
             if item_dict:
                 owned_rel.append(item_dict)
-    
+
     if not owned_rel:
         return None
-    
-    return {
-        "name": "StateBodyItem",
-        "ownedRelationship": owned_rel
-    }
+
+    return {"name": "StateBodyItem", "ownedRelationship": owned_rel}
 
 
 def _visit_entry_action_member(ctx):
     """Visit an entryActionMember and return a dict."""
     if ctx is None:
         return None
-    
+
     prefix = None
-    if hasattr(ctx, 'memberPrefix') and ctx.memberPrefix():
+    if hasattr(ctx, "memberPrefix") and ctx.memberPrefix():
         mp = ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     action_dict = None
-    if hasattr(ctx, 'stateActionUsage') and ctx.stateActionUsage():
+    if hasattr(ctx, "stateActionUsage") and ctx.stateActionUsage():
         action_dict = _visit_state_action_usage(ctx.stateActionUsage())
-    
+
     return {
         "name": "EntryActionMember",
         "prefix": prefix,
-        "ownedRelatedElement": action_dict
+        "ownedRelatedElement": action_dict,
     }
 
 
@@ -4419,24 +4576,26 @@ def _visit_do_action_member(ctx):
     """Visit a doActionMember and return a dict."""
     if ctx is None:
         return None
-    
+
     prefix = None
-    if hasattr(ctx, 'memberPrefix') and ctx.memberPrefix():
+    if hasattr(ctx, "memberPrefix") and ctx.memberPrefix():
         mp = ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     action_dict = None
-    if hasattr(ctx, 'stateActionUsage') and ctx.stateActionUsage():
+    if hasattr(ctx, "stateActionUsage") and ctx.stateActionUsage():
         action_dict = _visit_state_action_usage(ctx.stateActionUsage())
-    
+
     return {
         "name": "DoActionMember",
         "prefix": prefix,
-        "ownedRelatedElement": action_dict
+        "ownedRelatedElement": action_dict,
     }
 
 
@@ -4444,24 +4603,26 @@ def _visit_exit_action_member(ctx):
     """Visit an exitActionMember and return a dict."""
     if ctx is None:
         return None
-    
+
     prefix = None
-    if hasattr(ctx, 'memberPrefix') and ctx.memberPrefix():
+    if hasattr(ctx, "memberPrefix") and ctx.memberPrefix():
         mp = ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     action_dict = None
-    if hasattr(ctx, 'stateActionUsage') and ctx.stateActionUsage():
+    if hasattr(ctx, "stateActionUsage") and ctx.stateActionUsage():
         action_dict = _visit_state_action_usage(ctx.stateActionUsage())
-    
+
     return {
         "name": "ExitActionMember",
         "prefix": prefix,
-        "ownedRelatedElement": action_dict
+        "ownedRelatedElement": action_dict,
     }
 
 
@@ -4469,47 +4630,47 @@ def _visit_state_action_usage(ctx):
     """Visit a stateActionUsage context and return the appropriate dict."""
     if ctx is None:
         return None
-    
+
     # Try emptyActionUsage_
-    if hasattr(ctx, 'emptyActionUsage_') and ctx.emptyActionUsage_():
+    if hasattr(ctx, "emptyActionUsage_") and ctx.emptyActionUsage_():
         empty = ctx.emptyActionUsage_()
         if isinstance(empty, list):
             empty = empty[0]
         if empty:
             return _visit_empty_action_usage(empty)
-    
+
     # Try statePerformActionUsage
-    if hasattr(ctx, 'statePerformActionUsage') and ctx.statePerformActionUsage():
+    if hasattr(ctx, "statePerformActionUsage") and ctx.statePerformActionUsage():
         perf = ctx.statePerformActionUsage()
         if isinstance(perf, list):
             perf = perf[0]
         if perf:
             return _visit_state_perform_action_usage(perf)
-    
+
     # Try stateAcceptActionUsage
-    if hasattr(ctx, 'stateAcceptActionUsage') and ctx.stateAcceptActionUsage():
+    if hasattr(ctx, "stateAcceptActionUsage") and ctx.stateAcceptActionUsage():
         accept = ctx.stateAcceptActionUsage()
         if isinstance(accept, list):
             accept = accept[0]
         if accept:
             return _visit_state_accept_action_usage(accept)
-    
+
     # Try stateSendActionUsage
-    if hasattr(ctx, 'stateSendActionUsage') and ctx.stateSendActionUsage():
+    if hasattr(ctx, "stateSendActionUsage") and ctx.stateSendActionUsage():
         send = ctx.stateSendActionUsage()
         if isinstance(send, list):
             send = send[0]
         if send:
             return _visit_state_send_action_usage(send)
-    
+
     # Try stateAssignmentActionUsage
-    if hasattr(ctx, 'stateAssignmentActionUsage') and ctx.stateAssignmentActionUsage():
+    if hasattr(ctx, "stateAssignmentActionUsage") and ctx.stateAssignmentActionUsage():
         assign = ctx.stateAssignmentActionUsage()
         if isinstance(assign, list):
             assign = assign[0]
         if assign:
             return _visit_state_assignment_action_usage(assign)
-    
+
     return None
 
 
@@ -4517,37 +4678,33 @@ def _visit_empty_action_usage(ctx):
     """Visit an emptyActionUsage and return a StateActionUsage dict."""
     if ctx is None:
         return None
-    
+
     # Empty action usage is just a semicolon
-    return {
-        "name": "StateActionUsage",
-        "body": None,
-        "pau": None
-    }
+    return {"name": "StateActionUsage", "body": None, "pau": None}
 
 
 def _visit_perform_action_usage_declaration(ctx):
     """Visit a performActionUsageDeclaration context.
-    
+
     Grammar: performActionUsageDeclaration:
       (ownedReferenceSubsetting featureSpecializationPart? | ACTION usageDeclaration?) valuePart? ;
-    
+
     Returns a PerformActionUsageDeclaration dict:
       {name, ownedRelationship, fspart, declaration, valuepart}
     """
     if ctx is None:
         return None
-    
+
     ors = None  # OwnedReferenceSubsetting (the action name like 'performSelfTest')
     fspart = None
     decl = None
-    
+
     # Case 1: ownedReferenceSubsetting (named action reference)
-    if hasattr(ctx, 'ownedReferenceSubsetting') and ctx.ownedReferenceSubsetting():
+    if hasattr(ctx, "ownedReferenceSubsetting") and ctx.ownedReferenceSubsetting():
         ors_ctx = ctx.ownedReferenceSubsetting()
         if isinstance(ors_ctx, list):
             ors_ctx = ors_ctx[0]
-        if ors_ctx and hasattr(ors_ctx, 'qualifiedName') and ors_ctx.qualifiedName():
+        if ors_ctx and hasattr(ors_ctx, "qualifiedName") and ors_ctx.qualifiedName():
             qns = ors_ctx.qualifiedName()
             if not isinstance(qns, list):
                 qns = [qns]
@@ -4558,39 +4715,43 @@ def _visit_perform_action_usage_declaration(ctx):
                 # Remaining qualified names (after DOT) are ownedRelatedElement
                 owned_elements = []
                 for qn in qns[1:]:
-                    owned_elements.append({
-                        "name": "OwnedFeatureChain",
-                        "feature": {
-                            "name": "FeatureChain",
-                            "ownedRelationship": [{
-                                "name": "OwnedFeatureChaining",
-                                "chainingFeature": {
-                                    "name": "QualifiedName",
-                                    "names": [qn.getText()]
-                                }
-                            }]
+                    owned_elements.append(
+                        {
+                            "name": "OwnedFeatureChain",
+                            "feature": {
+                                "name": "FeatureChain",
+                                "ownedRelationship": [
+                                    {
+                                        "name": "OwnedFeatureChaining",
+                                        "chainingFeature": {
+                                            "name": "QualifiedName",
+                                            "names": [qn.getText()],
+                                        },
+                                    }
+                                ],
+                            },
                         }
-                    })
+                    )
                 ors = {
                     "name": "OwnedReferenceSubsetting",
                     "referencedFeature": {
                         "name": "QualifiedName",
-                        "names": [first_name]
+                        "names": [first_name],
                     },
-                    "ownedRelatedElement": owned_elements
+                    "ownedRelatedElement": owned_elements,
                 }
-    
+
     # Extract featureSpecializationPart (for both ownedReferenceSubsetting and ACTION cases)
-    if hasattr(ctx, 'featureSpecializationPart') and ctx.featureSpecializationPart():
+    if hasattr(ctx, "featureSpecializationPart") and ctx.featureSpecializationPart():
         fsp = ctx.featureSpecializationPart()
         fspart = _build_full_specialization_from_fsp(fsp)
-    
+
     # Case 2: ACTION usageDeclaration (anonymous or named action keyword)
-    if ors is None and hasattr(ctx, 'ACTION') and ctx.ACTION():
-        if hasattr(ctx, 'usageDeclaration') and ctx.usageDeclaration():
+    if ors is None and hasattr(ctx, "ACTION") and ctx.ACTION():
+        if hasattr(ctx, "usageDeclaration") and ctx.usageDeclaration():
             ud = ctx.usageDeclaration()
             identification = None
-            if hasattr(ud, 'identification') and ud.identification():
+            if hasattr(ud, "identification") and ud.identification():
                 identification = _build_identification_dict(ud.identification())
 
             # Issue #79: the usageDeclaration carries the whole feature
@@ -4605,118 +4766,105 @@ def _visit_perform_action_usage_declaration(ctx):
                     "declaration": {
                         "name": "FeatureDeclaration",
                         "identification": identification,
-                        "specialization": specialization
-                    }
+                        "specialization": specialization,
+                    },
                 }
 
     # Extract valuePart (e.g., "= someValue")
     valuepart = None
-    if hasattr(ctx, 'valuePart') and ctx.valuePart():
+    if hasattr(ctx, "valuePart") and ctx.valuePart():
         vp_ctx = ctx.valuePart()
         valuepart = _visit_value_part(vp_ctx)
-    
+
     return {
         "name": "PerformActionUsageDeclaration",
         "ownedRelationship": ors,
         "fspart": fspart,
         "declaration": decl,
-        "valuepart": valuepart
+        "valuepart": valuepart,
     }
 
 
 def _visit_state_perform_action_usage(ctx):
     """Visit a statePerformActionUsage and return a StateActionUsage dict.
-    
+
     Grammar: statePerformActionUsage: performActionUsageDeclaration actionBody ;
     EntryActionMember.ownedRelatedElement = StateActionUsage { pau, body }
     """
     if ctx is None:
         return None
-    
+
     pau = None
-    if hasattr(ctx, 'performActionUsageDeclaration') and ctx.performActionUsageDeclaration():
-        decl_dict = _visit_perform_action_usage_declaration(ctx.performActionUsageDeclaration())
+    if (
+        hasattr(ctx, "performActionUsageDeclaration")
+        and ctx.performActionUsageDeclaration()
+    ):
+        decl_dict = _visit_perform_action_usage_declaration(
+            ctx.performActionUsageDeclaration()
+        )
         if decl_dict:
-            pau = {
-                "name": "PerformedActionUsage",
-                "declaration": decl_dict
-            }
-    
+            pau = {"name": "PerformedActionUsage", "declaration": decl_dict}
+
     body = None
-    if hasattr(ctx, 'actionBody') and ctx.actionBody():
+    if hasattr(ctx, "actionBody") and ctx.actionBody():
         body = _visit_action_body(ctx.actionBody())
-    
-    return {
-        "name": "StateActionUsage",
-        "body": body,
-        "pau": pau
-    }
+
+    return {"name": "StateActionUsage", "body": body, "pau": pau}
 
 
 def _visit_state_accept_action_usage(ctx):
     """Visit a stateAcceptActionUsage and return a dict."""
     if ctx is None:
         return None
-    
+
     decl = None
-    if hasattr(ctx, 'acceptNodeDeclaration') and ctx.acceptNodeDeclaration():
+    if hasattr(ctx, "acceptNodeDeclaration") and ctx.acceptNodeDeclaration():
         decl_dict = _visit_accept_node_declaration(ctx.acceptNodeDeclaration())
         decl = decl_dict
-    
+
     body = None
-    if hasattr(ctx, 'actionBody') and ctx.actionBody():
+    if hasattr(ctx, "actionBody") and ctx.actionBody():
         body = _visit_action_body(ctx.actionBody())
-    
-    return {
-        "name": "StateAcceptActionUsage",
-        "declaration": decl,
-        "body": body
-    }
+
+    return {"name": "StateAcceptActionUsage", "declaration": decl, "body": body}
 
 
 def _visit_state_send_action_usage(ctx):
     """Visit a stateSendActionUsage and return a dict."""
     if ctx is None:
         return None
-    
+
     decl = None
-    if hasattr(ctx, 'sendNodeDeclaration') and ctx.sendNodeDeclaration():
+    if hasattr(ctx, "sendNodeDeclaration") and ctx.sendNodeDeclaration():
         decl_dict = _visit_send_node_declaration(ctx.sendNodeDeclaration())
         decl = decl_dict
-    
+
     body = None
-    if hasattr(ctx, 'actionBody') and ctx.actionBody():
+    if hasattr(ctx, "actionBody") and ctx.actionBody():
         body = _visit_action_body(ctx.actionBody())
-    
-    return {
-        "name": "StateSendActionUsage",
-        "declaration": decl,
-        "body": body
-    }
+
+    return {"name": "StateSendActionUsage", "declaration": decl, "body": body}
 
 
 def _visit_accept_node_declaration(ctx):
     """Visit an acceptNodeDeclaration context.
-    
+
     Grammar:
       acceptNodeDeclaration
         : (actionNodeUsageDeclaration)? ACCEPT acceptParameterPart
         ;
-    
+
     Returns:
       {name: "AcceptNodeDeclaration", declaration, acceptParameter}
     """
     if ctx is None:
         return None
-    
+
     decl = None
-    if hasattr(ctx, 'actionNodeUsageDeclaration') and ctx.actionNodeUsageDeclaration():
+    if hasattr(ctx, "actionNodeUsageDeclaration") and ctx.actionNodeUsageDeclaration():
         aud = ctx.actionNodeUsageDeclaration()
-        decl = {
-            "name": "ActionNodeUsageDeclaration",
-            "declaration": None
-        }
-        if hasattr(aud, 'usageDeclaration') and aud.usageDeclaration():
+        decl = {"name": "ActionNodeUsageDeclaration", "declaration": None}
+        if hasattr(aud, "usageDeclaration") and aud.usageDeclaration():
             ud = aud.usageDeclaration()
             if ud:
                 name, shortname = _get_usage_identification_from_ud(ud)
@@ -4727,82 +4875,75 @@ def _visit_accept_node_declaration(ctx):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "specialization": None
-                    }
+                        "specialization": None,
+                    },
                 }
-    
+
     accept_param = None
-    if hasattr(ctx, 'acceptParameterPart') and ctx.acceptParameterPart():
+    if hasattr(ctx, "acceptParameterPart") and ctx.acceptParameterPart():
         accept_param = _visit_accept_parameter_part(ctx.acceptParameterPart())
-    
+
     return {
         "name": "AcceptNodeDeclaration",
         "declaration": decl,
-        "acceptParameter": accept_param
+        "acceptParameter": accept_param,
     }
 
 
 def _visit_sender_receiver_part(ctx):
     """Visit a senderReceiverPart context.
-    
+
     Grammar:
       senderReceiverPart
         : VIA nodeParameterMember (TO nodeParameterMember)?
         | emptyParameterMember TO nodeParameterMember
         ;
-    
+
     Returns:
       {name: "SenderReceiverPart", via: nodeParameterMember, to: nodeParameterMember}
     """
     if ctx is None:
         return None
-    
+
     via = None
     to = None
-    nps = ctx.nodeParameterMember() if hasattr(ctx, 'nodeParameterMember') else None
-    
-    if hasattr(ctx, 'VIA') and ctx.VIA():
+    nps = ctx.nodeParameterMember() if hasattr(ctx, "nodeParameterMember") else None
+
+    if hasattr(ctx, "VIA") and ctx.VIA():
         # Alternative 1: VIA nodeParameterMember (TO nodeParameterMember)?
         if nps and len(nps) > 0:
             via = _visit_node_parameter_member(nps[0])
         if nps and len(nps) > 1:
             to = _visit_node_parameter_member(nps[1])
-    elif hasattr(ctx, 'TO') and ctx.TO():
+    elif hasattr(ctx, "TO") and ctx.TO():
         # Alternative 2: emptyParameterMember TO nodeParameterMember
         if nps and len(nps) > 0:
             to = _visit_node_parameter_member(nps[0])
-    
-    return {
-        "name": "SenderReceiverPart",
-        "via": via,
-        "to": to
-    }
+
+    return {"name": "SenderReceiverPart", "via": via, "to": to}
 
 
 def _visit_send_node_declaration(ctx):
     """Visit a sendNodeDeclaration context.
-    
+
     Grammar:
       sendNodeDeclaration
         : (actionNodeUsageDeclaration)? SEND nodeParameterMember senderReceiverPart?
         ;
-    
+
     Returns:
       {name: "SendNodeDeclaration", declaration, nodeParameter, senderReceiver}
     """
     if ctx is None:
         return None
-    
+
     decl = None
-    if hasattr(ctx, 'actionNodeUsageDeclaration') and ctx.actionNodeUsageDeclaration():
+    if hasattr(ctx, "actionNodeUsageDeclaration") and ctx.actionNodeUsageDeclaration():
         aud = ctx.actionNodeUsageDeclaration()
-        decl = {
-            "name": "ActionNodeUsageDeclaration",
-            "declaration": None
-        }
-        if hasattr(aud, 'usageDeclaration') and aud.usageDeclaration():
+        decl = {"name": "ActionNodeUsageDeclaration", "declaration": None}
+        if hasattr(aud, "usageDeclaration") and aud.usageDeclaration():
             ud = aud.usageDeclaration()
             if ud:
                 name, shortname = _get_usage_identification_from_ud(ud)
@@ -4813,50 +4954,47 @@ def _visit_send_node_declaration(ctx):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "specialization": None
-                    }
+                        "specialization": None,
+                    },
                 }
-    
+
     node_param = None
-    if hasattr(ctx, 'nodeParameterMember') and ctx.nodeParameterMember():
+    if hasattr(ctx, "nodeParameterMember") and ctx.nodeParameterMember():
         node_param = _visit_node_parameter_member(ctx.nodeParameterMember())
-    
+
     sender_receiver = None
-    if hasattr(ctx, 'senderReceiverPart') and ctx.senderReceiverPart():
+    if hasattr(ctx, "senderReceiverPart") and ctx.senderReceiverPart():
         sender_receiver = _visit_sender_receiver_part(ctx.senderReceiverPart())
-    
+
     return {
         "name": "SendNodeDeclaration",
         "declaration": decl,
         "nodeParameter": node_param,
-        "senderReceiver": sender_receiver
+        "senderReceiver": sender_receiver,
     }
 
 
 def _visit_assignment_node_declaration(ctx):
     """Visit an assignmentNodeDeclaration context.
-    
+
     Grammar:
       assignmentNodeDeclaration
         : (actionNodeUsageDeclaration)? ASSIGN assignmentTargetMember featureChainMember COLON_EQ nodeParameterMember
         ;
-    
+
     Returns:
       {name: "AssignmentNodeDeclaration", declaration, target, ownedRelationship1, ownedRelationship2}
     """
     if ctx is None:
         return None
-    
+
     decl = None
-    if hasattr(ctx, 'actionNodeUsageDeclaration') and ctx.actionNodeUsageDeclaration():
+    if hasattr(ctx, "actionNodeUsageDeclaration") and ctx.actionNodeUsageDeclaration():
         aud = ctx.actionNodeUsageDeclaration()
-        decl = {
-            "name": "ActionNodeUsageDeclaration",
-            "declaration": None
-        }
-        if hasattr(aud, 'usageDeclaration') and aud.usageDeclaration():
+        decl = {"name": "ActionNodeUsageDeclaration", "declaration": None}
+        if hasattr(aud, "usageDeclaration") and aud.usageDeclaration():
             ud = aud.usageDeclaration()
             if ud:
                 name, shortname = _get_usage_identification_from_ud(ud)
@@ -4867,41 +5005,41 @@ def _visit_assignment_node_declaration(ctx):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "specialization": None
-                    }
+                        "specialization": None,
+                    },
                 }
-    
+
     # assignmentTargetMember (the prefix like 'vehicle.')
     target = None
-    if hasattr(ctx, 'assignmentTargetMember') and ctx.assignmentTargetMember():
+    if hasattr(ctx, "assignmentTargetMember") and ctx.assignmentTargetMember():
         atm = ctx.assignmentTargetMember()
         target = _visit_assignment_target_member(atm)
-    
+
     # featureChainMember (ownedRelationship1)
     fcm = None
-    if hasattr(ctx, 'featureChainMember') and ctx.featureChainMember():
+    if hasattr(ctx, "featureChainMember") and ctx.featureChainMember():
         fcm = _visit_feature_chain_member(ctx.featureChainMember())
-    
+
     # nodeParameterMember (ownedRelationship2)
     npm = None
-    if hasattr(ctx, 'nodeParameterMember') and ctx.nodeParameterMember():
+    if hasattr(ctx, "nodeParameterMember") and ctx.nodeParameterMember():
         npm_ctx = ctx.nodeParameterMember()
         npm = _visit_node_parameter_member(npm_ctx)
-    
+
     return {
         "name": "AssignmentNodeDeclaration",
         "declaration": decl,
         "target": target,
         "ownedRelationship1": fcm,
-        "ownedRelationship2": npm
+        "ownedRelationship2": npm,
     }
 
 
 def _visit_assignment_target_member(ctx):
     """Visit an assignmentTargetMember context.
-    
+
     Grammar:
       assignmentTargetMember : assignmentTargetParameter ;
       assignmentTargetParameter : assignmentTargetBinding DOT ;
@@ -4909,35 +5047,35 @@ def _visit_assignment_target_member(ctx):
     """
     if ctx is None:
         return None
-    
-    if hasattr(ctx, 'assignmentTargetParameter') and ctx.assignmentTargetParameter():
+
+    if hasattr(ctx, "assignmentTargetParameter") and ctx.assignmentTargetParameter():
         atp = ctx.assignmentTargetParameter()
-        if hasattr(atp, 'assignmentTargetBinding') and atp.assignmentTargetBinding():
+        if hasattr(atp, "assignmentTargetBinding") and atp.assignmentTargetBinding():
             atb = atp.assignmentTargetBinding()
             # Extract the name from the binding
-            if hasattr(atb, 'nonFeatureChainPrimaryExpression') and atb.nonFeatureChainPrimaryExpression():
+            if (
+                hasattr(atb, "nonFeatureChainPrimaryExpression")
+                and atb.nonFeatureChainPrimaryExpression()
+            ):
                 nfcp = atb.nonFeatureChainPrimaryExpression()
                 # Get the text directly (it's a simple identifier)
                 name = atb.getText()
-                return {
-                    "name": "QualifiedName",
-                    "names": [name]
-                }
-    
+                return {"name": "QualifiedName", "names": [name]}
+
     return None
 
 
 def _visit_node_parameter_member(ctx):
     """Visit a nodeParameterMember context.
-    
+
     Grammar:
       nodeParameterMember : ownedRelatedElement += NodeParameter ;
     """
     if ctx is None:
         return None
-    
+
     owned_rel = []
-    if hasattr(ctx, 'nodeParameter') and ctx.nodeParameter():
+    if hasattr(ctx, "nodeParameter") and ctx.nodeParameter():
         np = ctx.nodeParameter()
         if not isinstance(np, list):
             np = [np]
@@ -4945,72 +5083,60 @@ def _visit_node_parameter_member(ctx):
             param_dict = _visit_node_parameter(p)
             if param_dict:
                 owned_rel.append(param_dict)
-    
-    return {
-        "name": "NodeParameterMember",
-        "ownedRelatedElement": owned_rel
-    }
+
+    return {"name": "NodeParameterMember", "ownedRelatedElement": owned_rel}
 
 
 def _visit_node_parameter(ctx):
     """Visit a nodeParameter context.
-    
+
     Grammar:
       nodeParameter : ownedRelationship = FeatureBinding ;
     """
     if ctx is None:
         return None
-    
+
     owned_rel = None
-    if hasattr(ctx, 'featureBinding') and ctx.featureBinding():
+    if hasattr(ctx, "featureBinding") and ctx.featureBinding():
         fb = ctx.featureBinding()
         owned_rel = _visit_feature_binding(fb)
-    
-    return {
-        "name": "NodeParameter",
-        "ownedRelationship": owned_rel
-    }
+
+    return {"name": "NodeParameter", "ownedRelationship": owned_rel}
 
 
 def _visit_feature_binding(ctx):
     """Visit a featureBinding context.
-    
+
     Grammar:
       featureBinding : ownedRelatedElement = OwnedExpression ;
     """
     if ctx is None:
         return None
-    
+
     owned_rel = None
-    if hasattr(ctx, 'ownedExpression') and ctx.ownedExpression():
+    if hasattr(ctx, "ownedExpression") and ctx.ownedExpression():
         oe = ctx.ownedExpression()
         owned_rel = _visit_owned_expression(oe)
-    
-    return {
-        "name": "FeatureBinding",
-        "ownedRelatedElement": owned_rel
-    }
+
+    return {"name": "FeatureBinding", "ownedRelatedElement": owned_rel}
 
 
 def _visit_owned_expression(ctx):
     """Visit an ownedExpression context."""
     if ctx is None:
         return None
-    
+
     # Extract the expression text
     expr_text = ctx.getText()
-    
-    return {
-        "name": "OwnedExpression",
-        "expression": expr_text
-    }
+
+    return {"name": "OwnedExpression", "expression": expr_text}
 
 
 def _get_usage_identification_from_ud(ud):
     """Extract name and shortname from a usageDeclaration context."""
     name = None
     shortname = None
-    if ud and hasattr(ud, 'identification') and ud.identification():
+    if ud and hasattr(ud, "identification") and ud.identification():
         ident = ud.identification()
         name, shortname = _extract_name_from_ident(ident)
     return name, shortname
@@ -5020,51 +5146,49 @@ def _visit_state_assignment_action_usage(ctx):
     """Visit a stateAssignmentActionUsage and return a dict."""
     if ctx is None:
         return None
-    
+
     decl = None
-    if hasattr(ctx, 'assignmentNodeDeclaration') and ctx.assignmentNodeDeclaration():
+    if hasattr(ctx, "assignmentNodeDeclaration") and ctx.assignmentNodeDeclaration():
         decl_dict = _visit_assignment_node_declaration(ctx.assignmentNodeDeclaration())
         decl = decl_dict
-    
+
     body = None
-    if hasattr(ctx, 'actionBody') and ctx.actionBody():
+    if hasattr(ctx, "actionBody") and ctx.actionBody():
         body = _visit_action_body(ctx.actionBody())
-    
-    return {
-        "name": "StateAssignmentActionUsage",
-        "declaration": decl,
-        "body": body
-    }
+
+    return {"name": "StateAssignmentActionUsage", "declaration": decl, "body": body}
 
 
 def _visit_transition_usage_member(ctx):
     """Visit a transitionUsageMember and return a dict."""
     if ctx is None:
         return None
-    
+
     prefix = None
-    if hasattr(ctx, 'memberPrefix') and ctx.memberPrefix():
+    if hasattr(ctx, "memberPrefix") and ctx.memberPrefix():
         mp = ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     transition_dict = None
-    if hasattr(ctx, 'transitionUsage') and ctx.transitionUsage():
+    if hasattr(ctx, "transitionUsage") and ctx.transitionUsage():
         transition_dict = _visit_transition_usage(ctx.transitionUsage())
-    
+
     return {
         "name": "TransitionUsageMember",
         "prefix": prefix,
-        "ownedRelatedElement": transition_dict
+        "ownedRelatedElement": transition_dict,
     }
 
 
 def _visit_transition_usage(ctx):
     """Visit a transitionUsage context and return a TransitionUsage dict.
-    
+
     Grammar:
       transitionUsage: TRANSITION (usageDeclaration? FIRST)? featureChainMember emptyParameterMember
         (emptyParameterMember triggerActionMember)? (guardExpressionMember)?
@@ -5072,19 +5196,19 @@ def _visit_transition_usage(ctx):
     """
     if ctx is None:
         return None
-    
+
     name = "TransitionUsage"
-    
+
     # Get declaration (optional transition name like 'off_to_starting')
     decl = None
-    if hasattr(ctx, 'usageDeclaration') and ctx.usageDeclaration():
+    if hasattr(ctx, "usageDeclaration") and ctx.usageDeclaration():
         ud = ctx.usageDeclaration()
         if ud:
             decl_name = None
             shortname = None
-            if hasattr(ud, 'identification') and ud.identification():
+            if hasattr(ud, "identification") and ud.identification():
                 ident = ud.identification()
-                if hasattr(ident, 'name') and ident.name():
+                if hasattr(ident, "name") and ident.name():
                     name_list = ident.name()
                     if name_list and isinstance(name_list, list):
                         if len(name_list) == 2:
@@ -5092,7 +5216,7 @@ def _visit_transition_usage(ctx):
                             decl_name = name_list[1].getText()
                         elif len(name_list) == 1:
                             decl_name = name_list[0].getText()
-            
+
             decl = {
                 "name": "UsageDeclaration",
                 "declaration": {
@@ -5100,56 +5224,58 @@ def _visit_transition_usage(ctx):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": decl_name
+                        "declaredName": decl_name,
                     },
                     # v0.88.1: ``transition t1 : T first e1;`` — the
                     # usageDeclaration can carry a typing; it was
                     # hardcoded to None and silently dropped.
-                    "specialization": _build_full_specialization_from_ud(ud)
-                }
+                    "specialization": _build_full_specialization_from_ud(ud),
+                },
             }
-    
+
     # Build ownedRelationship with all members
     owned_rel = []
-    
+
     # Source state from featureChainMember (e.g., 'first off')
-    if hasattr(ctx, 'featureChainMember') and ctx.featureChainMember():
+    if hasattr(ctx, "featureChainMember") and ctx.featureChainMember():
         fcm = ctx.featureChainMember()
-        if hasattr(fcm, 'qualifiedName') and fcm.qualifiedName():
+        if hasattr(fcm, "qualifiedName") and fcm.qualifiedName():
             qnames = fcm.qualifiedName()
             if not isinstance(qnames, list):
                 qnames = [qnames]
             if qnames:
                 src_text = ".".join(qn.getText() for qn in qnames if qn)
-                owned_rel.append({
-                    "name": "TransitionSourceMember",
-                    "memberElement": {
-                        "name": "QualifiedName",
-                        "names": src_text.split("::")
-                    },
-                    "ownedRelatedElement": []
-                })
-    
+                owned_rel.append(
+                    {
+                        "name": "TransitionSourceMember",
+                        "memberElement": {
+                            "name": "QualifiedName",
+                            "names": src_text.split("::"),
+                        },
+                        "ownedRelatedElement": [],
+                    }
+                )
+
     # Trigger (accept action) - TriggerActionMember
-    if hasattr(ctx, 'triggerActionMember') and ctx.triggerActionMember():
+    if hasattr(ctx, "triggerActionMember") and ctx.triggerActionMember():
         trigger_dict = _visit_trigger_action_member(ctx.triggerActionMember())
         if trigger_dict:
             owned_rel.append(trigger_dict)
-    
+
     # Guard - GuardExpressionMember
-    if hasattr(ctx, 'guardExpressionMember') and ctx.guardExpressionMember():
+    if hasattr(ctx, "guardExpressionMember") and ctx.guardExpressionMember():
         guard_dict = _visit_guard_expression_member(ctx.guardExpressionMember())
         if guard_dict:
             owned_rel.append(guard_dict)
-    
+
     # Effect - EffectBehaviorMember
-    if hasattr(ctx, 'effectBehaviorMember') and ctx.effectBehaviorMember():
+    if hasattr(ctx, "effectBehaviorMember") and ctx.effectBehaviorMember():
         effect_dict = _visit_effect_behavior_member(ctx.effectBehaviorMember())
         if effect_dict:
             owned_rel.append(effect_dict)
-    
+
     # Target state - TransitionSuccessionMember (contains TransitionSuccession)
-    if hasattr(ctx, 'transitionSuccessionMember') and ctx.transitionSuccessionMember():
+    if hasattr(ctx, "transitionSuccessionMember") and ctx.transitionSuccessionMember():
         tsm = ctx.transitionSuccessionMember()
         if isinstance(tsm, list):
             tsm = tsm[0]
@@ -5157,51 +5283,53 @@ def _visit_transition_usage(ctx):
             tsm_dict = _visit_transition_succession_member(tsm)
             if tsm_dict:
                 owned_rel.append(tsm_dict)
-    
+
     # Get body (action body)
     body = None
-    if hasattr(ctx, 'actionBody') and ctx.actionBody():
+    if hasattr(ctx, "actionBody") and ctx.actionBody():
         body = _visit_action_body(ctx.actionBody())
 
     # Whether the FIRST keyword was present
     # (grammar: TRANSITION ( usageDeclaration? FIRST )? ... — 'first' may
     # appear with or without a declared name)
-    has_first = bool(hasattr(ctx, 'FIRST') and ctx.FIRST())
+    has_first = bool(hasattr(ctx, "FIRST") and ctx.FIRST())
 
     return {
         "name": name,
         "declaration": decl,
         "hasFirst": has_first,
         "body": body,
-        "ownedRelationship": owned_rel
+        "ownedRelationship": owned_rel,
     }
 
 
 def _visit_state_behavior_usage_member(ctx):
     """Visit a behaviorUsageMember in a state body context.
-    
+
     Grammar: behaviorUsageMember: memberPrefix behaviorUsageElement ;
     BehaviorUsageMember class expects:
       ownedRelatedElement = BehaviorUsageElement { ownedRelationship = StateUsage|ActionUsage|... }
-    
+
     This handles stateUsage specially; for other usages falls back to the general handler.
     """
     if ctx is None:
         return None
-    
+
     prefix = None
-    if hasattr(ctx, 'memberPrefix') and ctx.memberPrefix():
+    if hasattr(ctx, "memberPrefix") and ctx.memberPrefix():
         mp = ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     # Navigate through behaviorUsageElement to find specific usage type
-    if hasattr(ctx, 'behaviorUsageElement') and ctx.behaviorUsageElement():
+    if hasattr(ctx, "behaviorUsageElement") and ctx.behaviorUsageElement():
         bue = ctx.behaviorUsageElement()
-        if hasattr(bue, 'stateUsage') and bue.stateUsage():
+        if hasattr(bue, "stateUsage") and bue.stateUsage():
             su = bue.stateUsage()
             if isinstance(su, list):
                 su = su[0]
@@ -5212,10 +5340,10 @@ def _visit_state_behavior_usage_member(ctx):
                     "prefix": prefix,
                     "ownedRelatedElement": {
                         "name": "BehaviorUsageElement",
-                        "ownedRelationship": usage_dict
-                    }
+                        "ownedRelationship": usage_dict,
+                    },
                 }
-    
+
     # Fall back to general handler
     return _visit_behavior_usage_member(ctx)
 
@@ -5232,7 +5360,7 @@ def _value_part_from_action_usage_declaration(aud_ctx):
     dump (``load_grammar`` already showed ``valuepart: None``), and the
     truncated tree then stayed stable on reload.
     """
-    if aud_ctx is None or not hasattr(aud_ctx, 'valuePart'):
+    if aud_ctx is None or not hasattr(aud_ctx, "valuePart"):
         return None
     vp_ctx = aud_ctx.valuePart()
     if isinstance(vp_ctx, list):
@@ -5244,16 +5372,20 @@ def _value_part_from_action_usage_declaration(aud_ctx):
 
 def _visit_action_usage_declaration(ctx):
     """Visit an actionUsageDeclaration and return the dict.
-    
+
     Grammar: actionUsageDeclaration: usageDeclaration? valuePart? ;
     ActionUsageDeclaration class expects:
       {"name": "ActionUsageDeclaration", "declaration": UsageDeclaration_or_None, "valuepart": ValuePart_or_None}
     """
     if ctx is None:
-        return {"name": "ActionUsageDeclaration", "declaration": None, "valuepart": None}
-    
+        return {
+            "name": "ActionUsageDeclaration",
+            "declaration": None,
+            "valuepart": None,
+        }
+
     decl = None
-    if hasattr(ctx, 'usageDeclaration') and ctx.usageDeclaration():
+    if hasattr(ctx, "usageDeclaration") and ctx.usageDeclaration():
         ud = ctx.usageDeclaration()
         if isinstance(ud, list):
             ud = ud[0]
@@ -5261,9 +5393,9 @@ def _visit_action_usage_declaration(ctx):
             # Extract name from usageDeclaration -> identification
             name = None
             shortname = None
-            if hasattr(ud, 'identification') and ud.identification():
+            if hasattr(ud, "identification") and ud.identification():
                 ident = ud.identification()
-                if hasattr(ident, 'name'):
+                if hasattr(ident, "name"):
                     name_list = ident.name()
                     if name_list and isinstance(name_list, list):
                         if len(name_list) == 2:
@@ -5271,11 +5403,11 @@ def _visit_action_usage_declaration(ctx):
                             name = name_list[1].getText()
                         elif len(name_list) == 1:
                             name_text = name_list[0].getText()
-                            if hasattr(ident, 'LT') and ident.LT() is not None:
+                            if hasattr(ident, "LT") and ident.LT() is not None:
                                 shortname = name_text
                             else:
                                 name = name_text
-            
+
             # Get specialization (e.g., ': VehicleStates' or ':> Foo')
             spec = None
             # Issue #90: `state mode [0..1] :>> ownedStates;` lost both the
@@ -5289,7 +5421,7 @@ def _visit_action_usage_declaration(ctx):
                     typed_by = _get_action_usage_subsetted_by(ctx)
                 if typed_by:
                     spec = _build_specialization(typed_by)
-            
+
             decl = {
                 "name": "UsageDeclaration",
                 "declaration": {
@@ -5297,12 +5429,12 @@ def _visit_action_usage_declaration(ctx):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": name
+                        "declaredName": name,
                     },
-                    "specialization": spec
-                }
+                    "specialization": spec,
+                },
             }
-    
+
     return {
         "name": "ActionUsageDeclaration",
         "declaration": decl,
@@ -5314,125 +5446,126 @@ def _visit_state_usage(ctx):
     """Visit a stateUsage context and return a StateUsage dict."""
     if ctx is None:
         return None
-    
+
     prefix = _get_occurrence_usage_prefix(ctx)
     keyword = "state"
-    
+
     # Get declaration
     decl = None
-    if hasattr(ctx, 'actionUsageDeclaration') and ctx.actionUsageDeclaration():
+    if hasattr(ctx, "actionUsageDeclaration") and ctx.actionUsageDeclaration():
         decl_dict = _visit_action_usage_declaration(ctx.actionUsageDeclaration())
         decl = decl_dict
-    
+
     # Get body
     body = None
-    if hasattr(ctx, 'stateUsageBody') and ctx.stateUsageBody():
+    if hasattr(ctx, "stateUsageBody") and ctx.stateUsageBody():
         su_body = ctx.stateUsageBody()
         if isinstance(su_body, list):
             su_body = su_body[0]
         if su_body:
             body_dict = _visit_state_usage_body(su_body)
             body = body_dict
-    
+
     return {
         "name": "StateUsage",
         "prefix": prefix,
         "keyword": keyword,
         "declaration": decl,
-        "body": body
+        "body": body,
     }
 
 
 def _visit_state_usage_body(ctx):
     """Visit a stateUsageBody context.
-    
+
     Grammar: stateUsageBody: SEMI | (PARALLEL)? LBRACE stateBodyItem* RBRACE ;
     StateUsageBody class expects: {"name": "StateUsageBody", "body": StateDefBody_dict}
     """
     if ctx is None:
         return {
             "name": "StateUsageBody",
-            "body": {"name": "StateDefBody", "part": None, "isParallel": None}
+            "body": {"name": "StateDefBody", "part": None, "isParallel": None},
         }
-    
+
     # stateUsageBody has stateBodyItem() directly (no stateDefBody wrapper)
     # _visit_state_def_body can handle this context since it checks stateBodyItem
     body = _visit_state_def_body(ctx)
-    
-    return {
-        "name": "StateUsageBody",
-        "body": body
-    }
+
+    return {"name": "StateUsageBody", "body": body}
 
 
 def _visit_source_succession_member(ctx):
     """Visit a sourceSuccessionMember (then transitions from a state)."""
     if ctx is None:
         return None
-    
+
     prefix = None
-    if hasattr(ctx, 'memberPrefix') and ctx.memberPrefix():
+    if hasattr(ctx, "memberPrefix") and ctx.memberPrefix():
         mp = ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     succession = None
-    if hasattr(ctx, 'succession') and ctx.succession():
+    if hasattr(ctx, "succession") and ctx.succession():
         succ = ctx.succession()
         if isinstance(succ, list):
             succ = succ[0]
         if succ:
             succession = _visit_succession(succ)
-    
+
     return {
         "name": "SourceSuccessionMember",
         "prefix": prefix,
-        "ownedRelatedElement": succession
+        "ownedRelatedElement": succession,
     }
 
 
 def _visit_target_transition_usage_member(ctx):
     """Visit a targetTransitionUsageMember.
-    
+
     Grammar: targetTransitionUsageMember: memberPrefix targetTransitionUsage ;
     TargetTransitionUsageMember class expects prefix and ownedRelatedElement=TargetTransitionUsage.
     """
     if ctx is None:
         return None
-    
+
     prefix = None
-    if hasattr(ctx, 'memberPrefix') and ctx.memberPrefix():
+    if hasattr(ctx, "memberPrefix") and ctx.memberPrefix():
         mp = ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     transition_dict = None
-    if hasattr(ctx, 'targetTransitionUsage') and ctx.targetTransitionUsage():
+    if hasattr(ctx, "targetTransitionUsage") and ctx.targetTransitionUsage():
         tt = ctx.targetTransitionUsage()
         if isinstance(tt, list):
             tt = tt[0]
         if tt:
             transition_dict = _visit_target_transition_usage(tt)
-    
+
     return {
         "name": "TargetTransitionUsageMember",
         "prefix": prefix,
-        "ownedRelatedElement": transition_dict
+        "ownedRelatedElement": transition_dict,
     }
 
 
 def _visit_target_transition_usage(ctx):
     """Visit a targetTransitionUsage context.
-    
+
     Grammar: targetTransitionUsage:
       emptyParameterMember (TRANSITION ...)? (guard)? (effect)? THEN transitionSuccessionMember actionBody ;
-    
+
     TargetTransitionUsage class expects:
       ownedRelationship1: TriggerActionMember (optional)
       ownedRelationship2: GuardExpressionMember (optional)
@@ -5442,100 +5575,104 @@ def _visit_target_transition_usage(ctx):
     """
     if ctx is None:
         return None
-    
+
     r1 = None  # TriggerActionMember
     r2 = None  # GuardExpressionMember
     r3 = None  # EffectBehaviorMember
     r4 = None  # TransitionSuccessionMember
-    
-    if hasattr(ctx, 'triggerActionMember') and ctx.triggerActionMember():
+
+    if hasattr(ctx, "triggerActionMember") and ctx.triggerActionMember():
         tam = ctx.triggerActionMember()
         if isinstance(tam, list):
             tam = tam[0]
         if tam:
             r1 = _visit_trigger_action_member(tam)
-    
-    if hasattr(ctx, 'guardExpressionMember') and ctx.guardExpressionMember():
+
+    if hasattr(ctx, "guardExpressionMember") and ctx.guardExpressionMember():
         gem = ctx.guardExpressionMember()
         if isinstance(gem, list):
             gem = gem[0]
         if gem:
             r2 = _visit_guard_expression_member(gem)
-    
-    if hasattr(ctx, 'effectBehaviorMember') and ctx.effectBehaviorMember():
+
+    if hasattr(ctx, "effectBehaviorMember") and ctx.effectBehaviorMember():
         ebm = ctx.effectBehaviorMember()
         if isinstance(ebm, list):
             ebm = ebm[0]
         if ebm:
             r3 = _visit_effect_behavior_member(ebm)
-    
-    if hasattr(ctx, 'transitionSuccessionMember') and ctx.transitionSuccessionMember():
+
+    if hasattr(ctx, "transitionSuccessionMember") and ctx.transitionSuccessionMember():
         tsm = ctx.transitionSuccessionMember()
         if isinstance(tsm, list):
             tsm = tsm[0]
         if tsm:
             r4 = _visit_transition_succession_member(tsm)
-    
+
     body = {"name": "ActionBody", "items": []}
-    if hasattr(ctx, 'actionBody') and ctx.actionBody():
+    if hasattr(ctx, "actionBody") and ctx.actionBody():
         body = _visit_action_body(ctx.actionBody())
-    
+
     return {
         "name": "TargetTransitionUsage",
         "ownedRelationship1": r1,
         "ownedRelationship2": r2,
         "ownedRelationship3": r3,
         "ownedRelationship4": r4,
-        "body": body
+        "body": body,
     }
 
 
 def _visit_entry_transition_member(ctx):
     """Visit an entryTransitionMember.
-    
+
     Grammar: entryTransitionMember: memberPrefix (guardedTargetSuccession | THEN transitionSuccessionMember) SEMI ;
-    
+
     EntryTransitionMember class expects ownedRelatedElement to be either:
     - GuardedTargetSuccession (when there's a guard)
     - TransitionSuccession (for plain 'then <state>;')
     """
     if ctx is None:
         return None
-    
+
     prefix = None
-    if hasattr(ctx, 'memberPrefix') and ctx.memberPrefix():
+    if hasattr(ctx, "memberPrefix") and ctx.memberPrefix():
         mp = ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     ownedRelatedElement = None
-    
-    if hasattr(ctx, 'guardedTargetSuccession') and ctx.guardedTargetSuccession():
+
+    if hasattr(ctx, "guardedTargetSuccession") and ctx.guardedTargetSuccession():
         gts = ctx.guardedTargetSuccession()
         if isinstance(gts, list):
             gts = gts[0]
         if gts:
             ownedRelatedElement = _visit_guarded_target_succession(gts)
-    elif hasattr(ctx, 'transitionSuccessionMember') and ctx.transitionSuccessionMember():
+    elif (
+        hasattr(ctx, "transitionSuccessionMember") and ctx.transitionSuccessionMember()
+    ):
         tsm = ctx.transitionSuccessionMember()
         if isinstance(tsm, list):
             tsm = tsm[0]
         if tsm:
             # Navigate directly to transitionSuccession to get TransitionSuccession dict
-            if hasattr(tsm, 'transitionSuccession') and tsm.transitionSuccession():
+            if hasattr(tsm, "transitionSuccession") and tsm.transitionSuccession():
                 ts = tsm.transitionSuccession()
                 if isinstance(ts, list):
                     ts = ts[0]
                 if ts:
                     ownedRelatedElement = _visit_transition_succession(ts)
-    
+
     return {
         "name": "EntryTransitionMember",
         "prefix": prefix,
-        "ownedRelatedElement": ownedRelatedElement
+        "ownedRelatedElement": ownedRelatedElement,
     }
 
 
@@ -5555,7 +5692,7 @@ def _visit_guarded_target_succession(ctx):
     owned_relationship = []
 
     gem = None
-    if hasattr(ctx, 'guardExpressionMember') and ctx.guardExpressionMember():
+    if hasattr(ctx, "guardExpressionMember") and ctx.guardExpressionMember():
         gem = ctx.guardExpressionMember()
         if isinstance(gem, list):
             gem = gem[0]
@@ -5564,20 +5701,22 @@ def _visit_guarded_target_succession(ctx):
             owned_relationship.append(guard_member)
 
     tsm = None
-    if hasattr(ctx, 'transitionSuccessionMember') and ctx.transitionSuccessionMember():
+    if hasattr(ctx, "transitionSuccessionMember") and ctx.transitionSuccessionMember():
         tsm = ctx.transitionSuccessionMember()
         if isinstance(tsm, list):
             tsm = tsm[0]
         ts = None
-        if hasattr(tsm, 'transitionSuccession') and tsm.transitionSuccession():
+        if hasattr(tsm, "transitionSuccession") and tsm.transitionSuccession():
             ts = tsm.transitionSuccession()
             if isinstance(ts, list):
                 ts = ts[0]
         if ts:
-            owned_relationship.append({
-                "name": "TransitionSuccessionMember",
-                "ownedRelatedElement": _visit_transition_succession(ts),
-            })
+            owned_relationship.append(
+                {
+                    "name": "TransitionSuccessionMember",
+                    "ownedRelatedElement": _visit_transition_succession(ts),
+                }
+            )
 
     return {
         "name": "GuardedTargetSuccession",
@@ -5589,11 +5728,11 @@ def _visit_succession(ctx):
     """Visit a succession context."""
     if ctx is None:
         return None
-    
+
     owned_rel = []
-    
+
     # Get the feature chain (source)
-    if hasattr(ctx, 'featureChainMember') and ctx.featureChainMember():
+    if hasattr(ctx, "featureChainMember") and ctx.featureChainMember():
         fc = ctx.featureChainMember()
         if isinstance(fc, list):
             fc = fc[0]
@@ -5601,9 +5740,9 @@ def _visit_succession(ctx):
             fc_dict = _visit_feature_chain_member(fc)
             if fc_dict:
                 owned_rel.append(fc_dict)
-    
+
     # Get empty parameter members
-    if hasattr(ctx, 'emptyParameterMember') and ctx.emptyParameterMember():
+    if hasattr(ctx, "emptyParameterMember") and ctx.emptyParameterMember():
         members = ctx.emptyParameterMember()
         if not isinstance(members, list):
             members = [members]
@@ -5611,70 +5750,64 @@ def _visit_succession(ctx):
             member_dict = _visit_empty_parameter_member(member)
             if member_dict:
                 owned_rel.append(member_dict)
-    
-    return {
-        "name": "OwnedSuccession",
-        "ownedRelationship": owned_rel
-    }
+
+    return {"name": "OwnedSuccession", "ownedRelationship": owned_rel}
 
 
 def _visit_transition_succession(ctx):
     """Visit a transitionSuccession context.
-    
+
     Grammar: transitionSuccession: emptyEndMember connectorEndMember ;
     Returns a TransitionSuccession dict.
     """
     if ctx is None:
         return None
-    
+
     cem_dict = None
-    if hasattr(ctx, 'connectorEndMember') and ctx.connectorEndMember():
+    if hasattr(ctx, "connectorEndMember") and ctx.connectorEndMember():
         cem = ctx.connectorEndMember()
         if isinstance(cem, list):
             cem = cem[0]
         if cem:
             cem_dict = _visit_connector_end_member(cem)
-    
+
     return {
         "name": "TransitionSuccession",
-        "ownedRelationship": [cem_dict] if cem_dict else []
+        "ownedRelationship": [cem_dict] if cem_dict else [],
     }
 
 
 def _visit_transition_succession_member(ctx):
     """Visit a transitionSuccessionMember context.
-    
+
     Grammar: transitionSuccessionMember: transitionSuccession ;
     Returns a TransitionSuccessionMember dict containing a TransitionSuccession.
     """
     if ctx is None:
         return None
-    
+
     succession = None
-    if hasattr(ctx, 'transitionSuccession') and ctx.transitionSuccession():
+    if hasattr(ctx, "transitionSuccession") and ctx.transitionSuccession():
         ts = ctx.transitionSuccession()
         if isinstance(ts, list):
             ts = ts[0]
         if ts:
             succession = _visit_transition_succession(ts)
-    
+
     if succession is None:
         succession = {"name": "TransitionSuccession", "ownedRelationship": []}
-    
-    return {
-        "name": "TransitionSuccessionMember",
-        "ownedRelatedElement": succession
-    }
+
+    return {"name": "TransitionSuccessionMember", "ownedRelatedElement": succession}
 
 
 def _visit_connector_end_member(ctx):
     """Visit a connectorEndMember context."""
     if ctx is None:
         return None
-    
+
     # connectorEndMember : ownedRelatedElement += ConnectorEnd
     elements = []
-    if hasattr(ctx, 'connectorEnd') and ctx.connectorEnd():
+    if hasattr(ctx, "connectorEnd") and ctx.connectorEnd():
         ce = ctx.connectorEnd()
         if not isinstance(ce, list):
             ce = [ce]
@@ -5682,37 +5815,34 @@ def _visit_connector_end_member(ctx):
             end_dict = _visit_connector_end(c)
             if end_dict:
                 elements.append(end_dict)
-    
-    return {
-        "name": "ConnectorEndMember",
-        "ownedRelatedElement": elements
-    }
+
+    return {"name": "ConnectorEndMember", "ownedRelatedElement": elements}
 
 
 def _visit_connector_end(ctx):
     """Visit a ConnectorEnd context.
-    
+
     Grammar: connectorEnd: (ownedCrossMultiplicityMember)? (name (COLON_COLON_GT | REFERENCES))? ownedReferenceSubsetting ownedMultiplicity? ;
     The target state name is in ownedReferenceSubsetting (as qualifiedName), not in the connector end's name.
     The optional name before '::>' or 'references' is the declaredName.
     """
     if ctx is None:
         return None
-    
+
     # Optional declared name (before '::>' or 'references')
     declared_name = None
-    if hasattr(ctx, 'name') and ctx.name():
+    if hasattr(ctx, "name") and ctx.name():
         n = ctx.name()
         if n:
             declared_name = n.getText()
-    
+
     # Required ownedReferenceSubsetting — contains the target qualified name
     # For connector ends, the qualified names are separated by '.' in the grammar
     owned_rel = []
-    if hasattr(ctx, 'ownedReferenceSubsetting') and ctx.ownedReferenceSubsetting():
+    if hasattr(ctx, "ownedReferenceSubsetting") and ctx.ownedReferenceSubsetting():
         ors = ctx.ownedReferenceSubsetting()
         qnames = []
-        if hasattr(ors, 'qualifiedName'):
+        if hasattr(ors, "qualifiedName"):
             qns = ors.qualifiedName()
             if not isinstance(qns, list):
                 qns = [qns]
@@ -5721,32 +5851,39 @@ def _visit_connector_end(ctx):
                     qnames.append(qn.getText())
         if qnames:
             # Use FeatureChain for connector ends (dumps with '.' separator)
-            owned_rel.append({
-                "name": "OwnedReferenceSubsetting",
-                "referencedFeature": None,
-                "ownedRelatedElement": [{
-                    "name": "OwnedFeatureChain",
-                    "feature": {
-                        "name": "FeatureChain",
-                        "ownedRelationship": [
-                            {
-                                "name": "OwnedFeatureChaining",
-                                "chainingFeature": {
-                                    "name": "QualifiedName",
-                                    "names": [name]
-                                }
-                            }
-                            for name in qnames
-                        ]
-                    }
-                }]
-            })
-    
+            owned_rel.append(
+                {
+                    "name": "OwnedReferenceSubsetting",
+                    "referencedFeature": None,
+                    "ownedRelatedElement": [
+                        {
+                            "name": "OwnedFeatureChain",
+                            "feature": {
+                                "name": "FeatureChain",
+                                "ownedRelationship": [
+                                    {
+                                        "name": "OwnedFeatureChaining",
+                                        "chainingFeature": {
+                                            "name": "QualifiedName",
+                                            "names": [name],
+                                        },
+                                    }
+                                    for name in qnames
+                                ],
+                            },
+                        }
+                    ],
+                }
+            )
+
     # Cross-multiplicity BEFORE the declared name (normative production):
     #   connectorEnd : (ownedCrossMultiplicityMember)?
     #                  (name (COLON_COLON_GT | REFERENCES))? ownedReferenceSubsetting ;
     # e.g. 'connect [0..1] a to [1] b;'
-    if hasattr(ctx, 'ownedCrossMultiplicityMember') and ctx.ownedCrossMultiplicityMember():
+    if (
+        hasattr(ctx, "ownedCrossMultiplicityMember")
+        and ctx.ownedCrossMultiplicityMember()
+    ):
         ocmm = ctx.ownedCrossMultiplicityMember()
         if isinstance(ocmm, list):
             ocmm = ocmm[0] if ocmm else None
@@ -5758,7 +5895,7 @@ def _visit_connector_end(ctx):
     return {
         "name": "ConnectorEnd",
         "declaredName": declared_name,
-        "ownedRelationship": owned_rel
+        "ownedRelationship": owned_rel,
     }
 
 
@@ -5768,23 +5905,23 @@ def _visit_state_non_behavior_body_item(ctx):
     """
     if ctx is None:
         return None
-    
+
     # Check for documentation
-    if hasattr(ctx, 'documentation') and ctx.documentation():
+    if hasattr(ctx, "documentation") and ctx.documentation():
         doc = ctx.documentation()
         if isinstance(doc, list):
             doc = doc[0]
         if doc:
             return _visit_documentation(doc)
-    
+
     # Check for annotatingElement
-    if hasattr(ctx, 'annotatingElement') and ctx.annotatingElement():
+    if hasattr(ctx, "annotatingElement") and ctx.annotatingElement():
         ae = ctx.annotatingElement()
         if isinstance(ae, list):
             ae = ae[0]
         if ae:
             return _visit_annotating_element(ae)
-    
+
     # Fall back to general handler for in/out params, parts, etc.
     return _visit_non_behavior_body_item(ctx)
 
@@ -5793,35 +5930,29 @@ def _visit_documentation(ctx):
     """Visit a documentation context."""
     if ctx is None:
         return None
-    
+
     body = None
-    if hasattr(ctx, 'documentationBody') and ctx.documentationBody():
+    if hasattr(ctx, "documentationBody") and ctx.documentationBody():
         body_text = ctx.documentationBody().getText()
         body = body_text
-    
-    return {
-        "name": "Documentation",
-        "body": body
-    }
+
+    return {"name": "Documentation", "body": body}
 
 
 def _visit_annotating_element(ctx):
     """Visit an annotatingElement context."""
     if ctx is None:
         return None
-    
+
     # Check for documentation
-    if hasattr(ctx, 'documentation') and ctx.documentation():
+    if hasattr(ctx, "documentation") and ctx.documentation():
         doc = ctx.documentation()
         if isinstance(doc, list):
             doc = doc[0]
         if doc:
             doc_dict = _visit_documentation(doc)
-            return {
-                "name": "AnnotatingElement",
-                "ownedRelatedElement": doc_dict
-            }
-    
+            return {"name": "AnnotatingElement", "ownedRelatedElement": doc_dict}
+
     return None
 
 
@@ -5829,46 +5960,40 @@ def _visit_empty_parameter_member(ctx):
     """Visit an emptyParameterMember context."""
     if ctx is None:
         return None
-    
+
     feature_chain = None
-    if hasattr(ctx, 'featureChainMember') and ctx.featureChainMember():
+    if hasattr(ctx, "featureChainMember") and ctx.featureChainMember():
         fc = ctx.featureChainMember()
         if isinstance(fc, list):
             fc = fc[0]
         if fc:
             feature_chain = _visit_feature_chain_member(fc)
-    elif hasattr(ctx, 'emptyUsage_') and ctx.emptyUsage_():
+    elif hasattr(ctx, "emptyUsage_") and ctx.emptyUsage_():
         pass
-    
-    return {
-        "name": "EmptyParameterMember",
-        "featureChain": feature_chain
-    }
+
+    return {"name": "EmptyParameterMember", "featureChain": feature_chain}
 
 
 def _visit_feature_chain_member(ctx):
     """Visit a featureChainMember context."""
     if ctx is None:
         return None
-    
+
     # Check for direct qualifiedName (simple case like 'maintenanceTime')
-    if hasattr(ctx, 'qualifiedName') and ctx.qualifiedName():
+    if hasattr(ctx, "qualifiedName") and ctx.qualifiedName():
         qn = ctx.qualifiedName()
         if isinstance(qn, list):
             qn = qn[0]
-        if qn and hasattr(qn, 'name') and qn.name():
+        if qn and hasattr(qn, "name") and qn.name():
             names = [n.getText() for n in qn.name()]
             return {
                 "name": "FeatureChainMember",
-                "memberElement": {
-                    "name": "QualifiedName",
-                    "names": names
-                }
+                "memberElement": {"name": "QualifiedName", "names": names},
             }
-    
+
     owned_rel = []
-    
-    if hasattr(ctx, 'featureReferenceMember') and ctx.featureReferenceMember():
+
+    if hasattr(ctx, "featureReferenceMember") and ctx.featureReferenceMember():
         refs = ctx.featureReferenceMember()
         if not isinstance(refs, list):
             refs = [refs]
@@ -5876,49 +6001,40 @@ def _visit_feature_chain_member(ctx):
             ref_dict = _visit_feature_reference_member(ref)
             if ref_dict:
                 owned_rel.append(ref_dict)
-    
+
     if owned_rel:
-        return {
-            "name": "FeatureChainMember",
-            "ownedRelationship": owned_rel
-        }
-    
-    return {
-        "name": "FeatureChainMember",
-        "ownedRelationship": []
-    }
+        return {"name": "FeatureChainMember", "ownedRelationship": owned_rel}
+
+    return {"name": "FeatureChainMember", "ownedRelationship": []}
 
 
 def _visit_feature_reference_member(ctx):
     """Visit a featureReferenceMember context."""
     if ctx is None:
         return None
-    
+
     qnames = []
-    if hasattr(ctx, 'qualifiedName') and ctx.qualifiedName():
+    if hasattr(ctx, "qualifiedName") and ctx.qualifiedName():
         qn = ctx.qualifiedName()
         if isinstance(qn, list):
             for q in qn:
-                if hasattr(q, 'name') and q.name():
+                if hasattr(q, "name") and q.name():
                     names = [n.getText() for n in q.name()]
                     qnames.extend(names)
         else:
-            if hasattr(qn, 'name') and qn.name():
+            if hasattr(qn, "name") and qn.name():
                 names = [n.getText() for n in qn.name()]
                 qnames = names
-    
+
     return {
         "name": "FeatureReferenceMember",
-        "memberElement": {
-            "name": "QualifiedName",
-            "names": qnames
-        }
+        "memberElement": {"name": "QualifiedName", "names": qnames},
     }
 
 
 def _visit_trigger_action_member(ctx):
     """Visit a triggerActionMember context.
-    
+
     Grammar: triggerActionMember: ACCEPT triggerAction ;
     triggerAction: acceptParameterPart ;
     TriggerActionMember class expects: {"name": "TriggerActionMember", "ownedRelatedElement": TriggerAction_dict}
@@ -5926,45 +6042,37 @@ def _visit_trigger_action_member(ctx):
     """
     if ctx is None:
         return None
-    
+
     trigger_action = None
-    if hasattr(ctx, 'triggerAction') and ctx.triggerAction():
+    if hasattr(ctx, "triggerAction") and ctx.triggerAction():
         ta = ctx.triggerAction()
         if isinstance(ta, list):
             ta = ta[0]
         if ta:
             part = None
-            if hasattr(ta, 'acceptParameterPart') and ta.acceptParameterPart():
+            if hasattr(ta, "acceptParameterPart") and ta.acceptParameterPart():
                 app = ta.acceptParameterPart()
                 if isinstance(app, list):
                     app = app[0]
                 if app:
                     part = _visit_accept_parameter_part(app)
-            trigger_action = {
-                "name": "TriggerAction",
-                "part": part
-            }
-    
+            trigger_action = {"name": "TriggerAction", "part": part}
+
     if trigger_action is None:
         return None  # No trigger found - return None so caller skips it
-    
-    return {
-        "name": "TriggerActionMember",
-        "ownedRelatedElement": trigger_action
-    }
 
-
+    return {"name": "TriggerActionMember", "ownedRelatedElement": trigger_action}
 
 
 def _visit_accept_parameter_part(ctx):
     """Visit an AcceptParameterPart context."""
     if ctx is None:
         return None
-    
+
     owned_rel = []
-    
+
     # Get payload parameter members
-    if hasattr(ctx, 'payloadParameterMember') and ctx.payloadParameterMember():
+    if hasattr(ctx, "payloadParameterMember") and ctx.payloadParameterMember():
         members = ctx.payloadParameterMember()
         if not isinstance(members, list):
             members = [members]
@@ -5972,9 +6080,9 @@ def _visit_accept_parameter_part(ctx):
             member_dict = _visit_payload_parameter_member(member)
             if member_dict:
                 owned_rel.append(member_dict)
-    
+
     # Get node parameter members
-    if hasattr(ctx, 'nodeParameterMember') and ctx.nodeParameterMember():
+    if hasattr(ctx, "nodeParameterMember") and ctx.nodeParameterMember():
         members = ctx.nodeParameterMember()
         if not isinstance(members, list):
             members = [members]
@@ -5982,47 +6090,41 @@ def _visit_accept_parameter_part(ctx):
             member_dict = _visit_node_parameter_member(member)
             if member_dict:
                 owned_rel.append(member_dict)
-    
-    return {
-        "name": "AcceptParameterPart",
-        "ownedRelationship": owned_rel
-    }
+
+    return {"name": "AcceptParameterPart", "ownedRelationship": owned_rel}
 
 
 def _visit_payload_parameter_member(ctx):
     """Visit a PayloadParameterMember context."""
     if ctx is None:
         return None
-    
+
     element = None
-    if hasattr(ctx, 'payloadParameter') and ctx.payloadParameter():
+    if hasattr(ctx, "payloadParameter") and ctx.payloadParameter():
         pp = ctx.payloadParameter()
         if isinstance(pp, list):
             pp = pp[0]
         if pp:
             element = _visit_payload_parameter(pp)
-    
-    return {
-        "name": "PayloadParameterMember",
-        "ownedRelatedElement": element
-    }
+
+    return {"name": "PayloadParameterMember", "ownedRelatedElement": element}
 
 
 def _visit_payload_parameter(ctx):
     """Visit a PayloadParameter context."""
     if ctx is None:
         return None
-    
+
     # Get feature reference
     feature = None
-    if hasattr(ctx, 'payloadFeature') and ctx.payloadFeature():
+    if hasattr(ctx, "payloadFeature") and ctx.payloadFeature():
         pf = ctx.payloadFeature()
         if pf:
             feature = _visit_payload_feature(pf)
-    
+
     # Get identification
     identification = None
-    if hasattr(ctx, 'identification') and ctx.identification():
+    if hasattr(ctx, "identification") and ctx.identification():
         ident = ctx.identification()
         if ident:
             name_list = ident.name()
@@ -6043,30 +6145,30 @@ def _visit_payload_parameter(ctx):
             identification = {
                 "name": "Identification",
                 "declaredShortName": shortname,
-                "declaredName": name
+                "declaredName": name,
             }
-    
+
     # Get trigger value part
     tvp = None
-    if hasattr(ctx, 'triggerValuePart') and ctx.triggerValuePart():
+    if hasattr(ctx, "triggerValuePart") and ctx.triggerValuePart():
         tv = ctx.triggerValuePart()
         if isinstance(tv, list):
             tv = tv[0]
         if tv:
             tvp = _visit_trigger_value_part(tv)
-    
+
     return {
         "name": "PayloadParameter",
         "feature": feature,
         "identification": identification,
         "pfsp": None,
-        "tvp": tvp
+        "tvp": tvp,
     }
 
 
 def _visit_payload_feature(ctx):
     """Visit a PayloadFeature context.
-    
+
     PayloadFeature class expects:
       identification, valuepart, multiplicity1, multiplicity2, ownedRelationship (OwnedFeatureTyping), pfsp
     For 'accept VehicleStartSignal': ownedRelationship contains the type name.
@@ -6075,14 +6177,14 @@ def _visit_payload_feature(ctx):
     """
     if ctx is None:
         return None
-    
+
     owned_rel = None
     # ownedFeatureTyping contains the payload type (e.g., VehicleStartSignal)
-    if hasattr(ctx, 'ownedFeatureTyping') and ctx.ownedFeatureTyping():
+    if hasattr(ctx, "ownedFeatureTyping") and ctx.ownedFeatureTyping():
         oft = ctx.ownedFeatureTyping()
         if isinstance(oft, list):
             oft = oft[0]
-        if oft and hasattr(oft, 'qualifiedName') and oft.qualifiedName():
+        if oft and hasattr(oft, "qualifiedName") and oft.qualifiedName():
             qns = oft.qualifiedName()
             if not isinstance(qns, list):
                 qns = [qns]
@@ -6098,19 +6200,19 @@ def _visit_payload_feature(ctx):
                         "name": "FeatureType",
                         "type": {
                             "name": "QualifiedName",
-                            "names": type_name.split("::")
+                            "names": type_name.split("::"),
                         },
-                        "ownedRelatedElement": []
-                    }
+                        "ownedRelatedElement": [],
+                    },
                 }
-    
+
     # identification (``accept msg : M`` — first grammar alternative:
     # ``identification payloadFeatureSpecializationPart valuePart?``)
     identification = None
-    if hasattr(ctx, 'identification') and ctx.identification():
+    if hasattr(ctx, "identification") and ctx.identification():
         ident = ctx.identification()
         if ident:
-            name_list = ident.name() if hasattr(ident, 'name') else None
+            name_list = ident.name() if hasattr(ident, "name") else None
             if name_list and isinstance(name_list, list):
                 if len(name_list) == 2:
                     shortname = name_list[0].getText()
@@ -6125,20 +6227,23 @@ def _visit_payload_feature(ctx):
                 identification = {
                     "name": "Identification",
                     "declaredShortName": shortname,
-                    "declaredName": name
+                    "declaredName": name,
                 }
-    
+
     # pfsp (the ``: M[1]`` specializations after the name)
     pfsp = None
-    if hasattr(ctx, 'payloadFeatureSpecializationPart') and ctx.payloadFeatureSpecializationPart():
+    if (
+        hasattr(ctx, "payloadFeatureSpecializationPart")
+        and ctx.payloadFeatureSpecializationPart()
+    ):
         pfsp = _build_pfsp_from_ctx(ctx.payloadFeatureSpecializationPart())
-    
+
     # valuePart (``accept msg = 3`` — ``identification valuePart``
     # alternative)
     valuepart = None
-    if hasattr(ctx, 'valuePart') and ctx.valuePart():
+    if hasattr(ctx, "valuePart") and ctx.valuePart():
         valuepart = _visit_value_part(ctx.valuePart())
-    
+
     return {
         "name": "PayloadFeature",
         "identification": identification,
@@ -6146,7 +6251,7 @@ def _visit_payload_feature(ctx):
         "multiplicity1": None,
         "multiplicity2": None,
         "ownedRelationship": owned_rel,
-        "pfsp": pfsp
+        "pfsp": pfsp,
     }
 
 
@@ -6154,136 +6259,124 @@ def _visit_trigger_value_part(ctx):
     """Visit a TriggerValuePart context."""
     if ctx is None:
         return None
-    
+
     tfv_dict = None
-    if hasattr(ctx, 'triggerFeatureValue') and ctx.triggerFeatureValue():
+    if hasattr(ctx, "triggerFeatureValue") and ctx.triggerFeatureValue():
         tfv = ctx.triggerFeatureValue()
         if isinstance(tfv, list):
             tfv = tfv[0]
         if tfv:
             tfv_dict = _visit_trigger_feature_value(tfv)
-    
-    return {
-        "name": "TriggerValuePart",
-        "ownedRelationship": tfv_dict
-    }
+
+    return {"name": "TriggerValuePart", "ownedRelationship": tfv_dict}
 
 
 def _visit_trigger_feature_value(ctx):
     """Visit a TriggerFeatureValue context.
-    
+
     Grammar: triggerFeatureValue : triggerExpression ;
     triggerExpression : (AT | WHEN | AFTER) argumentMember ;
     """
     if ctx is None:
         return None
-    
+
     trigger_expr = None
-    
-    if hasattr(ctx, 'triggerExpression') and ctx.triggerExpression():
+
+    if hasattr(ctx, "triggerExpression") and ctx.triggerExpression():
         te = ctx.triggerExpression()
         # Determine trigger keyword
         is_at = te.AT() is not None
         is_after = te.AFTER() is not None
-        is_when = getattr(te, 'WHEN', lambda: None)() is not None
+        is_when = getattr(te, "WHEN", lambda: None)() is not None
         trigger_kind = {
             "name": "TimeTriggerKind",
             "isAt": is_at,
             "isAfter": is_after,
-            "isWhen": is_when
+            "isWhen": is_when,
         }
 
         # Extract expression: (AT|AFTER) argumentMember | WHEN argumentExpressionMember
         owned_expr_member = None
-        if hasattr(te, 'argumentMember') and te.argumentMember():
+        if hasattr(te, "argumentMember") and te.argumentMember():
             am = te.argumentMember()
-            if hasattr(am, 'ownedExpression') and am.ownedExpression():
+            if hasattr(am, "ownedExpression") and am.ownedExpression():
                 oe = am.ownedExpression()
                 owned_expr = _visit_owned_expression(oe)
                 owned_expr_member = {
                     "name": "OwnedExpressionMember",
-                    "ownedRelatedElement": owned_expr
+                    "ownedRelatedElement": owned_expr,
                 }
-        elif hasattr(te, 'argumentExpressionMember') and te.argumentExpressionMember():
+        elif hasattr(te, "argumentExpressionMember") and te.argumentExpressionMember():
             aem = te.argumentExpressionMember()
-            if hasattr(aem, 'ownedExpression') and aem.ownedExpression():
+            if hasattr(aem, "ownedExpression") and aem.ownedExpression():
                 oe = aem.ownedExpression()
                 owned_expr = _visit_owned_expression(oe)
                 owned_expr_member = {
                     "name": "OwnedExpressionMember",
-                    "ownedRelatedElement": owned_expr
+                    "ownedRelatedElement": owned_expr,
                 }
 
         trigger_expr = {
             "name": "TriggerExpression",
             "kind": trigger_kind,
-            "ownedRelationship": owned_expr_member
+            "ownedRelationship": owned_expr_member,
         }
-    
-    return {
-        "name": "TriggerFeatureValue",
-        "ownedRelatedElement": trigger_expr
-    }
+
+    return {"name": "TriggerFeatureValue", "ownedRelatedElement": trigger_expr}
 
 
 def _visit_node_parameter_member(ctx):
     """Visit a NodeParameterMember context."""
     if ctx is None:
         return None
-    
+
     element = None
-    if hasattr(ctx, 'nodeParameter') and ctx.nodeParameter():
+    if hasattr(ctx, "nodeParameter") and ctx.nodeParameter():
         np = ctx.nodeParameter()
         if isinstance(np, list):
             np = np[0]
         if np:
             element = _visit_node_parameter(np)
-    
-    return {
-        "name": "NodeParameterMember",
-        "ownedRelatedElement": element
-    }
+
+    return {"name": "NodeParameterMember", "ownedRelatedElement": element}
 
 
 def _visit_node_parameter(ctx):
     """Visit a NodeParameter context."""
     if ctx is None:
         return None
-    
+
     # Check for featureBinding (expression binding like in assignment)
-    if hasattr(ctx, 'featureBinding') and ctx.featureBinding():
+    if hasattr(ctx, "featureBinding") and ctx.featureBinding():
         fb = ctx.featureBinding()
-        if hasattr(fb, 'ownedExpression') and fb.ownedExpression():
+        if hasattr(fb, "ownedExpression") and fb.ownedExpression():
             oe = fb.ownedExpression()
             owned_expr = _visit_owned_expression(oe)
             return {
                 "name": "NodeParameter",
                 "ownedRelationship": {
                     "name": "FeatureBinding",
-                    "ownedRelatedElement": owned_expr
-                }
+                    "ownedRelatedElement": owned_expr,
+                },
             }
-    
+
     # Check for qualifiedName (simple reference)
     qnames = []
-    if hasattr(ctx, 'qualifiedName') and ctx.qualifiedName():
+    if hasattr(ctx, "qualifiedName") and ctx.qualifiedName():
         qn = ctx.qualifiedName()
         if isinstance(qn, list):
             for q in qn:
-                if hasattr(q, 'name') and q.name():
+                if hasattr(q, "name") and q.name():
                     names = [n.getText() for n in q.name()]
                     qnames.extend(names)
         else:
-            if hasattr(qn, 'name') and qn.name():
+            if hasattr(qn, "name") and qn.name():
                 names = [n.getText() for n in qn.name()]
                 qnames = names
-    
+
     return {
         "name": "NodeParameter",
-        "memberElement": {
-            "name": "QualifiedName",
-            "names": qnames
-        }
+        "memberElement": {"name": "QualifiedName", "names": qnames},
     }
 
 
@@ -6291,21 +6384,21 @@ def _visit_guard_expression_member(ctx):
     """Visit a guardExpressionMember context."""
     if ctx is None:
         return None
-    
+
     keyword = "if"
-    if hasattr(ctx, 'GUARD') and ctx.GUARD():
+    if hasattr(ctx, "GUARD") and ctx.GUARD():
         keyword = "guard"
-    elif hasattr(ctx, 'IF') and ctx.IF():
+    elif hasattr(ctx, "IF") and ctx.IF():
         keyword = "if"
-    
+
     owned_element = None
-    if hasattr(ctx, 'ownedExpression') and ctx.ownedExpression():
+    if hasattr(ctx, "ownedExpression") and ctx.ownedExpression():
         owned_element = _visit_owned_expression(ctx.ownedExpression())
-    
+
     return {
         "name": "GuardExpressionMember",
         "keyword": keyword,
-        "ownedRelatedElement": owned_element
+        "ownedRelatedElement": owned_element,
     }
 
 
@@ -6353,14 +6446,12 @@ def _visit_effect_behavior_member(ctx):
         return None
 
     behavior, fallback_text = None, None
-    if hasattr(ctx, 'effectBehaviorUsage') and ctx.effectBehaviorUsage():
+    if hasattr(ctx, "effectBehaviorUsage") and ctx.effectBehaviorUsage():
         behavior, fallback_text = _visit_effect_behavior_usage(
-            ctx.effectBehaviorUsage())
+            ctx.effectBehaviorUsage()
+        )
 
-    member = {
-        "name": "EffectBehaviorMember",
-        "ownedRelatedElement": behavior
-    }
+    member = {"name": "EffectBehaviorMember", "ownedRelatedElement": behavior}
     if fallback_text:
         # Sibling key: read by the view extractors, ignored (and so
         # safely dropped) by the grammar classes.
@@ -6373,8 +6464,10 @@ def _visit_effect_behavior_usage(ctx):
     if ctx is None:
         return None
 
-    if hasattr(ctx, 'transitionPerformActionUsage') and \
-            ctx.transitionPerformActionUsage():
+    if (
+        hasattr(ctx, "transitionPerformActionUsage")
+        and ctx.transitionPerformActionUsage()
+    ):
         pu = ctx.transitionPerformActionUsage()
         if isinstance(pu, list):
             pu = pu[0]
@@ -6384,9 +6477,9 @@ def _visit_effect_behavior_usage(ctx):
     # the caller surfaces the declaration via a sibling ``text`` on the
     # EffectBehaviorMember dict (see _visit_effect_behavior_member).
     for alt_name, kind in (
-        ('transitionSendActionUsage', 'send'),
-        ('transitionAcceptActionUsage', 'accept'),
-        ('transitionAssignmentActionUsage', 'assign'),
+        ("transitionSendActionUsage", "send"),
+        ("transitionAcceptActionUsage", "accept"),
+        ("transitionAssignmentActionUsage", "assign"),
     ):
         if hasattr(ctx, alt_name):
             sub = getattr(ctx, alt_name)()
@@ -6394,17 +6487,18 @@ def _visit_effect_behavior_usage(ctx):
                 if isinstance(sub, list):
                     sub = sub[0]
                 node = None
-                for decl_name in ('sendNodeDeclaration',
-                                   'acceptNodeDeclaration',
-                                   'assignmentNodeDeclaration'):
+                for decl_name in (
+                    "sendNodeDeclaration",
+                    "acceptNodeDeclaration",
+                    "assignmentNodeDeclaration",
+                ):
                     if hasattr(sub, decl_name):
                         node = getattr(sub, decl_name)()
                         if node:
                             break
                 # Spaced text; the ``send``/``accept`` keyword already
                 # sits in the declaration, no kind prefix needed.
-                text = _ctx_spaced_text(
-                    node if node is not None else sub)
+                text = _ctx_spaced_text(node if node is not None else sub)
                 return None, text
     # emptyActionUsage_
     return None, None
@@ -6417,13 +6511,16 @@ def _visit_transition_perform_action_usage(ctx):
         return None
 
     declaration = None
-    if hasattr(ctx, 'performActionUsageDeclaration') and \
-            ctx.performActionUsageDeclaration():
+    if (
+        hasattr(ctx, "performActionUsageDeclaration")
+        and ctx.performActionUsageDeclaration()
+    ):
         declaration = _visit_perform_action_usage_declaration(
-            ctx.performActionUsageDeclaration())
+            ctx.performActionUsageDeclaration()
+        )
 
     items = []
-    if hasattr(ctx, 'actionBodyItem') and ctx.actionBodyItem():
+    if hasattr(ctx, "actionBodyItem") and ctx.actionBodyItem():
         body_items = ctx.actionBodyItem()
         if not isinstance(body_items, list):
             body_items = [body_items]
@@ -6446,20 +6543,17 @@ def _visit_action_body(ctx):
     """Visit an actionBody context and return an ActionBody dict."""
     if ctx is None:
         return None
-    
+
     items = []
-    if hasattr(ctx, 'actionBodyItem'):
+    if hasattr(ctx, "actionBodyItem"):
         body_items = ctx.actionBodyItem()
         if body_items and isinstance(body_items, list):
             for item_ctx in body_items:
                 item_dict = _visit_action_body_item(item_ctx)
                 if item_dict:
                     items.append(item_dict)
-    
-    return {
-        "name": "ActionBody",
-        "item": items
-    }
+
+    return {"name": "ActionBody", "item": items}
 
 
 def _make_constraint_definition_dict(ctx, member_prefix=None):
@@ -6468,12 +6562,12 @@ def _make_constraint_definition_dict(ctx, member_prefix=None):
     shortname = None
     if ctx is not None:
         dd = None
-        if hasattr(ctx, 'definitionDeclaration') and ctx.definitionDeclaration():
+        if hasattr(ctx, "definitionDeclaration") and ctx.definitionDeclaration():
             dd = ctx.definitionDeclaration()
-        
-        if dd and hasattr(dd, 'identification') and dd.identification():
+
+        if dd and hasattr(dd, "identification") and dd.identification():
             ident = dd.identification()
-            if hasattr(ident, 'name'):
+            if hasattr(ident, "name"):
                 name_list = ident.name()
                 if name_list and isinstance(name_list, list):
                     if len(name_list) == 2:
@@ -6482,12 +6576,12 @@ def _make_constraint_definition_dict(ctx, member_prefix=None):
                     elif len(name_list) == 1:
                         name_text = name_list[0].getText()
                         name, shortname = _extract_name_shortname(name_text)
-    
+
     occ_prefix = _get_occurrence_definition_prefix(ctx)
-    
+
     # Get body items from calculationBody
     body_parts = _visit_calculation_body_items(ctx)
-    
+
     return {
         "name": "PackageMember",
         "prefix": member_prefix,
@@ -6501,16 +6595,13 @@ def _make_constraint_definition_dict(ctx, member_prefix=None):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": name
+                        "declaredName": name,
                     },
-                    "subclassificationpart": _get_subclassification_part(ctx)
+                    "subclassificationpart": _get_subclassification_part(ctx),
                 },
-                "body": {
-                    "name": "CalculationBody",
-                    "part": body_parts
-                }
-            }
-        }
+                "body": {"name": "CalculationBody", "part": body_parts},
+            },
+        },
     }
 
 
@@ -6520,12 +6611,12 @@ def _make_calculation_definition_dict(ctx, member_prefix=None):
     shortname = None
     if ctx is not None:
         dd = None
-        if hasattr(ctx, 'definitionDeclaration') and ctx.definitionDeclaration():
+        if hasattr(ctx, "definitionDeclaration") and ctx.definitionDeclaration():
             dd = ctx.definitionDeclaration()
-        
-        if dd and hasattr(dd, 'identification') and dd.identification():
+
+        if dd and hasattr(dd, "identification") and dd.identification():
             ident = dd.identification()
-            if hasattr(ident, 'name'):
+            if hasattr(ident, "name"):
                 name_list = ident.name()
                 if name_list and isinstance(name_list, list):
                     if len(name_list) == 2:
@@ -6534,7 +6625,7 @@ def _make_calculation_definition_dict(ctx, member_prefix=None):
                     elif len(name_list) == 1:
                         name_text = name_list[0].getText()
                         name, shortname = _extract_name_shortname(name_text)
-    
+
     occ_prefix = _get_occurrence_definition_prefix(ctx)
     body_parts = _visit_calculation_body_items(ctx)
     return {
@@ -6550,22 +6641,19 @@ def _make_calculation_definition_dict(ctx, member_prefix=None):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": name
+                        "declaredName": name,
                     },
-                    "subclassificationpart": _get_subclassification_part(ctx)
+                    "subclassificationpart": _get_subclassification_part(ctx),
                 },
-                "body": {
-                    "name": "CalculationBody",
-                    "part": body_parts
-                }
-            }
-        }
+                "body": {"name": "CalculationBody", "part": body_parts},
+            },
+        },
     }
 
 
 def _make_connection_definition_dict(ctx, member_prefix=None):
     """Create a ConnectionDefinition dictionary.
-    
+
     ConnectionDefinition uses 'definition' wrapper pattern (like part, item, port).
     """
     name, shortname = _get_definition_identification(ctx)
@@ -6576,7 +6664,7 @@ def _make_connection_definition_dict(ctx, member_prefix=None):
         defn = ctx.definition()
         if hasattr(defn, "definitionBody") and defn.definitionBody():
             body_items = _visit_definition_body_dict(defn.definitionBody())
-    
+
     return {
         "name": "PackageMember",
         "prefix": member_prefix,
@@ -6592,46 +6680,49 @@ def _make_connection_definition_dict(ctx, member_prefix=None):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "subclassificationpart": _get_subclassification_part(ctx)
+                        "subclassificationpart": _get_subclassification_part(ctx),
                     },
                     "body": {
                         "name": "DefinitionBody",
-                        "ownedRelatedElement": body_items
-                    }
-                }
-            }
-        }
+                        "ownedRelatedElement": body_items,
+                    },
+                },
+            },
+        },
     }
 
 
 def _make_end_feature_usage_dict(ctx):
     """Create an EndFeatureUsage dictionary.
-    
+
     Grammar: endFeatureUsage: endUsagePrefix featureDeclaration usageCompletion ;
     endUsagePrefix: END ownedCrossFeatureMember ;
     """
     # Get name from endUsagePrefix -> ownedCrossFeatureMember -> ownedCrossFeature -> featureDeclaration
     name = None
     shortname = None
-    if hasattr(ctx, 'endUsagePrefix') and ctx.endUsagePrefix():
+    if hasattr(ctx, "endUsagePrefix") and ctx.endUsagePrefix():
         eup = ctx.endUsagePrefix()
-        if hasattr(eup, 'ownedCrossFeatureMember') and eup.ownedCrossFeatureMember():
+        if hasattr(eup, "ownedCrossFeatureMember") and eup.ownedCrossFeatureMember():
             ocfm = eup.ownedCrossFeatureMember()
             if isinstance(ocfm, list):
                 ocfm = ocfm[0]
-            if hasattr(ocfm, 'ownedCrossFeature') and ocfm.ownedCrossFeature():
+            if hasattr(ocfm, "ownedCrossFeature") and ocfm.ownedCrossFeature():
                 ocf = ocfm.ownedCrossFeature()
                 if isinstance(ocf, list):
                     ocf = ocf[0]
-                if hasattr(ocf, 'featureDeclaration') and ocf.featureDeclaration():
+                if hasattr(ocf, "featureDeclaration") and ocf.featureDeclaration():
                     fd = ocf.featureDeclaration()
                     if isinstance(fd, list):
                         fd = fd[0]
-                    if hasattr(fd, 'featureIdentification') and fd.featureIdentification():
+                    if (
+                        hasattr(fd, "featureIdentification")
+                        and fd.featureIdentification()
+                    ):
                         fi = fd.featureIdentification()
-                        if hasattr(fi, 'name') and fi.name():
+                        if hasattr(fi, "name") and fi.name():
                             n = fi.name()
                             if isinstance(n, list):
                                 n = n[0] if n else None
@@ -6642,34 +6733,37 @@ def _make_end_feature_usage_dict(ctx):
     # featureDeclaration, not in the cross-feature prefix; without this
     # fallback the dump emitted ``end ;`` and could not be reparsed.
     if name is None and shortname is None:
-        if hasattr(ctx, 'featureDeclaration') and ctx.featureDeclaration():
+        if hasattr(ctx, "featureDeclaration") and ctx.featureDeclaration():
             fd = ctx.featureDeclaration()
-            if hasattr(fd, 'featureIdentification') and fd.featureIdentification():
+            if hasattr(fd, "featureIdentification") and fd.featureIdentification():
                 fi = fd.featureIdentification()
-                if hasattr(fi, 'name') and fi.name():
+                if hasattr(fi, "name") and fi.name():
                     n = fi.name()
                     if isinstance(n, list):
                         n = n[0] if n else None
                     if n:
                         name = n.getText()
-    
+
     # Get specialization from endUsagePrefix -> ownedCrossFeatureMember -> ownedCrossFeature -> featureDeclaration
     prefix_specialization = None
-    if hasattr(ctx, 'endUsagePrefix') and ctx.endUsagePrefix():
+    if hasattr(ctx, "endUsagePrefix") and ctx.endUsagePrefix():
         eup = ctx.endUsagePrefix()
-        if hasattr(eup, 'ownedCrossFeatureMember') and eup.ownedCrossFeatureMember():
+        if hasattr(eup, "ownedCrossFeatureMember") and eup.ownedCrossFeatureMember():
             ocfm = eup.ownedCrossFeatureMember()
             if isinstance(ocfm, list):
                 ocfm = ocfm[0]
-            if hasattr(ocfm, 'ownedCrossFeature') and ocfm.ownedCrossFeature():
+            if hasattr(ocfm, "ownedCrossFeature") and ocfm.ownedCrossFeature():
                 ocf = ocfm.ownedCrossFeature()
                 if isinstance(ocf, list):
                     ocf = ocf[0]
-                if hasattr(ocf, 'featureDeclaration') and ocf.featureDeclaration():
+                if hasattr(ocf, "featureDeclaration") and ocf.featureDeclaration():
                     fd = ocf.featureDeclaration()
                     if isinstance(fd, list):
                         fd = fd[0]
-                    if hasattr(fd, 'featureSpecializationPart') and fd.featureSpecializationPart():
+                    if (
+                        hasattr(fd, "featureSpecializationPart")
+                        and fd.featureSpecializationPart()
+                    ):
                         fsp = fd.featureSpecializationPart()
                         prefix_specialization = _build_full_specialization_from_fsp(fsp)
 
@@ -6681,12 +6775,12 @@ def _make_end_feature_usage_dict(ctx):
     # export path's reparse).
     direct_specialization = None
     multiplicity_dict = None
-    if hasattr(ctx, 'featureDeclaration') and ctx.featureDeclaration():
+    if hasattr(ctx, "featureDeclaration") and ctx.featureDeclaration():
         fd = ctx.featureDeclaration()
-        if hasattr(fd, 'featureSpecializationPart') and fd.featureSpecializationPart():
+        if hasattr(fd, "featureSpecializationPart") and fd.featureSpecializationPart():
             fsp = fd.featureSpecializationPart()
             direct_specialization = _build_full_specialization_from_fsp(fsp)
-            if hasattr(fsp, 'multiplicityPart') and fsp.multiplicityPart():
+            if hasattr(fsp, "multiplicityPart") and fsp.multiplicityPart():
                 mp = fsp.multiplicityPart()
                 multiplicity_dict = _extract_multiplicity_from_mp(mp)
 
@@ -6696,8 +6790,12 @@ def _make_end_feature_usage_dict(ctx):
     # ``end a [1] : Type;``, where it was dropped).
     specialization = None
     if prefix_specialization or direct_specialization:
-        specs = [s for part in (prefix_specialization, direct_specialization)
-                 if part for s in part["specialization"]]
+        specs = [
+            s
+            for part in (prefix_specialization, direct_specialization)
+            if part
+            for s in part["specialization"]
+        ]
         # Merge multiplicity from whichever part carried it (the direct
         # declaration for unnamed ends, the cross-feature prefix for named
         # ends).  multiplicity_first must survive the rebuild so the dump
@@ -6711,19 +6809,19 @@ def _make_end_feature_usage_dict(ctx):
         # ``end b : T [1];`` parses as prefix ``b : T`` + direct ``[1]``;
         # the raw count of 0 would dump the bound before the typing).
         prefix_spec_count = (
-            len(prefix_specialization["specialization"])
-            if prefix_specialization else 0
+            len(prefix_specialization["specialization"]) if prefix_specialization else 0
         )
         for part, offset in (
             (prefix_specialization, 0),
             (direct_specialization, prefix_spec_count),
         ):
-            if part and part.get("multiplicity") is not None \
-                    and merged_multiplicity is None:
+            if (
+                part
+                and part.get("multiplicity") is not None
+                and merged_multiplicity is None
+            ):
                 merged_multiplicity = part["multiplicity"]
-                merged_multiplicity_first = bool(
-                    part.get("multiplicity_first")
-                )
+                merged_multiplicity_first = bool(part.get("multiplicity_first"))
                 after = part.get("multiplicity_after")
                 merged_multiplicity_after = (
                     after + offset if after is not None else None
@@ -6743,19 +6841,19 @@ def _make_end_feature_usage_dict(ctx):
     if specialization and multiplicity_dict and not specialization["multiplicity"]:
         specialization["multiplicity"] = multiplicity_dict
         specialization["multiplicity2"] = None
-    
+
     # Get value part and body from usageCompletion
     valuepart = None
     body_items = []
-    if hasattr(ctx, 'usageCompletion') and ctx.usageCompletion():
+    if hasattr(ctx, "usageCompletion") and ctx.usageCompletion():
         uc = ctx.usageCompletion()
-        if hasattr(uc, 'valuePart') and uc.valuePart():
+        if hasattr(uc, "valuePart") and uc.valuePart():
             valuepart = _visit_value_part(uc.valuePart())
-        if hasattr(uc, 'usageBody') and uc.usageBody():
+        if hasattr(uc, "usageBody") and uc.usageBody():
             ub = uc.usageBody()
-            if hasattr(ub, 'definitionBody') and ub.definitionBody():
+            if hasattr(ub, "definitionBody") and ub.definitionBody():
                 body_items = _visit_definition_body_dict(ub.definitionBody())
-    
+
     return {
         "name": "NonOccurrenceUsageElement",
         "ownedRelatedElement": {
@@ -6773,9 +6871,9 @@ def _make_end_feature_usage_dict(ctx):
                         "name": "FeatureDirection",
                         "in": "",
                         "out": "",
-                        "inout": ""
-                    }
-                }
+                        "inout": "",
+                    },
+                },
             },
             "usage": {
                 "name": "Usage",
@@ -6786,10 +6884,10 @@ def _make_end_feature_usage_dict(ctx):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "specialization": specialization
-                    }
+                        "specialization": specialization,
+                    },
                 },
                 "completion": {
                     "name": "UsageCompletion",
@@ -6798,18 +6896,18 @@ def _make_end_feature_usage_dict(ctx):
                         "name": "UsageBody",
                         "body": {
                             "name": "DefinitionBody",
-                            "ownedRelatedElement": body_items
-                        }
-                    }
-                }
-            }
-        }
+                            "ownedRelatedElement": body_items,
+                        },
+                    },
+                },
+            },
+        },
     }
 
 
 def _make_flow_connection_definition_dict(ctx, member_prefix=None):
     """Create a FlowConnectionDefinition dictionary.
-    
+
     FlowConnectionDefinition uses 'definition' wrapper pattern.
     """
     name, shortname = _get_definition_identification(ctx)
@@ -6820,7 +6918,7 @@ def _make_flow_connection_definition_dict(ctx, member_prefix=None):
         defn = ctx.definition()
         if hasattr(defn, "definitionBody") and defn.definitionBody():
             body_items = _visit_definition_body_dict(defn.definitionBody())
-    
+
     return {
         "name": "PackageMember",
         "prefix": member_prefix,
@@ -6836,23 +6934,23 @@ def _make_flow_connection_definition_dict(ctx, member_prefix=None):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "subclassificationpart": _get_subclassification_part(ctx)
+                        "subclassificationpart": _get_subclassification_part(ctx),
                     },
                     "body": {
                         "name": "DefinitionBody",
-                        "ownedRelatedElement": body_items
-                    }
-                }
-            }
-        }
+                        "ownedRelatedElement": body_items,
+                    },
+                },
+            },
+        },
     }
 
 
 def _make_reference_usage_dict(ctx):
     """Create a ReferenceUsage dictionary.
-    
+
     Grammar: referenceUsage: (endUsagePrefix | refPrefix) REF usage ;
     Example: ref :>> payload : Fuel;
     """
@@ -6864,16 +6962,16 @@ def _make_reference_usage_dict(ctx):
     direction_in = ""
     direction_out = ""
     direction_inout = ""
-    
-    if hasattr(ctx, 'usage') and ctx.usage():
+
+    if hasattr(ctx, "usage") and ctx.usage():
         usage = ctx.usage()
         # Get identification from usage
-        if hasattr(usage, 'usageDeclaration') and usage.usageDeclaration():
+        if hasattr(usage, "usageDeclaration") and usage.usageDeclaration():
             ud = usage.usageDeclaration()
             # Check for identification (name)
-            if hasattr(ud, 'identification') and ud.identification():
+            if hasattr(ud, "identification") and ud.identification():
                 ident = ud.identification()
-                if hasattr(ident, 'name'):
+                if hasattr(ident, "name"):
                     name_list = ident.name()
                     if name_list:
                         if isinstance(name_list, list):
@@ -6890,25 +6988,25 @@ def _make_reference_usage_dict(ctx):
         # the usage: a direct ``usage.valuePart()`` read always returned
         # None, so ``ref template = sharedTemplate;`` dropped its value.
         uc = None
-        if hasattr(usage, 'usageCompletion') and usage.usageCompletion():
+        if hasattr(usage, "usageCompletion") and usage.usageCompletion():
             uc = usage.usageCompletion()
-        if uc is not None and hasattr(uc, 'valuePart') and uc.valuePart():
+        if uc is not None and hasattr(uc, "valuePart") and uc.valuePart():
             valuepart = _visit_value_part(uc.valuePart())
-        elif hasattr(usage, 'valuePart') and usage.valuePart():
+        elif hasattr(usage, "valuePart") and usage.valuePart():
             valuepart = _visit_value_part(usage.valuePart())
 
     # Issue #168: direction rides on refPrefix().featureDirection() (same
     # source the default-reference path uses); without this `in ref y;`
     # lost its direction and re-emitted as a bare `ref y;`.
-    if ctx is not None and hasattr(ctx, 'refPrefix') and ctx.refPrefix():
+    if ctx is not None and hasattr(ctx, "refPrefix") and ctx.refPrefix():
         rp = ctx.refPrefix()
-        if hasattr(rp, 'featureDirection') and rp.featureDirection():
+        if hasattr(rp, "featureDirection") and rp.featureDirection():
             direction_text = rp.featureDirection().getText()
-            if direction_text == 'in':
+            if direction_text == "in":
                 direction_in = "in "
-            elif direction_text == 'out':
+            elif direction_text == "out":
                 direction_out = "out"
-            elif direction_text == 'inout':
+            elif direction_text == "inout":
                 direction_inout = "inout"
 
     return {
@@ -6926,8 +7024,8 @@ def _make_reference_usage_dict(ctx):
                     "name": "FeatureDirection",
                     "in": direction_in,
                     "out": direction_out,
-                    "inout": direction_inout
-                }
+                    "inout": direction_inout,
+                },
             },
             "usage": {
                 "name": "Usage",
@@ -6938,50 +7036,50 @@ def _make_reference_usage_dict(ctx):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "specialization": specialization
-                    }
+                        "specialization": specialization,
+                    },
                 },
                 "completion": {
                     "name": "UsageCompletion",
                     "valuepart": valuepart,
                     "body": {
                         "name": "UsageBody",
-                        "body": {
-                            "name": "DefinitionBody",
-                            "ownedRelatedElement": []
-                        }
-                    }
-                }
-            }
-        }
+                        "body": {"name": "DefinitionBody", "ownedRelatedElement": []},
+                    },
+                },
+            },
+        },
     }
 
 
 def _make_state_usage_dict(ctx, prefix=None):
     """Create a StateUsage dictionary for package-level state usages.
-    
+
     State usage: state Name : TypeName { ... }
     Wrapped: PackageMember -> UsageElement -> OccurrenceUsageElement -> BehaviorUsageElement -> StateUsage
     """
     if ctx is None:
         return None
-    
+
     # Build the declaration from actionUsageDeclaration
     decl_dict = None
-    if hasattr(ctx, 'actionUsageDeclaration') and ctx.actionUsageDeclaration():
+    if hasattr(ctx, "actionUsageDeclaration") and ctx.actionUsageDeclaration():
         decl_dict = _visit_action_usage_declaration(ctx.actionUsageDeclaration())
-    
+
     # Parse the body (stateUsageBody)
-    body_dict = {"name": "StateUsageBody", "body": {"name": "StateDefBody", "part": None, "isParallel": None}}
-    if hasattr(ctx, 'stateUsageBody') and ctx.stateUsageBody():
+    body_dict = {
+        "name": "StateUsageBody",
+        "body": {"name": "StateDefBody", "part": None, "isParallel": None},
+    }
+    if hasattr(ctx, "stateUsageBody") and ctx.stateUsageBody():
         sub = ctx.stateUsageBody()
         if isinstance(sub, list):
             sub = sub[0]
         if sub:
             body_dict = _visit_state_usage_body(sub)
-    
+
     occ_prefix = _get_occurrence_usage_prefix(ctx)
     return {
         "name": "PackageMember",
@@ -6999,11 +7097,11 @@ def _make_state_usage_dict(ctx, prefix=None):
                         # usage's occurrence prefix) was passed here.
                         "prefix": occ_prefix,
                         "declaration": decl_dict,
-                        "body": body_dict
-                    }
-                }
-            }
-        }
+                        "body": body_dict,
+                    },
+                },
+            },
+        },
     }
 
 
@@ -7039,7 +7137,7 @@ def _make_exhibit_state_usage_dict(ctx, prefix=None):
     specialization = _build_full_specialization_from_ctx(ctx)
 
     decl_dict = None
-    if hasattr(ctx, 'usageDeclaration') and ctx.usageDeclaration():
+    if hasattr(ctx, "usageDeclaration") and ctx.usageDeclaration():
         ud = ctx.usageDeclaration()
         if isinstance(ud, list):
             ud = ud[0] if ud else None
@@ -7053,17 +7151,20 @@ def _make_exhibit_state_usage_dict(ctx, prefix=None):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "specialization": specialization
-                    }
+                        "specialization": specialization,
+                    },
                 },
-                "valuepart": None
+                "valuepart": None,
             }
 
     # Body: a stateUsageBody, exactly like a plain stateUsage.
-    body_dict = {"name": "StateUsageBody", "body": {"name": "StateDefBody", "part": None, "isParallel": None}}
-    if hasattr(ctx, 'stateUsageBody') and ctx.stateUsageBody():
+    body_dict = {
+        "name": "StateUsageBody",
+        "body": {"name": "StateDefBody", "part": None, "isParallel": None},
+    }
+    if hasattr(ctx, "stateUsageBody") and ctx.stateUsageBody():
         sub = ctx.stateUsageBody()
         if isinstance(sub, list):
             sub = sub[0]
@@ -7085,57 +7186,64 @@ def _make_exhibit_state_usage_dict(ctx, prefix=None):
                         "exhibit": True,
                         "keyword": "state",
                         "declaration": decl_dict,
-                        "body": body_dict
-                    }
-                }
-            }
-        }
+                        "body": body_dict,
+                    },
+                },
+            },
+        },
     }
 
 
 def _make_calculation_usage_dict(ctx, prefix=None):
     """Create a CalculationUsage dictionary.
-    
+
     calc Name ;
     Wrapped: ... -> BehaviorUsageElement -> CalculationUsage
-    
+
     Per grammar, CalculationUsage uses actionUsageDeclaration (not calculationUsageDeclaration).
     """
     name = None
     shortname = None
     typed_by = None
     redefined_feature = None
-    
+
     if ctx is not None:
         cud = None
         # Try both actionUsageDeclaration and calculationUsageDeclaration
-        if hasattr(ctx, 'actionUsageDeclaration') and ctx.actionUsageDeclaration():
+        if hasattr(ctx, "actionUsageDeclaration") and ctx.actionUsageDeclaration():
             cud = ctx.actionUsageDeclaration()
-        elif hasattr(ctx, 'calculationUsageDeclaration') and ctx.calculationUsageDeclaration():
+        elif (
+            hasattr(ctx, "calculationUsageDeclaration")
+            and ctx.calculationUsageDeclaration()
+        ):
             cud = ctx.calculationUsageDeclaration()
-        
+
         ud = None
-        if cud and hasattr(cud, 'usageDeclaration') and cud.usageDeclaration():
+        if cud and hasattr(cud, "usageDeclaration") and cud.usageDeclaration():
             ud = cud.usageDeclaration()
-        
+
         # Check for redefinitions in featureSpecializationPart
-        if ud and hasattr(ud, 'featureSpecializationPart') and ud.featureSpecializationPart():
+        if (
+            ud
+            and hasattr(ud, "featureSpecializationPart")
+            and ud.featureSpecializationPart()
+        ):
             fsp = ud.featureSpecializationPart()
-            if hasattr(fsp, 'featureSpecialization') and fsp.featureSpecialization():
+            if hasattr(fsp, "featureSpecialization") and fsp.featureSpecialization():
                 specs = fsp.featureSpecialization()
                 if not isinstance(specs, list):
                     specs = [specs]
                 for spec in specs:
-                    if hasattr(spec, 'redefinitions') and spec.redefinitions():
+                    if hasattr(spec, "redefinitions") and spec.redefinitions():
                         redef_text = spec.redefinitions().getText()
                         # Extract name from :>>name
-                        if redef_text.startswith(':>>'):
+                        if redef_text.startswith(":>>"):
                             redefined_feature = redef_text[3:].strip()
                             name = redefined_feature
-        
-        if ud and hasattr(ud, 'identification') and ud.identification():
+
+        if ud and hasattr(ud, "identification") and ud.identification():
             ident = ud.identification()
-            if hasattr(ident, 'name'):
+            if hasattr(ident, "name"):
                 name_list = ident.name()
                 if name_list and isinstance(name_list, list):
                     if len(name_list) == 2:
@@ -7144,12 +7252,12 @@ def _make_calculation_usage_dict(ctx, prefix=None):
                     elif len(name_list) == 1:
                         name_text = name_list[0].getText()
                         name, shortname = _extract_name_shortname(name_text)
-        
+
         # Extract typed_by for the specialization
         typed_by = _get_action_usage_typed_by(ctx)
         if typed_by is None:
             typed_by = _get_action_usage_subsetted_by(ctx)
-    
+
     spec_full = _full_specialization_for_ctx(ctx)
     if spec_full is not None:
         specialization = spec_full
@@ -7157,7 +7265,7 @@ def _make_calculation_usage_dict(ctx, prefix=None):
         specialization = _build_specialization(typed_by) if typed_by else None
     body_parts = _visit_calculation_body_items(ctx)
     occ_prefix = _get_occurrence_usage_prefix(ctx) if ctx else None
-    
+
     # Build declaration
     declaration = {
         "name": "CalculationUsageDeclaration",
@@ -7168,26 +7276,28 @@ def _make_calculation_usage_dict(ctx, prefix=None):
                 "identification": {
                     "name": "Identification",
                     "declaredShortName": shortname,
-                    "declaredName": name
+                    "declaredName": name,
                 },
-                "specialization": specialization
-            }
+                "specialization": specialization,
+            },
         },
-        "valuepart": None
+        "valuepart": None,
     }
-    
+
     # Build ownedRelationship for redefinitions
     owned_relationship = []
     if redefined_feature:
-        owned_relationship.append({
-            "name": "OwnedReferenceSubsetting",
-            "referencedFeature": {
-                "name": "QualifiedName",
-                "names": [redefined_feature]
-            },
-            "ownedRelatedElement": []
-        })
-    
+        owned_relationship.append(
+            {
+                "name": "OwnedReferenceSubsetting",
+                "referencedFeature": {
+                    "name": "QualifiedName",
+                    "names": [redefined_feature],
+                },
+                "ownedRelatedElement": [],
+            }
+        )
+
     result = {
         "name": "PackageMember",
         "prefix": None,
@@ -7201,19 +7311,18 @@ def _make_calculation_usage_dict(ctx, prefix=None):
                         "name": "CalculationUsage",
                         "prefix": occ_prefix or prefix,
                         "declaration": declaration,
-                        "body": {
-                            "name": "CalculationBody",
-                            "part": body_parts
-                        }
-                    }
-                }
-            }
-        }
+                        "body": {"name": "CalculationBody", "part": body_parts},
+                    },
+                },
+            },
+        },
     }
-    
+
     if owned_relationship:
-        result["ownedRelatedElement"]["ownedRelatedElement"]["ownedRelatedElement"]["ownedRelationship"]["ownedRelationship"] = owned_relationship
-    
+        result["ownedRelatedElement"]["ownedRelatedElement"]["ownedRelatedElement"][
+            "ownedRelationship"
+        ]["ownedRelationship"] = owned_relationship
+
     return result
 
 
@@ -7227,7 +7336,7 @@ def _make_nested_calculation_usage_dict(ctx, prefix=None):
 
 def _make_constraint_usage_dict(ctx, prefix=None):
     """Create a ConstraintUsage dictionary.
-    
+
     constraint Name ;
     """
     name = None
@@ -7237,20 +7346,26 @@ def _make_constraint_usage_dict(ctx, prefix=None):
     if ctx is not None:
         cud = None
         # Try several possibilities
-        if hasattr(ctx, 'constraintUsageDeclaration') and ctx.constraintUsageDeclaration():
+        if (
+            hasattr(ctx, "constraintUsageDeclaration")
+            and ctx.constraintUsageDeclaration()
+        ):
             cud = ctx.constraintUsageDeclaration()
-        elif hasattr(ctx, 'actionUsageDeclaration') and ctx.actionUsageDeclaration():
+        elif hasattr(ctx, "actionUsageDeclaration") and ctx.actionUsageDeclaration():
             cud = ctx.actionUsageDeclaration()
-        elif hasattr(ctx, 'calculationUsageDeclaration') and ctx.calculationUsageDeclaration():
+        elif (
+            hasattr(ctx, "calculationUsageDeclaration")
+            and ctx.calculationUsageDeclaration()
+        ):
             cud = ctx.calculationUsageDeclaration()
-        
+
         ud = None
-        if cud and hasattr(cud, 'usageDeclaration') and cud.usageDeclaration():
+        if cud and hasattr(cud, "usageDeclaration") and cud.usageDeclaration():
             ud = cud.usageDeclaration()
-        
-        if ud and hasattr(ud, 'identification') and ud.identification():
+
+        if ud and hasattr(ud, "identification") and ud.identification():
             ident = ud.identification()
-            if hasattr(ident, 'name'):
+            if hasattr(ident, "name"):
                 name_list = ident.name()
                 if name_list and isinstance(name_list, list):
                     if len(name_list) == 2:
@@ -7259,7 +7374,7 @@ def _make_constraint_usage_dict(ctx, prefix=None):
                     elif len(name_list) == 1:
                         name_text = name_list[0].getText()
                         name, shortname = _extract_name_shortname(name_text)
-        
+
         # Extract typed_by for the specialization (e.g. "constraint X : MassConstraint")
         typed_by = _get_action_usage_typed_by(ctx)
         if typed_by is None:
@@ -7267,13 +7382,13 @@ def _make_constraint_usage_dict(ctx, prefix=None):
 
         # Issue #165: keep the parsed ValuePart (= x / default x) on the
         # declaration instead of hardcoding it away.
-        if cud is not None and hasattr(cud, 'valuePart'):
+        if cud is not None and hasattr(cud, "valuePart"):
             vp_ctx = cud.valuePart()
             if isinstance(vp_ctx, list):
                 vp_ctx = vp_ctx[0] if vp_ctx else None
             if vp_ctx is not None:
                 valuepart = _visit_value_part(vp_ctx)
-    
+
     spec_full = _full_specialization_for_ctx(ctx)
     if spec_full is not None:
         specialization = spec_full
@@ -7281,7 +7396,7 @@ def _make_constraint_usage_dict(ctx, prefix=None):
         specialization = _build_specialization(typed_by) if typed_by else None
     body_parts = _visit_calculation_body_items(ctx)
     occ_prefix = _get_occurrence_usage_prefix(ctx) if ctx else None
-    
+
     # ConstraintUsage wrapped through OccurrenceUsageElement -> BehaviorUsageElement
     return {
         "name": "PackageMember",
@@ -7304,53 +7419,50 @@ def _make_constraint_usage_dict(ctx, prefix=None):
                                     "identification": {
                                         "name": "Identification",
                                         "declaredShortName": shortname,
-                                        "declaredName": name
+                                        "declaredName": name,
                                     },
-                                    "specialization": specialization
-                                }
+                                    "specialization": specialization,
+                                },
                             },
-                            "valuepart": valuepart
+                            "valuepart": valuepart,
                         },
-                        "body": {
-                            "name": "CalculationBody",
-                            "part": body_parts
-                        }
-                    }
-                }
-            }
-        }
+                        "body": {"name": "CalculationBody", "part": body_parts},
+                    },
+                },
+            },
+        },
     }
 
 
 def _make_requirement_usage_dict(ctx, prefix=None):
     """Create a RequirementUsage dictionary.
-    
+
     Grammar: requirementUsage: occurrenceUsagePrefix REQUIREMENT constraintUsageDeclaration requirementBody ;
     RequirementUsage class expects: prefix, declaration (CalculationUsageDeclaration), body (RequirementBody)
     """
     if ctx is None:
         return None
-    
+
     name = None
     shortname = None
     typed_by = None
-    
+
     # Extract name from constraintUsageDeclaration
     cud = None
-    if hasattr(ctx, 'constraintUsageDeclaration') and ctx.constraintUsageDeclaration():
+    if hasattr(ctx, "constraintUsageDeclaration") and ctx.constraintUsageDeclaration():
         cud = ctx.constraintUsageDeclaration()
-    
+
     ud = None
-    if cud and hasattr(cud, 'usageDeclaration') and cud.usageDeclaration():
+    if cud and hasattr(cud, "usageDeclaration") and cud.usageDeclaration():
         ud = cud.usageDeclaration()
     # issue #89: includeUseCaseUsage carries a bare usageDeclaration rather
     # than a constraintUsageDeclaration, so the name was dropped.
-    if ud is None and hasattr(ctx, 'usageDeclaration') and ctx.usageDeclaration():
+    if ud is None and hasattr(ctx, "usageDeclaration") and ctx.usageDeclaration():
         ud = ctx.usageDeclaration()
-    
-    if ud and hasattr(ud, 'identification') and ud.identification():
+
+    if ud and hasattr(ud, "identification") and ud.identification():
         ident = ud.identification()
-        if hasattr(ident, 'name'):
+        if hasattr(ident, "name"):
             name_list = ident.name()
             if name_list and isinstance(name_list, list):
                 if len(name_list) == 2:
@@ -7359,24 +7471,24 @@ def _make_requirement_usage_dict(ctx, prefix=None):
                 elif len(name_list) == 1:
                     name_text = name_list[0].getText()
                     name, shortname = _extract_name_shortname(name_text)
-    
+
     # Extract typed_by from specialization (e.g., ': VehicleMassLimitationRequirement')
     typed_by = _get_action_usage_typed_by(ctx)
     if typed_by is None:
         typed_by = _get_action_usage_subsetted_by(ctx)
-    
+
     spec_full = _full_specialization_for_ctx(ctx)
     if spec_full is not None:
         specialization = spec_full
     else:
         specialization = _build_specialization(typed_by) if typed_by else None
     occ_prefix = _get_occurrence_usage_prefix(ctx) if ctx else None
-    
+
     # Get requirement body items
     body_items = []
-    if hasattr(ctx, 'requirementBody') and ctx.requirementBody():
+    if hasattr(ctx, "requirementBody") and ctx.requirementBody():
         body_items = _visit_requirement_body_dict(ctx.requirementBody())
-    
+
     return {
         "name": "PackageMember",
         "prefix": None,
@@ -7398,21 +7510,18 @@ def _make_requirement_usage_dict(ctx, prefix=None):
                                     "identification": {
                                         "name": "Identification",
                                         "declaredShortName": shortname,
-                                        "declaredName": name
+                                        "declaredName": name,
                                     },
-                                    "specialization": specialization
-                                }
+                                    "specialization": specialization,
+                                },
                             },
-                            "valuepart": None
+                            "valuepart": None,
                         },
-                        "body": {
-                            "name": "RequirementBody",
-                            "item": body_items
-                        }
-                    }
-                }
-            }
-        }
+                        "body": {"name": "RequirementBody", "item": body_items},
+                    },
+                },
+            },
+        },
     }
 
 
@@ -7435,10 +7544,10 @@ def _connection_usage_body_items(ctx):
     """
     if ctx is None:
         return []
-    ub = ctx.usageBody() if hasattr(ctx, 'usageBody') else None
+    ub = ctx.usageBody() if hasattr(ctx, "usageBody") else None
     if isinstance(ub, list):
         ub = ub[0] if ub else None
-    if ub is None or not hasattr(ub, 'definitionBody'):
+    if ub is None or not hasattr(ub, "definitionBody"):
         return []
     db = ub.definitionBody()
     if isinstance(db, list):
@@ -7472,28 +7581,36 @@ def _make_connection_usage_dict(ctx, prefix=None):
     conn_part_dict = None
     if ctx is not None:
         cp = None
-        if hasattr(ctx, 'connectorPart') and ctx.connectorPart():
+        if hasattr(ctx, "connectorPart") and ctx.connectorPart():
             cp = ctx.connectorPart()
             if isinstance(cp, list):
                 cp = cp[0] if cp else None
             if cp:
                 end_members = []
-                if hasattr(cp, 'binaryConnectorPart') and cp.binaryConnectorPart():
+                if hasattr(cp, "binaryConnectorPart") and cp.binaryConnectorPart():
                     bcp = cp.binaryConnectorPart()
                     if isinstance(bcp, list):
                         bcp = bcp[0] if bcp else None
-                    if bcp and hasattr(bcp, 'connectorEndMember') and bcp.connectorEndMember():
+                    if (
+                        bcp
+                        and hasattr(bcp, "connectorEndMember")
+                        and bcp.connectorEndMember()
+                    ):
                         ems = bcp.connectorEndMember()
                         if isinstance(ems, list):
                             for em in ems:
                                 end = _visit_connector_end_member(em)
                                 if end:
                                     end_members.append(end)
-                elif hasattr(cp, 'naryConnectorPart') and cp.naryConnectorPart():
+                elif hasattr(cp, "naryConnectorPart") and cp.naryConnectorPart():
                     ncp = cp.naryConnectorPart()
                     if isinstance(ncp, list):
                         ncp = ncp[0] if ncp else None
-                    if ncp and hasattr(ncp, 'connectorEndMember') and ncp.connectorEndMember():
+                    if (
+                        ncp
+                        and hasattr(ncp, "connectorEndMember")
+                        and ncp.connectorEndMember()
+                    ):
                         ems = ncp.connectorEndMember()
                         if isinstance(ems, list):
                             for em in ems:
@@ -7512,7 +7629,7 @@ def _make_connection_usage_dict(ctx, prefix=None):
                     conn_part_dict = None
     else:
         conn_part_dict = None
-    
+
     return {
         "name": "PackageMember",
         "prefix": None,
@@ -7532,36 +7649,36 @@ def _make_connection_usage_dict(ctx, prefix=None):
                                 "identification": {
                                     "name": "Identification",
                                     "declaredShortName": shortname,
-                                    "declaredName": name
+                                    "declaredName": name,
                                 },
-                                "specialization": specialization
-                            }
+                                "specialization": specialization,
+                            },
                         },
                         "part": conn_part_dict,
                         "body": {
                             "name": "UsageBody",
                             "body": {
                                 "name": "DefinitionBody",
-                                "ownedRelatedElement": body_items
-                            }
-                        }
-                    }
-                }
-            }
-        }
+                                "ownedRelatedElement": body_items,
+                            },
+                        },
+                    },
+                },
+            },
+        },
     }
 
 
 def _make_interface_usage_dict(ctx, prefix=None):
     """Create an InterfaceUsage dictionary.
-    
+
     interfaceUsage: occurrenceUsagePrefix INTERFACE interfaceUsageDeclaration interfaceBody
     interfaceUsageDeclaration: usageDeclaration? valuePart? (CONNECT interfacePart)?
-    
+
     interfacePart: binaryInterfacePart | naryInterfacePart
     binaryInterfacePart: interfaceEndMember TO interfaceEndMember
     naryInterfacePart: LPAREN interfaceEndMember COMMA interfaceEndMember (COMMA interfaceEndMember)* RPAREN
-    
+
     interfaceEndMember: interfaceEnd
     interfaceEnd: (ownedCrossMultiplicityMember)? (name (COLON_COLON_GT | REFERENCES))? ownedReferenceSubsetting
     """
@@ -7571,22 +7688,25 @@ def _make_interface_usage_dict(ctx, prefix=None):
     interface_part = None
     if ctx is not None:
         aud = None
-        if hasattr(ctx, 'interfaceUsageDeclaration') and ctx.interfaceUsageDeclaration():
+        if (
+            hasattr(ctx, "interfaceUsageDeclaration")
+            and ctx.interfaceUsageDeclaration()
+        ):
             aud = ctx.interfaceUsageDeclaration()
             if isinstance(aud, list):
                 aud = aud[0] if aud else None
-        
+
         ud = None
-        if aud and hasattr(aud, 'usageDeclaration') and aud.usageDeclaration():
+        if aud and hasattr(aud, "usageDeclaration") and aud.usageDeclaration():
             ud = aud.usageDeclaration()
             if isinstance(ud, list):
                 ud = ud[0] if ud else None
-        
-        if ud and hasattr(ud, 'identification') and ud.identification():
+
+        if ud and hasattr(ud, "identification") and ud.identification():
             ident = ud.identification()
             if isinstance(ident, list):
                 ident = ident[0] if ident else None
-            if hasattr(ident, 'name'):
+            if hasattr(ident, "name"):
                 name_list = ident.name()
                 if name_list and isinstance(name_list, list):
                     if len(name_list) == 2:
@@ -7595,56 +7715,73 @@ def _make_interface_usage_dict(ctx, prefix=None):
                     elif len(name_list) == 1:
                         name_text = name_list[0].getText()
                         name, shortname = _extract_name_shortname(name_text)
-        
-        if ud and hasattr(ud, 'featureSpecializationPart') and ud.featureSpecializationPart():
+
+        if (
+            ud
+            and hasattr(ud, "featureSpecializationPart")
+            and ud.featureSpecializationPart()
+        ):
             fsp = ud.featureSpecializationPart()
             if isinstance(fsp, list):
                 fsp = fsp[0] if fsp else None
-            if fsp and hasattr(fsp, 'featureSpecialization') and fsp.featureSpecialization():
+            if (
+                fsp
+                and hasattr(fsp, "featureSpecialization")
+                and fsp.featureSpecialization()
+            ):
                 specs = fsp.featureSpecialization()
                 if not isinstance(specs, list):
                     specs = [specs]
                 for spec in specs:
-                    if hasattr(spec, 'typings') and spec.typings():
+                    if hasattr(spec, "typings") and spec.typings():
                         typings = spec.typings()
                         if isinstance(typings, list):
                             typings = typings[0] if typings else None
-                        if typings and hasattr(typings, 'getText'):
+                        if typings and hasattr(typings, "getText"):
                             text = typings.getText()
-                            if text.startswith(':'):
+                            if text.startswith(":"):
                                 typed_by = text[1:].strip()
                                 break
-        
-        if aud and hasattr(aud, 'interfacePart') and aud.interfacePart():
+
+        if aud and hasattr(aud, "interfacePart") and aud.interfacePart():
             interface_part = aud.interfacePart()
             if isinstance(interface_part, list):
                 interface_part = interface_part[0] if interface_part else None
-    
+
     occ_prefix = _get_occurrence_usage_prefix(ctx)
-    
+
     body_items = []
-    if hasattr(ctx, 'interfaceBody') and ctx.interfaceBody():
+    if hasattr(ctx, "interfaceBody") and ctx.interfaceBody():
         body_ctx = ctx.interfaceBody()
-        if hasattr(body_ctx, 'interfaceBodyItem') and body_ctx.interfaceBodyItem():
+        if hasattr(body_ctx, "interfaceBodyItem") and body_ctx.interfaceBodyItem():
             for item_ctx in body_ctx.interfaceBodyItem():
-                item_dict = _visit_definition_body_item_dict(item_ctx, is_interface=True)
+                item_dict = _visit_definition_body_item_dict(
+                    item_ctx, is_interface=True
+                )
                 if item_dict:
                     body_items.append(item_dict)
-    
+
     spec_full = _full_specialization_for_ctx(ctx)
     if spec_full is not None:
         specialization = spec_full
     else:
         specialization = _build_specialization(typed_by) if typed_by else None
-    
+
     interface_end_members = []
     if interface_part:
-        if hasattr(interface_part, 'binaryInterfacePart') and interface_part.binaryInterfacePart():
+        if (
+            hasattr(interface_part, "binaryInterfacePart")
+            and interface_part.binaryInterfacePart()
+        ):
             bip = interface_part.binaryInterfacePart()
             if isinstance(bip, list):
                 bip = bip[0] if bip else None
             if bip:
-                end_members_list = bip.interfaceEndMember() if hasattr(bip, 'interfaceEndMember') else []
+                end_members_list = (
+                    bip.interfaceEndMember()
+                    if hasattr(bip, "interfaceEndMember")
+                    else []
+                )
                 if isinstance(end_members_list, list) and len(end_members_list) >= 1:
                     end1 = _visit_interface_end_member(end_members_list[0])
                     if end1:
@@ -7661,18 +7798,21 @@ def _make_interface_usage_dict(ctx, prefix=None):
                         end = _visit_interface_end_member(em)
                         if end:
                             interface_end_members.append(end)
-        elif hasattr(interface_part, 'naryInterfacePart') and interface_part.naryInterfacePart():
+        elif (
+            hasattr(interface_part, "naryInterfacePart")
+            and interface_part.naryInterfacePart()
+        ):
             nip = interface_part.naryInterfacePart()
             if isinstance(nip, list):
                 nip = nip[0] if nip else None
-            if nip and hasattr(nip, 'interfaceEndMember') and nip.interfaceEndMember():
+            if nip and hasattr(nip, "interfaceEndMember") and nip.interfaceEndMember():
                 end_members = nip.interfaceEndMember()
                 if isinstance(end_members, list):
                     for em in end_members:
                         end = _visit_interface_end_member(em)
                         if end:
                             interface_end_members.append(end)
-    
+
     decl_dict = {
         "name": "InterfaceUsageDeclaration",
         "declaration": {
@@ -7682,42 +7822,46 @@ def _make_interface_usage_dict(ctx, prefix=None):
                 "identification": {
                     "name": "Identification",
                     "declaredShortName": shortname,
-                    "declaredName": name
+                    "declaredName": name,
                 },
-                "specialization": specialization
-            }
+                "specialization": specialization,
+            },
         },
         "part1": {
             "name": "InterfacePart",
-            "binarypart": None if len(interface_end_members) > 2 else {
-                "name": "BinaryInterfacePart",
-                "ownedRelationship": [
-                    {"name": "InterfaceEndMember", "ownedRelatedElement": end}
-                    for end in interface_end_members
-                ]
-            },
-            "narypart": {
-                "name": "NaryInterfacePart",
-                "ownedRelationship": [
-                    {"name": "InterfaceEndMember", "ownedRelatedElement": end}
-                    for end in interface_end_members
-                ]
-            } if len(interface_end_members) > 2 else None
+            "binarypart": (
+                None
+                if len(interface_end_members) > 2
+                else {
+                    "name": "BinaryInterfacePart",
+                    "ownedRelationship": [
+                        {"name": "InterfaceEndMember", "ownedRelatedElement": end}
+                        for end in interface_end_members
+                    ],
+                }
+            ),
+            "narypart": (
+                {
+                    "name": "NaryInterfacePart",
+                    "ownedRelationship": [
+                        {"name": "InterfaceEndMember", "ownedRelatedElement": end}
+                        for end in interface_end_members
+                    ],
+                }
+                if len(interface_end_members) > 2
+                else None
+            ),
         },
-        "part2": None
+        "part2": None,
     }
-    
+
     if interface_end_members:
-        interface_body = {
-            "name": "InterfaceBody",
-            "item": body_items
-        }
+        interface_body = {"name": "InterfaceBody", "item": body_items}
     else:
-        interface_body = None if not body_items else {
-            "name": "InterfaceBody",
-            "item": body_items
-        }
-    
+        interface_body = (
+            None if not body_items else {"name": "InterfaceBody", "item": body_items}
+        )
+
     return {
         "name": "PackageMember",
         "prefix": None,
@@ -7731,48 +7875,49 @@ def _make_interface_usage_dict(ctx, prefix=None):
                         "name": "InterfaceUsage",
                         "prefix": occ_prefix or prefix,
                         "declaration": decl_dict,
-                        "body": interface_body
-                    }
-                }
-            }
-        }
+                        "body": interface_body,
+                    },
+                },
+            },
+        },
     }
 
 
 def _visit_interface_end_member(em_ctx):
     """Visit an interface end member and return an InterfaceEnd dict.
-    
+
     interfaceEnd: (ownedCrossMultiplicityMember)? (name (COLON_COLON_GT | REFERENCES))? ownedReferenceSubsetting
     """
-    end_dict = {
-        "name": "InterfaceEnd",
-        "declaredName": None,
-        "ownedRelationship": []
-    }
-    
+    end_dict = {"name": "InterfaceEnd", "declaredName": None, "ownedRelationship": []}
+
     if em_ctx is None:
         return end_dict
-    
-    if hasattr(em_ctx, 'interfaceEnd') and em_ctx.interfaceEnd():
+
+    if hasattr(em_ctx, "interfaceEnd") and em_ctx.interfaceEnd():
         iface_end = em_ctx.interfaceEnd()
         if isinstance(iface_end, list):
             iface_end = iface_end[0] if iface_end else None
-        
+
         if iface_end:
             end_dict = {
                 "name": "InterfaceEnd",
                 "declaredName": None,
-                "ownedRelationship": []
+                "ownedRelationship": [],
             }
-            
-            if hasattr(iface_end, 'name') and iface_end.name():
+
+            if hasattr(iface_end, "name") and iface_end.name():
                 names = iface_end.name()
                 if isinstance(names, list):
                     end_dict["declaredName"] = names[0].getText() if names else None
                 else:
-                    end_dict["declaredName"] = names.getText() if hasattr(names, 'getText') else None
-            
-            if hasattr(iface_end, 'ownedReferenceSubsetting') and iface_end.ownedReferenceSubsetting():
+                    end_dict["declaredName"] = (
+                        names.getText() if hasattr(names, "getText") else None
+                    )
+
+            if (
+                hasattr(iface_end, "ownedReferenceSubsetting")
+                and iface_end.ownedReferenceSubsetting()
+            ):
                 ref = iface_end.ownedReferenceSubsetting()
                 if isinstance(ref, list):
                     ref = ref[0] if ref else None
@@ -7780,8 +7925,11 @@ def _visit_interface_end_member(em_ctx):
                     ref_subset = _visit_reference_subsetting(ref)
                     if ref_subset:
                         end_dict["ownedRelationship"].append(ref_subset)
-            
-            if hasattr(iface_end, 'ownedCrossMultiplicityMember') and iface_end.ownedCrossMultiplicityMember():
+
+            if (
+                hasattr(iface_end, "ownedCrossMultiplicityMember")
+                and iface_end.ownedCrossMultiplicityMember()
+            ):
                 mult = iface_end.ownedCrossMultiplicityMember()
                 if isinstance(mult, list):
                     mult = mult[0] if mult else None
@@ -7789,41 +7937,41 @@ def _visit_interface_end_member(em_ctx):
                     mult_dict = _visit_multiplicity(mult)
                     if mult_dict:
                         end_dict["ownedRelationship"].append(mult_dict)
-    
+
     return end_dict
 
 
 def _visit_reference_subsetting(ref_ctx):
     """Visit an owned reference subsetting and return a dict.
-    
+
     ownedReferenceSubsetting: qualifiedName (DOT qualifiedName)*
     """
     result = {
         "name": "OwnedReferenceSubsetting",
         "referencedFeature": None,
-        "ownedRelatedElement": []
+        "ownedRelatedElement": [],
     }
-    
+
     if ref_ctx is None:
         return result
-    
+
     chaining_items = []
     current_name = []
-    
+
     def process_qname(qn_ctx):
-        if hasattr(qn_ctx, 'name') and qn_ctx.name():
+        if hasattr(qn_ctx, "name") and qn_ctx.name():
             name_list = qn_ctx.name()
             if isinstance(name_list, list):
                 return [n.getText() for n in name_list]
-            elif hasattr(name_list, 'getText'):
+            elif hasattr(name_list, "getText"):
                 return [name_list.getText()]
         return []
-    
-    if hasattr(ref_ctx, 'qualifiedName') and ref_ctx.qualifiedName():
+
+    if hasattr(ref_ctx, "qualifiedName") and ref_ctx.qualifiedName():
         qn_list = ref_ctx.qualifiedName()
         if not isinstance(qn_list, list):
             qn_list = [qn_list]
-        
+
         first = True
         for qn in qn_list:
             names = process_qname(qn)
@@ -7833,27 +7981,36 @@ def _visit_reference_subsetting(ref_ctx):
                     first = False
                 else:
                     if current_name:
-                        chaining_items.append({
-                            "name": "OwnedFeatureChaining",
-                            "chainingFeature": {"name": "QualifiedName", "names": current_name}
-                        })
+                        chaining_items.append(
+                            {
+                                "name": "OwnedFeatureChaining",
+                                "chainingFeature": {
+                                    "name": "QualifiedName",
+                                    "names": current_name,
+                                },
+                            }
+                        )
                     current_name = names
-    
+
     if current_name:
-        chaining_items.append({
-            "name": "OwnedFeatureChaining",
-            "chainingFeature": {"name": "QualifiedName", "names": current_name}
-        })
-    
-    if chaining_items:
-        result["ownedRelatedElement"].append({
-            "name": "OwnedFeatureChain",
-            "feature": {
-                "name": "FeatureChain",
-                "ownedRelationship": chaining_items
+        chaining_items.append(
+            {
+                "name": "OwnedFeatureChaining",
+                "chainingFeature": {"name": "QualifiedName", "names": current_name},
             }
-        })
-    
+        )
+
+    if chaining_items:
+        result["ownedRelatedElement"].append(
+            {
+                "name": "OwnedFeatureChain",
+                "feature": {
+                    "name": "FeatureChain",
+                    "ownedRelationship": chaining_items,
+                },
+            }
+        )
+
     return result
 
 
@@ -7862,19 +8019,19 @@ def _build_reference_subsetting_from_ctx(rs_ctx):
     result = {
         "name": "OwnedReferenceSubsetting",
         "referencedFeature": None,
-        "ownedRelatedElement": []
+        "ownedRelatedElement": [],
     }
-    
+
     if rs_ctx is None:
         return result
-    
-    if hasattr(rs_ctx, 'ownedRelatedElement') and rs_ctx.ownedRelatedElement():
+
+    if hasattr(rs_ctx, "ownedRelatedElement") and rs_ctx.ownedRelatedElement():
         ore_list = rs_ctx.ownedRelatedElement()
         if not isinstance(ore_list, list):
             ore_list = [ore_list]
-        
+
         for ore in ore_list:
-            if hasattr(ore, 'featureReference') and ore.featureReference():
+            if hasattr(ore, "featureReference") and ore.featureReference():
                 fr = ore.featureReference()
                 if isinstance(fr, list):
                     fr = fr[0] if fr else None
@@ -7882,14 +8039,14 @@ def _build_reference_subsetting_from_ctx(rs_ctx):
                     ref_dict = _build_feature_reference_from_ctx(fr)
                     if ref_dict:
                         result["ownedRelatedElement"].append(ref_dict)
-            elif hasattr(ore, 'referenceSubsetting') and ore.referenceSubsetting():
+            elif hasattr(ore, "referenceSubsetting") and ore.referenceSubsetting():
                 sub_rs = ore.referenceSubsetting()
                 if isinstance(sub_rs, list):
                     sub_rs = sub_rs[0] if sub_rs else None
                 if sub_rs:
                     sub_result = _build_reference_subsetting_from_ctx(sub_rs)
                     result["ownedRelatedElement"].append(sub_result)
-            elif hasattr(ore, 'ownedFeatureChain') and ore.ownedFeatureChain():
+            elif hasattr(ore, "ownedFeatureChain") and ore.ownedFeatureChain():
                 fc = ore.ownedFeatureChain()
                 if isinstance(fc, list):
                     fc = fc[0] if fc else None
@@ -7897,28 +8054,25 @@ def _build_reference_subsetting_from_ctx(rs_ctx):
                     fc_dict = _build_feature_chain_from_ctx(fc)
                     if fc_dict:
                         result["ownedRelatedElement"].append(fc_dict)
-    
-    if hasattr(rs_ctx, 'referencedFeature') and rs_ctx.referencedFeature():
+
+    if hasattr(rs_ctx, "referencedFeature") and rs_ctx.referencedFeature():
         rf = rs_ctx.referencedFeature()
         if isinstance(rf, list):
             rf = rf[0] if rf else None
-        if rf and hasattr(rf, 'qualifiedName') and rf.qualifiedName():
+        if rf and hasattr(rf, "qualifiedName") and rf.qualifiedName():
             qn = rf.qualifiedName()
             if isinstance(qn, list):
                 qn = qn[0] if qn else None
-            if qn and hasattr(qn, 'name'):
+            if qn and hasattr(qn, "name"):
                 names_list = qn.name()
                 if isinstance(names_list, list):
                     names = [n.getText() for n in names_list]
-                elif hasattr(names_list, 'getText'):
+                elif hasattr(names_list, "getText"):
                     names = [names_list.getText()]
                 else:
                     names = []
-                result["referencedFeature"] = {
-                    "name": "QualifiedName",
-                    "names": names
-                }
-    
+                result["referencedFeature"] = {"name": "QualifiedName", "names": names}
+
     return result
 
 
@@ -7926,25 +8080,22 @@ def _build_feature_chain_from_ctx(fc_ctx):
     """Build a FeatureChain dict from a featureChain context."""
     result = {
         "name": "OwnedFeatureChain",
-        "feature": {
-            "name": "FeatureChain",
-            "ownedRelationship": []
-        }
+        "feature": {"name": "FeatureChain", "ownedRelationship": []},
     }
-    
+
     if fc_ctx is None:
         return result
-    
-    if hasattr(fc_ctx, 'ownedRelatedElement') and fc_ctx.ownedRelatedElement():
+
+    if hasattr(fc_ctx, "ownedRelatedElement") and fc_ctx.ownedRelatedElement():
         ore_list = fc_ctx.ownedRelatedElement()
         if not isinstance(ore_list, list):
             ore_list = [ore_list]
-        
+
         for ore in ore_list:
             chaining_dict = _build_feature_chaining_from_ctx(ore)
             if chaining_dict:
                 result["feature"]["ownedRelationship"].append(chaining_dict)
-    
+
     return result
 
 
@@ -7952,66 +8103,60 @@ def _build_feature_chaining_from_ctx(ch_ctx):
     """Build an OwnedFeatureChaining dict from a context."""
     result = {
         "name": "OwnedFeatureChaining",
-        "chainingFeature": {
-            "name": "QualifiedName",
-            "names": []
-        }
+        "chainingFeature": {"name": "QualifiedName", "names": []},
     }
-    
+
     if ch_ctx is None:
         return result
-    
-    if hasattr(ch_ctx, 'qualifiedName') and ch_ctx.qualifiedName():
+
+    if hasattr(ch_ctx, "qualifiedName") and ch_ctx.qualifiedName():
         qn = ch_ctx.qualifiedName()
         if isinstance(qn, list):
             qn = qn[0] if qn else None
-        if qn and hasattr(qn, 'name'):
+        if qn and hasattr(qn, "name"):
             names_list = qn.name()
             if isinstance(names_list, list):
                 names = [n.getText() for n in names_list]
-            elif hasattr(names_list, 'getText'):
+            elif hasattr(names_list, "getText"):
                 names = [names_list.getText()]
             else:
                 names = []
             result["chainingFeature"]["names"] = names
-    
+
     return result
 
 
 def _build_feature_reference_from_ctx(fr_ctx):
     """Build a FeatureReference dict from a featureReference context."""
-    result = {
-        "name": "FeatureReference",
-        "ownedRelatedElement": []
-    }
-    
+    result = {"name": "FeatureReference", "ownedRelatedElement": []}
+
     if fr_ctx is None:
         return result
-    
-    if hasattr(fr_ctx, 'ownedRelatedElement') and fr_ctx.ownedRelatedElement():
+
+    if hasattr(fr_ctx, "ownedRelatedElement") and fr_ctx.ownedRelatedElement():
         ore_list = fr_ctx.ownedRelatedElement()
         if not isinstance(ore_list, list):
             ore_list = [ore_list]
-        
+
         for ore in ore_list:
             chaining_dict = _build_feature_chaining_from_ctx(ore)
             if chaining_dict:
                 result["ownedRelatedElement"].append(chaining_dict)
-    
+
     return result
 
 
 def _visit_multiplicity(mult_ctx):
     """Visit a multiplicity and return a dict."""
     result = {"name": "OwnedMultiplicity"}
-    
+
     if mult_ctx is None:
         return result
-    
+
     # OwnedCrossMultiplicityMember carries an OwnedCrossMultiplicity
     # wrapper (KerML OwnedCrossMultiplicity → OwnedMultiplicity); read
     # through it when present (interface ends: `connect [1] a to b`)
-    if hasattr(mult_ctx, 'ownedCrossMultiplicity'):
+    if hasattr(mult_ctx, "ownedCrossMultiplicity"):
         ocm = mult_ctx.ownedCrossMultiplicity()
         if ocm:
             om = ocm.ownedMultiplicity()
@@ -8021,18 +8166,18 @@ def _visit_multiplicity(mult_ctx):
                 built = _extract_multiplicity_from_ctx(om)
                 if built:
                     return built
-    
-    if hasattr(mult_ctx, 'ownedRelatedElement') and mult_ctx.ownedRelatedElement():
+
+    if hasattr(mult_ctx, "ownedRelatedElement") and mult_ctx.ownedRelatedElement():
         related = mult_ctx.ownedRelatedElement()
         if isinstance(related, list):
             related = related[0] if related else None
-        if related and hasattr(related, 'multiplicity') and related.multiplicity():
+        if related and hasattr(related, "multiplicity") and related.multiplicity():
             mult = related.multiplicity()
             if isinstance(mult, list):
                 mult = mult[0] if mult else None
             if mult:
                 result = _build_multiplicity_from_ctx(mult)
-    
+
     return result
 
 
@@ -8040,7 +8185,7 @@ def _extract_multiplicity_from_ctx(om_ctx):
     """Extract multiplicity from an OwnedMultiplicityContext and return a dict."""
     if om_ctx is None:
         return None
-    
+
     try:
         omrc = om_ctx.ownedMultiplicityRange()
         if omrc is None:
@@ -8051,25 +8196,33 @@ def _extract_multiplicity_from_ctx(om_ctx):
         members = bounds.multiplicityExpressionMember()
         if not isinstance(members, list):
             members = [members] if members else []
-        
+
         def _make_bound(value_text):
-            if value_text == '*':
+            if value_text == "*":
                 return {
                     "name": "MultiplicityExpressionMember",
                     "ownedRelatedElement": [
-                        {"name": "MultiplicityRelatedElement", "ownedRelatedElement":
-                            {"name": "LiteralInfinity", "value": "*"}
+                        {
+                            "name": "MultiplicityRelatedElement",
+                            "ownedRelatedElement": {
+                                "name": "LiteralInfinity",
+                                "value": "*",
+                            },
                         }
-                    ]
+                    ],
                 }
             elif value_text.isdigit():
                 return {
                     "name": "MultiplicityExpressionMember",
                     "ownedRelatedElement": [
-                        {"name": "MultiplicityRelatedElement", "ownedRelatedElement":
-                            {"name": "LiteralInteger", "value": int(value_text)}
+                        {
+                            "name": "MultiplicityRelatedElement",
+                            "ownedRelatedElement": {
+                                "name": "LiteralInteger",
+                                "value": int(value_text),
+                            },
                         }
-                    ]
+                    ],
                 }
             else:
                 # Named multiplicity bound (e.g. '[nCauses]'), as used in
@@ -8078,29 +8231,36 @@ def _extract_multiplicity_from_ctx(om_ctx):
                 return {
                     "name": "MultiplicityExpressionMember",
                     "ownedRelatedElement": [
-                        {"name": "MultiplicityRelatedElement", "ownedRelatedElement":
-                            {"name": "FeatureReferenceExpression", "ownedRelationship": [
-                                {"name": "FeatureReferenceMember", "memberElement": value_text}
-                            ]}
+                        {
+                            "name": "MultiplicityRelatedElement",
+                            "ownedRelatedElement": {
+                                "name": "FeatureReferenceExpression",
+                                "ownedRelationship": [
+                                    {
+                                        "name": "FeatureReferenceMember",
+                                        "memberElement": value_text,
+                                    }
+                                ],
+                            },
                         }
-                    ]
+                    ],
                 }
-        
+
         if len(members) == 1:
             bound_dicts = [_make_bound(members[0].getText())]
         elif len(members) == 2:
-            bound_dicts = [_make_bound(members[0].getText()), _make_bound(members[1].getText())]
+            bound_dicts = [
+                _make_bound(members[0].getText()),
+                _make_bound(members[1].getText()),
+            ]
         else:
             return None
-        
+
         return {
             "name": "OwnedMultiplicity",
             "ownedRelatedElement": [
-                {
-                    "name": "MultiplicityRange",
-                    "ownedRelationship": bound_dicts
-                }
-            ]
+                {"name": "MultiplicityRange", "ownedRelationship": bound_dicts}
+            ],
         }
     except (IndexError, AttributeError):
         return None
@@ -8116,8 +8276,8 @@ def _extract_multiplicity_from_mp(mp_ctx):
     # before the bounds chain so a bound-less MultiplicityPart still
     # round-trips its flags (MultiplicityPart.dump() emits the bare
     # keyword when ownedRelationship is empty).
-    is_ordered = bool(mp_ctx.ORDERED()) if hasattr(mp_ctx, 'ORDERED') else False
-    is_nonunique = bool(mp_ctx.NONUNIQUE()) if hasattr(mp_ctx, 'NONUNIQUE') else False
+    is_ordered = bool(mp_ctx.ORDERED()) if hasattr(mp_ctx, "ORDERED") else False
+    is_nonunique = bool(mp_ctx.NONUNIQUE()) if hasattr(mp_ctx, "NONUNIQUE") else False
 
     def _flags_only_dict():
         return {
@@ -8145,25 +8305,33 @@ def _extract_multiplicity_from_mp(mp_ctx):
         members = bounds.multiplicityExpressionMember()
         if not isinstance(members, list):
             members = [members] if members else []
-        
+
         def _make_bound(value_text):
-            if value_text == '*':
+            if value_text == "*":
                 return {
                     "name": "MultiplicityExpressionMember",
                     "ownedRelatedElement": [
-                        {"name": "MultiplicityRelatedElement", "ownedRelatedElement":
-                            {"name": "LiteralInfinity", "value": "*"}
+                        {
+                            "name": "MultiplicityRelatedElement",
+                            "ownedRelatedElement": {
+                                "name": "LiteralInfinity",
+                                "value": "*",
+                            },
                         }
-                    ]
+                    ],
                 }
             elif value_text.isdigit():
                 return {
                     "name": "MultiplicityExpressionMember",
                     "ownedRelatedElement": [
-                        {"name": "MultiplicityRelatedElement", "ownedRelatedElement":
-                            {"name": "LiteralInteger", "value": int(value_text)}
+                        {
+                            "name": "MultiplicityRelatedElement",
+                            "ownedRelatedElement": {
+                                "name": "LiteralInteger",
+                                "value": int(value_text),
+                            },
                         }
-                    ]
+                    ],
                 }
             else:
                 # Named multiplicity bound (e.g. '[nCauses]'), as used in
@@ -8172,18 +8340,28 @@ def _extract_multiplicity_from_mp(mp_ctx):
                 return {
                     "name": "MultiplicityExpressionMember",
                     "ownedRelatedElement": [
-                        {"name": "MultiplicityRelatedElement", "ownedRelatedElement":
-                            {"name": "FeatureReferenceExpression", "ownedRelationship": [
-                                {"name": "FeatureReferenceMember", "memberElement": value_text}
-                            ]}
+                        {
+                            "name": "MultiplicityRelatedElement",
+                            "ownedRelatedElement": {
+                                "name": "FeatureReferenceExpression",
+                                "ownedRelationship": [
+                                    {
+                                        "name": "FeatureReferenceMember",
+                                        "memberElement": value_text,
+                                    }
+                                ],
+                            },
                         }
-                    ]
+                    ],
                 }
-        
+
         if len(members) == 1:
             bound_dicts = [_make_bound(members[0].getText())]
         elif len(members) == 2:
-            bound_dicts = [_make_bound(members[0].getText()), _make_bound(members[1].getText())]
+            bound_dicts = [
+                _make_bound(members[0].getText()),
+                _make_bound(members[1].getText()),
+            ]
         else:
             # Issue #247: unparsable bound count — keep the flags if the
             # MultiplicityPart carried any.
@@ -8199,13 +8377,10 @@ def _extract_multiplicity_from_mp(mp_ctx):
                 {
                     "name": "OwnedMultiplicity",
                     "ownedRelatedElement": [
-                        {
-                            "name": "MultiplicityRange",
-                            "ownedRelationship": bound_dicts
-                        }
-                    ]
+                        {"name": "MultiplicityRange", "ownedRelationship": bound_dicts}
+                    ],
                 }
-            ]
+            ],
         }
     except (IndexError, AttributeError):
         return _flags_only_dict() if _has_flags else None
@@ -8213,9 +8388,9 @@ def _extract_multiplicity_from_mp(mp_ctx):
 
 def _build_item_feature_member_from_payload(pfm_ctx):
     """Build an ItemFeatureMember dict from a (flow)payloadFeatureMember context.
-    
+
     This handles the 'of TYPE' clause in flow connections, like 'flow of Fuel from ... to ...'.
-    
+
     Grammar:
       payloadFeatureMember : payloadFeature ;
       flowPayloadFeatureMember : flowPayloadFeature ;
@@ -8229,29 +8404,29 @@ def _build_item_feature_member_from_payload(pfm_ctx):
     """
     if pfm_ctx is None:
         return None
-    
+
     # Drill down to payloadFeature
     pf = None
-    if hasattr(pfm_ctx, 'payloadFeature') and pfm_ctx.payloadFeature():
+    if hasattr(pfm_ctx, "payloadFeature") and pfm_ctx.payloadFeature():
         pf = pfm_ctx.payloadFeature()
-    elif hasattr(pfm_ctx, 'flowPayloadFeature') and pfm_ctx.flowPayloadFeature():
+    elif hasattr(pfm_ctx, "flowPayloadFeature") and pfm_ctx.flowPayloadFeature():
         fpf = pfm_ctx.flowPayloadFeature()
-        if hasattr(fpf, 'payloadFeature') and fpf.payloadFeature():
+        if hasattr(fpf, "payloadFeature") and fpf.payloadFeature():
             pf = fpf.payloadFeature()
-    
+
     if pf is None:
         return None
-    
+
     # Extract the type name (e.g. "Fuel") from ownedFeatureTyping
     type_name = None
-    if hasattr(pf, 'ownedFeatureTyping') and pf.ownedFeatureTyping():
+    if hasattr(pf, "ownedFeatureTyping") and pf.ownedFeatureTyping():
         oft = pf.ownedFeatureTyping()
-        if hasattr(oft, 'qualifiedName') and oft.qualifiedName():
+        if hasattr(oft, "qualifiedName") and oft.qualifiedName():
             qn = oft.qualifiedName()
-            if hasattr(qn, 'name') and qn.name():
+            if hasattr(qn, "name") and qn.name():
                 names = [n.getText() for n in qn.name()]
                 type_name = names
-    
+
     if type_name is None:
         # Fallback: use the full text
         text = pf.getText()
@@ -8259,31 +8434,30 @@ def _build_item_feature_member_from_payload(pfm_ctx):
             type_name = [text]
         else:
             return None
-    
+
     return {
         "name": "ItemFeatureMember",
-        "ownedRelatedElement": [{
-            "name": "ItemFeature",
-            "ownedRelatedElement": {
-                "name": "PayloadFeature",
-                "identification": None,
-                "valuepart": None,
-                "multiplicity1": None,
-                "multiplicity2": None,
-                "ownedRelationship": {
-                    "name": "OwnedFeatureTyping",
-                    "type": {
-                        "name": "FeatureType",
+        "ownedRelatedElement": [
+            {
+                "name": "ItemFeature",
+                "ownedRelatedElement": {
+                    "name": "PayloadFeature",
+                    "identification": None,
+                    "valuepart": None,
+                    "multiplicity1": None,
+                    "multiplicity2": None,
+                    "ownedRelationship": {
+                        "name": "OwnedFeatureTyping",
                         "type": {
-                            "name": "QualifiedName",
-                            "names": type_name
+                            "name": "FeatureType",
+                            "type": {"name": "QualifiedName", "names": type_name},
+                            "ownedRelatedElement": [],
                         },
-                        "ownedRelatedElement": []
-                    }
+                    },
+                    "pfsp": None,
                 },
-                "pfsp": None
             }
-        }]
+        ],
     }
 
 
@@ -8296,7 +8470,7 @@ def _flow_usage_body_items(ctx):
     ``flow x from p to q { attribute note : String; }`` (issue #26).  Same shape
     as ``_connection_usage_body_items`` but for ``definitionBody``.
     """
-    if ctx is None or not hasattr(ctx, 'definitionBody'):
+    if ctx is None or not hasattr(ctx, "definitionBody"):
         return []
     db = ctx.definitionBody()
     if isinstance(db, list):
@@ -8322,34 +8496,43 @@ def _make_nested_flow_connection_usage_dict(ctx, prefix=None):
 
     if ctx is not None:
         fd = None
-        if hasattr(ctx, 'flowDeclaration') and ctx.flowDeclaration():
+        if hasattr(ctx, "flowDeclaration") and ctx.flowDeclaration():
             fd = ctx.flowDeclaration()
-        elif hasattr(ctx, 'flowConnectionDeclaration') and ctx.flowConnectionDeclaration():
+        elif (
+            hasattr(ctx, "flowConnectionDeclaration")
+            and ctx.flowConnectionDeclaration()
+        ):
             fd = ctx.flowConnectionDeclaration()
-        
+
         if fd:
             # Extract flow ends (FROM x TO y)
-            if hasattr(fd, 'flowEndMember') and fd.flowEndMember():
+            if hasattr(fd, "flowEndMember") and fd.flowEndMember():
                 flow_ends = fd.flowEndMember()
                 if isinstance(flow_ends, list) and len(flow_ends) >= 2:
                     from_end = _build_flow_end_member_dict(flow_ends[0])
                     to_end = _build_flow_end_member_dict(flow_ends[1])
-            
+
             # Extract optional 'of' payload (e.g., "of Fuel")
             pfm = None
-            if hasattr(fd, 'flowPayloadFeatureMember') and fd.flowPayloadFeatureMember():
+            if (
+                hasattr(fd, "flowPayloadFeatureMember")
+                and fd.flowPayloadFeatureMember()
+            ):
                 pfm = fd.flowPayloadFeatureMember()
-            elif hasattr(fd, 'payloadFeatureMember') and fd.payloadFeatureMember():
+            elif hasattr(fd, "payloadFeatureMember") and fd.payloadFeatureMember():
                 pfm = fd.payloadFeatureMember()
             if pfm is not None:
                 of_payload = _build_item_feature_member_from_payload(pfm)
-            
+
             # Get name from featureDeclaration or usageDeclaration
-            if hasattr(fd, 'featureDeclaration') and fd.featureDeclaration():
+            if hasattr(fd, "featureDeclaration") and fd.featureDeclaration():
                 featd = fd.featureDeclaration()
-                if hasattr(featd, 'featureIdentification') and featd.featureIdentification():
+                if (
+                    hasattr(featd, "featureIdentification")
+                    and featd.featureIdentification()
+                ):
                     fi = featd.featureIdentification()
-                    if hasattr(fi, 'name') and fi.name():
+                    if hasattr(fi, "name") and fi.name():
                         name_res = fi.name()
                         if isinstance(name_res, list):
                             if len(name_res) == 2:
@@ -8362,11 +8545,11 @@ def _make_nested_flow_connection_usage_dict(ctx, prefix=None):
                         text = fi.getText()
                         if text:
                             name, shortname = _extract_name_shortname(text)
-            elif hasattr(fd, 'usageDeclaration') and fd.usageDeclaration():
+            elif hasattr(fd, "usageDeclaration") and fd.usageDeclaration():
                 ud = fd.usageDeclaration()
-                if ud and hasattr(ud, 'identification') and ud.identification():
+                if ud and hasattr(ud, "identification") and ud.identification():
                     ident = ud.identification()
-                    if hasattr(ident, 'name'):
+                    if hasattr(ident, "name"):
                         name_list = ident.name()
                         if name_list and isinstance(name_list, list):
                             if len(name_list) == 2:
@@ -8374,29 +8557,35 @@ def _make_nested_flow_connection_usage_dict(ctx, prefix=None):
                                 name = name_list[1].getText()
                         elif len(name_list) == 1:
                             name_text = name_list[0].getText()
-                            if hasattr(ident, 'LT') and ident.LT() is not None:
+                            if hasattr(ident, "LT") and ident.LT() is not None:
                                 shortname = name_text
                             else:
                                 name = name_text
-            
+
             if not name and not shortname:
                 name, shortname = _get_usage_identification(ctx)
-    
+
     # Extract specialization from featureDeclaration
     specialization = None
     if ctx is not None:
         fd = None
-        if hasattr(ctx, 'flowDeclaration') and ctx.flowDeclaration():
+        if hasattr(ctx, "flowDeclaration") and ctx.flowDeclaration():
             fd = ctx.flowDeclaration()
-        elif hasattr(ctx, 'flowConnectionDeclaration') and ctx.flowConnectionDeclaration():
+        elif (
+            hasattr(ctx, "flowConnectionDeclaration")
+            and ctx.flowConnectionDeclaration()
+        ):
             fd = ctx.flowConnectionDeclaration()
-        
-        if fd and hasattr(fd, 'featureDeclaration') and fd.featureDeclaration():
+
+        if fd and hasattr(fd, "featureDeclaration") and fd.featureDeclaration():
             featd = fd.featureDeclaration()
-            if hasattr(featd, 'featureSpecializationPart') and featd.featureSpecializationPart():
+            if (
+                hasattr(featd, "featureSpecializationPart")
+                and featd.featureSpecializationPart()
+            ):
                 fsp = featd.featureSpecializationPart()
                 specialization = _build_full_specialization_from_fsp(fsp)
-    
+
     # Build declaration - omit declaration if no name/shortname (e.g. anonymous flow)
     inner_declaration = None
     if name or shortname or specialization:
@@ -8407,12 +8596,12 @@ def _make_nested_flow_connection_usage_dict(ctx, prefix=None):
                 "identification": {
                     "name": "Identification",
                     "declaredShortName": shortname,
-                    "declaredName": name
+                    "declaredName": name,
                 },
-                "specialization": specialization
-            }
+                "specialization": specialization,
+            },
         }
-    
+
     return {
         "name": "UsageElement",
         "ownedRelatedElement": {
@@ -8428,16 +8617,16 @@ def _make_nested_flow_connection_usage_dict(ctx, prefix=None):
                         "valuepart": None,
                         "ownedRelationship_of": of_payload,
                         "ownedRelationship_from": from_end,
-                        "ownedRelationship_to": to_end
+                        "ownedRelationship_to": to_end,
                     },
                     "body": {
                         "name": "DefinitionBody",
-                        "ownedRelatedElement": body_items
-                    }
-                }
-            }
-        }
-}
+                        "ownedRelatedElement": body_items,
+                    },
+                },
+            },
+        },
+    }
 
 
 def _make_nested_succession_flow_usage_dict(ctx, prefix=None):
@@ -8461,7 +8650,7 @@ def _make_nested_succession_flow_usage_dict(ctx, prefix=None):
 
 def _make_nested_perform_action_usage_dict(ctx, prefix=None):
     """Create a nested PerformActionUsage dictionary.
-    
+
     Grammar:
       performActionUsage
         : occurrenceUsagePrefix PERFORM performActionUsageDeclaration actionBody
@@ -8472,26 +8661,31 @@ def _make_nested_perform_action_usage_dict(ctx, prefix=None):
     """
     if ctx is None:
         return None
-    
+
     occ_prefix = _get_occurrence_usage_prefix(ctx)
     if prefix is not None:
         occ_prefix = prefix
-    
+
     # Extract from performActionUsageDeclaration
     decl_dict = None
-    if hasattr(ctx, 'performActionUsageDeclaration') and ctx.performActionUsageDeclaration():
-        decl_dict = _visit_perform_action_usage_declaration(ctx.performActionUsageDeclaration())
-    
+    if (
+        hasattr(ctx, "performActionUsageDeclaration")
+        and ctx.performActionUsageDeclaration()
+    ):
+        decl_dict = _visit_perform_action_usage_declaration(
+            ctx.performActionUsageDeclaration()
+        )
+
     # Get body items from action body
     action_items = []
-    if hasattr(ctx, 'actionBody') and ctx.actionBody():
+    if hasattr(ctx, "actionBody") and ctx.actionBody():
         action_body = ctx.actionBody()
-        if hasattr(action_body, 'actionBodyItem') and action_body.actionBodyItem():
+        if hasattr(action_body, "actionBodyItem") and action_body.actionBodyItem():
             for abi_ctx in action_body.actionBodyItem():
                 item_dict = _visit_action_body_item(abi_ctx)
                 if item_dict:
                     action_items.append(item_dict)
-    
+
     return {
         "name": "UsageElement",
         "ownedRelatedElement": {
@@ -8502,19 +8696,16 @@ def _make_nested_perform_action_usage_dict(ctx, prefix=None):
                     "name": "PerformActionUsage",
                     "prefix": occ_prefix,
                     "declaration": decl_dict,
-                    "body": {
-                        "name": "ActionBody",
-                        "items": action_items
-                    }
-                }
-            }
-        }
+                    "body": {"name": "ActionBody", "items": action_items},
+                },
+            },
+        },
     }
 
 
 def _make_nested_connection_usage_dict(ctx, prefix=None):
     """Create a nested ConnectionUsage dictionary (for use inside interface/action bodies).
-    
+
     Grammar:
       connectionUsage
         : occurrenceUsagePrefix (
@@ -8535,12 +8726,12 @@ def _make_nested_connection_usage_dict(ctx, prefix=None):
 
     if ctx is not None:
         # Try to get name and specialization from usageDeclaration
-        if hasattr(ctx, 'usageDeclaration') and ctx.usageDeclaration():
+        if hasattr(ctx, "usageDeclaration") and ctx.usageDeclaration():
             ud = ctx.usageDeclaration()
             # Check for identification (name)
-            if hasattr(ud, 'identification') and ud.identification():
+            if hasattr(ud, "identification") and ud.identification():
                 ident = ud.identification()
-                if hasattr(ident, 'name'):
+                if hasattr(ident, "name"):
                     name_list = ident.name()
                     if name_list and isinstance(name_list, list):
                         if len(name_list) == 2:
@@ -8549,15 +8740,18 @@ def _make_nested_connection_usage_dict(ctx, prefix=None):
                         elif len(name_list) == 1:
                             name = name_list[0].getText()
             # Check for featureSpecializationPart (typing like : PressureSeat)
-            if hasattr(ud, 'featureSpecializationPart') and ud.featureSpecializationPart():
+            if (
+                hasattr(ud, "featureSpecializationPart")
+                and ud.featureSpecializationPart()
+            ):
                 fsp = ud.featureSpecializationPart()
                 specialization = _build_full_specialization_from_fsp(fsp)
-        
+
         # Get connectorPart (e.g., "suppliedBy.hot to deliveredTo.hot")
-        if hasattr(ctx, 'connectorPart') and ctx.connectorPart():
+        if hasattr(ctx, "connectorPart") and ctx.connectorPart():
             cp = ctx.connectorPart()
             connector_part = _build_connector_part_dict(cp)
-    
+
     # Build declaration
     declaration = None
     if name or shortname or specialization:
@@ -8568,12 +8762,12 @@ def _make_nested_connection_usage_dict(ctx, prefix=None):
                 "identification": {
                     "name": "Identification",
                     "declaredShortName": shortname,
-                    "declaredName": name
+                    "declaredName": name,
                 },
-                "specialization": specialization
-            }
+                "specialization": specialization,
+            },
         }
-    
+
     return {
         "name": "UsageElement",
         "ownedRelatedElement": {
@@ -8589,12 +8783,12 @@ def _make_nested_connection_usage_dict(ctx, prefix=None):
                         "name": "UsageBody",
                         "body": {
                             "name": "DefinitionBody",
-                            "ownedRelatedElement": body_items
-                        }
-                    }
-                }
-            }
-        }
+                            "ownedRelatedElement": body_items,
+                        },
+                    },
+                },
+            },
+        },
     }
 
 
@@ -8609,10 +8803,10 @@ def _build_connector_part_dict(ctx):
     if ctx is None:
         return None
 
-    if hasattr(ctx, 'binaryConnectorPart') and ctx.binaryConnectorPart():
+    if hasattr(ctx, "binaryConnectorPart") and ctx.binaryConnectorPart():
         bcp = ctx.binaryConnectorPart()
         owned_rel = []
-        if hasattr(bcp, 'connectorEndMember') and bcp.connectorEndMember():
+        if hasattr(bcp, "connectorEndMember") and bcp.connectorEndMember():
             ends = bcp.connectorEndMember()
             if not isinstance(ends, list):
                 ends = [ends]
@@ -8623,16 +8817,13 @@ def _build_connector_part_dict(ctx):
 
         return {
             "name": "ConnectorPart",
-            "part": {
-                "name": "BinaryConnectorPart",
-                "ownedRelationship": owned_rel
-            }
+            "part": {"name": "BinaryConnectorPart", "ownedRelationship": owned_rel},
         }
 
-    if hasattr(ctx, 'naryConnectorPart') and ctx.naryConnectorPart():
+    if hasattr(ctx, "naryConnectorPart") and ctx.naryConnectorPart():
         ncp = ctx.naryConnectorPart()
         owned_rel = []
-        if hasattr(ncp, 'connectorEndMember') and ncp.connectorEndMember():
+        if hasattr(ncp, "connectorEndMember") and ncp.connectorEndMember():
             ends = ncp.connectorEndMember()
             if not isinstance(ends, list):
                 ends = [ends]
@@ -8643,10 +8834,7 @@ def _build_connector_part_dict(ctx):
 
         return {
             "name": "ConnectorPart",
-            "part": {
-                "name": "NaryConnectorPart",
-                "ownedRelationship": owned_rel
-            }
+            "part": {"name": "NaryConnectorPart", "ownedRelationship": owned_rel},
         }
 
     return None
@@ -8654,7 +8842,7 @@ def _build_connector_part_dict(ctx):
 
 def _make_view_definition_dict(ctx, member_prefix=None):
     """Create a ViewDefinition dictionary.
-    
+
     viewDefinition: occurrenceDefinitionPrefix VIEW DEF definitionDeclaration viewDefinitionBody
     """
     name, shortname = _get_definition_identification(ctx)
@@ -8679,22 +8867,22 @@ def _make_view_definition_dict(ctx, member_prefix=None):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": name
+                        "declaredName": name,
                     },
-                    "subclassificationpart": _get_subclassification_part(ctx)
+                    "subclassificationpart": _get_subclassification_part(ctx),
                 },
                 "body": {
                     "name": "ViewDefinitionBody",
-                    "ownedRelatedElement": body_items
-                }
-            }
-        }
+                    "ownedRelatedElement": body_items,
+                },
+            },
+        },
     }
 
 
 def _make_viewpoint_definition_dict(ctx, member_prefix=None):
     """Create a ViewpointDefinition dictionary.
-    
+
     viewpointDefinition: occurrenceDefinitionPrefix VIEWPOINT DEF definitionDeclaration requirementBody
     """
     name, shortname = _get_definition_identification(ctx)
@@ -8720,22 +8908,19 @@ def _make_viewpoint_definition_dict(ctx, member_prefix=None):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": name
+                        "declaredName": name,
                     },
-                    "subclassificationpart": _get_subclassification_part(ctx)
+                    "subclassificationpart": _get_subclassification_part(ctx),
                 },
-                "body": {
-                    "name": "RequirementBody",
-                    "ownedRelationship": []
-                }
-            }
-        }
+                "body": {"name": "RequirementBody", "ownedRelationship": []},
+            },
+        },
     }
 
 
 def _make_concern_definition_dict(ctx, member_prefix=None):
     """Create a ConcernDefinition dictionary.
-    
+
     concernDefinition: occurrenceDefinitionPrefix CONCERN DEF definitionDeclaration requirementBody
     """
     name, shortname = _get_definition_identification(ctx)
@@ -8759,22 +8944,19 @@ def _make_concern_definition_dict(ctx, member_prefix=None):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": name
+                        "declaredName": name,
                     },
-                    "subclassificationpart": _get_subclassification_part(ctx)
+                    "subclassificationpart": _get_subclassification_part(ctx),
                 },
-                "body": {
-                    "name": "RequirementBody",
-                    "ownedRelationship": []
-                }
-            }
-        }
+                "body": {"name": "RequirementBody", "ownedRelationship": []},
+            },
+        },
     }
 
 
 def _make_case_definition_dict(ctx, member_prefix=None):
     """Create a CaseDefinition dictionary.
-    
+
     caseDefinition: occurrenceDefinitionPrefix CASE DEF definitionDeclaration caseBody
     """
     name, shortname = _get_definition_identification(ctx)
@@ -8805,23 +8987,23 @@ def _make_case_definition_dict(ctx, member_prefix=None):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": name
+                        "declaredName": name,
                     },
-                    "subclassificationpart": _get_subclassification_part(ctx)
+                    "subclassificationpart": _get_subclassification_part(ctx),
                 },
                 "body": {
                     "name": "CaseBody",
                     "item": body_items,
-                    "ownedRelationship": None
-                }
-            }
-        }
+                    "ownedRelationship": None,
+                },
+            },
+        },
     }
 
 
 def _make_analysis_case_definition_dict(ctx, member_prefix=None):
     """Create an AnalysisCaseDefinition dictionary.
-    
+
     analysisCaseDefinition: occurrenceDefinitionPrefix ANALYSIS DEF definitionDeclaration caseBody
     """
     name, shortname = _get_definition_identification(ctx)
@@ -8831,12 +9013,12 @@ def _make_analysis_case_definition_dict(ctx, member_prefix=None):
     # into dumps rebuilt from the visitor dict.
     if False:
         name = None
-    
+
     # Parse caseBody
     case_body = {"name": "CaseBody", "item": [], "ownedRelationship": None}
     if hasattr(ctx, "caseBody") and ctx.caseBody():
         case_body = _visit_case_body_dict(ctx.caseBody())
-    
+
     return {
         "name": "PackageMember",
         "prefix": member_prefix,
@@ -8850,19 +9032,19 @@ def _make_analysis_case_definition_dict(ctx, member_prefix=None):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": name
+                        "declaredName": name,
                     },
-                    "subclassificationpart": _get_subclassification_part(ctx)
+                    "subclassificationpart": _get_subclassification_part(ctx),
                 },
-                "body": case_body
-            }
-        }
+                "body": case_body,
+            },
+        },
     }
 
 
 def _make_verification_case_definition_dict(ctx, member_prefix=None):
     """Create a VerificationCaseDefinition dictionary.
-    
+
     verificationCaseDefinition: occurrenceDefinitionPrefix VERIFICATION DEF definitionDeclaration caseBody
     """
     name, shortname = _get_definition_identification(ctx)
@@ -8889,25 +9071,25 @@ def _make_verification_case_definition_dict(ctx, member_prefix=None):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": name
+                        "declaredName": name,
                     },
-                    "subclassificationpart": _get_subclassification_part(ctx)
+                    "subclassificationpart": _get_subclassification_part(ctx),
                 },
-                "body": case_body
-            }
-        }
+                "body": case_body,
+            },
+        },
     }
 
 
 def _make_view_usage_dict(ctx, prefix=None):
     """Create a ViewUsage dictionary.
-    
+
     viewUsage: occurrenceUsagePrefix VIEW usageDeclaration? valuePart? viewBody
     """
     name, shortname = _get_usage_identification(ctx)
     # Get body items from viewBody
     body_items = []
-    if hasattr(ctx, 'viewBody') and ctx.viewBody():
+    if hasattr(ctx, "viewBody") and ctx.viewBody():
         body_items = _visit_view_body_dict(ctx.viewBody())
     # Typed-by / redefinition / subsets on the view declaration
     # (e.g. ``view v : Engine``) — previously hardcoded to None.
@@ -8931,25 +9113,22 @@ def _make_view_usage_dict(ctx, prefix=None):
                                 "identification": {
                                     "name": "Identification",
                                     "declaredShortName": shortname,
-                                    "declaredName": name
+                                    "declaredName": name,
                                 },
-                                "specialization": specialization
-                            }
+                                "specialization": specialization,
+                            },
                         },
-                        "body": {
-                            "name": "ViewBody",
-                            "ownedRelatedElement": body_items
-                        }
-                    }
-                }
-            }
-        }
+                        "body": {"name": "ViewBody", "ownedRelatedElement": body_items},
+                    },
+                },
+            },
+        },
     }
 
 
 def _make_viewpoint_usage_dict(ctx, prefix=None):
     """Create a ViewpointUsage dictionary.
-    
+
     viewpointUsage: occurrenceUsagePrefix VIEWPOINT constraintUsageDeclaration requirementBody
     """
     name = None
@@ -8957,16 +9136,19 @@ def _make_viewpoint_usage_dict(ctx, prefix=None):
     specialization = None
     if ctx is not None:
         cud = None
-        if hasattr(ctx, 'constraintUsageDeclaration') and ctx.constraintUsageDeclaration():
+        if (
+            hasattr(ctx, "constraintUsageDeclaration")
+            and ctx.constraintUsageDeclaration()
+        ):
             cud = ctx.constraintUsageDeclaration()
-        
+
         ud = None
-        if cud and hasattr(cud, 'usageDeclaration') and cud.usageDeclaration():
+        if cud and hasattr(cud, "usageDeclaration") and cud.usageDeclaration():
             ud = cud.usageDeclaration()
-        
-        if ud and hasattr(ud, 'identification') and ud.identification():
+
+        if ud and hasattr(ud, "identification") and ud.identification():
             ident = ud.identification()
-            if hasattr(ident, 'name'):
+            if hasattr(ident, "name"):
                 name_list = ident.name()
                 if name_list and isinstance(name_list, list):
                     if len(name_list) == 2:
@@ -8975,12 +9157,12 @@ def _make_viewpoint_usage_dict(ctx, prefix=None):
                     elif len(name_list) == 1:
                         name_text = name_list[0].getText()
                         name, shortname = _extract_name_shortname(name_text)
-        
+
         # Typed-by etc. on the viewpoint declaration (e.g.
         # ``viewpoint v : R``) — previously dropped.
         if ud is not None:
             specialization = _build_full_specialization_from_ud(ud)
-    
+
     return {
         "name": "PackageMember",
         "prefix": None,
@@ -9000,28 +9182,28 @@ def _make_viewpoint_usage_dict(ctx, prefix=None):
                                 "identification": {
                                     "name": "Identification",
                                     "declaredShortName": shortname,
-                                    "declaredName": name
+                                    "declaredName": name,
                                 },
-                                "specialization": specialization
-                            }
+                                "specialization": specialization,
+                            },
                         },
                         "body": {
                             "name": "UsageBody",
                             "body": {
                                 "name": "DefinitionBody",
-                                "ownedRelatedElement": []
-                            }
-                        }
-                    }
-                }
-            }
-        }
+                                "ownedRelatedElement": [],
+                            },
+                        },
+                    },
+                },
+            },
+        },
     }
 
 
 def _make_concern_usage_dict(ctx, prefix=None):
     """Create a ConcernUsage dictionary.
-    
+
     concernUsage: occurrenceUsagePrefix CONCERN constraintUsageDeclaration requirementBody
     """
     name = None
@@ -9029,16 +9211,19 @@ def _make_concern_usage_dict(ctx, prefix=None):
     specialization = None
     if ctx is not None:
         cud = None
-        if hasattr(ctx, 'constraintUsageDeclaration') and ctx.constraintUsageDeclaration():
+        if (
+            hasattr(ctx, "constraintUsageDeclaration")
+            and ctx.constraintUsageDeclaration()
+        ):
             cud = ctx.constraintUsageDeclaration()
-        
+
         ud = None
-        if cud and hasattr(cud, 'usageDeclaration') and cud.usageDeclaration():
+        if cud and hasattr(cud, "usageDeclaration") and cud.usageDeclaration():
             ud = cud.usageDeclaration()
-        
-        if ud and hasattr(ud, 'identification') and ud.identification():
+
+        if ud and hasattr(ud, "identification") and ud.identification():
             ident = ud.identification()
-            if hasattr(ident, 'name'):
+            if hasattr(ident, "name"):
                 name_list = ident.name()
                 if name_list and isinstance(name_list, list):
                     if len(name_list) == 2:
@@ -9047,11 +9232,11 @@ def _make_concern_usage_dict(ctx, prefix=None):
                     elif len(name_list) == 1:
                         name_text = name_list[0].getText()
                         name, shortname = _extract_name_shortname(name_text)
-        
+
         # Typed-by etc. on the concern declaration — previously dropped.
         if ud is not None:
             specialization = _build_full_specialization_from_ud(ud)
-    
+
     return {
         "name": "PackageMember",
         "prefix": None,
@@ -9071,22 +9256,22 @@ def _make_concern_usage_dict(ctx, prefix=None):
                                 "identification": {
                                     "name": "Identification",
                                     "declaredShortName": shortname,
-                                    "declaredName": name
+                                    "declaredName": name,
                                 },
-                                "specialization": specialization
-                            }
+                                "specialization": specialization,
+                            },
                         },
                         "body": {
                             "name": "UsageBody",
                             "body": {
                                 "name": "DefinitionBody",
-                                "ownedRelatedElement": []
-                            }
-                        }
-                    }
-                }
-            }
-        }
+                                "ownedRelatedElement": [],
+                            },
+                        },
+                    },
+                },
+            },
+        },
     }
 
 
@@ -9115,16 +9300,19 @@ def _make_allocation_usage_dict(ctx, prefix=None):
     occ_prefix = _get_occurrence_usage_prefix(ctx) if ctx is not None else None
     if ctx is not None:
         aud = None
-        if hasattr(ctx, 'allocationUsageDeclaration') and ctx.allocationUsageDeclaration():
+        if (
+            hasattr(ctx, "allocationUsageDeclaration")
+            and ctx.allocationUsageDeclaration()
+        ):
             aud = ctx.allocationUsageDeclaration()
 
         ud = None
-        if aud and hasattr(aud, 'usageDeclaration') and aud.usageDeclaration():
+        if aud and hasattr(aud, "usageDeclaration") and aud.usageDeclaration():
             ud = aud.usageDeclaration()
 
-        if ud and hasattr(ud, 'identification') and ud.identification():
+        if ud and hasattr(ud, "identification") and ud.identification():
             ident = ud.identification()
-            if hasattr(ident, 'name'):
+            if hasattr(ident, "name"):
                 name_list = ident.name()
                 if name_list and isinstance(name_list, list):
                     if len(name_list) == 2:
@@ -9137,7 +9325,7 @@ def _make_allocation_usage_dict(ctx, prefix=None):
         # Issue #5: capture the `allocate X to Y` (or `allocate X, Y to Z`)
         # connector part. Either standalone or appended after the
         # allocation keyword + optional usageDeclaration.
-        if aud and hasattr(aud, 'connectorPart') and aud.connectorPart():
+        if aud and hasattr(aud, "connectorPart") and aud.connectorPart():
             connector_part = _build_connector_part_dict(aud.connectorPart())
 
         # Typed-by etc. on the allocation declaration (e.g.
@@ -9164,29 +9352,31 @@ def _make_allocation_usage_dict(ctx, prefix=None):
                                 "identification": {
                                     "name": "Identification",
                                     "declaredShortName": shortname,
-                                    "declaredName": name
+                                    "declaredName": name,
                                 },
-                                "specialization": specialization
-                            }
+                                "specialization": specialization,
+                            },
                         },
                         "part": connector_part,
                         "body": {
                             "name": "UsageBody",
                             "body": {
                                 "name": "DefinitionBody",
-                                "ownedRelatedElement": _connection_usage_body_items(ctx)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+                                "ownedRelatedElement": _connection_usage_body_items(
+                                    ctx
+                                ),
+                            },
+                        },
+                    },
+                },
+            },
+        },
     }
 
 
 def _make_rendering_usage_dict(ctx, prefix=None):
     """Create a RenderingUsage dictionary.
-    
+
     renderingUsage: occurrenceUsagePrefix RENDERING usage
     """
     name = None
@@ -9195,16 +9385,16 @@ def _make_rendering_usage_dict(ctx, prefix=None):
     if ctx is not None:
         # RenderingUsage uses just `usage` (not usageDeclaration)
         usage = None
-        if hasattr(ctx, 'usage') and ctx.usage():
+        if hasattr(ctx, "usage") and ctx.usage():
             usage = ctx.usage()
-        
+
         ud = None
-        if usage and hasattr(usage, 'usageDeclaration') and usage.usageDeclaration():
+        if usage and hasattr(usage, "usageDeclaration") and usage.usageDeclaration():
             ud = usage.usageDeclaration()
-        
-        if ud and hasattr(ud, 'identification') and ud.identification():
+
+        if ud and hasattr(ud, "identification") and ud.identification():
             ident = ud.identification()
-            if hasattr(ident, 'name'):
+            if hasattr(ident, "name"):
                 name_list = ident.name()
                 if name_list and isinstance(name_list, list):
                     if len(name_list) == 2:
@@ -9213,13 +9403,13 @@ def _make_rendering_usage_dict(ctx, prefix=None):
                     elif len(name_list) == 1:
                         name_text = name_list[0].getText()
                         name, shortname = _extract_name_shortname(name_text)
-        
+
         # Typed-by etc. on the rendering declaration (e.g.
         # ``rendering r1 : RD``) — previously dropped. The rendering
         # usage ctx carries ``usage`` directly, so the ctx-based
         # builder works here.
         specialization = _build_full_specialization_from_ctx(ctx)
-    
+
     return {
         "name": "PackageMember",
         "prefix": None,
@@ -9239,10 +9429,10 @@ def _make_rendering_usage_dict(ctx, prefix=None):
                                 "identification": {
                                     "name": "Identification",
                                     "declaredShortName": shortname,
-                                    "declaredName": name
+                                    "declaredName": name,
                                 },
-                                "specialization": specialization
-                            }
+                                "specialization": specialization,
+                            },
                         },
                         "body": {
                             "name": "UsageBody",
@@ -9252,19 +9442,19 @@ def _make_rendering_usage_dict(ctx, prefix=None):
                                 # empty, so every nested view
                                 # (``rendering gridX : GridX { view v : C; }``)
                                 # was dropped on load.
-                                "ownedRelatedElement": _get_usage_body_items(ctx)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+                                "ownedRelatedElement": _get_usage_body_items(ctx),
+                            },
+                        },
+                    },
+                },
+            },
+        },
     }
 
 
 def _make_individual_usage_dict(ctx, prefix=None):
     """Create an IndividualUsage dictionary.
-    
+
     individualUsage: basicUsagePrefix INDIVIDUAL usageExtensionKeyword* usage
     """
     name = None
@@ -9273,16 +9463,16 @@ def _make_individual_usage_dict(ctx, prefix=None):
     if ctx is not None:
         # individualUsage has `usage` at the end
         usage = None
-        if hasattr(ctx, 'usage') and ctx.usage():
+        if hasattr(ctx, "usage") and ctx.usage():
             usage = ctx.usage()
-        
+
         ud = None
-        if usage and hasattr(usage, 'usageDeclaration') and usage.usageDeclaration():
+        if usage and hasattr(usage, "usageDeclaration") and usage.usageDeclaration():
             ud = usage.usageDeclaration()
-        
-        if ud and hasattr(ud, 'identification') and ud.identification():
+
+        if ud and hasattr(ud, "identification") and ud.identification():
             ident = ud.identification()
-            if hasattr(ident, 'name'):
+            if hasattr(ident, "name"):
                 name_list = ident.name()
                 if name_list and isinstance(name_list, list):
                     if len(name_list) == 2:
@@ -9291,10 +9481,10 @@ def _make_individual_usage_dict(ctx, prefix=None):
                     elif len(name_list) == 1:
                         name_text = name_list[0].getText()
                         name, shortname = _extract_name_shortname(name_text)
-        
+
         # Typed-by etc. on the individual declaration — previously dropped.
         specialization = _build_full_specialization_from_ctx(ctx)
-    
+
     # Use IndividualUsageSimple per our simplified model
     return {
         "name": "PackageMember",
@@ -9315,22 +9505,22 @@ def _make_individual_usage_dict(ctx, prefix=None):
                                 "identification": {
                                     "name": "Identification",
                                     "declaredShortName": shortname,
-                                    "declaredName": name
+                                    "declaredName": name,
                                 },
-                                "specialization": specialization
-                            }
+                                "specialization": specialization,
+                            },
                         },
                         "body": {
                             "name": "UsageBody",
                             "body": {
                                 "name": "DefinitionBody",
-                                "ownedRelatedElement": []
-                            }
-                        }
-                    }
-                }
-            }
-        }
+                                "ownedRelatedElement": [],
+                            },
+                        },
+                    },
+                },
+            },
+        },
     }
 
 
@@ -9360,34 +9550,40 @@ def _make_dependency_dict(ctx, member_prefix=None):
     # emits for `#M part def Y;` — and carry it on the Dependency dict;
     # the grammar Dependency class renders it before the keyword.
     prefix_metadata = []
-    for pma in (ctx.prefixMetadataAnnotation() or []):
+    for pma in ctx.prefixMetadataAnnotation() or []:
         feature = pma.prefixMetadataFeature()
-        if (feature is not None and hasattr(feature, "ownedFeatureTyping")
-                and feature.ownedFeatureTyping()):
-            prefix_metadata.append({
-                "name": "MetadataFeature",
-                "prefixMetadataMember": [],
-                "identification": None,
-                "ownedFeatureTyping":
-                    _visit_owned_feature_typing_dict(feature.ownedFeatureTyping()),
-                "ownedRelationship_about": [],
-                # `#M part def Y;` — the prefix form's sigil (issue #36)
-                "declaredKeyword": "#",
-                "body": "",
-                "bodyFeatures": [],
-            })
+        if (
+            feature is not None
+            and hasattr(feature, "ownedFeatureTyping")
+            and feature.ownedFeatureTyping()
+        ):
+            prefix_metadata.append(
+                {
+                    "name": "MetadataFeature",
+                    "prefixMetadataMember": [],
+                    "identification": None,
+                    "ownedFeatureTyping": _visit_owned_feature_typing_dict(
+                        feature.ownedFeatureTyping()
+                    ),
+                    "ownedRelationship_about": [],
+                    # `#M part def Y;` — the prefix form's sigil (issue #36)
+                    "declaredKeyword": "#",
+                    "body": "",
+                    "bodyFeatures": [],
+                }
+            )
 
     identification = None
     clients = []
     suppliers = []
     body = {"name": "RelationshipBody", "ownedRelationship": []}
 
-    if hasattr(ctx, 'dependencyDeclaration') and ctx.dependencyDeclaration():
+    if hasattr(ctx, "dependencyDeclaration") and ctx.dependencyDeclaration():
         # Alternative 2: dependencyDeclaration carries identification / FROM /
         # client-list / supplier-list / TO. relationshipBody is the next
         # sibling on the dependency context.
         dep_decl = ctx.dependencyDeclaration()
-        if hasattr(dep_decl, 'identification') and dep_decl.identification():
+        if hasattr(dep_decl, "identification") and dep_decl.identification():
             identification = _build_identification_dict(dep_decl.identification())
         qn_list = dep_decl.qualifiedName()
         if not isinstance(qn_list, list):
@@ -9408,11 +9604,11 @@ def _make_dependency_dict(ctx, member_prefix=None):
         else:
             clients = qn_list
         # relationshipBody sits on the parent dependency context
-        if hasattr(ctx, 'relationshipBody') and ctx.relationshipBody():
+        if hasattr(ctx, "relationshipBody") and ctx.relationshipBody():
             body = _visit_dependency_relationship_body_dict(ctx.relationshipBody())
     else:
         # Alternative 1: bare `dependency [ident]? [from]? qn , qn , ... to qn , qn , ... {body}`
-        if hasattr(ctx, 'identification') and ctx.identification():
+        if hasattr(ctx, "identification") and ctx.identification():
             identification = _build_identification_dict(ctx.identification())
         qn_list = ctx.qualifiedName()
         if not isinstance(qn_list, list):
@@ -9429,7 +9625,7 @@ def _make_dependency_dict(ctx, member_prefix=None):
             suppliers = qn_list[split_idx:]
         else:
             clients = qn_list
-        if hasattr(ctx, 'relationshipBody') and ctx.relationshipBody():
+        if hasattr(ctx, "relationshipBody") and ctx.relationshipBody():
             body = _visit_dependency_relationship_body_dict(ctx.relationshipBody())
 
     return {
@@ -9442,16 +9638,18 @@ def _make_dependency_dict(ctx, member_prefix=None):
                 "identification": identification,
                 "clients": [
                     {"name": "QualifiedName", "names": qn.getText().split("::")}
-                    for qn in clients if qn is not None
+                    for qn in clients
+                    if qn is not None
                 ],
                 "suppliers": [
                     {"name": "QualifiedName", "names": qn.getText().split("::")}
-                    for qn in suppliers if qn is not None
+                    for qn in suppliers
+                    if qn is not None
                 ],
                 "body": body,
                 "prefixMetadata": prefix_metadata,
-            }
-        }
+            },
+        },
     }
 
 
@@ -9466,39 +9664,41 @@ def _visit_dependency_relationship_body_dict(rb_ctx):
         return {"name": "RelationshipBody", "ownedRelationship": []}
     owned = []
     for child in rb_ctx.children:
-        if type(child).__name__ == 'RelationshipOwnedElementContext':
+        if type(child).__name__ == "RelationshipOwnedElementContext":
             for c2 in child.children:
-                if type(c2).__name__ == 'OwnedAnnotationContext':
+                if type(c2).__name__ == "OwnedAnnotationContext":
                     for c3 in c2.children:
-                        if type(c3).__name__ == 'AnnotatingElementContext':
+                        if type(c3).__name__ == "AnnotatingElementContext":
                             # Issue #179: dispatch documentation vs
                             # comment instead of storing the raw text
                             # (keyword included) as a CommentSysML body.
                             annot = _visit_annotating_element_dict(c3)
                             if annot is None:
                                 continue
-                            owned.append({
-                                "name": "OwnedAnnotation",
-                                "ownedRelatedElement": [annot]
-                            })
+                            owned.append(
+                                {
+                                    "name": "OwnedAnnotation",
+                                    "ownedRelatedElement": [annot],
+                                }
+                            )
     return {"name": "RelationshipBody", "ownedRelationship": owned}
 
 
 def _make_enumeration_definition_dict(ctx, member_prefix=None):
     """Create an EnumerationDefinition dictionary.
-    
+
     EnumerationDefinition has 'declaration' and 'body' (EnumerationBody).
     """
     name = None
     shortname = None
     if ctx is not None:
         dd = None
-        if hasattr(ctx, 'definitionDeclaration') and ctx.definitionDeclaration():
+        if hasattr(ctx, "definitionDeclaration") and ctx.definitionDeclaration():
             dd = ctx.definitionDeclaration()
-        
-        if dd and hasattr(dd, 'identification') and dd.identification():
+
+        if dd and hasattr(dd, "identification") and dd.identification():
             ident = dd.identification()
-            if hasattr(ident, 'name'):
+            if hasattr(ident, "name"):
                 name_list = ident.name()
                 if name_list and isinstance(name_list, list):
                     if len(name_list) == 2:
@@ -9506,40 +9706,42 @@ def _make_enumeration_definition_dict(ctx, member_prefix=None):
                         name = name_list[1].getText()
                     elif len(name_list) == 1:
                         name_text = name_list[0].getText()
-                        if hasattr(ident, 'LT') and ident.LT() is not None:
+                        if hasattr(ident, "LT") and ident.LT() is not None:
                             shortname = name_text
                         else:
                             name = name_text
-    
+
     # Extract enum body members in source order (issue #180: annotatingMember
     # children — doc/comment entries — were skipped, dropping enum docs).
     enum_members = []
-    if ctx is not None and hasattr(ctx, 'enumerationBody') and ctx.enumerationBody():
+    if ctx is not None and hasattr(ctx, "enumerationBody") and ctx.enumerationBody():
         body_ctx = ctx.enumerationBody()
         _emit_enumeration_body_child = None
-        if hasattr(body_ctx, 'annotatingMember'):
+        if hasattr(body_ctx, "annotatingMember"):
             for child in body_ctx.children:
                 child_name = type(child).__name__
-                if child_name == 'EnumerationUsageMemberContext':
+                if child_name == "EnumerationUsageMemberContext":
                     member_dict = _visit_enumeration_usage_member(child)
                     if member_dict:
                         enum_members.append(member_dict)
-                elif child_name == 'AnnotatingMemberContext':
+                elif child_name == "AnnotatingMemberContext":
                     for sub in child.children:
-                        if type(sub).__name__ == 'AnnotatingElementContext':
+                        if type(sub).__name__ == "AnnotatingElementContext":
                             ann = _visit_annotating_element_dict(sub)
                             if ann:
-                                enum_members.append({
-                                    "name": "AnnotatingMember",
-                                    "prefix": None,
-                                    "ownedRelatedElement": [ann]
-                                })
-        elif hasattr(body_ctx, 'enumerationUsageMember'):
+                                enum_members.append(
+                                    {
+                                        "name": "AnnotatingMember",
+                                        "prefix": None,
+                                        "ownedRelatedElement": [ann],
+                                    }
+                                )
+        elif hasattr(body_ctx, "enumerationUsageMember"):
             for member_ctx in body_ctx.enumerationUsageMember():
                 member_dict = _visit_enumeration_usage_member(member_ctx)
                 if member_dict:
                     enum_members.append(member_dict)
-    
+
     occ_prefix = _get_occurrence_definition_prefix(ctx)
     return {
         "name": "PackageMember",
@@ -9554,16 +9756,13 @@ def _make_enumeration_definition_dict(ctx, member_prefix=None):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": name
+                        "declaredName": name,
                     },
-                    "subclassificationpart": _get_subclassification_part(ctx)
+                    "subclassificationpart": _get_subclassification_part(ctx),
                 },
-                "body": {
-                    "name": "EnumerationBody",
-                    "ownedRelationship": enum_members
-                }
-            }
-        }
+                "body": {"name": "EnumerationBody", "ownedRelationship": enum_members},
+            },
+        },
     }
 
 
@@ -9571,79 +9770,81 @@ def _visit_enumeration_usage_member(member_ctx):
     """Build an EnumerationUsageMember dict from ANTLR context."""
     # member_ctx children: MemberPrefixContext, EnumeratedValueContext
     prefix = None
-    if hasattr(member_ctx, 'memberPrefix') and member_ctx.memberPrefix():
+    if hasattr(member_ctx, "memberPrefix") and member_ctx.memberPrefix():
         mp = member_ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     # Find EnumeratedValueContext
     ev_ctx = None
     for child in member_ctx.children:
-        if type(child).__name__ == 'EnumeratedValueContext':
+        if type(child).__name__ == "EnumeratedValueContext":
             ev_ctx = child
             break
-    
+
     if ev_ctx is None:
         return None
-    
+
     # EnumeratedValue children: TerminalNodeImpl("enum"), UsageContext
     keyword = None
     usage_ctx = None
     for child in ev_ctx.children:
         cname = type(child).__name__
-        if cname == 'TerminalNodeImpl':
+        if cname == "TerminalNodeImpl":
             keyword = child.getText()  # "enum"
-        elif cname == 'UsageContext':
+        elif cname == "UsageContext":
             usage_ctx = child
-    
+
     if usage_ctx is None:
         return None
-    
+
     # Extract name from UsageContext -> UsageDeclarationContext -> IdentificationContext
     ev_name = None
     ev_shortname = None
     ud = None
-    if hasattr(usage_ctx, 'usageDeclaration') and usage_ctx.usageDeclaration():
+    if hasattr(usage_ctx, "usageDeclaration") and usage_ctx.usageDeclaration():
         ud = usage_ctx.usageDeclaration()
-        if hasattr(ud, 'identification') and ud.identification():
+        if hasattr(ud, "identification") and ud.identification():
             ident = ud.identification()
-            name_list = ident.name() if hasattr(ident, 'name') else []
+            name_list = ident.name() if hasattr(ident, "name") else []
             if name_list and isinstance(name_list, list):
                 if len(name_list) == 2:
                     ev_shortname = name_list[0].getText()
                     ev_name = name_list[1].getText()
                 elif len(name_list) == 1:
                     ev_name_text = name_list[0].getText()
-                    if hasattr(ident, 'LT') and ident.LT() is not None:
+                    if hasattr(ident, "LT") and ident.LT() is not None:
                         ev_shortname = ev_name_text
                     else:
                         ev_name = ev_name_text
-    
+
     # Extract specialization (redefinitions) from the usage context
     specialization = None
-    if hasattr(ud, 'featureSpecializationPart') and ud.featureSpecializationPart():
+    if hasattr(ud, "featureSpecializationPart") and ud.featureSpecializationPart():
         specialization = _build_full_specialization_from_ctx(usage_ctx)
-    
+
     # Extract valuepart from usage completion (e.g., =4.0 for A = 4.0)
     valuepart = None
-    if hasattr(usage_ctx, 'usageCompletion') and usage_ctx.usageCompletion():
+    if hasattr(usage_ctx, "usageCompletion") and usage_ctx.usageCompletion():
         uc = usage_ctx.usageCompletion()
-        if hasattr(uc, 'valuePart') and uc.valuePart():
+        if hasattr(uc, "valuePart") and uc.valuePart():
             valuepart = _visit_value_part(uc.valuePart())
-    
+
     # Extract body items from usage completion
     # Note: UsageContext has usageCompletion directly (not via usage attribute)
     body_items = []
-    if hasattr(usage_ctx, 'usageCompletion') and usage_ctx.usageCompletion():
+    if hasattr(usage_ctx, "usageCompletion") and usage_ctx.usageCompletion():
         uc = usage_ctx.usageCompletion()
-        if hasattr(uc, 'usageBody') and uc.usageBody():
+        if hasattr(uc, "usageBody") and uc.usageBody():
             ub = uc.usageBody()
-            if hasattr(ub, 'definitionBody') and ub.definitionBody():
+            if hasattr(ub, "definitionBody") and ub.definitionBody():
                 body_items = _visit_definition_body_dict(ub.definitionBody())
-    
+
     return {
         "name": "EnumerationUsageMember",
         "prefix": prefix,
@@ -9660,10 +9861,10 @@ def _visit_enumeration_usage_member(member_ctx):
                             "identification": {
                                 "name": "Identification",
                                 "declaredShortName": ev_shortname,
-                                "declaredName": ev_name
+                                "declaredName": ev_name,
                             },
-                            "specialization": specialization
-                        }
+                            "specialization": specialization,
+                        },
                     },
                     "completion": {
                         "name": "UsageCompletion",
@@ -9672,13 +9873,13 @@ def _visit_enumeration_usage_member(member_ctx):
                             "name": "UsageBody",
                             "body": {
                                 "name": "DefinitionBody",
-                                "ownedRelatedElement": body_items
-                            }
-                        }
-                    }
-                }
+                                "ownedRelatedElement": body_items,
+                            },
+                        },
+                    },
+                },
             }
-        ]
+        ],
     }
 
 
@@ -9707,17 +9908,17 @@ def _make_allocation_definition_dict(ctx, member_prefix=None):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "subclassificationpart": _get_subclassification_part(ctx)
+                        "subclassificationpart": _get_subclassification_part(ctx),
                     },
                     "body": {
                         "name": "DefinitionBody",
-                        "ownedRelatedElement": body_items
-                    }
-                }
-            }
-        }
+                        "ownedRelatedElement": body_items,
+                    },
+                },
+            },
+        },
     }
 
 
@@ -9751,17 +9952,17 @@ def _make_metadata_definition_dict(ctx, member_prefix=None):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "subclassificationpart": _get_subclassification_part(ctx)
+                        "subclassificationpart": _get_subclassification_part(ctx),
                     },
                     "body": {
                         "name": "DefinitionBody",
-                        "ownedRelatedElement": body_items
-                    }
-                }
-            }
-        }
+                        "ownedRelatedElement": body_items,
+                    },
+                },
+            },
+        },
     }
 
 
@@ -9790,17 +9991,17 @@ def _make_rendering_definition_dict(ctx, member_prefix=None):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "subclassificationpart": _get_subclassification_part(ctx)
+                        "subclassificationpart": _get_subclassification_part(ctx),
                     },
                     "body": {
                         "name": "DefinitionBody",
-                        "ownedRelatedElement": body_items
-                    }
-                }
-            }
-        }
+                        "ownedRelatedElement": body_items,
+                    },
+                },
+            },
+        },
     }
 
 
@@ -9823,17 +10024,14 @@ def _make_individual_definition_dict(ctx, member_prefix=None):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "subclassificationpart": _get_subclassification_part(ctx)
+                        "subclassificationpart": _get_subclassification_part(ctx),
                     },
-                    "body": {
-                        "name": "DefinitionBody",
-                        "ownedRelatedElement": []
-                    }
-                }
-            }
-        }
+                    "body": {"name": "DefinitionBody", "ownedRelatedElement": []},
+                },
+            },
+        },
     }
 
 
@@ -9844,9 +10042,9 @@ def _visit_definition_body_dict(body_ctx):
     if body_ctx is None:
         # print("  body_ctx is None")
         return []
-    
+
     items = []
-    if hasattr(body_ctx, 'definitionBodyItem') and body_ctx.definitionBodyItem():
+    if hasattr(body_ctx, "definitionBodyItem") and body_ctx.definitionBodyItem():
         items_list = body_ctx.definitionBodyItem()
         # print(f"  Found {len(items_list)} definitionBodyItem(s)")
         for i, item_ctx in enumerate(items_list):
@@ -9867,7 +10065,7 @@ def _visit_definition_body_dict(body_ctx):
 
 def _make_view_rendering_member_dict(ctx, prefix=None):
     """Create a ViewRenderingMember dictionary.
-    
+
     viewRenderingMember : memberPrefix RENDER viewRenderingUsage
     viewRenderingUsage
         : ownedReferenceSubsetting featureSpecializationPart? usageBody
@@ -9875,38 +10073,47 @@ def _make_view_rendering_member_dict(ctx, prefix=None):
         ;
     """
     member_prefix = prefix
-    
+
     reference = None
     specialization = None
     body = None
     rendering_usage = None
     usage_dict = None
-    
-    if hasattr(ctx, 'viewRenderingUsage') and ctx.viewRenderingUsage():
+
+    if hasattr(ctx, "viewRenderingUsage") and ctx.viewRenderingUsage():
         vru = ctx.viewRenderingUsage()
-        
-        if hasattr(vru, 'ownedReferenceSubsetting') and vru.ownedReferenceSubsetting():
+
+        if hasattr(vru, "ownedReferenceSubsetting") and vru.ownedReferenceSubsetting():
             ref_ctx = vru.ownedReferenceSubsetting()
-            if hasattr(ref_ctx, 'qualifiedName') and ref_ctx.qualifiedName():
+            if hasattr(ref_ctx, "qualifiedName") and ref_ctx.qualifiedName():
                 qn_list = ref_ctx.qualifiedName()
                 if isinstance(qn_list, list) and len(qn_list) > 0:
                     qn = qn_list[0]
                 else:
                     qn = qn_list
-                if hasattr(qn, 'name') and qn.name():
+                if hasattr(qn, "name") and qn.name():
                     names = qn.name()
                     if isinstance(names, list):
-                        reference = {"name": "QualifiedName", "names": [n.getText() for n in names]}
+                        reference = {
+                            "name": "QualifiedName",
+                            "names": [n.getText() for n in names],
+                        }
                     else:
-                        reference = {"name": "QualifiedName", "names": [names.getText()]}
-            
-            if hasattr(vru, 'featureSpecializationPart') and vru.featureSpecializationPart():
+                        reference = {
+                            "name": "QualifiedName",
+                            "names": [names.getText()],
+                        }
+
+            if (
+                hasattr(vru, "featureSpecializationPart")
+                and vru.featureSpecializationPart()
+            ):
                 specialization = _build_fsp_from_ctx(vru.featureSpecializationPart())
-            
-            if hasattr(vru, 'usageBody') and vru.usageBody():
+
+            if hasattr(vru, "usageBody") and vru.usageBody():
                 ub_ctx = vru.usageBody()
                 body_items = []
-                if hasattr(ub_ctx, 'definitionBody') and ub_ctx.definitionBody():
+                if hasattr(ub_ctx, "definitionBody") and ub_ctx.definitionBody():
                     body_items = _visit_definition_body_dict(ub_ctx.definitionBody())
                 body = {
                     "name": "UsageBody",
@@ -9915,25 +10122,27 @@ def _make_view_rendering_member_dict(ctx, prefix=None):
                         "ownedRelatedElement": body_items,
                     },
                 }
-        
-        elif hasattr(vru, 'usage') and vru.usage():
+
+        elif hasattr(vru, "usage") and vru.usage():
             usage_ctx = vru.usage()
             name, shortname = _get_usage_identification(usage_ctx)
             # Check if RENDERING keyword was present
             has_rendering_keyword = False
-            if hasattr(vru, 'RENDERING') and vru.RENDERING():
+            if hasattr(vru, "RENDERING") and vru.RENDERING():
                 has_rendering_keyword = True
             # Issue #81: the usage completion (``render viewX { ... }`` body)
             # was dropped, so a view nested under a rendering was lost.
             completion = None
-            if hasattr(usage_ctx, 'usageCompletion') and usage_ctx.usageCompletion():
+            if hasattr(usage_ctx, "usageCompletion") and usage_ctx.usageCompletion():
                 uc_ctx = usage_ctx.usageCompletion()
                 uc_body = None
-                if hasattr(uc_ctx, 'usageBody') and uc_ctx.usageBody():
+                if hasattr(uc_ctx, "usageBody") and uc_ctx.usageBody():
                     ub_ctx = uc_ctx.usageBody()
                     body_items = []
-                    if hasattr(ub_ctx, 'definitionBody') and ub_ctx.definitionBody():
-                        body_items = _visit_definition_body_dict(ub_ctx.definitionBody())
+                    if hasattr(ub_ctx, "definitionBody") and ub_ctx.definitionBody():
+                        body_items = _visit_definition_body_dict(
+                            ub_ctx.definitionBody()
+                        )
                     uc_body = {
                         "name": "UsageBody",
                         "body": {
@@ -9955,17 +10164,19 @@ def _make_view_rendering_member_dict(ctx, prefix=None):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "specialization": _build_full_specialization_from_ctx(usage_ctx)
-                    }
+                        "specialization": _build_full_specialization_from_ctx(
+                            usage_ctx
+                        ),
+                    },
                 },
-                "completion": completion
+                "completion": completion,
             }
             if has_rendering_keyword:
                 rendering_usage = usage_dict
                 usage_dict = None
-    
+
     return {
         "name": "ViewRenderingMember",
         "prefix": member_prefix,
@@ -9975,67 +10186,77 @@ def _make_view_rendering_member_dict(ctx, prefix=None):
             "specialization": specialization,
             "body": body,
             "renderingUsage": rendering_usage,
-            "usage": usage_dict
-        }
+            "usage": usage_dict,
+        },
     }
 
 
 def _make_render_state_member_dict(ctx, prefix=None):
     """Create a RenderStateMember dictionary.
-    
+
     renderStateMember : memberPrefix RENDER STATE name renderStateBody
     renderStateBody : SEMI | LBRACE renderStateBodyItem* RBRACE
     """
     member_prefix = prefix
-    
+
     state_name = None
-    if hasattr(ctx, 'name') and ctx.name():
+    if hasattr(ctx, "name") and ctx.name():
         state_name = ctx.name().getText()
-    
+
     body_items = []
-    if hasattr(ctx, 'renderStateBody') and ctx.renderStateBody():
+    if hasattr(ctx, "renderStateBody") and ctx.renderStateBody():
         body_ctx = ctx.renderStateBody()
-        if hasattr(body_ctx, 'renderStateBodyItem') and body_ctx.renderStateBodyItem():
+        if hasattr(body_ctx, "renderStateBodyItem") and body_ctx.renderStateBodyItem():
             items_list = body_ctx.renderStateBodyItem()
             if not isinstance(items_list, list):
                 items_list = [items_list]
             for item in items_list:
-                if hasattr(item, 'shapeDirective') and item.shapeDirective():
+                if hasattr(item, "shapeDirective") and item.shapeDirective():
                     sd = item.shapeDirective()
-                    shape_name = sd.name().getText() if hasattr(sd, 'name') and sd.name() else None
+                    shape_name = (
+                        sd.name().getText()
+                        if hasattr(sd, "name") and sd.name()
+                        else None
+                    )
                     body_items.append({"name": "ShapeDirective", "shape": shape_name})
-                elif hasattr(item, 'colorDirective') and item.colorDirective():
+                elif hasattr(item, "colorDirective") and item.colorDirective():
                     cd = item.colorDirective()
-                    color_name = cd.name().getText() if hasattr(cd, 'name') and cd.name() else None
+                    color_name = (
+                        cd.name().getText()
+                        if hasattr(cd, "name") and cd.name()
+                        else None
+                    )
                     body_items.append({"name": "ColorDirective", "color": color_name})
-                elif hasattr(item, 'showDirective') and item.showDirective():
+                elif hasattr(item, "showDirective") and item.showDirective():
                     sd = item.showDirective()
                     target = None
-                    if hasattr(sd, 'showTarget') and sd.showTarget():
+                    if hasattr(sd, "showTarget") and sd.showTarget():
                         st = sd.showTarget()
-                        if hasattr(st, 'ENTRY') and st.ENTRY():
+                        if hasattr(st, "ENTRY") and st.ENTRY():
                             target = "entry behavior"
-                        elif hasattr(st, 'DO') and st.DO():
+                        elif hasattr(st, "DO") and st.DO():
                             target = "do behavior"
-                        elif hasattr(st, 'EVENTS') and st.EVENTS():
+                        elif hasattr(st, "EVENTS") and st.EVENTS():
                             target = "events"
-                        elif hasattr(st, 'name') and st.name():
+                        elif hasattr(st, "name") and st.name():
                             target = st.name().getText()
                     body_items.append({"name": "ShowDirective", "target": target})
-                elif hasattr(item, 'annotationDirective') and item.annotationDirective():
+                elif (
+                    hasattr(item, "annotationDirective") and item.annotationDirective()
+                ):
                     ad = item.annotationDirective()
                     text = None
-                    if hasattr(ad, 'STRING') and ad.STRING():
+                    if hasattr(ad, "STRING") and ad.STRING():
                         text = ad.STRING().getText()
-                    elif hasattr(ad, 'DOUBLE_STRING') and ad.DOUBLE_STRING():
+                    elif hasattr(ad, "DOUBLE_STRING") and ad.DOUBLE_STRING():
                         text = ad.DOUBLE_STRING().getText()
                     body_items.append({"name": "AnnotationDirective", "text": text})
-    
+
     return {
         "name": "RenderStateMember",
         "prefix": member_prefix,
         "stateName": state_name,
-        "body": body_items
+        "body": body_items,
     }
 
 
@@ -10050,16 +10271,18 @@ def _make_element_filter_member_dict(ctx):
         return None
 
     prefix = None
-    if hasattr(ctx, 'memberPrefix') and ctx.memberPrefix():
+    if hasattr(ctx, "memberPrefix") and ctx.memberPrefix():
         mp = ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator()),
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
 
     expr = None
-    if hasattr(ctx, 'ownedExpression') and ctx.ownedExpression():
+    if hasattr(ctx, "ownedExpression") and ctx.ownedExpression():
         expr = _visit_owned_expression(ctx.ownedExpression())
 
     return {
@@ -10085,9 +10308,9 @@ def _make_expose_dict(ctx):
 
     relationship = None
 
-    if hasattr(ctx, 'membershipExpose') and ctx.membershipExpose():
+    if hasattr(ctx, "membershipExpose") and ctx.membershipExpose():
         me = ctx.membershipExpose()
-        if not hasattr(me, 'membershipImport') or me.membershipImport() is None:
+        if not hasattr(me, "membershipImport") or me.membershipImport() is None:
             print("[visitor] expose: unsupported membershipExpose form, skipped")
             return None
         mi = me.membershipImport()
@@ -10105,9 +10328,9 @@ def _make_expose_dict(ctx):
             },
         }
 
-    elif hasattr(ctx, 'namespaceExpose') and ctx.namespaceExpose():
+    elif hasattr(ctx, "namespaceExpose") and ctx.namespaceExpose():
         ne = ctx.namespaceExpose()
-        if not hasattr(ne, 'namespaceImport') or ne.namespaceImport() is None:
+        if not hasattr(ne, "namespaceImport") or ne.namespaceImport() is None:
             print("[visitor] expose: unsupported namespaceExpose form, skipped")
             return None
         ns = ne.namespaceImport()
@@ -10137,7 +10360,7 @@ def _make_expose_dict(ctx):
 
 def _visit_view_definition_body_dict(body_ctx):
     """Visit a viewDefinitionBody and return a list of body item dicts.
-    
+
     viewDefinitionBody : SEMI | LBRACE viewDefinitionBodyItem* RBRACE
     viewDefinitionBodyItem
         : definitionBodyItem
@@ -10149,40 +10372,58 @@ def _visit_view_definition_body_dict(body_ctx):
     """
     if body_ctx is None:
         return []
-    
+
     items = []
-    if hasattr(body_ctx, 'viewDefinitionBodyItem') and body_ctx.viewDefinitionBodyItem():
+    if (
+        hasattr(body_ctx, "viewDefinitionBodyItem")
+        and body_ctx.viewDefinitionBodyItem()
+    ):
         items_list = body_ctx.viewDefinitionBodyItem()
         if not isinstance(items_list, list):
             items_list = [items_list]
         for item_ctx in items_list:
-            if hasattr(item_ctx, 'renderStateMember') and item_ctx.renderStateMember():
+            if hasattr(item_ctx, "renderStateMember") and item_ctx.renderStateMember():
                 item_dict = _make_render_state_member_dict(item_ctx.renderStateMember())
                 if item_dict:
                     items.append(item_dict)
-            elif hasattr(item_ctx, 'definitionBodyItem') and item_ctx.definitionBodyItem():
-                item_dict = _visit_definition_body_item_dict(item_ctx.definitionBodyItem())
+            elif (
+                hasattr(item_ctx, "definitionBodyItem")
+                and item_ctx.definitionBodyItem()
+            ):
+                item_dict = _visit_definition_body_item_dict(
+                    item_ctx.definitionBodyItem()
+                )
                 if item_dict:
                     items.append(item_dict)
-            elif hasattr(item_ctx, 'viewRenderingMember') and item_ctx.viewRenderingMember():
-                item_dict = _make_view_rendering_member_dict(item_ctx.viewRenderingMember())
+            elif (
+                hasattr(item_ctx, "viewRenderingMember")
+                and item_ctx.viewRenderingMember()
+            ):
+                item_dict = _make_view_rendering_member_dict(
+                    item_ctx.viewRenderingMember()
+                )
                 if item_dict:
                     items.append(item_dict)
-            elif hasattr(item_ctx, 'elementFilterMember') and item_ctx.elementFilterMember():
-                item_dict = _make_element_filter_member_dict(item_ctx.elementFilterMember())
+            elif (
+                hasattr(item_ctx, "elementFilterMember")
+                and item_ctx.elementFilterMember()
+            ):
+                item_dict = _make_element_filter_member_dict(
+                    item_ctx.elementFilterMember()
+                )
                 if item_dict:
                     items.append(item_dict)
-            elif hasattr(item_ctx, 'expose') and item_ctx.expose():
+            elif hasattr(item_ctx, "expose") and item_ctx.expose():
                 item_dict = _make_expose_dict(item_ctx.expose())
                 if item_dict:
                     items.append(item_dict)
-    
+
     return items
 
 
 def _visit_view_body_dict(body_ctx):
     """Visit a viewBody and return a list of body item dicts.
-    
+
     viewBody : SEMI | LBRACE viewBodyItem* RBRACE
     viewBodyItem
         : definitionBodyItem
@@ -10194,40 +10435,55 @@ def _visit_view_body_dict(body_ctx):
     """
     if body_ctx is None:
         return []
-    
+
     items = []
-    if hasattr(body_ctx, 'viewBodyItem') and body_ctx.viewBodyItem():
+    if hasattr(body_ctx, "viewBodyItem") and body_ctx.viewBodyItem():
         items_list = body_ctx.viewBodyItem()
         if not isinstance(items_list, list):
             items_list = [items_list]
         for item_ctx in items_list:
-            if hasattr(item_ctx, 'renderStateMember') and item_ctx.renderStateMember():
+            if hasattr(item_ctx, "renderStateMember") and item_ctx.renderStateMember():
                 item_dict = _make_render_state_member_dict(item_ctx.renderStateMember())
                 if item_dict:
                     items.append(item_dict)
-            elif hasattr(item_ctx, 'definitionBodyItem') and item_ctx.definitionBodyItem():
-                item_dict = _visit_definition_body_item_dict(item_ctx.definitionBodyItem())
+            elif (
+                hasattr(item_ctx, "definitionBodyItem")
+                and item_ctx.definitionBodyItem()
+            ):
+                item_dict = _visit_definition_body_item_dict(
+                    item_ctx.definitionBodyItem()
+                )
                 if item_dict:
                     items.append(item_dict)
-            elif hasattr(item_ctx, 'viewRenderingMember') and item_ctx.viewRenderingMember():
-                item_dict = _make_view_rendering_member_dict(item_ctx.viewRenderingMember())
+            elif (
+                hasattr(item_ctx, "viewRenderingMember")
+                and item_ctx.viewRenderingMember()
+            ):
+                item_dict = _make_view_rendering_member_dict(
+                    item_ctx.viewRenderingMember()
+                )
                 if item_dict:
                     items.append(item_dict)
-            elif hasattr(item_ctx, 'elementFilterMember') and item_ctx.elementFilterMember():
-                item_dict = _make_element_filter_member_dict(item_ctx.elementFilterMember())
+            elif (
+                hasattr(item_ctx, "elementFilterMember")
+                and item_ctx.elementFilterMember()
+            ):
+                item_dict = _make_element_filter_member_dict(
+                    item_ctx.elementFilterMember()
+                )
                 if item_dict:
                     items.append(item_dict)
-            elif hasattr(item_ctx, 'expose') and item_ctx.expose():
+            elif hasattr(item_ctx, "expose") and item_ctx.expose():
                 item_dict = _make_expose_dict(item_ctx.expose())
                 if item_dict:
                     items.append(item_dict)
-    
+
     return items
 
 
 def _visit_requirement_body_dict(body_ctx):
     """Visit a requirement body and return a list of RequirementBodyItem dicts.
-    
+
     Per grammar:
     requirementBodyItem
         : definitionBodyItem
@@ -10241,9 +10497,9 @@ def _visit_requirement_body_dict(body_ctx):
     """
     if body_ctx is None:
         return []
-    
+
     items = []
-    if hasattr(body_ctx, 'requirementBodyItem') and body_ctx.requirementBodyItem():
+    if hasattr(body_ctx, "requirementBodyItem") and body_ctx.requirementBodyItem():
         items_list = body_ctx.requirementBodyItem()
         if not isinstance(items_list, list):
             items_list = [items_list]
@@ -10251,39 +10507,42 @@ def _visit_requirement_body_dict(body_ctx):
             item_dict = _visit_requirement_body_item_dict(item_ctx)
             if item_dict:
                 items.append(item_dict)
-    
+
     return items
 
 
 def _visit_case_body_dict(body_ctx):
     """Visit a caseBody and return a CaseBody dict.
-    
+
     Grammar:
       caseBody: SEMI | LBRACE caseBodyItem* (resultExpressionMember)? RBRACE ;
       caseBodyItem: actionBodyItem | returnParameterMember | subjectMember | actorMember | objectiveMember ;
-    
+
     CaseBody class expects: {"name": "CaseBody", "item": [...CaseBodyItems...], "ownedRelationship": ...}
     CaseBodyItem.ownedRelationship can be: CalculationBodyItem, SubjectMember, ActorMember, ObjectiveMember
     """
     if body_ctx is None:
         return {"name": "CaseBody", "item": [], "ownedRelationship": None}
-    
+
     # SEMI case - empty body
-    if hasattr(body_ctx, 'SEMI') and body_ctx.SEMI():
+    if hasattr(body_ctx, "SEMI") and body_ctx.SEMI():
         return {"name": "CaseBody", "item": [], "ownedRelationship": None}
-    
+
     items = []
-    if hasattr(body_ctx, 'caseBodyItem') and body_ctx.caseBodyItem():
+    if hasattr(body_ctx, "caseBodyItem") and body_ctx.caseBodyItem():
         for item_ctx in body_ctx.caseBodyItem():
             item_dict = _visit_case_body_item_dict(item_ctx)
             if item_dict:
                 items.append(item_dict)
-    
+
     result_expr = None
-    if hasattr(body_ctx, 'resultExpressionMember') and body_ctx.resultExpressionMember():
+    if (
+        hasattr(body_ctx, "resultExpressionMember")
+        and body_ctx.resultExpressionMember()
+    ):
         rem_ctx = body_ctx.resultExpressionMember()
         result_expr = _visit_result_expression_member(rem_ctx)
-    
+
     return {"name": "CaseBody", "item": items, "ownedRelationship": result_expr}
 
 
@@ -10291,28 +10550,32 @@ def _visit_case_body_item_dict(item_ctx):
     """Visit a caseBodyItem and return a CaseBodyItem dict."""
     if item_ctx is None:
         return None
-    
+
     # subjectMember
-    if hasattr(item_ctx, 'subjectMember') and item_ctx.subjectMember():
+    if hasattr(item_ctx, "subjectMember") and item_ctx.subjectMember():
         sm = item_ctx.subjectMember()
         if isinstance(sm, list):
             sm = sm[0]
         subject_dict = _visit_subject_member_dict(sm)
         if subject_dict:
             return {"name": "CaseBodyItem", "ownedRelationship": subject_dict}
-    
+
     # actorMember  (Issue #105: previously unhandled, so actor declarations
     # in a use case / case body were dropped on load)
-    if hasattr(item_ctx, 'actorMember') and item_ctx.actorMember():
+    if hasattr(item_ctx, "actorMember") and item_ctx.actorMember():
         am = item_ctx.actorMember()
         if isinstance(am, list):
             am = am[0]
         actor_dict = _visit_actor_member_dict(am)
         if actor_dict:
-            return {"name": "CaseBodyItem", "item": None, "ownedRelationship": actor_dict}
+            return {
+                "name": "CaseBodyItem",
+                "item": None,
+                "ownedRelationship": actor_dict,
+            }
 
     # returnParameterMember → wraps in CalculationBodyItem
-    if hasattr(item_ctx, 'returnParameterMember') and item_ctx.returnParameterMember():
+    if hasattr(item_ctx, "returnParameterMember") and item_ctx.returnParameterMember():
         rpm = item_ctx.returnParameterMember()
         if isinstance(rpm, list):
             rpm = rpm[0]
@@ -10323,12 +10586,12 @@ def _visit_case_body_item_dict(item_ctx):
                 "ownedRelationship": {
                     "name": "CalculationBodyItem",
                     "item": None,
-                    "ownedRelationship": rpm_dict
-                }
+                    "ownedRelationship": rpm_dict,
+                },
             }
-    
+
     # actionBodyItem → wraps in CalculationBodyItem
-    if hasattr(item_ctx, 'actionBodyItem') and item_ctx.actionBodyItem():
+    if hasattr(item_ctx, "actionBodyItem") and item_ctx.actionBodyItem():
         abi = item_ctx.actionBodyItem()
         if isinstance(abi, list):
             abi = abi[0]
@@ -10339,59 +10602,67 @@ def _visit_case_body_item_dict(item_ctx):
                 "ownedRelationship": {
                     "name": "CalculationBodyItem",
                     "item": action_dict,
-                    "ownedRelationship": None
-                }
+                    "ownedRelationship": None,
+                },
             }
-    
+
     # objectiveMember
-    if hasattr(item_ctx, 'objectiveMember') and item_ctx.objectiveMember():
+    if hasattr(item_ctx, "objectiveMember") and item_ctx.objectiveMember():
         om = item_ctx.objectiveMember()
         if isinstance(om, list):
             om = om[0]
         obj_dict = _visit_objective_member_dict(om)
         if obj_dict:
             return {"name": "CaseBodyItem", "ownedRelationship": obj_dict}
-    
+
     return None
 
 
 def _visit_objective_member_dict(om_ctx):
     """Visit an objectiveMember and return an ObjectiveMember dict.
-    
+
     Grammar: objectiveMember: memberPrefix OBJECTIVE objectiveRequirementUsage ;
     objectiveRequirementUsage: usageExtensionKeyword* constraintUsageDeclaration requirementBody ;
     """
     if om_ctx is None:
         return None
-    
+
     prefix = None
-    if hasattr(om_ctx, 'memberPrefix') and om_ctx.memberPrefix():
+    if hasattr(om_ctx, "memberPrefix") and om_ctx.memberPrefix():
         mp = om_ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     oru_dict = None
-    if hasattr(om_ctx, 'objectiveRequirementUsage') and om_ctx.objectiveRequirementUsage():
+    if (
+        hasattr(om_ctx, "objectiveRequirementUsage")
+        and om_ctx.objectiveRequirementUsage()
+    ):
         oru = om_ctx.objectiveRequirementUsage()
-        
+
         # Extract name from constraintUsageDeclaration
         name = None
         shortname = None
         typed_by = None
         cud = None
-        if hasattr(oru, 'constraintUsageDeclaration') and oru.constraintUsageDeclaration():
+        if (
+            hasattr(oru, "constraintUsageDeclaration")
+            and oru.constraintUsageDeclaration()
+        ):
             cud = oru.constraintUsageDeclaration()
-        
+
         ud = None
-        if cud and hasattr(cud, 'usageDeclaration') and cud.usageDeclaration():
+        if cud and hasattr(cud, "usageDeclaration") and cud.usageDeclaration():
             ud = cud.usageDeclaration()
-        
-        if ud and hasattr(ud, 'identification') and ud.identification():
+
+        if ud and hasattr(ud, "identification") and ud.identification():
             ident = ud.identification()
-            if hasattr(ident, 'name'):
+            if hasattr(ident, "name"):
                 name_list = ident.name()
                 if name_list and isinstance(name_list, list):
                     if len(name_list) == 2:
@@ -10400,23 +10671,23 @@ def _visit_objective_member_dict(om_ctx):
                     elif len(name_list) == 1:
                         name_text = name_list[0].getText()
                         name, shortname = _extract_name_shortname(name_text)
-        
+
         typed_by = _get_action_usage_typed_by(oru)
         if typed_by is None:
             typed_by = _get_action_usage_subsetted_by(oru)
         specialization = _build_specialization(typed_by) if typed_by else None
-        
+
         # Get requirement body
         body_items = []
-        if hasattr(oru, 'requirementBody') and oru.requirementBody():
+        if hasattr(oru, "requirementBody") and oru.requirementBody():
             body_items = _visit_requirement_body_dict(oru.requirementBody())
-        
+
         # Keywords (like '#metadata')
         keywords = []
-        if hasattr(oru, 'usageExtensionKeyword') and oru.usageExtensionKeyword():
+        if hasattr(oru, "usageExtensionKeyword") and oru.usageExtensionKeyword():
             for kw in oru.usageExtensionKeyword():
                 keywords.append({"name": "UsageExtensionKeyword"})
-        
+
         oru_dict = {
             "name": "ObjectiveRequirementUsage",
             "keyword": keywords,
@@ -10429,23 +10700,20 @@ def _visit_objective_member_dict(om_ctx):
                         "identification": {
                             "name": "Identification",
                             "declaredShortName": shortname,
-                            "declaredName": name
+                            "declaredName": name,
                         },
-                        "specialization": specialization
-                    }
+                        "specialization": specialization,
+                    },
                 },
-                "valuepart": None
+                "valuepart": None,
             },
-            "body": {
-                "name": "RequirementBody",
-                "item": body_items
-            }
+            "body": {"name": "RequirementBody", "item": body_items},
         }
-    
+
     return {
         "name": "ObjectiveMember",
         "prefix": prefix,
-        "ownedRelatedElement": oru_dict
+        "ownedRelatedElement": oru_dict,
     }
 
 
@@ -10453,61 +10721,52 @@ def _visit_requirement_body_item_dict(item_ctx):
     """Visit a requirement body item and return a RequirementBodyItem dict."""
     if item_ctx is None:
         return None
-    
+
     inner_dict = None
-    
+
     # Check for definitionBodyItem first
-    if hasattr(item_ctx, 'definitionBodyItem') and item_ctx.definitionBodyItem():
+    if hasattr(item_ctx, "definitionBodyItem") and item_ctx.definitionBodyItem():
         def_item = item_ctx.definitionBodyItem()
         if isinstance(def_item, list):
             def_item = def_item[0]
         inner_dict = _visit_definition_body_item_dict(def_item)
         if inner_dict:
-            return {
-                "name": "RequirementBodyItem",
-                "ownedRelationship": inner_dict
-            }
-    
+            return {"name": "RequirementBodyItem", "ownedRelationship": inner_dict}
+
     # Check for subjectMember
-    if hasattr(item_ctx, 'subjectMember') and item_ctx.subjectMember():
+    if hasattr(item_ctx, "subjectMember") and item_ctx.subjectMember():
         sm = item_ctx.subjectMember()
         if isinstance(sm, list):
             sm = sm[0]
         subject_dict = _visit_subject_member_dict(sm)
         if subject_dict:
-            return {
-                "name": "RequirementBodyItem",
-                "ownedRelationship": subject_dict
-            }
-    
+            return {"name": "RequirementBodyItem", "ownedRelationship": subject_dict}
+
     # Check for requirementConstraintMember
-    if hasattr(item_ctx, 'requirementConstraintMember') and item_ctx.requirementConstraintMember():
+    if (
+        hasattr(item_ctx, "requirementConstraintMember")
+        and item_ctx.requirementConstraintMember()
+    ):
         rcm = item_ctx.requirementConstraintMember()
         if isinstance(rcm, list):
             rcm = rcm[0]
         constraint_dict = _visit_requirement_constraint_member_dict(rcm)
         if constraint_dict:
-            return {
-                "name": "RequirementBodyItem",
-                "ownedRelationship": constraint_dict
-            }
-    
+            return {"name": "RequirementBodyItem", "ownedRelationship": constraint_dict}
+
     # Check for actorMember (issue #118: the arm was missing entirely, so
     # `actor e : Person;` inside a requirement body produced no item and the
     # member vanished on load — #105 fixed only the case-body path).
-    if hasattr(item_ctx, 'actorMember') and item_ctx.actorMember():
+    if hasattr(item_ctx, "actorMember") and item_ctx.actorMember():
         am = item_ctx.actorMember()
         if isinstance(am, list):
             am = am[0]
         actor_dict = _visit_actor_member_dict(am)
         if actor_dict:
-            return {
-                "name": "RequirementBodyItem",
-                "ownedRelationship": actor_dict
-            }
+            return {"name": "RequirementBodyItem", "ownedRelationship": actor_dict}
 
     # Check for stakeholderMember (issue #118)
-    if hasattr(item_ctx, 'stakeholderMember') and item_ctx.stakeholderMember():
+    if hasattr(item_ctx, "stakeholderMember") and item_ctx.stakeholderMember():
         shm = item_ctx.stakeholderMember()
         if isinstance(shm, list):
             shm = shm[0]
@@ -10515,36 +10774,33 @@ def _visit_requirement_body_item_dict(item_ctx):
         if stakeholder_dict:
             return {
                 "name": "RequirementBodyItem",
-                "ownedRelationship": stakeholder_dict
+                "ownedRelationship": stakeholder_dict,
             }
 
     # Check for framedConcernMember (issue #127: the arm was a bare
     # "skip for now", so `frame concern c;` parsed fine and then disappeared —
     # RequirementBodyItem already dispatched on "FramedConcernMember", but no
     # grammar class existed either.)
-    if hasattr(item_ctx, 'framedConcernMember') and item_ctx.framedConcernMember():
+    if hasattr(item_ctx, "framedConcernMember") and item_ctx.framedConcernMember():
         fcm = item_ctx.framedConcernMember()
         if isinstance(fcm, list):
             fcm = fcm[0]
         concern_dict = _visit_framed_concern_member_dict(fcm)
         if concern_dict:
-            return {
-                "name": "RequirementBodyItem",
-                "ownedRelationship": concern_dict
-            }
+            return {"name": "RequirementBodyItem", "ownedRelationship": concern_dict}
 
     # requirementVerificationMember (v0.62.0: requirement traceability)
-    if hasattr(item_ctx, 'requirementVerificationMember') and item_ctx.requirementVerificationMember():
+    if (
+        hasattr(item_ctx, "requirementVerificationMember")
+        and item_ctx.requirementVerificationMember()
+    ):
         rvm = item_ctx.requirementVerificationMember()
         if isinstance(rvm, list):
             rvm = rvm[0]
         verify_dict = _visit_requirement_verification_member_dict(rvm)
         if verify_dict:
-            return {
-                "name": "RequirementBodyItem",
-                "ownedRelationship": verify_dict
-            }
-    
+            return {"name": "RequirementBodyItem", "ownedRelationship": verify_dict}
+
     return None
 
 
@@ -10568,9 +10824,9 @@ def _visit_framed_concern_member_dict(fcm_ctx):
         return None
 
     prefix = None
-    if hasattr(fcm_ctx, 'memberPrefix') and fcm_ctx.memberPrefix():
+    if hasattr(fcm_ctx, "memberPrefix") and fcm_ctx.memberPrefix():
         mp = fcm_ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
                 "visibility": _visit_visibility_indicator_dict(
@@ -10579,7 +10835,7 @@ def _visit_framed_concern_member_dict(fcm_ctx):
             }
 
     usage_ctx = None
-    if hasattr(fcm_ctx, 'framedConcernUsage') and fcm_ctx.framedConcernUsage():
+    if hasattr(fcm_ctx, "framedConcernUsage") and fcm_ctx.framedConcernUsage():
         usage_ctx = fcm_ctx.framedConcernUsage()
         if isinstance(usage_ctx, list):
             usage_ctx = usage_ctx[0]
@@ -10592,26 +10848,35 @@ def _visit_framed_concern_member_dict(fcm_ctx):
 
     if usage_ctx is not None:
         raw_keywords = None
-        if hasattr(usage_ctx, 'usageExtensionKeyword'):
+        if hasattr(usage_ctx, "usageExtensionKeyword"):
             raw_keywords = usage_ctx.usageExtensionKeyword()
         if raw_keywords is not None:
             if not isinstance(raw_keywords, list):
                 raw_keywords = [raw_keywords]
             for kw in raw_keywords:
-                if hasattr(kw, 'getText'):
-                    keywords.append({
-                        "name": "UsageExtensionKeyword",
-                        "keyword": kw.getText(),
-                    })
+                if hasattr(kw, "getText"):
+                    keywords.append(
+                        {
+                            "name": "UsageExtensionKeyword",
+                            "keyword": kw.getText(),
+                        }
+                    )
 
         cud = None
-        if hasattr(usage_ctx, 'constraintUsageDeclaration') and usage_ctx.constraintUsageDeclaration():
+        if (
+            hasattr(usage_ctx, "constraintUsageDeclaration")
+            and usage_ctx.constraintUsageDeclaration()
+        ):
             cud = usage_ctx.constraintUsageDeclaration()
             if isinstance(cud, list):
                 cud = cud[0]
 
         ud = None
-        if cud is not None and hasattr(cud, 'usageDeclaration') and cud.usageDeclaration():
+        if (
+            cud is not None
+            and hasattr(cud, "usageDeclaration")
+            and cud.usageDeclaration()
+        ):
             ud = cud.usageDeclaration()
             if isinstance(ud, list):
                 ud = ud[0]
@@ -10619,9 +10884,9 @@ def _visit_framed_concern_member_dict(fcm_ctx):
         if ud is not None:
             name = None
             shortname = None
-            if hasattr(ud, 'identification') and ud.identification():
+            if hasattr(ud, "identification") and ud.identification():
                 ident = ud.identification()
-                if hasattr(ident, 'name') and ident.name():
+                if hasattr(ident, "name") and ident.name():
                     name_list = ident.name()
                     if not isinstance(name_list, list):
                         name_list = [name_list]
@@ -10646,23 +10911,23 @@ def _visit_framed_concern_member_dict(fcm_ctx):
             }
         else:
             ors = None
-            if hasattr(usage_ctx, 'ownedReferenceSubsetting'):
+            if hasattr(usage_ctx, "ownedReferenceSubsetting"):
                 ors = usage_ctx.ownedReferenceSubsetting()
             if ors is not None:
                 if isinstance(ors, list):
                     ors = ors[0]
                 referenced = _build_owned_reference_subsetting_dict(ors)
             fsp = None
-            if hasattr(usage_ctx, 'featureSpecializationPart'):
+            if hasattr(usage_ctx, "featureSpecializationPart"):
                 fsp = usage_ctx.featureSpecializationPart()
             if fsp is not None:
                 if isinstance(fsp, list):
                     fsp = fsp[0]
-                if hasattr(fsp, 'getText'):
+                if hasattr(fsp, "getText"):
                     specialization_text = fsp.getText()
 
         body_ctx = None
-        if hasattr(usage_ctx, 'requirementBody'):
+        if hasattr(usage_ctx, "requirementBody"):
             body_ctx = usage_ctx.requirementBody()
         if body_ctx is not None:
             if isinstance(body_ctx, list):
@@ -10693,16 +10958,21 @@ def _visit_requirement_verification_member_dict(rvm_ctx):
         return None
 
     prefix = None
-    if hasattr(rvm_ctx, 'memberPrefix') and rvm_ctx.memberPrefix():
+    if hasattr(rvm_ctx, "memberPrefix") and rvm_ctx.memberPrefix():
         mp = rvm_ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
 
     vru = None
-    if hasattr(rvm_ctx, 'requirementVerificationUsage') and rvm_ctx.requirementVerificationUsage():
+    if (
+        hasattr(rvm_ctx, "requirementVerificationUsage")
+        and rvm_ctx.requirementVerificationUsage()
+    ):
         vru = rvm_ctx.requirementVerificationUsage()
         if isinstance(vru, list):
             vru = vru[0]
@@ -10711,7 +10981,7 @@ def _visit_requirement_verification_member_dict(rvm_ctx):
             return {
                 "name": "RequirementVerificationMember",
                 "prefix": prefix,
-                "ownedRelatedElement": usage
+                "ownedRelatedElement": usage,
             }
     return None
 
@@ -10736,9 +11006,15 @@ def _make_verify_requirement_usage_dict(vru_ctx, prefix=None):
     fsp = None
     declaration = None
 
-    if hasattr(vru_ctx, 'ownedReferenceSubsetting') and vru_ctx.ownedReferenceSubsetting():
+    if (
+        hasattr(vru_ctx, "ownedReferenceSubsetting")
+        and vru_ctx.ownedReferenceSubsetting()
+    ):
         ors = _build_owned_reference_subsetting_dict(vru_ctx.ownedReferenceSubsetting())
-        if hasattr(vru_ctx, 'featureSpecialization') and vru_ctx.featureSpecialization():
+        if (
+            hasattr(vru_ctx, "featureSpecialization")
+            and vru_ctx.featureSpecialization()
+        ):
             fs_list = vru_ctx.featureSpecialization()
             if not isinstance(fs_list, list):
                 fs_list = [fs_list]
@@ -10749,15 +11025,18 @@ def _make_verify_requirement_usage_dict(vru_ctx, prefix=None):
                     specs.append(spec)
             if specs:
                 fsp = specs
-    elif hasattr(vru_ctx, 'constraintUsageDeclaration') and vru_ctx.constraintUsageDeclaration():
+    elif (
+        hasattr(vru_ctx, "constraintUsageDeclaration")
+        and vru_ctx.constraintUsageDeclaration()
+    ):
         cud = vru_ctx.constraintUsageDeclaration()
         name = None
         shortname = None
-        if hasattr(cud, 'usageDeclaration') and cud.usageDeclaration():
+        if hasattr(cud, "usageDeclaration") and cud.usageDeclaration():
             ud = cud.usageDeclaration()
-            if hasattr(ud, 'identification') and ud.identification():
+            if hasattr(ud, "identification") and ud.identification():
                 ident = ud.identification()
-                if hasattr(ident, 'name'):
+                if hasattr(ident, "name"):
                     name_list = ident.name()
                     if name_list and isinstance(name_list, list):
                         if len(name_list) == 2:
@@ -10779,14 +11058,14 @@ def _make_verify_requirement_usage_dict(vru_ctx, prefix=None):
                 "identification": {
                     "name": "Identification",
                     "declaredShortName": shortname,
-                    "declaredName": name
+                    "declaredName": name,
                 },
-                "specialization": specialization
-            }
+                "specialization": specialization,
+            },
         }
 
     body_items = []
-    if hasattr(vru_ctx, 'requirementBody') and vru_ctx.requirementBody():
+    if hasattr(vru_ctx, "requirementBody") and vru_ctx.requirementBody():
         body_items = _visit_requirement_body_dict(vru_ctx.requirementBody())
 
     return {
@@ -10795,82 +11074,83 @@ def _make_verify_requirement_usage_dict(vru_ctx, prefix=None):
         "ors": ors,
         "fsp": fsp,
         "declaration": declaration,
-        "body": {
-            "name": "RequirementBody",
-            "item": body_items
-        }
+        "body": {"name": "RequirementBody", "item": body_items},
     }
 
 
 def _visit_subject_member_dict(sm_ctx):
     """Visit a subjectMember and return a SubjectMember dict.
-    
+
     subjectMember : memberPrefix subjectUsage ;
     subjectUsage : SUBJECT usageExtensionKeyword* usage ;
     """
     if sm_ctx is None:
         return None
-    
+
     prefix = None
-    if hasattr(sm_ctx, 'memberPrefix') and sm_ctx.memberPrefix():
+    if hasattr(sm_ctx, "memberPrefix") and sm_ctx.memberPrefix():
         mp = sm_ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     usage_dict = None
-    if hasattr(sm_ctx, 'subjectUsage') and sm_ctx.subjectUsage():
+    if hasattr(sm_ctx, "subjectUsage") and sm_ctx.subjectUsage():
         su = sm_ctx.subjectUsage()
         if isinstance(su, list):
             su = su[0]
-        
+
         keywords = []
-        if hasattr(su, 'usageExtensionKeyword') and su.usageExtensionKeyword():
+        if hasattr(su, "usageExtensionKeyword") and su.usageExtensionKeyword():
             kw_list = su.usageExtensionKeyword()
             if not isinstance(kw_list, list):
                 kw_list = [kw_list]
             for kw in kw_list:
-                if hasattr(kw, 'getText'):
-                    keywords.append({"name": "UsageExtensionKeyword", "keyword": kw.getText()})
-        
-        if hasattr(su, 'usage') and su.usage():
+                if hasattr(kw, "getText"):
+                    keywords.append(
+                        {"name": "UsageExtensionKeyword", "keyword": kw.getText()}
+                    )
+
+        if hasattr(su, "usage") and su.usage():
             usage_ctx = su.usage()
             if isinstance(usage_ctx, list):
                 usage_ctx = usage_ctx[0]
             usage_dict = _visit_usage_for_subject(usage_ctx)
-    
+
     return {
         "name": "SubjectMember",
         "prefix": prefix,
         "ownedRelatedElement": {
             "name": "SubjectUsage",
             "keyword": keywords,
-            "usage": usage_dict
-        }
+            "usage": usage_dict,
+        },
     }
 
 
 def _visit_usage_for_subject(usage_ctx):
     """Visit a usage element for subject usage.
-    
+
     Subject usage is a simplified usage without full body.
     Note: The usage_ctx is a UsageContext, which contains a usage() method
     that returns the actual usage with usageDeclaration.
     """
     if usage_ctx is None:
         return None
-    
+
     # Drill into usage() if present (subjectUsage has 'usage' which is a UsageContext)
     actual_ctx = usage_ctx
-    if hasattr(usage_ctx, 'usage') and usage_ctx.usage():
+    if hasattr(usage_ctx, "usage") and usage_ctx.usage():
         usages = usage_ctx.usage()
         if isinstance(usages, list):
             usages = usages[0]
         if usages:
             actual_ctx = usages
-    
+
     name, shortname = _get_usage_identification(actual_ctx)
     # Issue #91: `subject y :>> x;` in a specialization of another requirement
     # lost its redefinition because the subject path only ever built a
@@ -10883,14 +11163,14 @@ def _visit_usage_for_subject(usage_ctx):
     if specialization is None:
         typed_by = _get_action_usage_typed_by(actual_ctx)
         specialization = _build_specialization(typed_by)
-    
+
     # Extract valuePart directly from actual_ctx (which is a UsageContext)
     # UsageContext has usageCompletion() which has valuePart()
     valuepart = None
     body_items: list = []
-    if hasattr(actual_ctx, 'usageCompletion') and actual_ctx.usageCompletion():
+    if hasattr(actual_ctx, "usageCompletion") and actual_ctx.usageCompletion():
         uc = actual_ctx.usageCompletion()
-        if hasattr(uc, 'valuePart') and uc.valuePart():
+        if hasattr(uc, "valuePart") and uc.valuePart():
             vp_ctx = uc.valuePart()
             valuepart = _visit_value_part(vp_ctx)
         # Issue #359: this path always emitted an empty DefinitionBody, so
@@ -10898,9 +11178,9 @@ def _visit_usage_for_subject(usage_ctx):
         # `actor technician { perform action assessUnit { out item sample; } }`
         # lost their members and `assessUnit.sample` could not resolve.  Visit
         # the body the same way every other usage arm does.
-        if hasattr(uc, 'usageBody') and uc.usageBody():
+        if hasattr(uc, "usageBody") and uc.usageBody():
             ub = uc.usageBody()
-            if hasattr(ub, 'definitionBody') and ub.definitionBody():
+            if hasattr(ub, "definitionBody") and ub.definitionBody():
                 body_items = _visit_definition_body_dict(ub.definitionBody())
 
     return {
@@ -10912,22 +11192,19 @@ def _visit_usage_for_subject(usage_ctx):
                 "identification": {
                     "name": "Identification",
                     "declaredShortName": shortname,
-                    "declaredName": name
+                    "declaredName": name,
                 },
-                "specialization": specialization
-            }
+                "specialization": specialization,
+            },
         },
         "completion": {
             "name": "UsageCompletion",
             "valuepart": valuepart,
             "body": {
                 "name": "UsageBody",
-                "body": {
-                    "name": "DefinitionBody",
-                    "ownedRelatedElement": body_items
-                }
-            }
-        }
+                "body": {"name": "DefinitionBody", "ownedRelatedElement": body_items},
+            },
+        },
     }
 
 
@@ -10945,30 +11222,34 @@ def _visit_actor_member_dict(am_ctx):
         return None
 
     prefix = None
-    if hasattr(am_ctx, 'memberPrefix') and am_ctx.memberPrefix():
+    if hasattr(am_ctx, "memberPrefix") and am_ctx.memberPrefix():
         mp = am_ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
 
     usage_dict = None
-    if hasattr(am_ctx, 'actorUsage') and am_ctx.actorUsage():
+    if hasattr(am_ctx, "actorUsage") and am_ctx.actorUsage():
         au = am_ctx.actorUsage()
         if isinstance(au, list):
             au = au[0]
 
         keywords = []
-        if hasattr(au, 'usageExtensionKeyword') and au.usageExtensionKeyword():
+        if hasattr(au, "usageExtensionKeyword") and au.usageExtensionKeyword():
             kw_list = au.usageExtensionKeyword()
             if not isinstance(kw_list, list):
                 kw_list = [kw_list]
             for kw in kw_list:
-                if hasattr(kw, 'getText'):
-                    keywords.append({"name": "UsageExtensionKeyword", "keyword": kw.getText()})
+                if hasattr(kw, "getText"):
+                    keywords.append(
+                        {"name": "UsageExtensionKeyword", "keyword": kw.getText()}
+                    )
 
-        if hasattr(au, 'usage') and au.usage():
+        if hasattr(au, "usage") and au.usage():
             usage_ctx = au.usage()
             if isinstance(usage_ctx, list):
                 usage_ctx = usage_ctx[0]
@@ -10980,8 +11261,8 @@ def _visit_actor_member_dict(am_ctx):
         "ownedRelatedElement": {
             "name": "ActorUsage",
             "keyword": keywords,
-            "usage": usage_dict
-        }
+            "usage": usage_dict,
+        },
     }
 
 
@@ -10999,30 +11280,34 @@ def _visit_stakeholder_member_dict(shm_ctx):
         return None
 
     prefix = None
-    if hasattr(shm_ctx, 'memberPrefix') and shm_ctx.memberPrefix():
+    if hasattr(shm_ctx, "memberPrefix") and shm_ctx.memberPrefix():
         mp = shm_ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
 
     usage_dict = None
-    if hasattr(shm_ctx, 'stakeholderUsage') and shm_ctx.stakeholderUsage():
+    if hasattr(shm_ctx, "stakeholderUsage") and shm_ctx.stakeholderUsage():
         su = shm_ctx.stakeholderUsage()
         if isinstance(su, list):
             su = su[0]
 
         keywords = []
-        if hasattr(su, 'usageExtensionKeyword') and su.usageExtensionKeyword():
+        if hasattr(su, "usageExtensionKeyword") and su.usageExtensionKeyword():
             kw_list = su.usageExtensionKeyword()
             if not isinstance(kw_list, list):
                 kw_list = [kw_list]
             for kw in kw_list:
-                if hasattr(kw, 'getText'):
-                    keywords.append({"name": "UsageExtensionKeyword", "keyword": kw.getText()})
+                if hasattr(kw, "getText"):
+                    keywords.append(
+                        {"name": "UsageExtensionKeyword", "keyword": kw.getText()}
+                    )
 
-        if hasattr(su, 'usage') and su.usage():
+        if hasattr(su, "usage") and su.usage():
             usage_ctx = su.usage()
             if isinstance(usage_ctx, list):
                 usage_ctx = usage_ctx[0]
@@ -11034,55 +11319,68 @@ def _visit_stakeholder_member_dict(shm_ctx):
         "ownedRelatedElement": {
             "name": "StakeholderUsage",
             "keyword": keywords,
-            "usage": usage_dict
-        }
+            "usage": usage_dict,
+        },
     }
 
 
 def _visit_requirement_constraint_member_dict(rcm_ctx):
     """Visit a requirementConstraintMember and return a RequirementConstraintMember dict.
-    
+
     requirementConstraintMember : memberPrefix requirementKind requirementConstraintUsage ;
     requirementKind : ASSUME | REQUIRE ;
     """
     if rcm_ctx is None:
         return None
-    
+
     prefix = None
-    if hasattr(rcm_ctx, 'memberPrefix') and rcm_ctx.memberPrefix():
+    if hasattr(rcm_ctx, "memberPrefix") and rcm_ctx.memberPrefix():
         mp = rcm_ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     kind = None
-    if hasattr(rcm_ctx, 'requirementKind') and rcm_ctx.requirementKind():
+    if hasattr(rcm_ctx, "requirementKind") and rcm_ctx.requirementKind():
         kh = rcm_ctx.requirementKind()
-        if hasattr(kh, 'ASSUME') and kh.ASSUME():
-            kind = {"name": "RequirementConstraintKind", "assumption": "assume", "requirement": None}
-        elif hasattr(kh, 'REQUIRE') and kh.REQUIRE():
-            kind = {"name": "RequirementConstraintKind", "assumption": None, "requirement": "require"}
-    
+        if hasattr(kh, "ASSUME") and kh.ASSUME():
+            kind = {
+                "name": "RequirementConstraintKind",
+                "assumption": "assume",
+                "requirement": None,
+            }
+        elif hasattr(kh, "REQUIRE") and kh.REQUIRE():
+            kind = {
+                "name": "RequirementConstraintKind",
+                "assumption": None,
+                "requirement": "require",
+            }
+
     usage_dict = None
-    if hasattr(rcm_ctx, 'requirementConstraintUsage') and rcm_ctx.requirementConstraintUsage():
+    if (
+        hasattr(rcm_ctx, "requirementConstraintUsage")
+        and rcm_ctx.requirementConstraintUsage()
+    ):
         rcu = rcm_ctx.requirementConstraintUsage()
         if isinstance(rcu, list):
             rcu = rcu[0]
         usage_dict = _visit_requirement_constraint_usage(rcu)
-    
+
     return {
         "name": "RequirementConstraintMember",
         "prefix": prefix,
         "kind": kind,
-        "ownedRelatedElement": usage_dict
+        "ownedRelatedElement": usage_dict,
     }
 
 
 def _visit_requirement_constraint_usage(rcu_ctx):
     """Visit a requirementConstraintUsage and return a RequirementConstraintUsage dict.
-    
+
     requirementConstraintUsage
         : ownedReferenceSubsetting featureSpecializationPart? requirementBody
         | (usageExtensionKeyword* CONSTRAINT | usageExtensionKeyword+) constraintUsageDeclaration calculationBody
@@ -11090,60 +11388,68 @@ def _visit_requirement_constraint_usage(rcu_ctx):
     """
     if rcu_ctx is None:
         return None
-    
+
     # Check first alternative: ownedReferenceSubsetting
-    if hasattr(rcu_ctx, 'ownedReferenceSubsetting') and rcu_ctx.ownedReferenceSubsetting():
+    if (
+        hasattr(rcu_ctx, "ownedReferenceSubsetting")
+        and rcu_ctx.ownedReferenceSubsetting()
+    ):
         ors = _build_owned_reference_subsetting_dict(rcu_ctx.ownedReferenceSubsetting())
-        
+
         fs = []
-        if hasattr(rcu_ctx, 'featureSpecializationPart') and rcu_ctx.featureSpecializationPart():
+        if (
+            hasattr(rcu_ctx, "featureSpecializationPart")
+            and rcu_ctx.featureSpecializationPart()
+        ):
             fsp_ctx = rcu_ctx.featureSpecializationPart()
             fsp = _build_full_specialization_from_fsp(fsp_ctx)
             if fsp and "specialization" in fsp:
                 fs = fsp["specialization"]
-        
+
         body_dict = None
-        if hasattr(rcu_ctx, 'requirementBody') and rcu_ctx.requirementBody():
+        if hasattr(rcu_ctx, "requirementBody") and rcu_ctx.requirementBody():
             body_items = _visit_requirement_body_dict(rcu_ctx.requirementBody())
-            body_dict = {
-                "name": "RequirementBody",
-                "item": body_items
-            }
-        
+            body_dict = {"name": "RequirementBody", "item": body_items}
+
         return {
             "name": "RequirementConstraintUsage",
             "ownedRelationship": ors,
             "fs": fs,
-            "body": body_dict
+            "body": body_dict,
         }
-    
+
     # Check second alternative: constraint usage with keywords
     keywords_before = []
-    if hasattr(rcu_ctx, 'usageExtensionKeyword') and rcu_ctx.usageExtensionKeyword():
+    if hasattr(rcu_ctx, "usageExtensionKeyword") and rcu_ctx.usageExtensionKeyword():
         kw_list = rcu_ctx.usageExtensionKeyword()
         if not isinstance(kw_list, list):
             kw_list = [kw_list]
         for kw in kw_list:
-            if hasattr(kw, 'getText'):
-                keywords_before.append({"name": "UsageExtensionKeyword", "keyword": kw.getText()})
-    
+            if hasattr(kw, "getText"):
+                keywords_before.append(
+                    {"name": "UsageExtensionKeyword", "keyword": kw.getText()}
+                )
+
     has_constraint_keyword = False
-    if hasattr(rcu_ctx, 'CONSTRAINT') and rcu_ctx.CONSTRAINT():
+    if hasattr(rcu_ctx, "CONSTRAINT") and rcu_ctx.CONSTRAINT():
         has_constraint_keyword = True
-    
+
     declaration = None
-    if hasattr(rcu_ctx, 'constraintUsageDeclaration') and rcu_ctx.constraintUsageDeclaration():
+    if (
+        hasattr(rcu_ctx, "constraintUsageDeclaration")
+        and rcu_ctx.constraintUsageDeclaration()
+    ):
         cud = rcu_ctx.constraintUsageDeclaration()
         if isinstance(cud, list):
             cud = cud[0]
         declaration = _make_constraint_usage_declaration_dict(cud)
-    
+
     body_parts = []
-    if hasattr(rcu_ctx, 'calculationBody') and rcu_ctx.calculationBody():
+    if hasattr(rcu_ctx, "calculationBody") and rcu_ctx.calculationBody():
         # Pass the parent context (rcu_ctx), not the calculationBody directly
         # _visit_calculation_body_items will extract calculationBody from it
         body_parts = _visit_calculation_body_items(rcu_ctx)
-    
+
     return {
         "name": "RequirementConstraintUsage",
         "ownedRelationship": None,
@@ -11151,29 +11457,26 @@ def _visit_requirement_constraint_usage(rcu_ctx):
         "keyword2": [],
         "constraint": "constraint" if has_constraint_keyword else None,
         "declaration": declaration,
-        "body": {
-            "name": "CalculationBody",
-            "part": body_parts
-        }
+        "body": {"name": "CalculationBody", "part": body_parts},
     }
 
 
 def _make_constraint_usage_declaration_dict(cud_ctx):
     """Create a constraint usage declaration dict.
-    
+
     constraintUsageDeclaration : usageDeclaration? valuePart? ;
     """
     name = None
     shortname = None
     typed_by = None
-    
-    if hasattr(cud_ctx, 'usageDeclaration') and cud_ctx.usageDeclaration():
+
+    if hasattr(cud_ctx, "usageDeclaration") and cud_ctx.usageDeclaration():
         ud = cud_ctx.usageDeclaration()
         if isinstance(ud, list):
             ud = ud[0]
-        if ud and hasattr(ud, 'identification') and ud.identification():
+        if ud and hasattr(ud, "identification") and ud.identification():
             ident = ud.identification()
-            if hasattr(ident, 'name'):
+            if hasattr(ident, "name"):
                 name_list = ident.name()
                 if name_list and isinstance(name_list, list):
                     if len(name_list) == 2:
@@ -11182,13 +11485,13 @@ def _make_constraint_usage_declaration_dict(cud_ctx):
                     elif len(name_list) == 1:
                         name_text = name_list[0].getText()
                         name, shortname = _extract_name_shortname(name_text)
-        
+
         typed_by = _get_action_usage_typed_by(cud_ctx)
         if typed_by is None:
             typed_by = _get_action_usage_subsetted_by(cud_ctx)
-    
+
     specialization = _build_specialization(typed_by) if typed_by else None
-    
+
     return {
         "name": "CalculationUsageDeclaration",
         "declaration": {
@@ -11198,12 +11501,12 @@ def _make_constraint_usage_declaration_dict(cud_ctx):
                 "identification": {
                     "name": "Identification",
                     "declaredShortName": shortname,
-                    "declaredName": name
+                    "declaredName": name,
                 },
-                "specialization": specialization
-            }
+                "specialization": specialization,
+            },
         },
-        "valuepart": None
+        "valuepart": None,
     }
 
 
@@ -11226,10 +11529,11 @@ def _visit_variant_usage_element(variant_usage):
     # OpenSysML oracle reads it the same way).  The usage-kind scan below
     # finds no child for them, so they dropped from the model entirely
     # (issue #25).
-    if getattr(variant_usage, 'variantReference', None) is not None \
-            and variant_usage.variantReference() is not None:
-        return _make_variant_reference_dict(
-            variant_usage.variantReference())
+    if (
+        getattr(variant_usage, "variantReference", None) is not None
+        and variant_usage.variantReference() is not None
+    ):
+        return _make_variant_reference_dict(variant_usage.variantReference())
 
     for attr in ("partUsage", "attributeUsage", "itemUsage", "portUsage"):
         if getattr(variant_usage, attr, None) and getattr(variant_usage, attr)():
@@ -11238,15 +11542,30 @@ def _visit_variant_usage_element(variant_usage):
     if attr_name is None:
         for child in variant_usage.getChildren():
             cls = child.__class__.__name__
-            if cls in ("PartUsageContext", "AttributeUsageContext",
-                       "ItemUsageContext", "PortUsageContext",
-                       "ReferenceUsageContext"):
-                attr_name = ("partUsage" if cls == "PartUsageContext"
-                             else "attributeUsage"
-                             if cls == "AttributeUsageContext"
-                             else "itemUsage" if cls == "ItemUsageContext"
-                             else "portUsage" if cls == "PortUsageContext"
-                             else "referenceUsage")
+            if cls in (
+                "PartUsageContext",
+                "AttributeUsageContext",
+                "ItemUsageContext",
+                "PortUsageContext",
+                "ReferenceUsageContext",
+            ):
+                attr_name = (
+                    "partUsage"
+                    if cls == "PartUsageContext"
+                    else (
+                        "attributeUsage"
+                        if cls == "AttributeUsageContext"
+                        else (
+                            "itemUsage"
+                            if cls == "ItemUsageContext"
+                            else (
+                                "portUsage"
+                                if cls == "PortUsageContext"
+                                else "referenceUsage"
+                            )
+                        )
+                    )
+                )
                 break
     if attr_name is None:
         return None
@@ -11271,10 +11590,10 @@ def _visit_variant_usage_element(variant_usage):
                             "identification": {
                                 "name": "Identification",
                                 "declaredShortName": shortname,
-                                "declaredName": name
+                                "declaredName": name,
                             },
-                            "specialization": specialization
-                        }
+                            "specialization": specialization,
+                        },
                     },
                     "completion": {
                         "name": "UsageCompletion",
@@ -11283,12 +11602,12 @@ def _visit_variant_usage_element(variant_usage):
                             "name": "UsageBody",
                             "body": {
                                 "name": "DefinitionBody",
-                                "ownedRelatedElement": body_elements
-                            }
-                        }
-                    }
-                }
-            }
+                                "ownedRelatedElement": body_elements,
+                            },
+                        },
+                    },
+                },
+            },
         }
     elif attr_name == "referenceUsage":
         elem = _make_reference_usage_dict(ctx)
@@ -11298,12 +11617,21 @@ def _visit_variant_usage_element(variant_usage):
         occ_prefix = _get_occurrence_usage_prefix(ctx)
         specialization = _build_full_specialization_from_ctx(ctx)
         valuepart = _get_usage_value_part(ctx)
-        usage_type = {"partUsage": "PartUsage", "itemUsage": "ItemUsage",
-                      "portUsage": "PortUsage"}.get(attr_name, "PartUsage")
-        elem = _make_usage_dict(usage_type, name, shortname, occ_prefix,
-                                structure=True, wrapped=False,
-                                body_items=body_items,
-                                specialization=specialization)
+        usage_type = {
+            "partUsage": "PartUsage",
+            "itemUsage": "ItemUsage",
+            "portUsage": "PortUsage",
+        }.get(attr_name, "PartUsage")
+        elem = _make_usage_dict(
+            usage_type,
+            name,
+            shortname,
+            occ_prefix,
+            structure=True,
+            wrapped=False,
+            body_items=body_items,
+            specialization=specialization,
+        )
         if valuepart is not None and elem.get("name") == "UsageElement":
             usage_dict = elem["ownedRelatedElement"]
             usage_dict["usage"]["completion"]["valuepart"] = valuepart
@@ -11360,7 +11688,7 @@ def _ensure_end_prefix(usage):
 
 def _visit_definition_body_item_dict(item_ctx, is_interface=False):
     """Visit a definition body item and return a dictionary.
-    
+
     Per grammar:
     definitionBodyItem
         : importRule
@@ -11370,7 +11698,7 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
         | ( sourceSuccessionMember)? memberPrefix interfaceOccurrenceUsageElement
         | ( sourceSuccessionMember)? interfaceNonOccurrenceUsageMember
         ;
-    
+
     definitionBodyItemContent
         : ALIAS (LT name GT)? (name)? FOR qualifiedName relationshipBody
         | VARIANT variantUsageElement
@@ -11380,12 +11708,12 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
     """
     if item_ctx is None:
         return None
-    
+
     # print(f"DEBUG _visit_definition_body_item_dict: {item_ctx}")
-    
+
     inner_element = None
     wrapper = None
-    
+
     # Check for importRule first (first grammar alternative).
     # Imports are legal in every body — usage bodies included
     # (``part p1 { private import Q::*; }``).  Reuse the package-body
@@ -11393,31 +11721,44 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
     # relationship (DefinitionBodyItem dispatches on item["name"],
     # same convention as RootNamespace) — previously silently
     # dropped (v0.88.0).
-    if hasattr(item_ctx, 'importRule') and item_ctx.importRule():
+    if hasattr(item_ctx, "importRule") and item_ctx.importRule():
         import_dict = _visit_import_rule_dict(item_ctx.importRule())
         if import_dict is not None:
             return {
                 "name": "InterfaceBodyItem" if is_interface else "DefinitionBodyItem",
                 "ownedRelationship": [import_dict],
             }
-    
+
     # Check for occurrenceUsageElement (part, item, port, action, etc.)
-    if hasattr(item_ctx, 'occurrenceUsageElement') and item_ctx.occurrenceUsageElement():
+    if (
+        hasattr(item_ctx, "occurrenceUsageElement")
+        and item_ctx.occurrenceUsageElement()
+    ):
         occ_elem = item_ctx.occurrenceUsageElement()
         # print(f"DEBUG: Found occurrenceUsageElement: {occ_elem}")
         inner_element = _visit_nested_occurrence_usage(occ_elem)
         wrapper = "OccurrenceUsageMember"
     # Check for interfaceOccurrenceUsageMember (for interface ends, etc.)
-    elif hasattr(item_ctx, 'interfaceOccurrenceUsageMember') and item_ctx.interfaceOccurrenceUsageMember():
+    elif (
+        hasattr(item_ctx, "interfaceOccurrenceUsageMember")
+        and item_ctx.interfaceOccurrenceUsageMember()
+    ):
         memb = item_ctx.interfaceOccurrenceUsageMember()
         # print(f"DEBUG: Found interfaceOccurrenceUsageMember: {memb}")
-        if memb and hasattr(memb, 'interfaceOccurrenceUsageElement') and memb.interfaceOccurrenceUsageElement():
+        if (
+            memb
+            and hasattr(memb, "interfaceOccurrenceUsageElement")
+            and memb.interfaceOccurrenceUsageElement()
+        ):
             occ_elem = memb.interfaceOccurrenceUsageElement()
             # print(f"DEBUG: Found interfaceOccurrenceUsageElement: {occ_elem}")
             inner_element = _visit_nested_occurrence_usage(occ_elem)
             wrapper = "InterfaceOccurrenceUsageMember"
     # Check for endOccurrenceUsageElement (for regular definition body)
-    elif hasattr(item_ctx, 'endOccurrenceUsageElement') and item_ctx.endOccurrenceUsageElement():
+    elif (
+        hasattr(item_ctx, "endOccurrenceUsageElement")
+        and item_ctx.endOccurrenceUsageElement()
+    ):
         occ_elem = item_ctx.endOccurrenceUsageElement()
         if isinstance(occ_elem, list):
             occ_elem = occ_elem[0]
@@ -11427,7 +11768,7 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
         actual_occ_elem = None
         for child in children:
             # TerminalNode has 'symbol' attribute, ParserRuleContext doesn't
-            if not hasattr(child, 'symbol') and hasattr(child, 'getChildCount'):
+            if not hasattr(child, "symbol") and hasattr(child, "getChildCount"):
                 # This is a ParserRuleContext, not a terminal
                 actual_occ_elem = child
                 break
@@ -11441,7 +11782,10 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
                 occ_elem_inner = occ_usage_elem.get("ownedRelatedElement", {})
                 if occ_elem_inner.get("name") == "StructureUsageElement":
                     struct_elem = occ_elem_inner.get("ownedRelatedElement", {})
-                    if isinstance(struct_elem, dict) and struct_elem.get("prefix") is None:
+                    if (
+                        isinstance(struct_elem, dict)
+                        and struct_elem.get("prefix") is None
+                    ):
                         struct_elem["prefix"] = {
                             "name": "OccurrenceUsagePrefix",
                             "prefix": {
@@ -11457,14 +11801,14 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
                                         "name": "FeatureDirection",
                                         "in": "",
                                         "out": "",
-                                        "inout": ""
-                                    }
+                                        "inout": "",
+                                    },
                                 },
-                                "isReference": False
+                                "isReference": False,
                             },
                             "isIndividual": None,
                             "portionKind": None,
-                            "usageExtension": []
+                            "usageExtension": [],
                         }
                 elif occ_elem_inner.get("name") == "BehaviorUsageElement":
                     # Issue #97: a requirement end nests one level deeper —
@@ -11473,21 +11817,32 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
                     _ensure_end_prefix(occ_elem_inner.get("ownedRelationship"))
             wrapper = "OccurrenceUsageMember"
     # Check for interfaceNonOccurrenceUsageMember
-    elif hasattr(item_ctx, 'interfaceNonOccurrenceUsageMember') and item_ctx.interfaceNonOccurrenceUsageMember():
+    elif (
+        hasattr(item_ctx, "interfaceNonOccurrenceUsageMember")
+        and item_ctx.interfaceNonOccurrenceUsageMember()
+    ):
         memb = item_ctx.interfaceNonOccurrenceUsageMember()
         # print(f"DEBUG: Found interfaceNonOccurrenceUsageMember: {memb}")
-        if memb and hasattr(memb, 'interfaceNonOccurrenceUsageElement') and memb.interfaceNonOccurrenceUsageElement():
+        if (
+            memb
+            and hasattr(memb, "interfaceNonOccurrenceUsageElement")
+            and memb.interfaceNonOccurrenceUsageElement()
+        ):
             non_occ = memb.interfaceNonOccurrenceUsageElement()
             # print(f"DEBUG: Found interfaceNonOccurrenceUsageElement: {non_occ}")
             inner_element = _visit_nested_non_occurrence_usage(non_occ)
             wrapper = "NonOccurrenceUsageMember"
-    
+
     # v0.96.1: a bare ``doc /* ... */`` member parses as
     # DefinitionMemberContext (MemberPrefix + DefinitionElement ->
     # AnnotatingElement -> Documentation) with NO
     # definitionBodyItemContent — handle it directly (previously the
     # doc member was dropped when it shared its body with siblings).
-    if not inner_element and hasattr(item_ctx, 'definitionMember') and item_ctx.definitionMember():
+    if (
+        not inner_element
+        and hasattr(item_ctx, "definitionMember")
+        and item_ctx.definitionMember()
+    ):
         member_ctx = item_ctx.definitionMember()
         element_ctx = member_ctx.definitionElement()
         if element_ctx is not None:
@@ -11500,26 +11855,34 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
     # (`private ref #M z1;`) was dropped; thread it onto the member dict so
     # the round trip keeps it.  memberPrefix = `( visibilityIndicator )?`.
     member_prefix_dict = None
-    if hasattr(item_ctx, 'memberPrefix') and item_ctx.memberPrefix():
+    if hasattr(item_ctx, "memberPrefix") and item_ctx.memberPrefix():
         mp = item_ctx.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             member_prefix_dict = {
                 "name": "MemberPrefix",
                 "visibility": _visit_visibility_indicator_dict(
-                    mp.visibilityIndicator()),
+                    mp.visibilityIndicator()
+                ),
             }
 
-    if not inner_element and hasattr(item_ctx, 'definitionBodyItemContent') and item_ctx.definitionBodyItemContent():
+    if (
+        not inner_element
+        and hasattr(item_ctx, "definitionBodyItemContent")
+        and item_ctx.definitionBodyItemContent()
+    ):
         content = item_ctx.definitionBodyItemContent()
         # print(f"DEBUG: Found definitionBodyItemContent: {content}")
         # Check nested definition
-        if hasattr(content, 'definitionElement') and content.definitionElement():
+        if hasattr(content, "definitionElement") and content.definitionElement():
             def_elem = content.definitionElement()
             # print(f"DEBUG: Found definitionElement: {def_elem}")
             inner_element = _visit_nested_definition_element(def_elem)
             wrapper = "DefinitionMember"
         # Check nonOccurrenceUsageElement
-        elif hasattr(content, 'nonOccurrenceUsageElement') and content.nonOccurrenceUsageElement():
+        elif (
+            hasattr(content, "nonOccurrenceUsageElement")
+            and content.nonOccurrenceUsageElement()
+        ):
             non_occ = content.nonOccurrenceUsageElement()
             # print(f"DEBUG: Found nonOccurrenceUsageElement: {non_occ}")
             inner_element = _visit_nested_non_occurrence_usage(non_occ)
@@ -11529,22 +11892,26 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
         # Previously silently dropped (no dispatch, like the
         # message-in-body bug).  The VARIANT token's generated
         # accessor is capitalized.
-        elif ((hasattr(content, 'VARIANT') and content.VARIANT() is not None)
-              or (hasattr(content, 'variantUsageElement')
-                  and content.variantUsageElement() is not None)):
-            variant_usage = content.variantUsageElement() \
-                if hasattr(content, 'variantUsageElement') \
-                and content.variantUsageElement() is not None else None
+        elif (hasattr(content, "VARIANT") and content.VARIANT() is not None) or (
+            hasattr(content, "variantUsageElement")
+            and content.variantUsageElement() is not None
+        ):
+            variant_usage = (
+                content.variantUsageElement()
+                if hasattr(content, "variantUsageElement")
+                and content.variantUsageElement() is not None
+                else None
+            )
             if variant_usage is not None:
                 inner_element = _visit_variant_usage_element(variant_usage)
                 if inner_element is not None:
                     wrapper = "VariantUsageMember"
-    
+
     # print(f"DEBUG: inner_element={inner_element}, wrapper={wrapper}")
     if not inner_element or not wrapper:
         # print(f"DEBUG: Returning None")
         return None
-    
+
     # For OccurrenceUsageMember and InterfaceOccurrenceUsageMember, the ownedRelatedElement should be a LIST of OccurrenceUsageElement
     if wrapper == "OccurrenceUsageMember":
         # inner_element is currently UsageElement wrapping OccurrenceUsageElement
@@ -11559,10 +11926,12 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
                     if inner3.get("name") == "InterfaceUsage":
                         # For InterfaceUsage, keep the full UsageElement structure
                         # but we need to create a wrapper that doesn't break the class hierarchy
-                        owned = [{
-                            "name": "OccurrenceUsageElement",
-                            "ownedRelatedElement": inner3  # InterfaceUsage directly, not wrapped in StructureUsageElement
-                        }]
+                        owned = [
+                            {
+                                "name": "OccurrenceUsageElement",
+                                "ownedRelatedElement": inner3,  # InterfaceUsage directly, not wrapped in StructureUsageElement
+                            }
+                        ]
                     else:
                         owned = [occ_elem]
                 else:
@@ -11579,28 +11948,63 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
             if occ_elem_dict.get("name") == "OccurrenceUsageElement":
                 struct_usage_elem = occ_elem_dict.get("ownedRelatedElement", {})
                 inner_usage = struct_usage_elem.get("ownedRelatedElement", {})
-                usage_name = inner_usage.get("name", "") if isinstance(inner_usage, dict) else ""
-                
+                usage_name = (
+                    inner_usage.get("name", "") if isinstance(inner_usage, dict) else ""
+                )
+
                 # For ConnectionUsage and other structure usages, keep as StructureUsageElement
-                if usage_name in ("ConnectionUsage", "FlowConnectionUsage", "SuccessionFlowConnectionUsage", "InterfaceUsage"):
+                if usage_name in (
+                    "ConnectionUsage",
+                    "FlowConnectionUsage",
+                    "SuccessionFlowConnectionUsage",
+                    "InterfaceUsage",
+                ):
                     iface_elem = {
                         "name": "InterfaceOccurrenceUsageElement",
-                        "element": struct_usage_elem
+                        "element": struct_usage_elem,
                     }
                     owned = [iface_elem]
                 else:
                     # For PartUsage, ItemUsage, PortUsage, convert to DefaultInterfaceEnd
-                    part_usage_prefix = inner_usage.get("prefix", {}) if isinstance(inner_usage, dict) else {}
-                    occ_prefix = part_usage_prefix.get("prefix", {}) if isinstance(part_usage_prefix, dict) else {}
-                    ref_prefix = occ_prefix.get("prefix", {}) if isinstance(occ_prefix, dict) else {}
-                    is_abstract = ref_prefix.get("isAbstract") if isinstance(ref_prefix, dict) else None
-                    is_variation = ref_prefix.get("isVariation") if isinstance(ref_prefix, dict) else None
-                    is_end = ref_prefix.get("isEnd") if isinstance(ref_prefix, dict) else None
+                    part_usage_prefix = (
+                        inner_usage.get("prefix", {})
+                        if isinstance(inner_usage, dict)
+                        else {}
+                    )
+                    occ_prefix = (
+                        part_usage_prefix.get("prefix", {})
+                        if isinstance(part_usage_prefix, dict)
+                        else {}
+                    )
+                    ref_prefix = (
+                        occ_prefix.get("prefix", {})
+                        if isinstance(occ_prefix, dict)
+                        else {}
+                    )
+                    is_abstract = (
+                        ref_prefix.get("isAbstract")
+                        if isinstance(ref_prefix, dict)
+                        else None
+                    )
+                    is_variation = (
+                        ref_prefix.get("isVariation")
+                        if isinstance(ref_prefix, dict)
+                        else None
+                    )
+                    is_end = (
+                        ref_prefix.get("isEnd")
+                        if isinstance(ref_prefix, dict)
+                        else None
+                    )
                     usage_dict = inner_usage.get("usage", {})
                     direction = None
                     if isinstance(ref_prefix, dict) and "direction" in ref_prefix:
                         dir_dict = ref_prefix["direction"]
-                        if dir_dict and isinstance(dir_dict, dict) and len(dir_dict) > 0:
+                        if (
+                            dir_dict
+                            and isinstance(dir_dict, dict)
+                            and len(dir_dict) > 0
+                        ):
                             direction = dir_dict
                     # Preserve the keyword from the usage type
                     # Only set keyword for non-default types (item/port).
@@ -11614,11 +12018,11 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
                         "isVariation": is_variation,
                         "isEnd": is_end,
                         "keyword": keyword,
-                        "usage": usage_dict
+                        "usage": usage_dict,
                     }
                     iface_elem = {
                         "name": "InterfaceOccurrenceUsageElement",
-                        "element": default_interface_end
+                        "element": default_interface_end,
                     }
                     owned = [iface_elem]
             else:
@@ -11628,11 +12032,11 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
                     "isAbstract": None,
                     "isVariation": None,
                     "isEnd": "end",
-                    "usage": None
+                    "usage": None,
                 }
                 iface_elem = {
                     "name": "InterfaceOccurrenceUsageElement",
-                    "element": default_interface_end
+                    "element": default_interface_end,
                 }
                 owned = [iface_elem]
         else:
@@ -11642,11 +12046,11 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
                 "isAbstract": None,
                 "isVariation": None,
                 "isEnd": "end",
-                "usage": None
+                "usage": None,
             }
             iface_elem = {
                 "name": "InterfaceOccurrenceUsageElement",
-                "element": default_interface_end
+                "element": default_interface_end,
             }
             owned = [iface_elem]
     elif wrapper == "NonOccurrenceUsageMember":
@@ -11664,13 +12068,15 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
         if inner_element.get("name") == "UsageElement":
             inner_usage = inner_element.get("ownedRelatedElement", {})
             if isinstance(inner_usage, dict) and inner_usage.get("name"):
-                owned = [{
-                    "name": "OccurrenceUsageElement",
-                    "ownedRelatedElement": {
-                        "name": "StructureUsageElement",
-                        "ownedRelatedElement": inner_usage,
-                    },
-                }]
+                owned = [
+                    {
+                        "name": "OccurrenceUsageElement",
+                        "ownedRelatedElement": {
+                            "name": "StructureUsageElement",
+                            "ownedRelatedElement": inner_usage,
+                        },
+                    }
+                ]
             else:
                 owned = [inner_element]
         else:
@@ -11689,7 +12095,7 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
             owned = [inner_element]
         else:
             owned = [inner_element]
-    
+
     # print(f"DEBUG: Returning DefinitionBodyItem with wrapper={wrapper}, owned={owned}")
     return {
         "name": "InterfaceBodyItem" if is_interface else "DefinitionBodyItem",
@@ -11697,9 +12103,9 @@ def _visit_definition_body_item_dict(item_ctx, is_interface=False):
             {
                 "name": wrapper,
                 "prefix": member_prefix_dict,
-                "ownedRelatedElement": owned
+                "ownedRelatedElement": owned,
             }
-        ]
+        ],
     }
 
 
@@ -11707,26 +12113,42 @@ def _visit_nested_occurrence_usage(occ_elem):
     """Visit an occurrence usage element for nested body items."""
     if occ_elem is None:
         return None
-    
+
     # Handle case where occ_elem is directly a StructureUsageElementContext
-    if type(occ_elem).__name__ == 'StructureUsageElementContext':
-        if hasattr(occ_elem, 'itemUsage') and occ_elem.itemUsage():
+    if type(occ_elem).__name__ == "StructureUsageElementContext":
+        if hasattr(occ_elem, "itemUsage") and occ_elem.itemUsage():
             ctx = occ_elem.itemUsage()
             name, shortname = _get_usage_identification(ctx)
             body_items = _get_usage_body_items(ctx)
             occ_prefix = _get_occurrence_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
-            return _make_nested_usage_element("ItemUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
-        elif hasattr(occ_elem, 'partUsage') and occ_elem.partUsage():
+            return _make_nested_usage_element(
+                "ItemUsage",
+                name,
+                shortname,
+                occ_prefix,
+                body_items,
+                specialization,
+                valuepart,
+            )
+        elif hasattr(occ_elem, "partUsage") and occ_elem.partUsage():
             ctx = occ_elem.partUsage()
             name, shortname = _get_usage_identification(ctx)
             body_items = _get_usage_body_items(ctx)
             occ_prefix = _get_occurrence_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
-            return _make_nested_usage_element("PartUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
-        elif hasattr(occ_elem, 'occurrenceUsage') and occ_elem.occurrenceUsage():
+            return _make_nested_usage_element(
+                "PartUsage",
+                name,
+                shortname,
+                occ_prefix,
+                body_items,
+                specialization,
+                valuepart,
+            )
+        elif hasattr(occ_elem, "occurrenceUsage") and occ_elem.occurrenceUsage():
             # Issue #62: nested `occurrence x;` in a definition body.
             ctx = occ_elem.occurrenceUsage()
             name, shortname = _get_usage_identification(ctx)
@@ -11734,42 +12156,62 @@ def _visit_nested_occurrence_usage(occ_elem):
             occ_prefix = _get_occurrence_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
-            return _make_nested_usage_element("OccurrenceUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
-        elif hasattr(occ_elem, 'portUsage') and occ_elem.portUsage():
+            return _make_nested_usage_element(
+                "OccurrenceUsage",
+                name,
+                shortname,
+                occ_prefix,
+                body_items,
+                specialization,
+                valuepart,
+            )
+        elif hasattr(occ_elem, "portUsage") and occ_elem.portUsage():
             ctx = occ_elem.portUsage()
             name, shortname = _get_usage_identification(ctx)
             body_items = _get_usage_body_items(ctx)
             occ_prefix = _get_occurrence_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
-            return _make_nested_usage_element("PortUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
-        elif hasattr(occ_elem, 'flowUsage') and occ_elem.flowUsage():
+            return _make_nested_usage_element(
+                "PortUsage",
+                name,
+                shortname,
+                occ_prefix,
+                body_items,
+                specialization,
+                valuepart,
+            )
+        elif hasattr(occ_elem, "flowUsage") and occ_elem.flowUsage():
             ctx = occ_elem.flowUsage()
             return _make_nested_flow_connection_usage_dict(ctx, None)
-        elif hasattr(occ_elem, 'flowConnectionUsage') and occ_elem.flowConnectionUsage():
+        elif (
+            hasattr(occ_elem, "flowConnectionUsage") and occ_elem.flowConnectionUsage()
+        ):
             ctx = occ_elem.flowConnectionUsage()
             return _make_nested_flow_connection_usage_dict(ctx, None)
-        elif hasattr(occ_elem, 'successionFlowUsage') and occ_elem.successionFlowUsage():
+        elif (
+            hasattr(occ_elem, "successionFlowUsage") and occ_elem.successionFlowUsage()
+        ):
             ctx = occ_elem.successionFlowUsage()
             return _make_nested_succession_flow_usage_dict(ctx, None)
-        elif hasattr(occ_elem, 'connectionUsage') and occ_elem.connectionUsage():
+        elif hasattr(occ_elem, "connectionUsage") and occ_elem.connectionUsage():
             ctx = occ_elem.connectionUsage()
             return _make_nested_connection_usage_dict(ctx, None)
-        elif hasattr(occ_elem, 'interfaceUsage') and occ_elem.interfaceUsage():
+        elif hasattr(occ_elem, "interfaceUsage") and occ_elem.interfaceUsage():
             ctx = occ_elem.interfaceUsage()
             result = _make_interface_usage_dict(ctx, None)
             if result and result.get("name") == "PackageMember":
                 inner = result.get("ownedRelatedElement", {})
                 return inner
             return result
-        elif hasattr(occ_elem, 'renderingUsage') and occ_elem.renderingUsage():
+        elif hasattr(occ_elem, "renderingUsage") and occ_elem.renderingUsage():
             ctx = occ_elem.renderingUsage()
             result = _make_rendering_usage_dict(ctx, None)
             if result and result.get("name") == "PackageMember":
                 inner = result.get("ownedRelatedElement", {})
                 return inner
             return result
-        elif hasattr(occ_elem, 'viewUsage') and occ_elem.viewUsage():
+        elif hasattr(occ_elem, "viewUsage") and occ_elem.viewUsage():
             # Issue #52: a view nested in a part/item/port body was visited
             # by no branch at all, so the dump dropped it (and its body).
             ctx = occ_elem.viewUsage()
@@ -11777,32 +12219,48 @@ def _visit_nested_occurrence_usage(occ_elem):
             if result and result.get("name") == "PackageMember":
                 return result.get("ownedRelatedElement")
             return result
-        elif hasattr(occ_elem, 'portionUsage') and occ_elem.portionUsage():
+        elif hasattr(occ_elem, "portionUsage") and occ_elem.portionUsage():
             ctx = occ_elem.portionUsage()
             name, shortname = _get_usage_identification(ctx)
             body_items = _get_usage_body_items(ctx)
             occ_prefix = _make_portion_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
-            return _make_nested_usage_element("PortionUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
-        elif hasattr(occ_elem, 'individualUsage') and occ_elem.individualUsage():
+            return _make_nested_usage_element(
+                "PortionUsage",
+                name,
+                shortname,
+                occ_prefix,
+                body_items,
+                specialization,
+                valuepart,
+            )
+        elif hasattr(occ_elem, "individualUsage") and occ_elem.individualUsage():
             ctx = occ_elem.individualUsage()
             name, shortname = _get_usage_identification(ctx)
             body_items = _get_usage_body_items(ctx)
             occ_prefix = _make_portion_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
-            return _make_nested_usage_element("PortionUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
+            return _make_nested_usage_element(
+                "PortionUsage",
+                name,
+                shortname,
+                occ_prefix,
+                body_items,
+                specialization,
+                valuepart,
+            )
         return None
-    
+
     # print(f"DEBUG _visit_nested_occurrence_usage: {type(occ_elem).__name__}")
-    
+
     # Check structure usage elements (part, item, port)
-    if hasattr(occ_elem, 'structureUsageElement') and occ_elem.structureUsageElement():
+    if hasattr(occ_elem, "structureUsageElement") and occ_elem.structureUsageElement():
         struct_elem = occ_elem.structureUsageElement()
         # print(f"DEBUG: Has structureUsageElement: {struct_elem}")
-        
-        if hasattr(struct_elem, 'partUsage') and struct_elem.partUsage():
+
+        if hasattr(struct_elem, "partUsage") and struct_elem.partUsage():
             ctx = struct_elem.partUsage()
             # print(f"DEBUG: Found partUsage: {ctx}")
             name, shortname = _get_usage_identification(ctx)
@@ -11811,8 +12269,16 @@ def _visit_nested_occurrence_usage(occ_elem):
             occ_prefix = _get_occurrence_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
-            return _make_nested_usage_element("PartUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
-        elif hasattr(struct_elem, 'itemUsage') and struct_elem.itemUsage():
+            return _make_nested_usage_element(
+                "PartUsage",
+                name,
+                shortname,
+                occ_prefix,
+                body_items,
+                specialization,
+                valuepart,
+            )
+        elif hasattr(struct_elem, "itemUsage") and struct_elem.itemUsage():
             ctx = struct_elem.itemUsage()
             # print(f"DEBUG: Found itemUsage: {ctx}")
             name, shortname = _get_usage_identification(ctx)
@@ -11820,16 +12286,32 @@ def _visit_nested_occurrence_usage(occ_elem):
             occ_prefix = _get_occurrence_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
-            return _make_nested_usage_element("ItemUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
-        elif hasattr(struct_elem, 'portUsage') and struct_elem.portUsage():
+            return _make_nested_usage_element(
+                "ItemUsage",
+                name,
+                shortname,
+                occ_prefix,
+                body_items,
+                specialization,
+                valuepart,
+            )
+        elif hasattr(struct_elem, "portUsage") and struct_elem.portUsage():
             ctx = struct_elem.portUsage()
             name, shortname = _get_usage_identification(ctx)
             body_items = _get_usage_body_items(ctx)
             occ_prefix = _get_occurrence_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
-            return _make_nested_usage_element("PortUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
-        elif hasattr(struct_elem, 'occurrenceUsage') and struct_elem.occurrenceUsage():
+            return _make_nested_usage_element(
+                "PortUsage",
+                name,
+                shortname,
+                occ_prefix,
+                body_items,
+                specialization,
+                valuepart,
+            )
+        elif hasattr(struct_elem, "occurrenceUsage") and struct_elem.occurrenceUsage():
             # Issue #62: `occurrence x;` nested in a definition body arrives as
             # OccurrenceUsageElement -> StructureUsageElement -> OccurrenceUsage.
             ctx = struct_elem.occurrenceUsage()
@@ -11838,8 +12320,16 @@ def _visit_nested_occurrence_usage(occ_elem):
             occ_prefix = _get_occurrence_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
-            return _make_nested_usage_element("OccurrenceUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
-        elif hasattr(struct_elem, 'message') and struct_elem.message():
+            return _make_nested_usage_element(
+                "OccurrenceUsage",
+                name,
+                shortname,
+                occ_prefix,
+                body_items,
+                specialization,
+                valuepart,
+            )
+        elif hasattr(struct_elem, "message") and struct_elem.message():
             ctx = struct_elem.message()
             msg = _make_message_dict(ctx, None)
             if msg is None:
@@ -11854,35 +12344,48 @@ def _visit_nested_occurrence_usage(occ_elem):
             m0 = m0.get("ownedRelatedElement", m0)
             if m0.get("name") != "Message":
                 return msg
-            return {"name": "OccurrenceUsageElement",
-                    "ownedRelatedElement": {"name": "StructureUsageElement",
-                                            "ownedRelatedElement": m0}}
-        elif hasattr(struct_elem, 'flowUsage') and struct_elem.flowUsage():
+            return {
+                "name": "OccurrenceUsageElement",
+                "ownedRelatedElement": {
+                    "name": "StructureUsageElement",
+                    "ownedRelatedElement": m0,
+                },
+            }
+        elif hasattr(struct_elem, "flowUsage") and struct_elem.flowUsage():
             ctx = struct_elem.flowUsage()
             return _make_nested_flow_connection_usage_dict(ctx, None)
-        elif hasattr(struct_elem, 'successionFlowUsage') and struct_elem.successionFlowUsage():
+        elif (
+            hasattr(struct_elem, "successionFlowUsage")
+            and struct_elem.successionFlowUsage()
+        ):
             ctx = struct_elem.successionFlowUsage()
             return _make_nested_succession_flow_usage_dict(ctx, None)
-        elif hasattr(struct_elem, 'interfaceUsage') and struct_elem.interfaceUsage():
+        elif hasattr(struct_elem, "interfaceUsage") and struct_elem.interfaceUsage():
             ctx = struct_elem.interfaceUsage()
             result = _make_interface_usage_dict(ctx, None)
             if result and result.get("name") == "PackageMember":
                 inner = result.get("ownedRelatedElement", {})
                 return inner  # Extract the inner UsageElement for nested usage
             return result
-        elif hasattr(struct_elem, 'flowUsage') and struct_elem.flowUsage():
+        elif hasattr(struct_elem, "flowUsage") and struct_elem.flowUsage():
             ctx = struct_elem.flowUsage()
             return _make_nested_flow_connection_usage_dict(ctx, None)
-        elif hasattr(struct_elem, 'flowConnectionUsage') and struct_elem.flowConnectionUsage():
+        elif (
+            hasattr(struct_elem, "flowConnectionUsage")
+            and struct_elem.flowConnectionUsage()
+        ):
             ctx = struct_elem.flowConnectionUsage()
             return _make_nested_flow_connection_usage_dict(ctx, None)
-        elif hasattr(struct_elem, 'successionFlowUsage') and struct_elem.successionFlowUsage():
+        elif (
+            hasattr(struct_elem, "successionFlowUsage")
+            and struct_elem.successionFlowUsage()
+        ):
             ctx = struct_elem.successionFlowUsage()
             return _make_nested_succession_flow_usage_dict(ctx, None)
-        elif hasattr(struct_elem, 'connectionUsage') and struct_elem.connectionUsage():
+        elif hasattr(struct_elem, "connectionUsage") and struct_elem.connectionUsage():
             ctx = struct_elem.connectionUsage()
             return _make_nested_connection_usage_dict(ctx, None)
-        elif hasattr(struct_elem, 'allocationUsage') and struct_elem.allocationUsage():
+        elif hasattr(struct_elem, "allocationUsage") and struct_elem.allocationUsage():
             # Phase 0: allocation usages inside a definition body.
             ctx = struct_elem.allocationUsage()
             result = _make_allocation_usage_dict(ctx, None)
@@ -11892,35 +12395,58 @@ def _visit_nested_occurrence_usage(occ_elem):
                 # expected position.
                 return result.get("ownedRelatedElement")
             return result
-        elif hasattr(struct_elem, 'viewUsage') and struct_elem.viewUsage():
+        elif hasattr(struct_elem, "viewUsage") and struct_elem.viewUsage():
             # Issue #52: a view nested in a body was visited by no branch.
             ctx = struct_elem.viewUsage()
             result = _make_view_usage_dict(ctx, None)
             if result and result.get("name") == "PackageMember":
                 return result.get("ownedRelatedElement")
             return result
-        elif hasattr(struct_elem, 'portionUsage') and struct_elem.portionUsage():
+        elif hasattr(struct_elem, "portionUsage") and struct_elem.portionUsage():
             ctx = struct_elem.portionUsage()
             name, shortname = _get_usage_identification(ctx)
             body_items = _get_usage_body_items(ctx)
             occ_prefix = _make_portion_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
-            return _make_nested_usage_element("PortionUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
-        elif hasattr(struct_elem, 'individualUsage') and struct_elem.individualUsage():
+            return _make_nested_usage_element(
+                "PortionUsage",
+                name,
+                shortname,
+                occ_prefix,
+                body_items,
+                specialization,
+                valuepart,
+            )
+        elif hasattr(struct_elem, "individualUsage") and struct_elem.individualUsage():
             ctx = struct_elem.individualUsage()
             name, shortname = _get_usage_identification(ctx)
             body_items = _get_usage_body_items(ctx)
             occ_prefix = _make_portion_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
-            return _make_nested_usage_element("PortionUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
-    
+            return _make_nested_usage_element(
+                "PortionUsage",
+                name,
+                shortname,
+                occ_prefix,
+                body_items,
+                specialization,
+                valuepart,
+            )
+
     # Check for interface occurrence usage element (has defaultInterfaceEnd keyword)
-    if hasattr(occ_elem, 'defaultInterfaceEnd') and occ_elem.defaultInterfaceEnd() is not None:
+    if (
+        hasattr(occ_elem, "defaultInterfaceEnd")
+        and occ_elem.defaultInterfaceEnd() is not None
+    ):
         default_interface_end_ctx = occ_elem.defaultInterfaceEnd()
         # print(f"DEBUG: Found defaultInterfaceEnd: {default_interface_end_ctx}")
-        if default_interface_end_ctx and hasattr(default_interface_end_ctx, 'usage') and default_interface_end_ctx.usage():
+        if (
+            default_interface_end_ctx
+            and hasattr(default_interface_end_ctx, "usage")
+            and default_interface_end_ctx.usage()
+        ):
             # Pass default_interface_end_ctx to _get_usage_body_items since it has usage() method
             name, shortname = _get_usage_identification(default_interface_end_ctx)
             # print(f"DEBUG: Name: {name}, Shortname: {shortname}")
@@ -11929,7 +12455,10 @@ def _visit_nested_occurrence_usage(occ_elem):
             occ_prefix = _get_occurrence_usage_prefix(default_interface_end_ctx)
             # print(f"DEBUG: Occ prefix: {occ_prefix}")
             # If we have a defaultInterfaceEnd, we need to set the is_end flag in the occurrence usage prefix
-            if hasattr(default_interface_end_ctx, 'END') and default_interface_end_ctx.END() is not None:
+            if (
+                hasattr(default_interface_end_ctx, "END")
+                and default_interface_end_ctx.END() is not None
+            ):
                 if occ_prefix is None:
                     # Create a ref_prefix with just the end flag
                     ref_prefix = {
@@ -11938,24 +12467,24 @@ def _visit_nested_occurrence_usage(occ_elem):
                             "name": "FeatureDirection",
                             "in": "",
                             "out": "",
-                            "inout": ""
+                            "inout": "",
                         },
                         "isAbstract": None,
                         "isVariation": None,
                         "isReadOnly": None,
                         "isDerived": None,
-                        "isEnd": "end"
+                        "isEnd": "end",
                     }
                     occ_prefix = {
                         "name": "OccurrenceUsagePrefix",
                         "prefix": {
                             "name": "BasicUsagePrefix",
                             "prefix": ref_prefix,
-                            "isReference": False
+                            "isReference": False,
                         },
                         "isIndividual": None,
                         "portionKind": None,
-                        "usageExtension": []
+                        "usageExtension": [],
                     }
                 else:
                     # Update the existing occ_prefix to set isEnd
@@ -11974,33 +12503,37 @@ def _visit_nested_occurrence_usage(occ_elem):
                                 "in": "",
                                 "out": "",
                                 "inout": "",
-                                "isEnd": "end"
+                                "isEnd": "end",
                             },
                             "isAbstract": None,
                             "isVariation": None,
                             "isReadOnly": None,
-                            "isDerived": None
+                            "isDerived": None,
                         }
                         occ_prefix["prefix"]["prefix"] = ref_prefix
-            specialization = _build_full_specialization_from_ctx(default_interface_end_ctx)
-            return _make_nested_usage_element("PartUsage", name, shortname, occ_prefix, body_items, specialization)
-    if hasattr(occ_elem, 'behaviorUsageElement') and occ_elem.behaviorUsageElement():
+            specialization = _build_full_specialization_from_ctx(
+                default_interface_end_ctx
+            )
+            return _make_nested_usage_element(
+                "PartUsage", name, shortname, occ_prefix, body_items, specialization
+            )
+    if hasattr(occ_elem, "behaviorUsageElement") and occ_elem.behaviorUsageElement():
         behav_elem = occ_elem.behaviorUsageElement()
         if isinstance(behav_elem, list):
             behav_elem = behav_elem[0]
-        
-        if hasattr(behav_elem, 'actionUsage') and behav_elem.actionUsage():
+
+        if hasattr(behav_elem, "actionUsage") and behav_elem.actionUsage():
             ctx = behav_elem.actionUsage()
             # Use action usage navigation
             name = None
             shortname = None
             if ctx.actionUsageDeclaration():
                 aud = ctx.actionUsageDeclaration()
-                if hasattr(aud, 'usageDeclaration') and aud.usageDeclaration():
+                if hasattr(aud, "usageDeclaration") and aud.usageDeclaration():
                     ud = aud.usageDeclaration()
-                    if ud and hasattr(ud, 'identification') and ud.identification():
+                    if ud and hasattr(ud, "identification") and ud.identification():
                         ident = ud.identification()
-                        if hasattr(ident, 'name'):
+                        if hasattr(ident, "name"):
                             name_list = ident.name()
                             if name_list and isinstance(name_list, list):
                                 if len(name_list) == 2:
@@ -12009,10 +12542,10 @@ def _visit_nested_occurrence_usage(occ_elem):
                                 elif len(name_list) == 1:
                                     name_text = name_list[0].getText()
                                     name, shortname = _extract_name_shortname(name_text)
-            
+
             # Get body items from action body
             action_items = _visit_action_body_items(ctx)
-            
+
             # Extract typed_by for the specialization
             typed_by = _get_action_usage_typed_by(ctx)
             if typed_by is None:
@@ -12022,7 +12555,7 @@ def _visit_nested_occurrence_usage(occ_elem):
                 specialization = spec_full
             else:
                 specialization = _build_specialization(typed_by) if typed_by else None
-            
+
             occ_prefix = _get_occurrence_usage_prefix(ctx)
 
             # Issue #206: `actionUsageDeclaration : usageDeclaration? valuePart?`
@@ -12030,7 +12563,11 @@ def _visit_nested_occurrence_usage(occ_elem):
             # default x;`) was hardcoded to None here, so nested action usages
             # inside a part/item/occurrence/port/requirement body lost it on
             # the first pass and the truncated tree round-tripped silently.
-            aud_ctx = ctx.actionUsageDeclaration() if hasattr(ctx, 'actionUsageDeclaration') else None
+            aud_ctx = (
+                ctx.actionUsageDeclaration()
+                if hasattr(ctx, "actionUsageDeclaration")
+                else None
+            )
             if isinstance(aud_ctx, list):
                 aud_ctx = aud_ctx[0] if aud_ctx else None
             valuepart = _value_part_from_action_usage_declaration(aud_ctx)
@@ -12053,40 +12590,43 @@ def _visit_nested_occurrence_usage(occ_elem):
                                         "identification": {
                                             "name": "Identification",
                                             "declaredShortName": shortname,
-                                            "declaredName": name
+                                            "declaredName": name,
                                         },
-                                        "specialization": specialization
-                                    }
+                                        "specialization": specialization,
+                                    },
                                 },
-                                "valuepart": valuepart
+                                "valuepart": valuepart,
                             },
-                            "body": {
-                                "name": "ActionBody",
-                                "items": action_items
-                            }
-                        }
-                    }
-                }
+                            "body": {"name": "ActionBody", "items": action_items},
+                        },
+                    },
+                },
             }
-        elif hasattr(behav_elem, 'performActionUsage') and behav_elem.performActionUsage():
+        elif (
+            hasattr(behav_elem, "performActionUsage")
+            and behav_elem.performActionUsage()
+        ):
             ctx = behav_elem.performActionUsage()
             return _make_nested_perform_action_usage_dict(ctx, None)
-        elif hasattr(behav_elem, 'calculationUsage') and behav_elem.calculationUsage():
+        elif hasattr(behav_elem, "calculationUsage") and behav_elem.calculationUsage():
             ctx = behav_elem.calculationUsage()
             return _make_nested_calculation_usage_dict(ctx, None)
-        elif hasattr(behav_elem, 'constraintUsage') and behav_elem.constraintUsage():
+        elif hasattr(behav_elem, "constraintUsage") and behav_elem.constraintUsage():
             ctx = behav_elem.constraintUsage()
             result = _make_constraint_usage_dict(ctx, None)
             if result and result.get("name") == "PackageMember":
                 return result.get("ownedRelatedElement")
             return result
-        elif hasattr(behav_elem, 'requirementUsage') and behav_elem.requirementUsage():
+        elif hasattr(behav_elem, "requirementUsage") and behav_elem.requirementUsage():
             ctx = behav_elem.requirementUsage()
             result = _make_requirement_usage_dict(ctx, None)
             if result and result.get("name") == "PackageMember":
                 return result.get("ownedRelatedElement")
             return result
-        elif hasattr(behav_elem, 'assertConstraintUsage') and behav_elem.assertConstraintUsage():
+        elif (
+            hasattr(behav_elem, "assertConstraintUsage")
+            and behav_elem.assertConstraintUsage()
+        ):
             ctx = behav_elem.assertConstraintUsage()
             result = _make_assert_constraint_usage_dict(ctx, None)
             if result:
@@ -12096,12 +12636,15 @@ def _visit_nested_occurrence_usage(occ_elem):
                         "name": "OccurrenceUsageElement",
                         "ownedRelatedElement": {
                             "name": "BehaviorUsageElement",
-                            "ownedRelationship": result
-                        }
-                    }
+                            "ownedRelationship": result,
+                        },
+                    },
                 }
             return None
-        elif hasattr(behav_elem, 'satisfyRequirementUsage') and behav_elem.satisfyRequirementUsage():
+        elif (
+            hasattr(behav_elem, "satisfyRequirementUsage")
+            and behav_elem.satisfyRequirementUsage()
+        ):
             ctx = behav_elem.satisfyRequirementUsage()
             result = _make_satisfy_requirement_usage_dict(ctx, None)
             if result:
@@ -12111,38 +12654,47 @@ def _visit_nested_occurrence_usage(occ_elem):
                         "name": "OccurrenceUsageElement",
                         "ownedRelatedElement": {
                             "name": "BehaviorUsageElement",
-                            "ownedRelationship": result
-                        }
-                    }
+                            "ownedRelationship": result,
+                        },
+                    },
                 }
             return None
-        elif hasattr(behav_elem, 'verificationCaseUsage') and behav_elem.verificationCaseUsage():
+        elif (
+            hasattr(behav_elem, "verificationCaseUsage")
+            and behav_elem.verificationCaseUsage()
+        ):
             ctx = behav_elem.verificationCaseUsage()
             return _make_nested_verification_case_usage_dict(ctx, None)
-        elif hasattr(behav_elem, 'analysisCaseUsage') and behav_elem.analysisCaseUsage():
+        elif (
+            hasattr(behav_elem, "analysisCaseUsage") and behav_elem.analysisCaseUsage()
+        ):
             ctx = behav_elem.analysisCaseUsage()
             return _make_nested_analysis_case_usage_dict(ctx, None)
-        elif hasattr(behav_elem, 'caseUsage') and behav_elem.caseUsage():
+        elif hasattr(behav_elem, "caseUsage") and behav_elem.caseUsage():
             ctx = behav_elem.caseUsage()
             return _make_nested_case_usage_dict(ctx, None)
-        elif hasattr(behav_elem, 'useCaseUsage') and behav_elem.useCaseUsage():
+        elif hasattr(behav_elem, "useCaseUsage") and behav_elem.useCaseUsage():
             ctx = behav_elem.useCaseUsage()
             result = _make_use_case_usage_dict(ctx, None)
             if result and result.get("name") == "PackageMember":
                 return result.get("ownedRelatedElement")
             return result
-        elif hasattr(behav_elem, 'includeUseCaseUsage') and behav_elem.includeUseCaseUsage():
+        elif (
+            hasattr(behav_elem, "includeUseCaseUsage")
+            and behav_elem.includeUseCaseUsage()
+        ):
             # Issue #129: `include use case u;` as a direct member of a
             # part/item/occurrence definition body was visited but produced
             # nothing, because only the plain `use case` alternative had an
             # arm here (the case-body arm added for issue #89 lives in
             # _visit_behavior_usage_member, which this path never reaches).
             result = _make_include_use_case_usage_dict(
-                behav_elem.includeUseCaseUsage(), None)
+                behav_elem.includeUseCaseUsage(), None
+            )
             if result and result.get("name") == "PackageMember":
                 return result.get("ownedRelatedElement")
             return result
-        elif hasattr(behav_elem, 'concernUsage') and behav_elem.concernUsage():
+        elif hasattr(behav_elem, "concernUsage") and behav_elem.concernUsage():
             # Issue #167: `concern c;` nested in a part/item definition was
             # dropped here (no arm); the package-scope path already works.
             ctx = behav_elem.concernUsage()
@@ -12150,7 +12702,7 @@ def _visit_nested_occurrence_usage(occ_elem):
             if result and result.get("name") == "PackageMember":
                 return result.get("ownedRelatedElement")
             return result
-        elif hasattr(behav_elem, 'stateUsage') and behav_elem.stateUsage():
+        elif hasattr(behav_elem, "stateUsage") and behav_elem.stateUsage():
             # Phase 0: state usages live in a BehaviorUsageElement too.
             ctx = behav_elem.stateUsage()
             result = _make_state_usage_dict(ctx, None)
@@ -12158,7 +12710,9 @@ def _visit_nested_occurrence_usage(occ_elem):
                 inner = result.get("ownedRelatedElement", {})
                 return inner
             return result
-        elif hasattr(behav_elem, 'exhibitStateUsage') and behav_elem.exhibitStateUsage():
+        elif (
+            hasattr(behav_elem, "exhibitStateUsage") and behav_elem.exhibitStateUsage()
+        ):
             # ``exhibit state`` usages share the BehaviorUsageElement
             # wrapper; previously silently dropped (part-embedded state
             # machines vanished from the tree, dump, boxes and sim).
@@ -12168,7 +12722,7 @@ def _visit_nested_occurrence_usage(occ_elem):
                 inner = result.get("ownedRelatedElement", {})
                 return inner
             return result
-        elif hasattr(behav_elem, 'allocationUsage') and behav_elem.allocationUsage():
+        elif hasattr(behav_elem, "allocationUsage") and behav_elem.allocationUsage():
             # Phase 0: allocation usages inside a definition body.
             ctx = behav_elem.allocationUsage()
             result = _make_allocation_usage_dict(ctx, None)
@@ -12178,105 +12732,153 @@ def _visit_nested_occurrence_usage(occ_elem):
                 # expected position.
                 return result.get("ownedRelatedElement")
             return result
-    
+
     # Issue #62: OccurrenceUsageElement can carry OccurrenceUsage directly
     # (no StructureUsageElement/BehaviorUsageElement in between); drop nothing.
-    if hasattr(occ_elem, 'occurrenceUsage') and occ_elem.occurrenceUsage():
+    if hasattr(occ_elem, "occurrenceUsage") and occ_elem.occurrenceUsage():
         ctx = occ_elem.occurrenceUsage()
         name, shortname = _get_usage_identification(ctx)
         body_items = _get_usage_body_items(ctx)
         occ_prefix = _get_occurrence_usage_prefix(ctx)
         specialization = _build_full_specialization_from_ctx(ctx)
         valuepart = _get_usage_value_part(ctx)
-        return _make_nested_usage_element("OccurrenceUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
+        return _make_nested_usage_element(
+            "OccurrenceUsage",
+            name,
+            shortname,
+            occ_prefix,
+            body_items,
+            specialization,
+            valuepart,
+        )
 
     # print(f"DEBUG: No match found in _visit_nested_occurrence_usage")
     # Fall through to check structure usage elements
-    
+
     # Check structure usage elements (part, item, port, interface, connection, etc.)
-    if hasattr(occ_elem, 'structureUsageElement') and occ_elem.structureUsageElement():
+    if hasattr(occ_elem, "structureUsageElement") and occ_elem.structureUsageElement():
         struct_elem = occ_elem.structureUsageElement()
-        
-        if hasattr(struct_elem, 'partUsage') and struct_elem.partUsage():
+
+        if hasattr(struct_elem, "partUsage") and struct_elem.partUsage():
             ctx = struct_elem.partUsage()
             name, shortname = _get_usage_identification(ctx)
             body_items = _get_usage_body_items(ctx)
             occ_prefix = _get_occurrence_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
-            return _make_nested_usage_element("PartUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
-        elif hasattr(struct_elem, 'itemUsage') and struct_elem.itemUsage():
+            return _make_nested_usage_element(
+                "PartUsage",
+                name,
+                shortname,
+                occ_prefix,
+                body_items,
+                specialization,
+                valuepart,
+            )
+        elif hasattr(struct_elem, "itemUsage") and struct_elem.itemUsage():
             ctx = struct_elem.itemUsage()
             name, shortname = _get_usage_identification(ctx)
             body_items = _get_usage_body_items(ctx)
             occ_prefix = _get_occurrence_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
-            return _make_nested_usage_element("ItemUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
-        elif hasattr(struct_elem, 'portUsage') and struct_elem.portUsage():
+            return _make_nested_usage_element(
+                "ItemUsage",
+                name,
+                shortname,
+                occ_prefix,
+                body_items,
+                specialization,
+                valuepart,
+            )
+        elif hasattr(struct_elem, "portUsage") and struct_elem.portUsage():
             ctx = struct_elem.portUsage()
             name, shortname = _get_usage_identification(ctx)
             body_items = _get_usage_body_items(ctx)
             occ_prefix = _get_occurrence_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
-            return _make_nested_usage_element("PortUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
-        elif hasattr(struct_elem, 'connectionUsage') and struct_elem.connectionUsage():
+            return _make_nested_usage_element(
+                "PortUsage",
+                name,
+                shortname,
+                occ_prefix,
+                body_items,
+                specialization,
+                valuepart,
+            )
+        elif hasattr(struct_elem, "connectionUsage") and struct_elem.connectionUsage():
             ctx = struct_elem.connectionUsage()
             return _make_nested_connection_usage_dict(ctx, None)
-        elif hasattr(struct_elem, 'interfaceUsage') and struct_elem.interfaceUsage():
+        elif hasattr(struct_elem, "interfaceUsage") and struct_elem.interfaceUsage():
             ctx = struct_elem.interfaceUsage()
             result = _make_interface_usage_dict(ctx, None)
             if result and result.get("name") == "PackageMember":
                 inner = result.get("ownedRelatedElement", {})
                 return inner
             return result
-        elif hasattr(struct_elem, 'renderingUsage') and struct_elem.renderingUsage():
+        elif hasattr(struct_elem, "renderingUsage") and struct_elem.renderingUsage():
             ctx = struct_elem.renderingUsage()
             result = _make_rendering_usage_dict(ctx, None)
             if result and result.get("name") == "PackageMember":
                 inner = result.get("ownedRelatedElement", {})
                 return inner
             return result
-        elif hasattr(struct_elem, 'viewUsage') and struct_elem.viewUsage():
+        elif hasattr(struct_elem, "viewUsage") and struct_elem.viewUsage():
             # Issue #52: a view nested in a body was visited by no branch.
             ctx = struct_elem.viewUsage()
             result = _make_view_usage_dict(ctx, None)
             if result and result.get("name") == "PackageMember":
                 return result.get("ownedRelatedElement")
             return result
-        elif hasattr(struct_elem, 'portionUsage') and struct_elem.portionUsage():
+        elif hasattr(struct_elem, "portionUsage") and struct_elem.portionUsage():
             ctx = struct_elem.portionUsage()
             name, shortname = _get_usage_identification(ctx)
             body_items = _get_usage_body_items(ctx)
             occ_prefix = _make_portion_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
-            return _make_nested_usage_element("PortionUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
-        elif hasattr(struct_elem, 'individualUsage') and struct_elem.individualUsage():
+            return _make_nested_usage_element(
+                "PortionUsage",
+                name,
+                shortname,
+                occ_prefix,
+                body_items,
+                specialization,
+                valuepart,
+            )
+        elif hasattr(struct_elem, "individualUsage") and struct_elem.individualUsage():
             ctx = struct_elem.individualUsage()
             name, shortname = _get_usage_identification(ctx)
             body_items = _get_usage_body_items(ctx)
             occ_prefix = _make_portion_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             valuepart = _get_usage_value_part(ctx)
-            return _make_nested_usage_element("PortionUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
-    
+            return _make_nested_usage_element(
+                "PortionUsage",
+                name,
+                shortname,
+                occ_prefix,
+                body_items,
+                specialization,
+                valuepart,
+            )
+
     # Check behavior usage elements (action)
-    if hasattr(occ_elem, 'behaviorUsageElement') and occ_elem.behaviorUsageElement():
+    if hasattr(occ_elem, "behaviorUsageElement") and occ_elem.behaviorUsageElement():
         behav_elem = occ_elem.behaviorUsageElement()
-        if hasattr(behav_elem, 'actionUsage') and behav_elem.actionUsage():
+        if hasattr(behav_elem, "actionUsage") and behav_elem.actionUsage():
             ctx = behav_elem.actionUsage()
             # Use action usage navigation
             name = None
             shortname = None
             if ctx.actionUsageDeclaration():
                 aud = ctx.actionUsageDeclaration()
-                if hasattr(aud, 'usageDeclaration') and aud.usageDeclaration():
+                if hasattr(aud, "usageDeclaration") and aud.usageDeclaration():
                     ud = aud.usageDeclaration()
-                    if ud and hasattr(ud, 'identification') and ud.identification():
+                    if ud and hasattr(ud, "identification") and ud.identification():
                         ident = ud.identification()
-                        if hasattr(ident, 'name'):
+                        if hasattr(ident, "name"):
                             name_list = ident.name()
                             if name_list and isinstance(name_list, list):
                                 if len(name_list) == 2:
@@ -12303,23 +12905,23 @@ def _visit_nested_occurrence_usage(occ_elem):
                                         "identification": {
                                             "name": "Identification",
                                             "declaredShortName": shortname,
-                                            "declaredName": name
+                                            "declaredName": name,
                                         },
-                                        "specialization": None
-                                    }
+                                        "specialization": None,
+                                    },
                                 },
-                                "valuepart": None
+                                "valuepart": None,
                             },
-                            "body": {
-                                "name": "ActionBody",
-                                "items": []
-                            }
-                        }
-                    }
-                }
+                            "body": {"name": "ActionBody", "items": []},
+                        },
+                    },
+                },
             }
-        
-        if hasattr(behav_elem, 'assertConstraintUsage') and behav_elem.assertConstraintUsage():
+
+        if (
+            hasattr(behav_elem, "assertConstraintUsage")
+            and behav_elem.assertConstraintUsage()
+        ):
             ctx = behav_elem.assertConstraintUsage()
             result = _make_assert_constraint_usage_dict(ctx, None)
             if result:
@@ -12329,12 +12931,12 @@ def _visit_nested_occurrence_usage(occ_elem):
                         "name": "OccurrenceUsageElement",
                         "ownedRelatedElement": {
                             "name": "BehaviorUsageElement",
-                            "ownedRelationship": result
-                        }
-                    }
+                            "ownedRelationship": result,
+                        },
+                    },
                 }
             return None
-    
+
     return None
 
 
@@ -12344,9 +12946,9 @@ def _get_usage_prefix_dict(ctx):
     """
     if ctx is None:
         return None
-    if not (hasattr(ctx, 'usagePrefix') and ctx.usagePrefix()):
+    if not (hasattr(ctx, "usagePrefix") and ctx.usagePrefix()):
         return None
-    
+
     up = ctx.usagePrefix()
     is_reference = False
     direction_in = ""
@@ -12357,37 +12959,46 @@ def _get_usage_prefix_dict(ctx):
 
     # Navigate: usagePrefix -> unextendedUsagePrefix -> basicUsagePrefix -> refPrefix
     bup = None
-    if hasattr(up, 'unextendedUsagePrefix') and up.unextendedUsagePrefix():
+    if hasattr(up, "unextendedUsagePrefix") and up.unextendedUsagePrefix():
         uep = up.unextendedUsagePrefix()
-        if hasattr(uep, 'basicUsagePrefix') and uep.basicUsagePrefix():
+        if hasattr(uep, "basicUsagePrefix") and uep.basicUsagePrefix():
             bup = uep.basicUsagePrefix()
-    elif hasattr(up, 'basicUsagePrefix') and up.basicUsagePrefix():
+    elif hasattr(up, "basicUsagePrefix") and up.basicUsagePrefix():
         bup = up.basicUsagePrefix()
 
     if bup:
-        is_reference = hasattr(bup, 'REF') and bup.REF() is not None
-        if hasattr(bup, 'refPrefix') and bup.refPrefix():
+        is_reference = hasattr(bup, "REF") and bup.REF() is not None
+        if hasattr(bup, "refPrefix") and bup.refPrefix():
             rp = bup.refPrefix()
             # v0.99.0: usage-level 'abstract'/'variation' — previously
             # dropped entirely (and a bare ``abstract part x`` produced
             # NO prefix dict at all).
-            is_abstract = (hasattr(rp, 'ABSTRACT')
-                           and rp.ABSTRACT() is not None)
-            is_variation = (hasattr(rp, 'VARIATION')
-                            and rp.VARIATION() is not None)
-            if hasattr(rp, 'featureDirection') and rp.featureDirection():
+            is_abstract = hasattr(rp, "ABSTRACT") and rp.ABSTRACT() is not None
+            is_variation = hasattr(rp, "VARIATION") and rp.VARIATION() is not None
+            if hasattr(rp, "featureDirection") and rp.featureDirection():
                 fd = rp.featureDirection()
-                direction_in = "in " if (hasattr(fd, 'IN') and fd.IN() is not None) else ""
-                direction_out = "out" if (hasattr(fd, 'OUT') and fd.OUT() is not None) else ""
-                direction_inout = "inout" if (hasattr(fd, 'INOUT') and fd.INOUT() is not None) else ""
+                direction_in = (
+                    "in " if (hasattr(fd, "IN") and fd.IN() is not None) else ""
+                )
+                direction_out = (
+                    "out" if (hasattr(fd, "OUT") and fd.OUT() is not None) else ""
+                )
+                direction_inout = (
+                    "inout" if (hasattr(fd, "INOUT") and fd.INOUT() is not None) else ""
+                )
 
     has_direction = any([direction_in, direction_out, direction_inout])
     # Issue #171: ``#M attribute x;`` / ``in abstract #M attribute w;`` put
     # the metadata under usageExtensionKeyword on the usagePrefix; it was
     # collected nowhere and the metadata-only prefix returned None.
     prefix_metadata = _collect_prefix_metadata(up)
-    if (not is_reference and not has_direction and not is_abstract
-            and not is_variation and not prefix_metadata):
+    if (
+        not is_reference
+        and not has_direction
+        and not is_abstract
+        and not is_variation
+        and not prefix_metadata
+    ):
         return None
 
     ref_prefix = None
@@ -12398,24 +13009,24 @@ def _get_usage_prefix_dict(ctx):
                 "name": "FeatureDirection",
                 "in": direction_in,
                 "out": direction_out,
-                "inout": direction_inout
+                "inout": direction_inout,
             },
             "isAbstract": "abstract" if is_abstract else None,
             "isVariation": "variation" if is_variation else None,
             "isReadOnly": None,
             "isDerived": None,
-            "isEnd": None
+            "isEnd": None,
         }
-    
+
     return {
         "name": "UsagePrefix",
         "prefix": {
             "name": "BasicUsagePrefix",
             "prefix": ref_prefix,
-            "isReference": is_reference
+            "isReference": is_reference,
         },
         "usageKeyword": [],
-        "prefixMetadata": prefix_metadata
+        "prefixMetadata": prefix_metadata,
     }
 
 
@@ -12423,18 +13034,18 @@ def _visit_nested_non_occurrence_usage(non_occ):
     """Visit a non-occurrence usage element for nested body items."""
     if non_occ is None:
         return None
-    
+
     # Handle endFeatureUsage (end bead : TireBead[1];)
-    if hasattr(non_occ, 'endFeatureUsage') and non_occ.endFeatureUsage():
+    if hasattr(non_occ, "endFeatureUsage") and non_occ.endFeatureUsage():
         ctx = non_occ.endFeatureUsage()
         return _make_end_feature_usage_dict(ctx)
-    
+
     # Handle referenceUsage (ref :>> payload : Fuel;)
-    if hasattr(non_occ, 'referenceUsage') and non_occ.referenceUsage():
+    if hasattr(non_occ, "referenceUsage") and non_occ.referenceUsage():
         ctx = non_occ.referenceUsage()
         return _make_reference_usage_dict(ctx)
-    
-    if hasattr(non_occ, 'attributeUsage') and non_occ.attributeUsage():
+
+    if hasattr(non_occ, "attributeUsage") and non_occ.attributeUsage():
         ctx = non_occ.attributeUsage()
         name, shortname = _get_usage_identification(ctx)
         specialization = _build_full_specialization_from_ctx(ctx)
@@ -12455,10 +13066,10 @@ def _visit_nested_non_occurrence_usage(non_occ):
                             "identification": {
                                 "name": "Identification",
                                 "declaredShortName": shortname,
-                                "declaredName": name
+                                "declaredName": name,
                             },
-                            "specialization": specialization
-                        }
+                            "specialization": specialization,
+                        },
                     },
                     "completion": {
                         "name": "UsageCompletion",
@@ -12467,37 +13078,40 @@ def _visit_nested_non_occurrence_usage(non_occ):
                             "name": "UsageBody",
                             "body": {
                                 "name": "DefinitionBody",
-                                "ownedRelatedElement": body_elements
-                            }
-                        }
-                    }
-                }
-            }
+                                "ownedRelatedElement": body_elements,
+                            },
+                        },
+                    },
+                },
+            },
         }
-    
+
     # Handle defaultReferenceUsage (directed features like "in Fuel;", "out Fuel;")
-    if hasattr(non_occ, 'defaultReferenceUsage') and non_occ.defaultReferenceUsage():
+    if hasattr(non_occ, "defaultReferenceUsage") and non_occ.defaultReferenceUsage():
         ctx = non_occ.defaultReferenceUsage()
         return _make_default_reference_usage_dict(ctx)
-    
+
     # Handle extendedUsage (`private ref #M z1;` / `abstract #M z2;` —
     # kind-less usage with prefix chain + #M extensions; issue #25).
     # Checked BEFORE the plain reference/attribute branches: the same
     # NonOccurrenceUsageElement carries the prefixes on itself here.
-    if hasattr(non_occ, 'extendedUsage') and non_occ.extendedUsage():
+    if hasattr(non_occ, "extendedUsage") and non_occ.extendedUsage():
         ctx = non_occ.extendedUsage()
         return _make_extended_usage_dict(ctx)
 
     # Handle bindingConnectorAsUsage (bind X = Y)
-    if hasattr(non_occ, 'bindingConnectorAsUsage') and non_occ.bindingConnectorAsUsage():
+    if (
+        hasattr(non_occ, "bindingConnectorAsUsage")
+        and non_occ.bindingConnectorAsUsage()
+    ):
         ctx = non_occ.bindingConnectorAsUsage()
         return _make_binding_connector_dict(ctx)
-    
+
     # Handle successionAsUsage (first X then Y)
-    if hasattr(non_occ, 'successionAsUsage') and non_occ.successionAsUsage():
+    if hasattr(non_occ, "successionAsUsage") and non_occ.successionAsUsage():
         ctx = non_occ.successionAsUsage()
         return _make_succession_as_usage_dict(ctx)
-    
+
     return None
 
 
@@ -12513,14 +13127,15 @@ def _make_variant_reference_dict(vr_ctx):
     if vr_ctx is None:
         return None
     specialization = _build_owned_reference_subsetting_dict(
-        vr_ctx.ownedReferenceSubsetting())
+        vr_ctx.ownedReferenceSubsetting()
+    )
     body_dict = {
         "name": "UsageBody",
         "body": {"name": "DefinitionBody", "ownedRelatedElement": []},
     }
-    if hasattr(vr_ctx, 'usageBody') and vr_ctx.usageBody():
+    if hasattr(vr_ctx, "usageBody") and vr_ctx.usageBody():
         ub = vr_ctx.usageBody()
-        if hasattr(ub, 'definitionBody') and ub.definitionBody():
+        if hasattr(ub, "definitionBody") and ub.definitionBody():
             body_items = _visit_definition_body_dict(ub.definitionBody())
             body_dict["body"]["ownedRelatedElement"] = body_items or []
     return {
@@ -12535,7 +13150,10 @@ def _make_variant_reference_dict(vr_ctx):
                 "isDerived": None,
                 "isEnd": None,
                 "direction": {
-                    "name": "FeatureDirection", "in": "", "out": "", "inout": ""
+                    "name": "FeatureDirection",
+                    "in": "",
+                    "out": "",
+                    "inout": "",
                 },
             },
             "specialization": specialization,
@@ -12564,30 +13182,34 @@ def _make_extended_usage_dict(ctx):
     is_readonly = False
     is_derived = False
 
-    if hasattr(ctx, 'unextendedUsagePrefix') and ctx.unextendedUsagePrefix():
+    if hasattr(ctx, "unextendedUsagePrefix") and ctx.unextendedUsagePrefix():
         uup = ctx.unextendedUsagePrefix()
-        bup = uup.basicUsagePrefix() \
-            if (hasattr(uup, 'basicUsagePrefix') and uup.basicUsagePrefix()) \
+        bup = (
+            uup.basicUsagePrefix()
+            if (hasattr(uup, "basicUsagePrefix") and uup.basicUsagePrefix())
             else None
+        )
         if bup is not None:
-            is_reference = hasattr(bup, 'REF') and bup.REF() is not None
-            rp = bup.refPrefix() \
-                if (hasattr(bup, 'refPrefix') and bup.refPrefix()) \
+            is_reference = hasattr(bup, "REF") and bup.REF() is not None
+            rp = (
+                bup.refPrefix()
+                if (hasattr(bup, "refPrefix") and bup.refPrefix())
                 else None
+            )
             if rp is not None:
-                is_abstract = hasattr(rp, 'ABSTRACT') and rp.ABSTRACT() is not None
-                is_variation = hasattr(rp, 'VARIATION') and rp.VARIATION() is not None
+                is_abstract = hasattr(rp, "ABSTRACT") and rp.ABSTRACT() is not None
+                is_variation = hasattr(rp, "VARIATION") and rp.VARIATION() is not None
                 # `constant` textual keyword; stored as the read-only flag
-                is_readonly = hasattr(rp, 'CONSTANT') and rp.CONSTANT() is not None
-                is_derived = hasattr(rp, 'DERIVED') and rp.DERIVED() is not None
+                is_readonly = hasattr(rp, "CONSTANT") and rp.CONSTANT() is not None
+                is_derived = hasattr(rp, "DERIVED") and rp.DERIVED() is not None
 
     # Name/shortname from the inner usage (same convention as the other
     # reference helpers)
     name = None
     shortname = None
-    usage_ctx = ctx.usage() if hasattr(ctx, 'usage') and ctx.usage() else None
+    usage_ctx = ctx.usage() if hasattr(ctx, "usage") and ctx.usage() else None
     if usage_ctx is not None:
-        if hasattr(usage_ctx, 'usageDeclaration') and usage_ctx.usageDeclaration():
+        if hasattr(usage_ctx, "usageDeclaration") and usage_ctx.usageDeclaration():
             ident = usage_ctx.usageDeclaration().identification()
             if ident is not None:
                 name_list = ident.name()
@@ -12601,19 +13223,24 @@ def _make_extended_usage_dict(ctx):
                     else:
                         name = name_list.getText()
 
-    specialization = _build_full_specialization_from_ctx(usage_ctx) \
-        if usage_ctx is not None else None
+    specialization = (
+        _build_full_specialization_from_ctx(usage_ctx)
+        if usage_ctx is not None
+        else None
+    )
 
     valuepart = None
     body_items = []
     if usage_ctx is not None:
         valuepart = _get_usage_value_part(usage_ctx)
-        uc = usage_ctx.usageCompletion() \
-            if (hasattr(usage_ctx, 'usageCompletion') and usage_ctx.usageCompletion()) \
+        uc = (
+            usage_ctx.usageCompletion()
+            if (hasattr(usage_ctx, "usageCompletion") and usage_ctx.usageCompletion())
             else None
-        if uc is not None and hasattr(uc, 'usageBody') and uc.usageBody():
+        )
+        if uc is not None and hasattr(uc, "usageBody") and uc.usageBody():
             ub = uc.usageBody()
-            if hasattr(ub, 'definitionBody') and ub.definitionBody():
+            if hasattr(ub, "definitionBody") and ub.definitionBody():
                 body_items = _visit_definition_body_dict(ub.definitionBody())
 
     ref_prefix_dict = {
@@ -12623,9 +13250,7 @@ def _make_extended_usage_dict(ctx):
         "isReadOnly": is_readonly,
         "isDerived": is_derived,
         "isEnd": None,
-        "direction": {
-            "name": "FeatureDirection", "in": "", "out": "", "inout": ""
-        },
+        "direction": {"name": "FeatureDirection", "in": "", "out": "", "inout": ""},
     }
 
     # v0.100.1: a kind-less usage WITH the REF token serializes as a
@@ -12702,80 +13327,89 @@ def _make_extended_usage_dict(ctx):
 
 def _build_owned_reference_subsetting_dict(ors_ctx):
     """Build an OwnedReferenceSubsetting dict from an ownedReferenceSubsetting context.
-    
+
     ownedReferenceSubsetting : qualifiedName (DOT qualifiedName)*
-    
+
     Single qualifiedName -> referencedFeature
     Multiple (e.g. focus.scene) -> ownedRelatedElement feature chain
     """
     if ors_ctx is None:
         return None
-    
+
     qnames = ors_ctx.qualifiedName()
     if not isinstance(qnames, list):
         qnames = [qnames]
-    
+
     if len(qnames) == 1:
         # Single qualified name - referencedFeature
         qn = qnames[0]
-        names = [n.getText() for n in qn.name()] if hasattr(qn, 'name') and qn.name() else []
+        names = (
+            [n.getText() for n in qn.name()]
+            if hasattr(qn, "name") and qn.name()
+            else []
+        )
         return {
             "name": "OwnedReferenceSubsetting",
-            "referencedFeature": {
-                "name": "QualifiedName",
-                "names": names
-            },
-            "ownedRelatedElement": []
+            "referencedFeature": {"name": "QualifiedName", "names": names},
+            "ownedRelatedElement": [],
         }
     else:
         # Multiple qualified names - feature chain
         chain_elements = []
         for qn in qnames:
-            names = [n.getText() for n in qn.name()] if hasattr(qn, 'name') and qn.name() else []
-            chain_elements.append({
-                "name": "OwnedFeatureChaining",
-                "chainingFeature": {
-                    "name": "QualifiedName",
-                    "names": names
+            names = (
+                [n.getText() for n in qn.name()]
+                if hasattr(qn, "name") and qn.name()
+                else []
+            )
+            chain_elements.append(
+                {
+                    "name": "OwnedFeatureChaining",
+                    "chainingFeature": {"name": "QualifiedName", "names": names},
                 }
-            })
+            )
         return {
             "name": "OwnedReferenceSubsetting",
             "referencedFeature": None,
-            "ownedRelatedElement": [{
-                "name": "OwnedFeatureChain",
-                "feature": {
-                    "name": "FeatureChain",
-                    "ownedRelationship": chain_elements
+            "ownedRelatedElement": [
+                {
+                    "name": "OwnedFeatureChain",
+                    "feature": {
+                        "name": "FeatureChain",
+                        "ownedRelationship": chain_elements,
+                    },
                 }
-            }]
+            ],
         }
 
 
 def _build_connector_end_member_dict(cem_ctx):
     """Build a ConnectorEndMember dict from a connectorEndMember context.
-    
+
     connectorEndMember : connectorEnd ;
     connectorEnd : (ownedCrossMultiplicityMember)? (name (COLON_COLON_GT | REFERENCES))? ownedReferenceSubsetting ;
     """
     if cem_ctx is None:
         return None
-    
-    ce_ctx = cem_ctx.connectorEnd() if hasattr(cem_ctx, 'connectorEnd') else None
+
+    ce_ctx = cem_ctx.connectorEnd() if hasattr(cem_ctx, "connectorEnd") else None
     if ce_ctx is None:
         return None
-    
+
     declared_name = None
-    if hasattr(ce_ctx, 'name') and ce_ctx.name():
+    if hasattr(ce_ctx, "name") and ce_ctx.name():
         declared_name = ce_ctx.name().getText()
-    
+
     relationships = []
     # Cross-multiplicity comes BEFORE the declared name per the normative
     # ConnectorEnd production:
     #   connectorEnd : (ownedCrossMultiplicityMember)?
     #                  (name (COLON_COLON_GT | REFERENCES))? ownedReferenceSubsetting ;
     # e.g. 'connect [0..1] lugBoltJoints to [1] wheel.w.mountingHoles;'
-    if hasattr(ce_ctx, 'ownedCrossMultiplicityMember') and ce_ctx.ownedCrossMultiplicityMember():
+    if (
+        hasattr(ce_ctx, "ownedCrossMultiplicityMember")
+        and ce_ctx.ownedCrossMultiplicityMember()
+    ):
         ocmm = ce_ctx.ownedCrossMultiplicityMember()
         if isinstance(ocmm, list):
             ocmm = ocmm[0] if ocmm else None
@@ -12783,18 +13417,23 @@ def _build_connector_end_member_dict(cem_ctx):
             mult_dict = _visit_multiplicity(ocmm)
             if mult_dict:
                 relationships.append(mult_dict)
-    if hasattr(ce_ctx, 'ownedReferenceSubsetting') and ce_ctx.ownedReferenceSubsetting():
+    if (
+        hasattr(ce_ctx, "ownedReferenceSubsetting")
+        and ce_ctx.ownedReferenceSubsetting()
+    ):
         ors = _build_owned_reference_subsetting_dict(ce_ctx.ownedReferenceSubsetting())
         if ors:
             relationships.append(ors)
-    
+
     return {
         "name": "ConnectorEndMember",
-        "ownedRelatedElement": [{
-            "name": "ConnectorEnd",
-            "declaredName": declared_name,
-            "ownedRelationship": relationships
-        }]
+        "ownedRelatedElement": [
+            {
+                "name": "ConnectorEnd",
+                "declaredName": declared_name,
+                "ownedRelationship": relationships,
+            }
+        ],
     }
 
 
@@ -12828,17 +13467,17 @@ def _usage_declaration_multiplicity_text(ud_ctx):
 
 def _make_binding_connector_dict(ctx):
     """Create a NonOccurrenceUsageElement dict wrapping a BindingConnector.
-    
+
     Grammar:
       bindingConnectorAsUsage
         : usagePrefix (BINDING usageDeclaration?)? BIND connectorEndMember EQ connectorEndMember usageBody
     """
     if ctx is None:
         return None
-    
+
     # Get connector ends
     ends = []
-    if hasattr(ctx, 'connectorEndMember') and ctx.connectorEndMember():
+    if hasattr(ctx, "connectorEndMember") and ctx.connectorEndMember():
         cem_list = ctx.connectorEndMember()
         if not isinstance(cem_list, list):
             cem_list = [cem_list]
@@ -12846,18 +13485,18 @@ def _make_binding_connector_dict(ctx):
             cem_dict = _build_connector_end_member_dict(cem)
             if cem_dict:
                 ends.append(cem_dict)
-    
+
     # Check for optional declaration (BINDING usageDeclaration)
     declaration = None
-    if hasattr(ctx, 'usageDeclaration') and ctx.usageDeclaration():
+    if hasattr(ctx, "usageDeclaration") and ctx.usageDeclaration():
         ud = ctx.usageDeclaration()
         if ud is not None:
             # Extract name from usageDeclaration
             decl_name = None
             decl_shortname = None
-            if hasattr(ud, 'identification') and ud.identification():
+            if hasattr(ud, "identification") and ud.identification():
                 ident = ud.identification()
-                if hasattr(ident, 'name'):
+                if hasattr(ident, "name"):
                     name_list = ident.name()
                     if name_list and isinstance(name_list, list):
                         if len(name_list) == 2:
@@ -12872,21 +13511,20 @@ def _make_binding_connector_dict(ctx):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": decl_shortname,
-                        "declaredName": decl_name
+                        "declaredName": decl_name,
                     },
                     "specialization": None,
                     # `binding [1] bind ...` — the connector's own multiplicity
                     # lives on the usage declaration's multiplicity part; it was
                     # dropped entirely, so the dump lost `[1]` (issue #39).
                     "multiplicity": _usage_declaration_multiplicity_text(ud),
-                }
+                },
             }
-    
+
     # `binding ...` vs a bare `bind ...`: both parse to this connector, so the
     # keyword's presence has to travel with the dict or the dump invents one
     # (issue #39).
-    has_binding_keyword = bool(
-        hasattr(ctx, "BINDING") and ctx.BINDING() is not None)
+    has_binding_keyword = bool(hasattr(ctx, "BINDING") and ctx.BINDING() is not None)
 
     # The connector's usageBody was hardcoded empty, so members inside a
     # `binding ... { members }` block were dropped (issue #39).
@@ -12904,27 +13542,24 @@ def _make_binding_connector_dict(ctx):
             "declaration": declaration,
             "ownedRelationship": ends,
             "hasBindingKeyword": has_binding_keyword,
-            "body": {
-                "name": "DefinitionBody",
-                "ownedRelatedElement": body_items
-            }
-        }
+            "body": {"name": "DefinitionBody", "ownedRelatedElement": body_items},
+        },
     }
 
 
 def _make_succession_as_usage_dict(ctx):
     """Create a NonOccurrenceUsageElement dict wrapping a Succession.
-    
+
     Grammar:
       successionAsUsage
         : usagePrefix (SUCCESSION usageDeclaration?)? FIRST connectorEndMember THEN connectorEndMember usageBody
     """
     if ctx is None:
         return None
-    
+
     # Get connector ends
     ends = []
-    if hasattr(ctx, 'connectorEndMember') and ctx.connectorEndMember():
+    if hasattr(ctx, "connectorEndMember") and ctx.connectorEndMember():
         cem_list = ctx.connectorEndMember()
         if not isinstance(cem_list, list):
             cem_list = [cem_list]
@@ -12932,17 +13567,17 @@ def _make_succession_as_usage_dict(ctx):
             cem_dict = _build_connector_end_member_dict(cem)
             if cem_dict:
                 ends.append(cem_dict)
-    
+
     # Check for optional declaration (SUCCESSION usageDeclaration)
     declaration = None
-    if hasattr(ctx, 'usageDeclaration') and ctx.usageDeclaration():
+    if hasattr(ctx, "usageDeclaration") and ctx.usageDeclaration():
         ud = ctx.usageDeclaration()
         if ud is not None:
             decl_name = None
             decl_shortname = None
-            if hasattr(ud, 'identification') and ud.identification():
+            if hasattr(ud, "identification") and ud.identification():
                 ident = ud.identification()
-                if hasattr(ident, 'name'):
+                if hasattr(ident, "name"):
                     name_list = ident.name()
                     if name_list and isinstance(name_list, list):
                         if len(name_list) == 2:
@@ -12957,12 +13592,12 @@ def _make_succession_as_usage_dict(ctx):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": decl_shortname,
-                        "declaredName": decl_name
+                        "declaredName": decl_name,
                     },
-                    "specialization": None
-                }
+                    "specialization": None,
+                },
             }
-    
+
     return {
         "name": "NonOccurrenceUsageElement",
         "ownedRelatedElement": {
@@ -12973,12 +13608,10 @@ def _make_succession_as_usage_dict(ctx):
             # `succession first a then b;` vs a bare `first a then b;` — the
             # keyword is optional and must not be invented (issue #39).
             "hasSuccessionKeyword": bool(
-                hasattr(ctx, "SUCCESSION") and ctx.SUCCESSION() is not None),
-            "body": {
-                "name": "DefinitionBody",
-                "ownedRelatedElement": []
-            }
-        }
+                hasattr(ctx, "SUCCESSION") and ctx.SUCCESSION() is not None
+            ),
+            "body": {"name": "DefinitionBody", "ownedRelatedElement": []},
+        },
     }
 
 
@@ -13004,18 +13637,29 @@ _PRECEDENCE_RANK = {
     "xor": 3,
     "and": 4,
     # Equality / classification
-    "==": 5, "!=": 5, "===": 5, "!==": 5,
-    "istype": 5, "hastype": 5,
+    "==": 5,
+    "!=": 5,
+    "===": 5,
+    "!==": 5,
+    "istype": 5,
+    "hastype": 5,
     # Relational
-    "<": 6, ">": 6, "<=": 6, ">=": 6,
+    "<": 6,
+    ">": 6,
+    "<=": 6,
+    ">=": 6,
     # Range
     "..": 7,
     # Additive
-    "+": 8, "-": 8,
+    "+": 8,
+    "-": 8,
     # Multiplicative
-    "*": 9, "/": 9, "%": 9,
+    "*": 9,
+    "/": 9,
+    "%": 9,
     # Exponentiation (right-associative)
-    "**": 10, "^": 10,
+    "**": 10,
+    "^": 10,
 }
 
 # Operator → grammar-class layer name. The chain has parallel layers
@@ -13064,12 +13708,6 @@ def _is_binary_operator_token(text):
     return text in _PRECEDENCE_RANK
 
 
-
-
-
-
-
-
 def _splice_operator(lhs_chain, layer_name, op_text, rhs_chain):
     """Splice ``op_text`` at ``layer_name`` into ``lhs_chain`` with
     ``rhs_chain`` as the rhs operand.
@@ -13096,12 +13734,86 @@ def _splice_operator(lhs_chain, layer_name, op_text, rhs_chain):
     _embed_rhs_higher_ops(lhs_chain, rhs_chain, layer_name)
 
     layer_paths = {
-        "EqualityExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality"],
-        "RelationalExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational"],
-        "RangeExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range"],
-        "AdditiveExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range", "additive"],
-        "MultiplicativeExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range", "additive", "multiplicitive"],
-        "ExponentiationExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range", "additive", "multiplicitive", "exponential"],
+        "EqualityExpression": [
+            "expression",
+            "operand",
+            0,
+            "implies",
+            "or",
+            "xor",
+            "and",
+            "equality",
+        ],
+        "RelationalExpression": [
+            "expression",
+            "operand",
+            0,
+            "implies",
+            "or",
+            "xor",
+            "and",
+            "equality",
+            "classification",
+            "relational",
+        ],
+        "RangeExpression": [
+            "expression",
+            "operand",
+            0,
+            "implies",
+            "or",
+            "xor",
+            "and",
+            "equality",
+            "classification",
+            "relational",
+            "range",
+        ],
+        "AdditiveExpression": [
+            "expression",
+            "operand",
+            0,
+            "implies",
+            "or",
+            "xor",
+            "and",
+            "equality",
+            "classification",
+            "relational",
+            "range",
+            "additive",
+        ],
+        "MultiplicativeExpression": [
+            "expression",
+            "operand",
+            0,
+            "implies",
+            "or",
+            "xor",
+            "and",
+            "equality",
+            "classification",
+            "relational",
+            "range",
+            "additive",
+            "multiplicitive",
+        ],
+        "ExponentiationExpression": [
+            "expression",
+            "operand",
+            0,
+            "implies",
+            "or",
+            "xor",
+            "and",
+            "equality",
+            "classification",
+            "relational",
+            "range",
+            "additive",
+            "multiplicitive",
+            "exponential",
+        ],
         "AndExpression": ["expression", "operand", 0, "implies", "or", "xor", "and"],
         "OrExpression": ["expression", "operand", 0, "implies", "or"],
         "XorExpression": ["expression", "operand", 0, "implies", "or", "xor"],
@@ -13139,7 +13851,11 @@ def _splice_operator(lhs_chain, layer_name, op_text, rhs_chain):
     elif layer_name == "MultiplicativeExpression":
         existing = node.get("operation", [])
         node["operation"] = existing + [
-            {"name": "MultiplicativeOperand", "operator": op_text, "operand": rhs_unwrapped}
+            {
+                "name": "MultiplicativeOperand",
+                "operator": op_text,
+                "operand": rhs_unwrapped,
+            }
         ]
     elif layer_name == "ExponentiationExpression":
         existing = node.get("operator", [])
@@ -13242,11 +13958,76 @@ def _rhs_top_op_layer(rhs_chain):
         ("OrExpression", ["expression", "operand", 0, "implies", "or"]),
         ("XorExpression", ["expression", "operand", 0, "implies", "or", "xor"]),
         ("AndExpression", ["expression", "operand", 0, "implies", "or", "xor", "and"]),
-        ("EqualityExpression", ["expression", "operand", 0, "implies", "or", "xor", "and", "equality"]),
-        ("RelationalExpression", ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational"]),
-        ("RangeExpression", ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range"]),
-        ("AdditiveExpression", ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range", "additive"]),
-        ("MultiplicativeExpression", ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range", "additive", "multiplicitive"]),
+        (
+            "EqualityExpression",
+            ["expression", "operand", 0, "implies", "or", "xor", "and", "equality"],
+        ),
+        (
+            "RelationalExpression",
+            [
+                "expression",
+                "operand",
+                0,
+                "implies",
+                "or",
+                "xor",
+                "and",
+                "equality",
+                "classification",
+                "relational",
+            ],
+        ),
+        (
+            "RangeExpression",
+            [
+                "expression",
+                "operand",
+                0,
+                "implies",
+                "or",
+                "xor",
+                "and",
+                "equality",
+                "classification",
+                "relational",
+                "range",
+            ],
+        ),
+        (
+            "AdditiveExpression",
+            [
+                "expression",
+                "operand",
+                0,
+                "implies",
+                "or",
+                "xor",
+                "and",
+                "equality",
+                "classification",
+                "relational",
+                "range",
+                "additive",
+            ],
+        ),
+        (
+            "MultiplicativeExpression",
+            [
+                "expression",
+                "operand",
+                0,
+                "implies",
+                "or",
+                "xor",
+                "and",
+                "equality",
+                "classification",
+                "relational",
+                "range",
+                "additive",
+                "multiplicitive",
+            ],
+        ),
     ]
     for layer, path in paths:
         node = _walk_chain(rhs_chain, path)
@@ -13268,7 +14049,11 @@ def _rhs_top_op_layer(rhs_chain):
         if op_field:
             return layer
         op_str = node.get("operator")
-        if op_str and (isinstance(op_str, list) and op_str) or (isinstance(op_str, str) and op_str):
+        if (
+            op_str
+            and (isinstance(op_str, list) and op_str)
+            or (isinstance(op_str, str) and op_str)
+        ):
             return layer
     return None
 
@@ -13283,8 +14068,16 @@ def _embed_rhs_higher_ops(lhs_chain, rhs_chain, splicing_layer):
     top = _rhs_top_op_layer(rhs_chain)
     if top is None:
         return
-    top_rank = _PRECEDENCE_RANK.get(_LAYER_TO_OPERATORS.get(top, [None])[0], 0) if _LAYER_TO_OPERATORS.get(top) else 0
-    splicing_rank = _PRECEDENCE_RANK.get(_LAYER_TO_OPERATORS.get(splicing_layer, [None])[0], 0) if _LAYER_TO_OPERATORS.get(splicing_layer) else 0
+    top_rank = (
+        _PRECEDENCE_RANK.get(_LAYER_TO_OPERATORS.get(top, [None])[0], 0)
+        if _LAYER_TO_OPERATORS.get(top)
+        else 0
+    )
+    splicing_rank = (
+        _PRECEDENCE_RANK.get(_LAYER_TO_OPERATORS.get(splicing_layer, [None])[0], 0)
+        if _LAYER_TO_OPERATORS.get(splicing_layer)
+        else 0
+    )
     if top_rank >= splicing_rank:
         return
     # Embed: copy the rhs's top-op layer's operator/operation data into
@@ -13296,11 +14089,70 @@ def _embed_rhs_higher_ops(lhs_chain, rhs_chain, splicing_layer):
         "OrExpression": ["expression", "operand", 0, "implies", "or"],
         "XorExpression": ["expression", "operand", 0, "implies", "or", "xor"],
         "AndExpression": ["expression", "operand", 0, "implies", "or", "xor", "and"],
-        "EqualityExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality"],
-        "RelationalExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational"],
-        "RangeExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range"],
-        "AdditiveExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range", "additive"],
-        "MultiplicativeExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range", "additive", "multiplicitive"],
+        "EqualityExpression": [
+            "expression",
+            "operand",
+            0,
+            "implies",
+            "or",
+            "xor",
+            "and",
+            "equality",
+        ],
+        "RelationalExpression": [
+            "expression",
+            "operand",
+            0,
+            "implies",
+            "or",
+            "xor",
+            "and",
+            "equality",
+            "classification",
+            "relational",
+        ],
+        "RangeExpression": [
+            "expression",
+            "operand",
+            0,
+            "implies",
+            "or",
+            "xor",
+            "and",
+            "equality",
+            "classification",
+            "relational",
+            "range",
+        ],
+        "AdditiveExpression": [
+            "expression",
+            "operand",
+            0,
+            "implies",
+            "or",
+            "xor",
+            "and",
+            "equality",
+            "classification",
+            "relational",
+            "range",
+            "additive",
+        ],
+        "MultiplicativeExpression": [
+            "expression",
+            "operand",
+            0,
+            "implies",
+            "or",
+            "xor",
+            "and",
+            "equality",
+            "classification",
+            "relational",
+            "range",
+            "additive",
+            "multiplicitive",
+        ],
     }
     path = paths.get(top)
     if not path:
@@ -13331,12 +14183,92 @@ def _unwrap_to_layer(rhs_chain, layer_name):
     if not _is_owned_chain(rhs_chain):
         return rhs_chain
     paths = {
-        "EqualityExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification"],
-        "RelationalExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range"],
-        "RangeExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range", "additive"],
-        "AdditiveExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range", "additive", "multiplicitive"],
-        "MultiplicativeExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range", "additive", "multiplicitive", "exponential"],
-        "ExponentiationExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range", "additive", "multiplicitive", "exponential", "unary"],
+        "EqualityExpression": [
+            "expression",
+            "operand",
+            0,
+            "implies",
+            "or",
+            "xor",
+            "and",
+            "equality",
+            "classification",
+        ],
+        "RelationalExpression": [
+            "expression",
+            "operand",
+            0,
+            "implies",
+            "or",
+            "xor",
+            "and",
+            "equality",
+            "classification",
+            "relational",
+            "range",
+        ],
+        "RangeExpression": [
+            "expression",
+            "operand",
+            0,
+            "implies",
+            "or",
+            "xor",
+            "and",
+            "equality",
+            "classification",
+            "relational",
+            "range",
+            "additive",
+        ],
+        "AdditiveExpression": [
+            "expression",
+            "operand",
+            0,
+            "implies",
+            "or",
+            "xor",
+            "and",
+            "equality",
+            "classification",
+            "relational",
+            "range",
+            "additive",
+            "multiplicitive",
+        ],
+        "MultiplicativeExpression": [
+            "expression",
+            "operand",
+            0,
+            "implies",
+            "or",
+            "xor",
+            "and",
+            "equality",
+            "classification",
+            "relational",
+            "range",
+            "additive",
+            "multiplicitive",
+            "exponential",
+        ],
+        "ExponentiationExpression": [
+            "expression",
+            "operand",
+            0,
+            "implies",
+            "or",
+            "xor",
+            "and",
+            "equality",
+            "classification",
+            "relational",
+            "range",
+            "additive",
+            "multiplicitive",
+            "exponential",
+            "unary",
+        ],
     }
     path = paths.get(layer_name)
     if path is None:
@@ -13348,7 +14280,16 @@ def _unwrap_to_layer(rhs_chain, layer_name):
         # operand slot, which the dumper stringifies into the output
         # (issue #31: `a xor b` dumped the raw dict).
         if layer_name in ("AndExpression",):
-            path = ["expression", "operand", 0, "implies", "or", "xor", "and", "equality"]
+            path = [
+                "expression",
+                "operand",
+                0,
+                "implies",
+                "or",
+                "xor",
+                "and",
+                "equality",
+            ]
         elif layer_name == "OrExpression":
             path = ["expression", "operand", 0, "implies", "or", "xor"]
         elif layer_name == "XorExpression":
@@ -13486,9 +14427,7 @@ def _emit_and_level(ctx):
         if cls_dict is None:
             return None
         if op_text == "&":
-            ops.append(
-                {"name": "AndOperand", "operator": "&", "operand": cls_dict}
-            )
+            ops.append({"name": "AndOperand", "operator": "&", "operand": cls_dict})
         else:
             ops.append(
                 {
@@ -13527,7 +14466,9 @@ def _emit_equality_level(ctx):
 
 def _emit_classification_level(ctx):
     # relationalExpression ( ISTYPE | HASTYPE | AT_SIGN | AS | AT_AT | META typeReference )?
-    rel_ctx = ctx.relationalExpression() if hasattr(ctx, "relationalExpression") else None
+    rel_ctx = (
+        ctx.relationalExpression() if hasattr(ctx, "relationalExpression") else None
+    )
     if rel_ctx is None:
         return None
     # a postfix operator is a direct terminal child (outside the
@@ -13639,7 +14580,10 @@ def _emit_exponentiation_level(ctx):
             return None
         op_text = "**"
         for c in (ctx.getChildren() if hasattr(ctx, "getChildren") else []):
-            if type(c).__name__ == "TerminalNodeImpl" and c.getText().strip() in ("**", "^"):
+            if type(c).__name__ == "TerminalNodeImpl" and c.getText().strip() in (
+                "**",
+                "^",
+            ):
                 op_text = c.getText().strip()
         return {
             "name": "ExponentiationExpression",
@@ -13653,7 +14597,12 @@ def _emit_exponentiation_level(ctx):
     unary = _emit_unary_level(unary_ctx)
     if unary is None:
         return None
-    return {"name": "ExponentiationExpression", "operator": [], "operand": [], "unary": unary}
+    return {
+        "name": "ExponentiationExpression",
+        "operator": [],
+        "operand": [],
+        "unary": unary,
+    }
 
 
 def _emit_unary_level(ctx):
@@ -13666,9 +14615,13 @@ def _emit_unary_level(ctx):
         # Parenthesized primary: baseExpression '(' sequenceExpression ')'
         # carries a full inner binary chain — recurse through the inner
         # nullCoalescing level so nested binary ops stay structured.
-        be_ctx = prim_ctx.baseExpression() if hasattr(prim_ctx, "baseExpression") else None
-        if be_ctx is not None and "(" in getattr(be_ctx, "text", "") or (
-            be_ctx is not None and be_ctx.getText().startswith("(")
+        be_ctx = (
+            prim_ctx.baseExpression() if hasattr(prim_ctx, "baseExpression") else None
+        )
+        if (
+            be_ctx is not None
+            and "(" in getattr(be_ctx, "text", "")
+            or (be_ctx is not None and be_ctx.getText().startswith("("))
         ):
             inner_nce = None
             sel = (
@@ -13677,11 +14630,7 @@ def _emit_unary_level(ctx):
                 else None
             )
             if sel is not None:
-                oe = (
-                    sel.ownedExpression()
-                    if hasattr(sel, "ownedExpression")
-                    else None
-                )
+                oe = sel.ownedExpression() if hasattr(sel, "ownedExpression") else None
                 # A comma-separated sequence (a, b) is not representable
                 # in the paren-structured shape — let it fall back to text.
                 if isinstance(oe, list) and len(oe) != 1:
@@ -13731,10 +14680,7 @@ def _emit_unary_level(ctx):
                 if hasattr(operand_ctx, "primaryExpression")
                 else None
             )
-            if (
-                inner_prim is not None
-                and "(" not in getattr(operand_ctx, "text", "")
-            ):
+            if inner_prim is not None and "(" not in getattr(operand_ctx, "text", ""):
                 primary = _emit_primary_level(inner_prim)
                 if primary is not None:
                     return {
@@ -13776,13 +14722,37 @@ def _chain_has_binary_operator(node):
         if key == "operation" and isinstance(val, list) and val:
             return True
         if key == "operator":
-            if isinstance(val, str) and val not in (None, "") and node.get("name") != "ExponentiationExpression" or isinstance(val, list) and val:
+            if (
+                isinstance(val, str)
+                and val not in (None, "")
+                and node.get("name") != "ExponentiationExpression"
+                or isinstance(val, list)
+                and val
+            ):
                 return True
-        if key == "operand" and isinstance(val, list) and val and node.get("name") == "ExponentiationExpression":
+        if (
+            key == "operand"
+            and isinstance(val, list)
+            and val
+            and node.get("name") == "ExponentiationExpression"
+        ):
             return True
-    for child_key in ("implies", "or", "xor", "and", "equality", "classification",
-                      "relational", "range", "additive", "multiplicitive",
-                      "exponential", "unary", "extent", "primary"):
+    for child_key in (
+        "implies",
+        "or",
+        "xor",
+        "and",
+        "equality",
+        "classification",
+        "relational",
+        "range",
+        "additive",
+        "multiplicitive",
+        "exponential",
+        "unary",
+        "extent",
+        "primary",
+    ):
         child = node.get(child_key)
         if isinstance(child, dict) and _chain_has_binary_operator(child):
             return True
@@ -13842,8 +14812,11 @@ def _emit_primary_level(ctx):
         return _make_feature_reference_primary(ctx.getText())
 
     # Single argumentList suffix: invocation (name(args))
-    if len(suffix_terms) == 1 and suffix_terms[0][0] == "ctx" \
-            and type(suffix_terms[0][1]).__name__ == "ArgumentListContext":
+    if (
+        len(suffix_terms) == 1
+        and suffix_terms[0][0] == "ctx"
+        and type(suffix_terms[0][1]).__name__ == "ArgumentListContext"
+    ):
         names = _base_feature_names(be_ctx)
         if names:
             return _build_invocation_primary(names, suffix_terms[0][1])
@@ -13886,11 +14859,14 @@ def _emit_primary_level(ctx):
             return steps
         return None
 
-    if suffix_terms and all(
-        (k == "term" and v == ".") if k == "term"
-        else _qn_steps_of(v)
-        for k, v in suffix_terms
-    ) and len(suffix_terms) % 2 == 0:
+    if (
+        suffix_terms
+        and all(
+            (k == "term" and v == ".") if k == "term" else _qn_steps_of(v)
+            for k, v in suffix_terms
+        )
+        and len(suffix_terms) % 2 == 0
+    ):
         names = _base_feature_names(be_ctx)
         chain_steps: list = []
         ok = True
@@ -14015,9 +14991,11 @@ def _paren_inner_context(ctx):
     node = ctx
     for _ in range(5):
         children = list(node.getChildren())
-        if (len(children) == 3
-                and children[0].getText().strip() == "("
-                and children[2].getText().strip() == ")"):
+        if (
+            len(children) == 3
+            and children[0].getText().strip() == "("
+            and children[2].getText().strip() == ")"
+        ):
             inner = children[1]
             if type(inner).__name__ == "OwnedExpressionContext":
                 return inner
@@ -14026,13 +15004,16 @@ def _paren_inner_context(ctx):
             # and keeps the text fallback.
             if type(inner).__name__ == "SequenceExpressionListContext":
                 inner_kids = list(inner.getChildren())
-                if (len(inner_kids) == 1
-                        and type(inner_kids[0]).__name__ == "OwnedExpressionContext"):
+                if (
+                    len(inner_kids) == 1
+                    and type(inner_kids[0]).__name__ == "OwnedExpressionContext"
+                ):
                     return inner_kids[0]
             return None
-        if (len(children) == 1
-                and type(children[0]).__name__ in ("PrimaryExpressionContext",
-                                                   "BaseExpressionContext")):
+        if len(children) == 1 and type(children[0]).__name__ in (
+            "PrimaryExpressionContext",
+            "BaseExpressionContext",
+        ):
             node = children[0]
             continue
         return None
@@ -14149,14 +15130,19 @@ def _emit_structured_expression(oe_ctx):
     # Prefix classification/'all' extent: op TypeReference with no
     # operand ('istype T', 'as T', '@ T', '@@ T', 'all T') -- the chain
     # shape has no operand slot for these -> text fallback
-    if kinds and kinds[0] == "TerminalNodeImpl" and children[0].getText().strip() in (
-        "all",
-        "istype",
-        "hastype",
-        "as",
-        "@",
-        "@@",
-        "meta",
+    if (
+        kinds
+        and kinds[0] == "TerminalNodeImpl"
+        and children[0].getText().strip()
+        in (
+            "all",
+            "istype",
+            "hastype",
+            "as",
+            "@",
+            "@@",
+            "meta",
+        )
     ):
         return None
 
@@ -14198,12 +15184,6 @@ def _emit_structured_expression(oe_ctx):
         return _splice_operator(lhs_chain, layer, op_text, rhs_chain)
 
     return None
-
-
-
-
-
-
 
 
 def _add_op_to_layer(sub_dict, layer_name, op_text, rhs_ctx):
@@ -14270,18 +15250,34 @@ def _make_op_dict(layer_name, op_text, operand_dict):
     if layer_name in ("EqualityExpression",):
         return {"name": "EqualityOperand", "operator": op_text, "operand": operand_dict}
     if layer_name in ("RelationalExpression",):
-        return {"name": "RelationalOperand", "operator": op_text, "operand": operand_dict}
+        return {
+            "name": "RelationalOperand",
+            "operator": op_text,
+            "operand": operand_dict,
+        }
     if layer_name in ("AdditiveExpression",):
         return {"name": "AdditiveOperand", "operator": op_text, "operand": operand_dict}
     if layer_name in ("MultiplicativeExpression",):
-        return {"name": "MultiplicativeOperand", "operator": op_text, "operand": operand_dict}
+        return {
+            "name": "MultiplicativeOperand",
+            "operator": op_text,
+            "operand": operand_dict,
+        }
     if layer_name in ("AndExpression",):
         return {"name": "AndOperand", "operator": op_text, "operand": operand_dict}
-    if layer_name in ("RangeExpression", "ExponentiationExpression", "OrExpression", "XorExpression", "ImpliesExpression"):
-        return {"name": f"{layer_name.replace('Expression', '')}Operand", "operator": op_text, "operand": operand_dict}
+    if layer_name in (
+        "RangeExpression",
+        "ExponentiationExpression",
+        "OrExpression",
+        "XorExpression",
+        "ImpliesExpression",
+    ):
+        return {
+            "name": f"{layer_name.replace('Expression', '')}Operand",
+            "operator": op_text,
+            "operand": operand_dict,
+        }
     return {"name": "Operand", "operator": op_text, "operand": operand_dict}
-
-
 
 
 _LAYER_PATHS = {
@@ -14291,19 +15287,90 @@ _LAYER_PATHS = {
     "OrExpression": ["expression", "operand", 0, "implies", "or"],
     "XorExpression": ["expression", "operand", 0, "implies", "or", "xor"],
     "AndExpression": ["expression", "operand", 0, "implies", "or", "xor", "and"],
-    "EqualityExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality"],
-    "RelationalExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational"],
-    "RangeExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range"],
-    "AdditiveExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range", "additive"],
-    "MultiplicativeExpression": ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range", "additive", "multiplicitive"],
+    "EqualityExpression": [
+        "expression",
+        "operand",
+        0,
+        "implies",
+        "or",
+        "xor",
+        "and",
+        "equality",
+    ],
+    "RelationalExpression": [
+        "expression",
+        "operand",
+        0,
+        "implies",
+        "or",
+        "xor",
+        "and",
+        "equality",
+        "classification",
+        "relational",
+    ],
+    "RangeExpression": [
+        "expression",
+        "operand",
+        0,
+        "implies",
+        "or",
+        "xor",
+        "and",
+        "equality",
+        "classification",
+        "relational",
+        "range",
+    ],
+    "AdditiveExpression": [
+        "expression",
+        "operand",
+        0,
+        "implies",
+        "or",
+        "xor",
+        "and",
+        "equality",
+        "classification",
+        "relational",
+        "range",
+        "additive",
+    ],
+    "MultiplicativeExpression": [
+        "expression",
+        "operand",
+        0,
+        "implies",
+        "or",
+        "xor",
+        "and",
+        "equality",
+        "classification",
+        "relational",
+        "range",
+        "additive",
+        "multiplicitive",
+    ],
 }
 
 # Path to the UnaryExpression layer inside a wrapped chain (used by
 # _emit_unary_chain and the flat-grammar unary-prefix splice above).
 _UNARY_LAYER_PATH = [
-    "expression", "operand", 0, "implies", "or", "xor", "and", "equality",
-    "classification", "relational", "range", "additive", "multiplicitive",
-    "exponential", "unary",
+    "expression",
+    "operand",
+    0,
+    "implies",
+    "or",
+    "xor",
+    "and",
+    "equality",
+    "classification",
+    "relational",
+    "range",
+    "additive",
+    "multiplicitive",
+    "exponential",
+    "unary",
 ]
 
 
@@ -14344,7 +15411,7 @@ def _verbatim_text(ctx):
     stop = getattr(ctx, "stop", None)
     if source and start is not None and stop is not None:
         try:
-            text = source[start.start:stop.stop + 1]
+            text = source[start.start : stop.stop + 1]
         except Exception:
             text = ""
         if text and text.strip():
@@ -14360,7 +15427,9 @@ def _verbatim_text(ctx):
 def _fallback_to_text(oe_ctx):
     """Fallback: preserve the original SOURCE text as a single
     FeatureReferenceMember (the v0.51.0 lossy behavior, now whitespace-safe)."""
-    return _wrap_expression_layers(_make_feature_reference_primary(_verbatim_text(oe_ctx)))
+    return _wrap_expression_layers(
+        _make_feature_reference_primary(_verbatim_text(oe_ctx))
+    )
 
 
 def _emit_unary_chain(operand_chain, op_text):
@@ -14368,15 +15437,27 @@ def _emit_unary_chain(operand_chain, op_text):
     the unary operator ``op_text`` and return the chain."""
     if not _is_owned_chain(operand_chain):
         operand_chain = _wrap_expression_layers(operand_chain)
-    unary_path = ["expression", "operand", 0, "implies", "or", "xor", "and", "equality", "classification", "relational", "range", "additive", "multiplicitive", "exponential", "unary"]
+    unary_path = [
+        "expression",
+        "operand",
+        0,
+        "implies",
+        "or",
+        "xor",
+        "and",
+        "equality",
+        "classification",
+        "relational",
+        "range",
+        "additive",
+        "multiplicitive",
+        "exponential",
+        "unary",
+    ]
     node = _walk_chain(operand_chain, unary_path)
     if isinstance(node, dict):
         node["operator"] = op_text
     return operand_chain
-
-
-
-
 
 
 def _build_invocation_primary(names, arg_list_ctx):
@@ -14402,10 +15483,10 @@ def _build_invocation_primary(names, arg_list_ctx):
                     },
                 },
                 "arg_list": _build_arg_list_dict(arg_list_ctx),
-            }
+            },
         },
         "ownedRelationship1": [],
-        "ownedRelationship2": []
+        "ownedRelationship2": [],
     }
 
 
@@ -14415,7 +15496,9 @@ def _build_arg_list_dict(arg_list_ctx):
         return {"name": "ArgumentList", "pos_list": None, "named_list": None}
     # Walk children to find the PositionalArgumentList
     pal = None
-    for c in (arg_list_ctx.getChildren() if hasattr(arg_list_ctx, "getChildren") else []):
+    for c in (
+        arg_list_ctx.getChildren() if hasattr(arg_list_ctx, "getChildren") else []
+    ):
         if type(c).__name__ == "PositionalArgumentListContext":
             pal = c
             break
@@ -14430,16 +15513,18 @@ def _build_arg_list_dict(arg_list_ctx):
             arg_chain = _emit_structured_expression(am)
             if arg_chain is None:
                 arg_chain = _fallback_to_text(am)
-            args.append({
-                "name": "ArgumentMember",
-                "ownedRelatedElement": {
-                    "name": "Argument",
-                    "ownedRelationship": {
-                        "name": "ArgumentValue",
-                        "ownedRelatedElement": arg_chain,
-                    }
+            args.append(
+                {
+                    "name": "ArgumentMember",
+                    "ownedRelatedElement": {
+                        "name": "Argument",
+                        "ownedRelationship": {
+                            "name": "ArgumentValue",
+                            "ownedRelatedElement": arg_chain,
+                        },
+                    },
                 }
-            })
+            )
     return {
         "name": "ArgumentList",
         "pos_list": {
@@ -14525,13 +15610,13 @@ def _make_feature_reference_chain(names):
                         "memberElement": {
                             "name": "QualifiedName",
                             "names": names,
-                        }
+                        },
                     }
-                ]
-            }
+                ],
+            },
         },
         "ownedRelationship1": [],
-        "ownedRelationship2": []
+        "ownedRelationship2": [],
     }
 
 
@@ -14553,7 +15638,7 @@ _LAYER_OP_FIELDS = {
 
 def _wrap_expression_layers(primary_expression):
     """Wrap a primary expression in all the intermediate expression layers.
-    
+
     The SysML v2 grammar has deep nesting for expressions. This helper builds
     the full chain: OwnedExpression -> ConditionalExpression -> ... -> PrimaryExpression.
     """
@@ -14612,24 +15697,24 @@ def _wrap_expression_layers(primary_expression):
                                                                         "name": "ExtentExpression",
                                                                         "operator": "",
                                                                         "operand": [],
-                                                                        "primary": primary_expression
-                                                                    }
-                                                                }
-                                                            }
+                                                                        "primary": primary_expression,
+                                                                    },
+                                                                },
+                                                            },
                                                         },
-                                                        "operation": []
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                                                        "operation": [],
+                                                    },
+                                                },
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
                 }
-            ]
-        }
+            ],
+        },
     }
 
 
@@ -14641,13 +15726,10 @@ def _make_literal_integer_primary(value):
         "operand": [],
         "base": {
             "name": "BaseExpression",
-            "ownedRelationship": {
-                "name": "LiteralInteger",
-                "value": str(value)
-            }
+            "ownedRelationship": {"name": "LiteralInteger", "value": str(value)},
         },
         "ownedRelationship1": [],
-        "ownedRelationship2": []
+        "ownedRelationship2": [],
     }
 
 
@@ -14659,13 +15741,10 @@ def _make_literal_real_primary(value):
         "operand": [],
         "base": {
             "name": "BaseExpression",
-            "ownedRelationship": {
-                "name": "LiteralReal",
-                "value": str(value)
-            }
+            "ownedRelationship": {"name": "LiteralReal", "value": str(value)},
         },
         "ownedRelationship1": [],
-        "ownedRelationship2": []
+        "ownedRelationship2": [],
     }
 
 
@@ -14677,13 +15756,10 @@ def _make_literal_string_primary(value):
         "operand": [],
         "base": {
             "name": "BaseExpression",
-            "ownedRelationship": {
-                "name": "LiteralString",
-                "value": value
-            }
+            "ownedRelationship": {"name": "LiteralString", "value": value},
         },
         "ownedRelationship1": [],
-        "ownedRelationship2": []
+        "ownedRelationship2": [],
     }
 
 
@@ -14702,43 +15778,43 @@ def _make_feature_reference_primary(qualified_name):
                         "name": "FeatureReferenceMember",
                         "memberElement": {
                             "name": "QualifiedName",
-                            "names": [qualified_name]
-                        }
+                            "names": [qualified_name],
+                        },
                     }
-                ]
-            }
+                ],
+            },
         },
         "ownedRelationship1": [],
-        "ownedRelationship2": []
+        "ownedRelationship2": [],
     }
 
 
 def _make_primary_with_unit(literal_primary, unit_name):
     """Build a PrimaryExpression with a unit operator (e.g., "100 [kilogram]").
-    
+
     This modifies the literal's primary to include the unit as an operator/operand.
     """
     # The unit is wrapped in SequenceExpression -> OwnedExpression -> ... -> PrimaryExpression
     unit_primary = _make_feature_reference_primary(unit_name)
     unit_expr = _wrap_expression_layers(unit_primary)
-    
+
     sequence_expr = {
         "name": "SequenceExpression",
         "operation": [],
-        "ownedRelationship": unit_expr
+        "ownedRelationship": unit_expr,
     }
-    
+
     # Return a new primary that has the literal as base and unit as operand
     literal_primary_with_unit = dict(literal_primary)
     literal_primary_with_unit["operator"] = ["["]
     literal_primary_with_unit["operand"] = [sequence_expr]
-    
+
     return literal_primary_with_unit
 
 
 def _extract_number_value(text):
     """Try to parse text as an integer or float.
-    
+
     Returns (value, is_integer) tuple. If text isn't numeric, returns (None, False).
     """
     if text is None:
@@ -14776,11 +15852,15 @@ def _visit_owned_expression(oe_ctx):
         return None
 
     # Check for unit expression pattern: "value[unit]"
-    if '[' in text and text.endswith(']') and not _contains_binary_op_outside_unit(text):
+    if (
+        "[" in text
+        and text.endswith("]")
+        and not _contains_binary_op_outside_unit(text)
+    ):
         # Split at '['
-        idx = text.index('[')
+        idx = text.index("[")
         value_part = text[:idx].strip()
-        unit_part = text[idx+1:-1].strip()
+        unit_part = text[idx + 1 : -1].strip()
 
         # Try to get literal primary for value
         value, is_int = _extract_number_value(value_part)
@@ -14838,7 +15918,8 @@ def _contains_binary_op_outside_unit(text):
     """True if text contains binary operators OUTSIDE of any [unit] brackets."""
     # Strip all [unit] expressions
     import re
-    stripped = re.sub(r'\[[^\]]*\]', '', text)
+
+    stripped = re.sub(r"\[[^\]]*\]", "", text)
     return _contains_binary_op(stripped)
 
 
@@ -14846,54 +15927,55 @@ def _contains_field_access(text):
     """True if text contains field-access dots (a.b)."""
     # Simple heuristic: look for `.` not preceded by a digit
     import re
-    return bool(re.search(r'\.\w', text))
+
+    return bool(re.search(r"\.\w", text))
 
 
 def _visit_value_part(vp_ctx):
     """Visit a valuePart context and return the ValuePart dict.
-    
+
     valuePart : featureValue ;
     featureValue : (EQ | COLON_EQ | DEFAULT ( EQ | COLON_EQ)?) ownedExpression ;
     """
     if vp_ctx is None:
         return None
-    
-    if not hasattr(vp_ctx, 'featureValue') or not vp_ctx.featureValue():
+
+    if not hasattr(vp_ctx, "featureValue") or not vp_ctx.featureValue():
         return None
-    
+
     fv = vp_ctx.featureValue()
-    
+
     # Determine the equality flags based on the tokens
     is_default = False
     is_equal = False
     is_initial = False
-    
+
     # Check if DEFAULT token is present
-    if hasattr(fv, 'DEFAULT') and fv.DEFAULT():
+    if hasattr(fv, "DEFAULT") and fv.DEFAULT():
         is_default = True
-    
+
     # Check if COLON_EQ token is present (initial assignment)
-    if hasattr(fv, 'COLON_EQ') and fv.COLON_EQ():
+    if hasattr(fv, "COLON_EQ") and fv.COLON_EQ():
         is_initial = True
-    
+
     # Check EQ token (though default is usually that it's equal if not default/initial)
-    if hasattr(fv, 'EQ') and fv.EQ():
+    if hasattr(fv, "EQ") and fv.EQ():
         is_equal = True
-    
+
     # If neither default nor initial, reset is_equal to False to match the original pint-based structure
     # (which sets isEqual: false when value is just "= 100")
     if not is_default and not is_initial:
         is_equal = False
-    
+
     # Get the ownedExpression
     oe = None
-    if hasattr(fv, 'ownedExpression') and fv.ownedExpression():
+    if hasattr(fv, "ownedExpression") and fv.ownedExpression():
         oe = fv.ownedExpression()
-    
+
     owned_expr_dict = _visit_owned_expression(oe)
     if owned_expr_dict is None:
         return None
-    
+
     return {
         "name": "ValuePart",
         "ownedRelationship": [
@@ -14902,39 +15984,39 @@ def _visit_value_part(vp_ctx):
                 "ownedRelatedElement": owned_expr_dict,
                 "isEqual": is_equal,
                 "isInitial": is_initial,
-                "isDefault": is_default
+                "isDefault": is_default,
             }
-        ]
+        ],
     }
 
 
 def _get_usage_value_part(ctx):
     """Extract the valuePart from a usage context.
-    
+
     Navigates usage().usageCompletion().valuePart().
     """
     if ctx is None:
         return None
-    
+
     usage = None
-    if hasattr(ctx, 'usage') and ctx.usage():
+    if hasattr(ctx, "usage") and ctx.usage():
         usage = ctx.usage()
-    
-    if usage and hasattr(usage, 'usageCompletion') and usage.usageCompletion():
+
+    if usage and hasattr(usage, "usageCompletion") and usage.usageCompletion():
         uc = usage.usageCompletion()
-        if hasattr(uc, 'valuePart') and uc.valuePart():
+        if hasattr(uc, "valuePart") and uc.valuePart():
             vp_ctx = uc.valuePart()
             return _visit_value_part(vp_ctx)
-    
+
     return None
 
 
 def _make_default_reference_usage_dict(ctx):
     """Create a DefaultReferenceUsage dictionary (for directed features like 'in Fuel;').
-    
+
     The grammar rule is: defaultReferenceUsage : refPrefix usage ;
     refPrefix can contain featureDirection (in, out, inout).
-    
+
     Note: For enumerations like `simple { :>> code = "test"; }`, the value is
     in the usage body, not in a valuepart. We need to extract it from the body.
     """
@@ -14947,39 +16029,39 @@ def _make_default_reference_usage_dict(ctx):
     is_readonly = False
     is_derived = False
     is_end = False
-    
-    if hasattr(ctx, 'refPrefix') and ctx.refPrefix():
+
+    if hasattr(ctx, "refPrefix") and ctx.refPrefix():
         rp = ctx.refPrefix()
-        if hasattr(rp, 'featureDirection') and rp.featureDirection():
+        if hasattr(rp, "featureDirection") and rp.featureDirection():
             fd = rp.featureDirection()
             direction_text = fd.getText()
-            if direction_text == 'in':
+            if direction_text == "in":
                 direction_in = "in "
-            elif direction_text == 'out':
+            elif direction_text == "out":
                 direction_out = "out"
-            elif direction_text == 'inout':
+            elif direction_text == "inout":
                 direction_inout = "inout"
         # v0.100.1: the flag tokens dropped from kind-less prefixed usages
         # (`abstract z2;` dumped as `z2;`) — issue #25.
-        if hasattr(rp, 'ABSTRACT') and rp.ABSTRACT() is not None:
+        if hasattr(rp, "ABSTRACT") and rp.ABSTRACT() is not None:
             is_abstract = True
-        if hasattr(rp, 'VARIATION') and rp.VARIATION() is not None:
+        if hasattr(rp, "VARIATION") and rp.VARIATION() is not None:
             is_variation = True
-        if hasattr(rp, 'CONSTANT') and rp.CONSTANT() is not None:
+        if hasattr(rp, "CONSTANT") and rp.CONSTANT() is not None:
             is_readonly = True
-        if hasattr(rp, 'DERIVED') and rp.DERIVED() is not None:
+        if hasattr(rp, "DERIVED") and rp.DERIVED() is not None:
             is_derived = True
-    
+
     # Extract name from usage -> usageDeclaration -> identification
     name = None
     shortname = None
-    if hasattr(ctx, 'usage') and ctx.usage():
+    if hasattr(ctx, "usage") and ctx.usage():
         usage = ctx.usage()
-        if hasattr(usage, 'usageDeclaration') and usage.usageDeclaration():
+        if hasattr(usage, "usageDeclaration") and usage.usageDeclaration():
             ud = usage.usageDeclaration()
-            if hasattr(ud, 'identification') and ud.identification():
+            if hasattr(ud, "identification") and ud.identification():
                 ident = ud.identification()
-                if hasattr(ident, 'name'):
+                if hasattr(ident, "name"):
                     name_list = ident.name()
                     if name_list and isinstance(name_list, list):
                         if len(name_list) == 2:
@@ -14987,33 +16069,33 @@ def _make_default_reference_usage_dict(ctx):
                             name = name_list[1].getText()
                         elif len(name_list) == 1:
                             name_text = name_list[0].getText()
-                            has_lt = hasattr(ident, 'LT') and ident.LT() is not None
+                            has_lt = hasattr(ident, "LT") and ident.LT() is not None
                             if has_lt:
                                 shortname = name_text
                             else:
                                 name = name_text
-    
+
     # Build specialization from usage declaration (handles :, :>>, etc.)
     specialization = _build_full_specialization_from_ctx(ctx)
-    
+
     # Extract value part from usage completion (e.g., ="test" in :>> code = "test")
     valuepart = None
-    if hasattr(ctx, 'usage') and ctx.usage():
+    if hasattr(ctx, "usage") and ctx.usage():
         valuepart = _get_usage_value_part(ctx)
-    
+
     # Extract body from usage completion
     # Note: For enumerations, the value is in the body (not in valuepart)
     body_items = []
-    if hasattr(ctx, 'usage') and ctx.usage():
+    if hasattr(ctx, "usage") and ctx.usage():
         usage = ctx.usage()
-        if hasattr(usage, 'usageCompletion') and usage.usageCompletion():
+        if hasattr(usage, "usageCompletion") and usage.usageCompletion():
             uc = usage.usageCompletion()
-            if hasattr(uc, 'usageBody') and uc.usageBody():
+            if hasattr(uc, "usageBody") and uc.usageBody():
                 ub = uc.usageBody()
-                if hasattr(ub, 'definitionBody') and ub.definitionBody():
+                if hasattr(ub, "definitionBody") and ub.definitionBody():
                     db = ub.definitionBody()
                     body_items = _visit_definition_body_dict(db)
-    
+
     return {
         "name": "NonOccurrenceUsageElement",
         "ownedRelatedElement": {
@@ -15029,8 +16111,8 @@ def _make_default_reference_usage_dict(ctx):
                     "name": "FeatureDirection",
                     "in": direction_in,
                     "out": direction_out,
-                    "inout": direction_inout
-                }
+                    "inout": direction_inout,
+                },
             },
             "valuepart": valuepart,
             "declaration": {
@@ -15040,19 +16122,16 @@ def _make_default_reference_usage_dict(ctx):
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": name
+                        "declaredName": name,
                     },
-                    "specialization": specialization
-                }
+                    "specialization": specialization,
+                },
             },
             "body": {
                 "name": "UsageBody",
-                "body": {
-                    "name": "DefinitionBody",
-                    "ownedRelatedElement": body_items
-                }
-            }
-        }
+                "body": {"name": "DefinitionBody", "ownedRelatedElement": body_items},
+            },
+        },
     }
 
 
@@ -15060,79 +16139,91 @@ def _visit_nested_definition_element(def_elem):
     """Visit a nested definition element for body items."""
     if def_elem is None:
         return None
-    
+
     # Handle various definition types
-    if hasattr(def_elem, 'itemDefinition') and def_elem.itemDefinition():
+    if hasattr(def_elem, "itemDefinition") and def_elem.itemDefinition():
         return _make_item_definition_dict(def_elem.itemDefinition(), None)
-    elif hasattr(def_elem, 'partDefinition') and def_elem.partDefinition():
+    elif hasattr(def_elem, "partDefinition") and def_elem.partDefinition():
         return _make_part_definition_dict(def_elem.partDefinition(), None)
-    elif hasattr(def_elem, 'occurrenceDefinition') and def_elem.occurrenceDefinition():
+    elif hasattr(def_elem, "occurrenceDefinition") and def_elem.occurrenceDefinition():
         # Issue #62: nested `occurrence def X;` inside a definition body.
         d3 = _make_part_definition_dict(def_elem.occurrenceDefinition(), None)
         if d3 is not None and "ownedRelatedElement" in d3:
             inner = d3["ownedRelatedElement"]["ownedRelatedElement"]
             inner["name"] = "OccurrenceDefinition"
         return d3
-    elif hasattr(def_elem, 'attributeDefinition') and def_elem.attributeDefinition():
+    elif hasattr(def_elem, "attributeDefinition") and def_elem.attributeDefinition():
         return _make_attribute_definition_dict(def_elem.attributeDefinition(), None)
-    elif hasattr(def_elem, 'portDefinition') and def_elem.portDefinition():
+    elif hasattr(def_elem, "portDefinition") and def_elem.portDefinition():
         return _make_port_definition_dict(def_elem.portDefinition(), None)
-    elif hasattr(def_elem, 'interfaceDefinition') and def_elem.interfaceDefinition():
+    elif hasattr(def_elem, "interfaceDefinition") and def_elem.interfaceDefinition():
         return _make_interface_definition_dict(def_elem.interfaceDefinition(), None)
-    elif hasattr(def_elem, 'calculationDefinition') and def_elem.calculationDefinition():
+    elif (
+        hasattr(def_elem, "calculationDefinition") and def_elem.calculationDefinition()
+    ):
         # v0.64.0 (Goal 4): calc defs inside part/item/etc. bodies were
         # silently dropped (returned None), losing the result expression
         # the evaluator needs.
-        return _make_calculation_definition_dict(
-            def_elem.calculationDefinition(), None
-        )
-    elif hasattr(def_elem, 'constraintDefinition') and def_elem.constraintDefinition():
-        return _make_constraint_definition_dict(
-            def_elem.constraintDefinition(), None
-        )
-    elif hasattr(def_elem, 'actionDefinition') and def_elem.actionDefinition():
+        return _make_calculation_definition_dict(def_elem.calculationDefinition(), None)
+    elif hasattr(def_elem, "constraintDefinition") and def_elem.constraintDefinition():
+        return _make_constraint_definition_dict(def_elem.constraintDefinition(), None)
+    elif hasattr(def_elem, "actionDefinition") and def_elem.actionDefinition():
         # v0.88.1: ``part p { action def A; }`` (and the sibling
         # definition kinds below) was silently dropped — the nested
         # dispatcher only covered 7 kinds while the package-level one
         # covers ~25. All makers exist and are exercised at package
         # level, so these are safe reuses.
         return _make_action_definition_dict(def_elem.actionDefinition(), None)
-    elif hasattr(def_elem, 'stateDefinition') and def_elem.stateDefinition():
+    elif hasattr(def_elem, "stateDefinition") and def_elem.stateDefinition():
         return _make_state_definition_dict(def_elem.stateDefinition(), None)
-    elif hasattr(def_elem, 'requirementDefinition') and def_elem.requirementDefinition():
+    elif (
+        hasattr(def_elem, "requirementDefinition") and def_elem.requirementDefinition()
+    ):
         return _make_requirement_definition_dict(def_elem.requirementDefinition(), None)
-    elif hasattr(def_elem, 'useCaseDefinition') and def_elem.useCaseDefinition():
+    elif hasattr(def_elem, "useCaseDefinition") and def_elem.useCaseDefinition():
         return _make_use_case_definition_dict(def_elem.useCaseDefinition(), None)
-    elif hasattr(def_elem, 'enumerationDefinition') and def_elem.enumerationDefinition():
+    elif (
+        hasattr(def_elem, "enumerationDefinition") and def_elem.enumerationDefinition()
+    ):
         return _make_enumeration_definition_dict(def_elem.enumerationDefinition(), None)
-    elif hasattr(def_elem, 'viewDefinition') and def_elem.viewDefinition():
+    elif hasattr(def_elem, "viewDefinition") and def_elem.viewDefinition():
         return _make_view_definition_dict(def_elem.viewDefinition(), None)
-    elif hasattr(def_elem, 'viewpointDefinition') and def_elem.viewpointDefinition():
+    elif hasattr(def_elem, "viewpointDefinition") and def_elem.viewpointDefinition():
         return _make_viewpoint_definition_dict(def_elem.viewpointDefinition(), None)
-    elif hasattr(def_elem, 'concernDefinition') and def_elem.concernDefinition():
+    elif hasattr(def_elem, "concernDefinition") and def_elem.concernDefinition():
         return _make_concern_definition_dict(def_elem.concernDefinition(), None)
-    elif hasattr(def_elem, 'verificationCaseDefinition') and def_elem.verificationCaseDefinition():
-        return _make_verification_case_definition_dict(def_elem.verificationCaseDefinition(), None)
-    elif hasattr(def_elem, 'analysisCaseDefinition') and def_elem.analysisCaseDefinition():
-        return _make_analysis_case_definition_dict(def_elem.analysisCaseDefinition(), None)
-    elif hasattr(def_elem, 'caseDefinition') and def_elem.caseDefinition():
+    elif (
+        hasattr(def_elem, "verificationCaseDefinition")
+        and def_elem.verificationCaseDefinition()
+    ):
+        return _make_verification_case_definition_dict(
+            def_elem.verificationCaseDefinition(), None
+        )
+    elif (
+        hasattr(def_elem, "analysisCaseDefinition")
+        and def_elem.analysisCaseDefinition()
+    ):
+        return _make_analysis_case_definition_dict(
+            def_elem.analysisCaseDefinition(), None
+        )
+    elif hasattr(def_elem, "caseDefinition") and def_elem.caseDefinition():
         return _make_case_definition_dict(def_elem.caseDefinition(), None)
-    elif hasattr(def_elem, 'individualDefinition') and def_elem.individualDefinition():
+    elif hasattr(def_elem, "individualDefinition") and def_elem.individualDefinition():
         return _make_individual_definition_dict(def_elem.individualDefinition(), None)
-    elif hasattr(def_elem, 'renderingDefinition') and def_elem.renderingDefinition():
+    elif hasattr(def_elem, "renderingDefinition") and def_elem.renderingDefinition():
         return _make_rendering_definition_dict(def_elem.renderingDefinition(), None)
-    elif hasattr(def_elem, 'allocationDefinition') and def_elem.allocationDefinition():
+    elif hasattr(def_elem, "allocationDefinition") and def_elem.allocationDefinition():
         return _make_allocation_definition_dict(def_elem.allocationDefinition(), None)
-    elif hasattr(def_elem, 'connectionDefinition') and def_elem.connectionDefinition():
+    elif hasattr(def_elem, "connectionDefinition") and def_elem.connectionDefinition():
         return _make_connection_definition_dict(def_elem.connectionDefinition(), None)
-    elif hasattr(def_elem, 'flowDefinition') and def_elem.flowDefinition():
+    elif hasattr(def_elem, "flowDefinition") and def_elem.flowDefinition():
         return _make_flow_connection_definition_dict(def_elem.flowDefinition(), None)
-    elif hasattr(def_elem, 'metadataDefinition') and def_elem.metadataDefinition():
+    elif hasattr(def_elem, "metadataDefinition") and def_elem.metadataDefinition():
         return _make_metadata_definition_dict(def_elem.metadataDefinition(), None)
-    elif hasattr(def_elem, 'dependency') and def_elem.dependency():
+    elif hasattr(def_elem, "dependency") and def_elem.dependency():
         # Issue #4 sibling: nested dependency statements dropped too
         return _make_dependency_dict(def_elem.dependency(), None)
-    elif hasattr(def_elem, 'annotatingElement') and def_elem.annotatingElement():
+    elif hasattr(def_elem, "annotatingElement") and def_elem.annotatingElement():
         ann_ctx = def_elem.annotatingElement()
         ann_dict = _visit_annotating_element_dict(ann_ctx)
         if ann_dict is None:
@@ -15142,16 +16233,24 @@ def _visit_nested_definition_element(def_elem):
             "prefix": None,
             "ownedRelatedElement": {
                 "name": "DefinitionElement",
-                "ownedRelatedElement": ann_dict
-            }
+                "ownedRelatedElement": ann_dict,
+            },
         }
-    
+
     return None
 
 
-def _make_nested_usage_element(usage_type, name, shortname, prefix, body_items=None, specialization=None, valuepart=None):
+def _make_nested_usage_element(
+    usage_type,
+    name,
+    shortname,
+    prefix,
+    body_items=None,
+    specialization=None,
+    valuepart=None,
+):
     """Build a nested usage element (not wrapped in PackageMember).
-    
+
     Parameters
     ----------
     body_items : list or None
@@ -15163,7 +16262,7 @@ def _make_nested_usage_element(usage_type, name, shortname, prefix, body_items=N
     """
     if body_items is None:
         body_items = []
-    
+
     return {
         "name": "UsageElement",
         "ownedRelatedElement": {
@@ -15182,10 +16281,10 @@ def _make_nested_usage_element(usage_type, name, shortname, prefix, body_items=N
                                 "identification": {
                                     "name": "Identification",
                                     "declaredShortName": shortname,
-                                    "declaredName": name
+                                    "declaredName": name,
                                 },
-                                "specialization": specialization
-                            }
+                                "specialization": specialization,
+                            },
                         },
                         "completion": {
                             "name": "UsageCompletion",
@@ -15194,19 +16293,15 @@ def _make_nested_usage_element(usage_type, name, shortname, prefix, body_items=N
                                 "name": "UsageBody",
                                 "body": {
                                     "name": "DefinitionBody",
-                                    "ownedRelatedElement": body_items
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+                                    "ownedRelatedElement": body_items,
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
     }
-
-
-
-
 
 
 def _reattach_member_prefix_to_member(result, prefix):
@@ -15232,15 +16327,17 @@ def _reattach_member_prefix_to_member(result, prefix):
     ``ownedRelatedElement`` / ``ownedRelationship`` envelope chain and is
     depth-capped, so nested body members' own prefixes are never touched.
     """
-    if not (isinstance(result, dict) and isinstance(prefix, dict)
-            and prefix.get("name") == "MemberPrefix"):
+    if not (
+        isinstance(result, dict)
+        and isinstance(prefix, dict)
+        and prefix.get("name") == "MemberPrefix"
+    ):
         return result
     if result.get("name") == "PackageMember":
         if result.get("prefix") is None:
             result["prefix"] = prefix
         node = result.get("ownedRelatedElement")
-    elif (result.get("name") == "UsageElement"
-          and result.get("prefix") is None):
+    elif result.get("name") == "UsageElement" and result.get("prefix") is None:
         # Connection-ish makers (flow connection, case) return a bare
         # UsageElement envelope that the body attaches directly.  Wrap it in
         # a PackageMember so the member prefix has the same home as on the
@@ -15290,138 +16387,253 @@ def _visit_usage_element_dict_impl(usage_elem_ctx, prefix=None):
     # The usage element can be either:
     # 1. NonOccurrenceUsageElement (attribute, calculation, etc.)
     # 2. OccurrenceUsageElement -> StructureUsageElement or BehaviorUsageElement
-    
+
     # First check for occurrence usage (part, item, port)
-    if hasattr(usage_elem_ctx, 'occurrenceUsageElement') and usage_elem_ctx.occurrenceUsageElement():
+    if (
+        hasattr(usage_elem_ctx, "occurrenceUsageElement")
+        and usage_elem_ctx.occurrenceUsageElement()
+    ):
         occ_elem = usage_elem_ctx.occurrenceUsageElement()
-        
+
         # Check structure usage elements (part, item, port)
-        if hasattr(occ_elem, 'structureUsageElement') and occ_elem.structureUsageElement():
+        if (
+            hasattr(occ_elem, "structureUsageElement")
+            and occ_elem.structureUsageElement()
+        ):
             struct_elem = occ_elem.structureUsageElement()
-            
-            if hasattr(struct_elem, 'interactionUsage') and struct_elem.interactionUsage():
+
+            if (
+                hasattr(struct_elem, "interactionUsage")
+                and struct_elem.interactionUsage()
+            ):
                 ctx = struct_elem.interactionUsage()
                 name, shortname = _get_usage_identification(ctx)
                 body_items = _get_usage_body_items(ctx)
                 occ_prefix = _get_occurrence_usage_prefix(ctx)
                 specialization = _build_full_specialization_from_ctx(ctx)
-                return _make_usage_dict("InteractionUsage", name, shortname, occ_prefix or prefix, structure=True, wrapped=True, body_items=body_items, specialization=specialization, valuepart=_get_usage_value_part(ctx))
-            if hasattr(struct_elem, 'partUsage') and struct_elem.partUsage():
+                return _make_usage_dict(
+                    "InteractionUsage",
+                    name,
+                    shortname,
+                    occ_prefix or prefix,
+                    structure=True,
+                    wrapped=True,
+                    body_items=body_items,
+                    specialization=specialization,
+                    valuepart=_get_usage_value_part(ctx),
+                )
+            if hasattr(struct_elem, "partUsage") and struct_elem.partUsage():
                 ctx = struct_elem.partUsage()
                 name, shortname = _get_usage_identification(ctx)
                 body_items = _get_usage_body_items(ctx)
                 occ_prefix = _get_occurrence_usage_prefix(ctx)
                 specialization = _build_full_specialization_from_ctx(ctx)
-                return _make_usage_dict("PartUsage", name, shortname, occ_prefix or prefix, structure=True, wrapped=True, body_items=body_items, specialization=specialization, valuepart=_get_usage_value_part(ctx))
-            elif hasattr(struct_elem, 'itemUsage') and struct_elem.itemUsage():
+                return _make_usage_dict(
+                    "PartUsage",
+                    name,
+                    shortname,
+                    occ_prefix or prefix,
+                    structure=True,
+                    wrapped=True,
+                    body_items=body_items,
+                    specialization=specialization,
+                    valuepart=_get_usage_value_part(ctx),
+                )
+            elif hasattr(struct_elem, "itemUsage") and struct_elem.itemUsage():
                 ctx = struct_elem.itemUsage()
                 name, shortname = _get_usage_identification(ctx)
                 body_items = _get_usage_body_items(ctx)
                 occ_prefix = _get_occurrence_usage_prefix(ctx)
                 specialization = _build_full_specialization_from_ctx(ctx)
-                return _make_usage_dict("ItemUsage", name, shortname, occ_prefix or prefix, structure=True, wrapped=True, body_items=body_items, specialization=specialization, valuepart=_get_usage_value_part(ctx))
-            elif hasattr(struct_elem, 'portUsage') and struct_elem.portUsage():
+                return _make_usage_dict(
+                    "ItemUsage",
+                    name,
+                    shortname,
+                    occ_prefix or prefix,
+                    structure=True,
+                    wrapped=True,
+                    body_items=body_items,
+                    specialization=specialization,
+                    valuepart=_get_usage_value_part(ctx),
+                )
+            elif hasattr(struct_elem, "portUsage") and struct_elem.portUsage():
                 ctx = struct_elem.portUsage()
                 name, shortname = _get_usage_identification(ctx)
                 body_items = _get_usage_body_items(ctx)
                 occ_prefix = _get_occurrence_usage_prefix(ctx)
                 specialization = _build_full_specialization_from_ctx(ctx)
-                return _make_usage_dict("PortUsage", name, shortname, occ_prefix or prefix, structure=True, wrapped=True, body_items=body_items, specialization=specialization, valuepart=_get_usage_value_part(ctx))
-            elif hasattr(struct_elem, 'connectionUsage') and struct_elem.connectionUsage():
+                return _make_usage_dict(
+                    "PortUsage",
+                    name,
+                    shortname,
+                    occ_prefix or prefix,
+                    structure=True,
+                    wrapped=True,
+                    body_items=body_items,
+                    specialization=specialization,
+                    valuepart=_get_usage_value_part(ctx),
+                )
+            elif (
+                hasattr(struct_elem, "connectionUsage")
+                and struct_elem.connectionUsage()
+            ):
                 ctx = struct_elem.connectionUsage()
                 return _make_connection_usage_dict(ctx, prefix)
-            elif hasattr(struct_elem, 'flowConnectionUsage') and struct_elem.flowConnectionUsage():
+            elif (
+                hasattr(struct_elem, "flowConnectionUsage")
+                and struct_elem.flowConnectionUsage()
+            ):
                 ctx = struct_elem.flowConnectionUsage()
                 return _make_nested_flow_connection_usage_dict(ctx, prefix)
-            elif hasattr(struct_elem, 'flowUsage') and struct_elem.flowUsage():
+            elif hasattr(struct_elem, "flowUsage") and struct_elem.flowUsage():
                 ctx = struct_elem.flowUsage()
                 return _make_nested_flow_connection_usage_dict(ctx, prefix)
-            elif hasattr(struct_elem, 'successionFlowUsage') and struct_elem.successionFlowUsage():
+            elif (
+                hasattr(struct_elem, "successionFlowUsage")
+                and struct_elem.successionFlowUsage()
+            ):
                 ctx = struct_elem.successionFlowUsage()
                 return _make_nested_succession_flow_usage_dict(ctx, prefix)
-            elif hasattr(struct_elem, 'allocationUsage') and struct_elem.allocationUsage():
+            elif (
+                hasattr(struct_elem, "allocationUsage")
+                and struct_elem.allocationUsage()
+            ):
                 ctx = struct_elem.allocationUsage()
                 return _make_allocation_usage_dict(ctx, prefix)
-            elif hasattr(struct_elem, 'renderingUsage') and struct_elem.renderingUsage():
+            elif (
+                hasattr(struct_elem, "renderingUsage") and struct_elem.renderingUsage()
+            ):
                 ctx = struct_elem.renderingUsage()
                 return _make_rendering_usage_dict(ctx, prefix)
-            elif hasattr(struct_elem, 'individualUsage') and struct_elem.individualUsage():
+            elif (
+                hasattr(struct_elem, "individualUsage")
+                and struct_elem.individualUsage()
+            ):
                 ctx = struct_elem.individualUsage()
                 return _make_individual_usage_dict(ctx, prefix)
-            elif hasattr(struct_elem, 'portionUsage') and struct_elem.portionUsage():
+            elif hasattr(struct_elem, "portionUsage") and struct_elem.portionUsage():
                 ctx = struct_elem.portionUsage()
                 name, shortname = _get_usage_identification(ctx)
                 body_items = _get_usage_body_items(ctx)
                 occ_prefix = _make_portion_usage_prefix(ctx)
                 specialization = _build_full_specialization_from_ctx(ctx)
                 valuepart = _get_usage_value_part(ctx)
-                inner = _make_nested_usage_element("PortionUsage", name, shortname, occ_prefix, body_items, specialization, valuepart)
+                inner = _make_nested_usage_element(
+                    "PortionUsage",
+                    name,
+                    shortname,
+                    occ_prefix,
+                    body_items,
+                    specialization,
+                    valuepart,
+                )
                 if inner:
                     return {
                         "name": "PackageMember",
                         "prefix": None,
-                        "ownedRelatedElement": inner
+                        "ownedRelatedElement": inner,
                     }
                 return None
-            elif hasattr(struct_elem, 'viewUsage') and struct_elem.viewUsage():
+            elif hasattr(struct_elem, "viewUsage") and struct_elem.viewUsage():
                 ctx = struct_elem.viewUsage()
                 return _make_view_usage_dict(ctx, prefix)
-            elif hasattr(struct_elem, 'interfaceUsage') and struct_elem.interfaceUsage():
+            elif (
+                hasattr(struct_elem, "interfaceUsage") and struct_elem.interfaceUsage()
+            ):
                 ctx = struct_elem.interfaceUsage()
                 return _make_interface_usage_dict(ctx, prefix)
-            elif hasattr(struct_elem, 'message') and struct_elem.message():
+            elif hasattr(struct_elem, "message") and struct_elem.message():
                 ctx = struct_elem.message()
                 return _make_message_dict(ctx, prefix)
-            elif hasattr(struct_elem, 'occurrenceUsage') and struct_elem.occurrenceUsage():
+            elif (
+                hasattr(struct_elem, "occurrenceUsage")
+                and struct_elem.occurrenceUsage()
+            ):
                 # Issue #62: bare `occurrence x;` / `occurrence x : T;`
                 ctx = struct_elem.occurrenceUsage()
                 name, shortname = _get_usage_identification(ctx)
                 body_items = _get_usage_body_items(ctx)
                 occ_prefix = _get_occurrence_usage_prefix(ctx)
                 specialization = _build_full_specialization_from_ctx(ctx)
-                return _make_usage_dict("OccurrenceUsage", name, shortname, occ_prefix or prefix, structure=True, wrapped=True, body_items=body_items, specialization=specialization, valuepart=_get_usage_value_part(ctx))
+                return _make_usage_dict(
+                    "OccurrenceUsage",
+                    name,
+                    shortname,
+                    occ_prefix or prefix,
+                    structure=True,
+                    wrapped=True,
+                    body_items=body_items,
+                    specialization=specialization,
+                    valuepart=_get_usage_value_part(ctx),
+                )
 
         # Bare `occurrence <name>;` / `occurrence <name> : Type;` member.
         # Issue #62: OccurrenceUsageElement carries OccurrenceUsage directly,
         # with no StructureUsageElement/BehaviorUsageElement in between, so it
         # fell through every branch here and was dropped from the model.
-        if hasattr(occ_elem, 'occurrenceUsage') and occ_elem.occurrenceUsage():
+        if hasattr(occ_elem, "occurrenceUsage") and occ_elem.occurrenceUsage():
             ctx = occ_elem.occurrenceUsage()
             name, shortname = _get_usage_identification(ctx)
             body_items = _get_usage_body_items(ctx)
             occ_prefix = _get_occurrence_usage_prefix(ctx)
             specialization = _build_full_specialization_from_ctx(ctx)
             return _make_usage_dict(
-                "OccurrenceUsage", name, shortname, occ_prefix or prefix,
-                structure=False, wrapped=True, body_items=body_items,
+                "OccurrenceUsage",
+                name,
+                shortname,
+                occ_prefix or prefix,
+                structure=False,
+                wrapped=True,
+                body_items=body_items,
                 specialization=specialization,
-                valuepart=_get_usage_value_part(ctx))
-        
+                valuepart=_get_usage_value_part(ctx),
+            )
+
         # Check behavior usage elements (action, state, etc.)
-        if hasattr(occ_elem, 'behaviorUsageElement') and occ_elem.behaviorUsageElement():
+        if (
+            hasattr(occ_elem, "behaviorUsageElement")
+            and occ_elem.behaviorUsageElement()
+        ):
             behav_elem = occ_elem.behaviorUsageElement()
-            
-            if hasattr(behav_elem, 'stateUsage') and behav_elem.stateUsage():
+
+            if hasattr(behav_elem, "stateUsage") and behav_elem.stateUsage():
                 ctx = behav_elem.stateUsage()
                 return _make_state_usage_dict(ctx, prefix)
-            elif hasattr(behav_elem, 'exhibitStateUsage') and behav_elem.exhibitStateUsage():
+            elif (
+                hasattr(behav_elem, "exhibitStateUsage")
+                and behav_elem.exhibitStateUsage()
+            ):
                 # ``exhibit state`` — same wrapper, StateUsage with
                 # exhibit=True (previously dropped).
                 ctx = behav_elem.exhibitStateUsage()
                 return _make_exhibit_state_usage_dict(ctx, prefix)
-            elif hasattr(behav_elem, 'performActionUsage') and behav_elem.performActionUsage():
+            elif (
+                hasattr(behav_elem, "performActionUsage")
+                and behav_elem.performActionUsage()
+            ):
                 ctx = behav_elem.performActionUsage()
                 return _make_nested_perform_action_usage_dict(ctx, None)
-            elif hasattr(behav_elem, 'calculationUsage') and behav_elem.calculationUsage():
+            elif (
+                hasattr(behav_elem, "calculationUsage")
+                and behav_elem.calculationUsage()
+            ):
                 ctx = behav_elem.calculationUsage()
                 return _make_calculation_usage_dict(ctx, prefix)
-            elif hasattr(behav_elem, 'constraintUsage') and behav_elem.constraintUsage():
+            elif (
+                hasattr(behav_elem, "constraintUsage") and behav_elem.constraintUsage()
+            ):
                 ctx = behav_elem.constraintUsage()
                 return _make_constraint_usage_dict(ctx, prefix)
-            elif hasattr(behav_elem, 'requirementUsage') and behav_elem.requirementUsage():
+            elif (
+                hasattr(behav_elem, "requirementUsage")
+                and behav_elem.requirementUsage()
+            ):
                 ctx = behav_elem.requirementUsage()
                 return _make_requirement_usage_dict(ctx, prefix)
-            elif hasattr(behav_elem, 'assertConstraintUsage') and behav_elem.assertConstraintUsage():
+            elif (
+                hasattr(behav_elem, "assertConstraintUsage")
+                and behav_elem.assertConstraintUsage()
+            ):
                 ctx = behav_elem.assertConstraintUsage()
                 result = _make_assert_constraint_usage_dict(ctx, prefix)
                 if result:
@@ -15434,13 +16646,16 @@ def _visit_usage_element_dict_impl(usage_elem_ctx, prefix=None):
                                 "name": "OccurrenceUsageElement",
                                 "ownedRelatedElement": {
                                     "name": "BehaviorUsageElement",
-                                    "ownedRelationship": result
-                                }
-                            }
-                        }
+                                    "ownedRelationship": result,
+                                },
+                            },
+                        },
                     }
                 return result
-            elif hasattr(behav_elem, 'satisfyRequirementUsage') and behav_elem.satisfyRequirementUsage():
+            elif (
+                hasattr(behav_elem, "satisfyRequirementUsage")
+                and behav_elem.satisfyRequirementUsage()
+            ):
                 ctx = behav_elem.satisfyRequirementUsage()
                 result = _make_satisfy_requirement_usage_dict(ctx, prefix)
                 if result:
@@ -15453,41 +16668,50 @@ def _visit_usage_element_dict_impl(usage_elem_ctx, prefix=None):
                                 "name": "OccurrenceUsageElement",
                                 "ownedRelatedElement": {
                                     "name": "BehaviorUsageElement",
-                                    "ownedRelationship": result
-                                }
-                            }
-                        }
+                                    "ownedRelationship": result,
+                                },
+                            },
+                        },
                     }
                 return result
-            elif hasattr(behav_elem, 'verificationCaseUsage') and behav_elem.verificationCaseUsage():
+            elif (
+                hasattr(behav_elem, "verificationCaseUsage")
+                and behav_elem.verificationCaseUsage()
+            ):
                 ctx = behav_elem.verificationCaseUsage()
                 inner = _make_nested_verification_case_usage_dict(ctx, prefix)
                 if inner:
                     return {
                         "name": "PackageMember",
                         "prefix": None,
-                        "ownedRelatedElement": inner
+                        "ownedRelatedElement": inner,
                     }
                 return None
-            elif hasattr(behav_elem, 'viewpointUsage') and behav_elem.viewpointUsage():
+            elif hasattr(behav_elem, "viewpointUsage") and behav_elem.viewpointUsage():
                 ctx = behav_elem.viewpointUsage()
                 return _make_viewpoint_usage_dict(ctx, prefix)
-            elif hasattr(behav_elem, 'concernUsage') and behav_elem.concernUsage():
+            elif hasattr(behav_elem, "concernUsage") and behav_elem.concernUsage():
                 ctx = behav_elem.concernUsage()
                 return _make_concern_usage_dict(ctx, prefix)
-            elif hasattr(behav_elem, 'analysisCaseUsage') and behav_elem.analysisCaseUsage():
+            elif (
+                hasattr(behav_elem, "analysisCaseUsage")
+                and behav_elem.analysisCaseUsage()
+            ):
                 ctx = behav_elem.analysisCaseUsage()
                 return _make_nested_analysis_case_usage_dict(ctx, prefix)
-            elif hasattr(behav_elem, 'verificationCaseUsage') and behav_elem.verificationCaseUsage():
+            elif (
+                hasattr(behav_elem, "verificationCaseUsage")
+                and behav_elem.verificationCaseUsage()
+            ):
                 ctx = behav_elem.verificationCaseUsage()
                 return _make_nested_verification_case_usage_dict(ctx, prefix)
-            elif hasattr(behav_elem, 'caseUsage') and behav_elem.caseUsage():
+            elif hasattr(behav_elem, "caseUsage") and behav_elem.caseUsage():
                 ctx = behav_elem.caseUsage()
                 return _make_nested_case_usage_dict(ctx, prefix)
-            elif hasattr(behav_elem, 'useCaseUsage') and behav_elem.useCaseUsage():
+            elif hasattr(behav_elem, "useCaseUsage") and behav_elem.useCaseUsage():
                 ctx = behav_elem.useCaseUsage()
                 return _make_use_case_usage_dict(ctx, prefix)
-            elif hasattr(behav_elem, 'actionUsage') and behav_elem.actionUsage():
+            elif hasattr(behav_elem, "actionUsage") and behav_elem.actionUsage():
                 ctx = behav_elem.actionUsage()
                 name = None
                 shortname = None
@@ -15495,17 +16719,17 @@ def _visit_usage_element_dict_impl(usage_elem_ctx, prefix=None):
                 # Issue #169: `abstract action a;` — the package-level arm
                 # left occ_prefix None, dropping the occurrence prefix.
                 occ_prefix = _get_occurrence_usage_prefix(ctx)
-                
+
                 # Get name from actionUsageDeclaration -> usageDeclaration -> identification
                 if ctx.actionUsageDeclaration():
                     aud = ctx.actionUsageDeclaration()
-                    if hasattr(aud, 'usageDeclaration') and aud.usageDeclaration():
+                    if hasattr(aud, "usageDeclaration") and aud.usageDeclaration():
                         ud = aud.usageDeclaration()
                         if isinstance(ud, list):
                             ud = ud[0] if ud else None
-                        if ud and hasattr(ud, 'identification') and ud.identification():
+                        if ud and hasattr(ud, "identification") and ud.identification():
                             ident = ud.identification()
-                            if hasattr(ident, 'name'):
+                            if hasattr(ident, "name"):
                                 name_list = ident.name()
                                 if name_list and isinstance(name_list, list):
                                     if len(name_list) == 2:
@@ -15513,23 +16737,27 @@ def _visit_usage_element_dict_impl(usage_elem_ctx, prefix=None):
                                         name = name_list[1].getText()
                                     elif len(name_list) == 1:
                                         name_text = name_list[0].getText()
-                                        name, shortname = _extract_name_shortname(name_text)
+                                        name, shortname = _extract_name_shortname(
+                                            name_text
+                                        )
                         # Extract typed_by for the specialization
                         typed_by = _get_action_usage_typed_by(ctx)
                         if typed_by is None:
                             typed_by = _get_usage_subsetted_by(ctx)
-                
+
                 # Get body items
                 action_items = _visit_action_body_items(ctx)
-                
+
                 # Full specialization (Typings + Subsettings + Redefinitions +
                 # References); typed-by fallback for odd contexts.
                 spec_full = _full_specialization_for_ctx(ctx)
                 if spec_full is not None:
                     specialization = spec_full
                 else:
-                    specialization = _build_specialization(typed_by) if typed_by else None
-                
+                    specialization = (
+                        _build_specialization(typed_by) if typed_by else None
+                    )
+
                 return {
                     "name": "PackageMember",
                     "prefix": None,
@@ -15551,10 +16779,10 @@ def _visit_usage_element_dict_impl(usage_elem_ctx, prefix=None):
                                                 "identification": {
                                                     "name": "Identification",
                                                     "declaredShortName": shortname,
-                                                    "declaredName": name
+                                                    "declaredName": name,
                                                 },
-                                                "specialization": specialization
-                                            }
+                                                "specialization": specialization,
+                                            },
                                         },
                                         # Issue #271: package-level `action y = x;`
                                         # and `action z default x;` lost their
@@ -15562,29 +16790,36 @@ def _visit_usage_element_dict_impl(usage_elem_ctx, prefix=None):
                                         # ANTLR tree carries valuePart(); the same
                                         # helper used by the nested arms (#159/#206)
                                         # extracts it.
-                                        "valuepart": _value_part_from_action_usage_declaration(
-                                            ctx.actionUsageDeclaration()
-                                        ) if ctx.actionUsageDeclaration() else None
+                                        "valuepart": (
+                                            _value_part_from_action_usage_declaration(
+                                                ctx.actionUsageDeclaration()
+                                            )
+                                            if ctx.actionUsageDeclaration()
+                                            else None
+                                        ),
                                     },
                                     "body": {
                                         "name": "ActionBody",
-                                        "items": action_items
-                                    }
-                                }
-                            }
-                        }
-                    }
+                                        "items": action_items,
+                                    },
+                                },
+                            },
+                        },
+                    },
                 }
-    
+
     # Fall back to checking non-occurrence usage types
-    if hasattr(usage_elem_ctx, 'nonOccurrenceUsageElement') and usage_elem_ctx.nonOccurrenceUsageElement():
+    if (
+        hasattr(usage_elem_ctx, "nonOccurrenceUsageElement")
+        and usage_elem_ctx.nonOccurrenceUsageElement()
+    ):
         non_occ = usage_elem_ctx.nonOccurrenceUsageElement()
 
         # Handle referenceUsage (package-level `ref r : Engine;`).
         # Nested-body refs go through _visit_nested_non_occurrence_usage;
         # without this branch the package-level form was silently
         # dropped from the grammar dict.
-        if hasattr(non_occ, 'referenceUsage') and non_occ.referenceUsage():
+        if hasattr(non_occ, "referenceUsage") and non_occ.referenceUsage():
             ctx = non_occ.referenceUsage()
             inner = _make_reference_usage_dict(ctx)
             if inner:
@@ -15597,7 +16832,10 @@ def _visit_usage_element_dict_impl(usage_elem_ctx, prefix=None):
                     },
                 }
 
-        if hasattr(non_occ, 'defaultReferenceUsage') and non_occ.defaultReferenceUsage():
+        if (
+            hasattr(non_occ, "defaultReferenceUsage")
+            and non_occ.defaultReferenceUsage()
+        ):
             # Issue #166: a package-level `r : T;` parses as
             # defaultReferenceUsage and used to fall through to the
             # "unsupported element" warning, deleting the declaration.
@@ -15613,7 +16851,7 @@ def _visit_usage_element_dict_impl(usage_elem_ctx, prefix=None):
                     },
                 }
 
-        if hasattr(non_occ, 'extendedUsage') and non_occ.extendedUsage():
+        if hasattr(non_occ, "extendedUsage") and non_occ.extendedUsage():
             # Issue #249: package-level extended usages
             # (`#Tag { x = 1; }`, bare `#Tag M1;`, `private ref #M z1;`)
             # fell through to None and were dropped from the model. The
@@ -15632,7 +16870,10 @@ def _visit_usage_element_dict_impl(usage_elem_ctx, prefix=None):
                     },
                 }
 
-        if hasattr(non_occ, 'bindingConnectorAsUsage') and non_occ.bindingConnectorAsUsage():
+        if (
+            hasattr(non_occ, "bindingConnectorAsUsage")
+            and non_occ.bindingConnectorAsUsage()
+        ):
             # Issue #347: `bind a = b;` declared directly in a package had no
             # branch here and fell through to None, so the PackageMember never
             # reached the grammar dict and dump() dropped the binding (the
@@ -15652,7 +16893,7 @@ def _visit_usage_element_dict_impl(usage_elem_ctx, prefix=None):
                     },
                 }
 
-        if hasattr(non_occ, 'successionAsUsage') and non_occ.successionAsUsage():
+        if hasattr(non_occ, "successionAsUsage") and non_occ.successionAsUsage():
             # Issue #348: `first a then b;` declared directly in a package was
             # dropped the same way (named `succession first a then b;`
             # included), losing the explicit ordering. Reuse the nested-body
@@ -15669,7 +16910,7 @@ def _visit_usage_element_dict_impl(usage_elem_ctx, prefix=None):
                     },
                 }
 
-        if hasattr(non_occ, 'attributeUsage') and non_occ.attributeUsage():
+        if hasattr(non_occ, "attributeUsage") and non_occ.attributeUsage():
             ctx = non_occ.attributeUsage()
             name, shortname = _get_usage_identification(ctx)
             body_items = _get_usage_body_items(ctx)
@@ -15702,10 +16943,10 @@ def _visit_usage_element_dict_impl(usage_elem_ctx, prefix=None):
                                         "identification": {
                                             "name": "Identification",
                                             "declaredShortName": shortname,
-                                            "declaredName": name
+                                            "declaredName": name,
                                         },
-                                        "specialization": specialization
-                                    }
+                                        "specialization": specialization,
+                                    },
                                 },
                                 "completion": {
                                     "name": "UsageCompletion",
@@ -15714,22 +16955,33 @@ def _visit_usage_element_dict_impl(usage_elem_ctx, prefix=None):
                                         "name": "UsageBody",
                                         "body": {
                                             "name": "DefinitionBody",
-                                            "ownedRelatedElement": body_items
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                                            "ownedRelatedElement": body_items,
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
             }
-    
+
     return None
 
 
-def _make_usage_dict(usage_type, name, shortname, prefix, structure=True, wrapped=True, body_items=None, typed_by=None, specialization=None, valuepart=None):
+def _make_usage_dict(
+    usage_type,
+    name,
+    shortname,
+    prefix,
+    structure=True,
+    wrapped=True,
+    body_items=None,
+    typed_by=None,
+    specialization=None,
+    valuepart=None,
+):
     """Build a usage dictionary for PartUsage/ItemUsage/PortUsage.
-    
+
     Parameters
     ----------
     usage_type : str
@@ -15751,7 +17003,7 @@ def _make_usage_dict(usage_type, name, shortname, prefix, structure=True, wrappe
         Name of the type this usage is typed by (e.g., "Fuel" in "item Hydrogen : Fuel")
     specialization : dict or None
         Pre-built FeatureSpecializationPart dict (from _build_full_specialization_from_ctx)
-    
+
     Returns
     -------
     dict
@@ -15759,11 +17011,11 @@ def _make_usage_dict(usage_type, name, shortname, prefix, structure=True, wrappe
     """
     if body_items is None:
         body_items = []
-    
+
     # Build specialization - prefer pre-built specialization, fall back to typed_by
     if specialization is None and typed_by:
         specialization = _build_specialization(typed_by)
-    
+
     inner_usage = {
         "name": usage_type,
         "prefix": prefix,
@@ -15776,10 +17028,10 @@ def _make_usage_dict(usage_type, name, shortname, prefix, structure=True, wrappe
                     "identification": {
                         "name": "Identification",
                         "declaredShortName": shortname,
-                        "declaredName": name
+                        "declaredName": name,
                     },
-                    "specialization": specialization
-                }
+                    "specialization": specialization,
+                },
             },
             "completion": {
                 "name": "UsageCompletion",
@@ -15791,13 +17043,13 @@ def _make_usage_dict(usage_type, name, shortname, prefix, structure=True, wrappe
                     "name": "UsageBody",
                     "body": {
                         "name": "DefinitionBody",
-                        "ownedRelatedElement": body_items
-                    }
-                }
-            }
-        }
+                        "ownedRelatedElement": body_items,
+                    },
+                },
+            },
+        },
     }
-    
+
     if wrapped:
         return {
             "name": "PackageMember",
@@ -15808,42 +17060,43 @@ def _make_usage_dict(usage_type, name, shortname, prefix, structure=True, wrappe
                     "name": "OccurrenceUsageElement",
                     "ownedRelatedElement": {
                         "name": "StructureUsageElement",
-                        "ownedRelatedElement": inner_usage
-                    }
-                }
-            }
+                        "ownedRelatedElement": inner_usage,
+                    },
+                },
+            },
         }
     else:
-        return {
-            "name": "UsageElement",
-            "ownedRelatedElement": inner_usage
-        }
+        return {"name": "UsageElement", "ownedRelatedElement": inner_usage}
 
 
 def _get_action_usage_typed_by(ctx):
     """Extract the typed-by reference from a usage context.
-    
+
     Can work with:
     - actionUsageDeclaration / constraintUsageDeclaration / calculationUsageDeclaration
     - constraintUsageDeclaration (which has usageDeclaration directly)
-    
+
     Returns the qualified name of the type, or None.
     """
     if ctx is None:
         return None
-    
+
     # First, try the *Declaration pattern (action, constraint, calculation)
     aud = None
-    for attr in ('actionUsageDeclaration', 'constraintUsageDeclaration', 'calculationUsageDeclaration'):
+    for attr in (
+        "actionUsageDeclaration",
+        "constraintUsageDeclaration",
+        "calculationUsageDeclaration",
+    ):
         if hasattr(ctx, attr):
             method = getattr(ctx, attr)
             value = method()
             if value:
                 aud = value
                 break
-    
+
     # If not found, check for direct usageDeclaration (e.g., in ConstraintUsageDeclaration)
-    if aud is None and hasattr(ctx, 'usageDeclaration'):
+    if aud is None and hasattr(ctx, "usageDeclaration"):
         ud = ctx.usageDeclaration()
         if isinstance(ud, list):
             ud = ud[0] if ud else None
@@ -15851,87 +17104,87 @@ def _get_action_usage_typed_by(ctx):
             # This is the usageDeclaration directly, not wrapped in a *Declaration
             # We can use it directly for typing extraction
             aud = ud  # Treat the direct usageDeclaration as the context for typing extraction
-    
+
     if aud is None:
         return None
-    
+
     # Get usageDeclaration from the *Declaration context (or direct usageDeclaration)
-    if hasattr(aud, 'usageDeclaration') and aud.usageDeclaration():
+    if hasattr(aud, "usageDeclaration") and aud.usageDeclaration():
         ud = aud.usageDeclaration()
         if isinstance(ud, list):
             ud = ud[0] if ud else None
     else:
         # aud is already the usageDeclaration
-        ud = aud if hasattr(aud, 'featureSpecializationPart') else None
-    
+        ud = aud if hasattr(aud, "featureSpecializationPart") else None
+
     if ud is None:
         return None
-    
+
     # Get featureSpecializationPart
-    if hasattr(ud, 'featureSpecializationPart') and ud.featureSpecializationPart():
+    if hasattr(ud, "featureSpecializationPart") and ud.featureSpecializationPart():
         fsp = ud.featureSpecializationPart()
-        if hasattr(fsp, 'featureSpecialization') and fsp.featureSpecialization():
+        if hasattr(fsp, "featureSpecialization") and fsp.featureSpecialization():
             specs = fsp.featureSpecialization()
             if not isinstance(specs, list):
                 specs = [specs]
             for spec in specs:
-                if hasattr(spec, 'typings') and spec.typings():
+                if hasattr(spec, "typings") and spec.typings():
                     typings = spec.typings()
                     if isinstance(typings, list):
                         typings = typings[0] if typings else None
-                    if typings and hasattr(typings, 'getText'):
+                    if typings and hasattr(typings, "getText"):
                         text = typings.getText()
-                        if text.startswith(':'):
+                        if text.startswith(":"):
                             text = text[1:].strip()
                         return text
-    
+
     return None
 
 
 def _get_action_usage_subsetted_by(ctx):
     """Extract the subsetted-by reference from an actionUsage context.
-    
+
     ActionUsage has actionUsageDeclaration (not direct usageDeclaration),
     and actionUsageDeclaration can contain usageDeclaration.
     Returns the qualified name of the subsetting type, or None.
     """
     if ctx is None:
         return None
-    
+
     # Get actionUsageDeclaration
     aud = None
-    if hasattr(ctx, 'actionUsageDeclaration') and ctx.actionUsageDeclaration():
+    if hasattr(ctx, "actionUsageDeclaration") and ctx.actionUsageDeclaration():
         aud = ctx.actionUsageDeclaration()
-    
+
     if aud is None:
         return None
-    
+
     # Get usageDeclaration from actionUsageDeclaration
     ud = None
-    if hasattr(aud, 'usageDeclaration') and aud.usageDeclaration():
+    if hasattr(aud, "usageDeclaration") and aud.usageDeclaration():
         ud = aud.usageDeclaration()
         if isinstance(ud, list):
             ud = ud[0] if ud else None
-    
+
     if ud is None:
         return None
-    
+
     # Get featureSpecializationPart
-    if hasattr(ud, 'featureSpecializationPart') and ud.featureSpecializationPart():
+    if hasattr(ud, "featureSpecializationPart") and ud.featureSpecializationPart():
         fsp = ud.featureSpecializationPart()
-        if hasattr(fsp, 'featureSpecialization') and fsp.featureSpecialization():
+        if hasattr(fsp, "featureSpecialization") and fsp.featureSpecialization():
             specs = fsp.featureSpecialization()
             if not isinstance(specs, list):
                 specs = [specs]
             for spec in specs:
-                if hasattr(spec, 'subsettings') and spec.subsettings():
+                if hasattr(spec, "subsettings") and spec.subsettings():
                     subs = spec.subsettings()
-                    if hasattr(subs, 'getText'):
+                    if hasattr(subs, "getText"):
                         text = subs.getText()
-                        if text.startswith(':>'):
+                        if text.startswith(":>"):
                             text = text[2:].strip()
                         return text
-    
+
     return None
 
 
@@ -15946,7 +17199,7 @@ def _dotted_segments(owned_ctx):
     if owned_ctx is None:
         return segs
     for c2 in owned_ctx.children:
-        if type(c2).__name__ == 'QualifiedNameContext':
+        if type(c2).__name__ == "QualifiedNameContext":
             segs.append(c2.getText())
     return segs
 
@@ -15969,13 +17222,15 @@ def _emit_owned_chain(dict_name, feature_key, segs):
             }
             for s in segs[1:]
         ]
-        owned_related.append({
-            "name": "OwnedFeatureChain",
-            "feature": {
-                "name": "FeatureChain",
-                "ownedRelationship": chain_elements,
-            },
-        })
+        owned_related.append(
+            {
+                "name": "OwnedFeatureChain",
+                "feature": {
+                    "name": "FeatureChain",
+                    "ownedRelationship": chain_elements,
+                },
+            }
+        )
     return {
         "name": dict_name,
         feature_key: head,
@@ -16090,31 +17345,32 @@ def _build_specialization(typed_by):
         if not part:
             continue
         if part.startswith("~"):
-            feature_typings.append({
+            feature_typings.append(
+                {
+                    "name": "FeatureTyping",
+                    "ownedRelationship": {
+                        "name": "ConjugatedPortTyping",
+                        "conjugatedPortDefinition": {
+                            "name": "QualifiedName",
+                            "names": part.lstrip("~").strip().split("::"),
+                        },
+                    },
+                }
+            )
+            continue
+        feature_typings.append(
+            {
                 "name": "FeatureTyping",
                 "ownedRelationship": {
-                    "name": "ConjugatedPortTyping",
-                    "conjugatedPortDefinition": {
-                        "name": "QualifiedName",
-                        "names": part.lstrip("~").strip().split("::")
-                    }
-                }
-            })
-            continue
-        feature_typings.append({
-            "name": "FeatureTyping",
-            "ownedRelationship": {
-                "name": "OwnedFeatureTyping",
-                "type": {
-                    "name": "FeatureType",
+                    "name": "OwnedFeatureTyping",
                     "type": {
-                        "name": "QualifiedName",
-                        "names": part.split("::")
+                        "name": "FeatureType",
+                        "type": {"name": "QualifiedName", "names": part.split("::")},
+                        "ownedRelatedElement": [],
                     },
-                    "ownedRelatedElement": []
-                }
+                },
             }
-        })
+        )
 
     if not feature_typings:
         return None
@@ -16128,10 +17384,10 @@ def _build_specialization(typed_by):
                     "name": "Typings",
                     "typedby": {
                         "name": "TypedBy",
-                        "ownedRelationship": feature_typings
+                        "ownedRelationship": feature_typings,
                     },
-                    "ownedRelationship": []
-                }
+                    "ownedRelationship": [],
+                },
             }
         ],
         "multiplicity": None,
@@ -16154,11 +17410,11 @@ def _multiplicity_precedes_specializations(fsp_ctx):
 
     multiplicity_index = None
     specialization_index = None
-    for index, child in enumerate(getattr(fsp_ctx, 'children', None) or []):
+    for index, child in enumerate(getattr(fsp_ctx, "children", None) or []):
         kind = type(child).__name__
-        if kind == 'MultiplicityPartContext' and multiplicity_index is None:
+        if kind == "MultiplicityPartContext" and multiplicity_index is None:
             multiplicity_index = index
-        elif kind == 'FeatureSpecializationContext' and specialization_index is None:
+        elif kind == "FeatureSpecializationContext" and specialization_index is None:
             specialization_index = index
 
     if multiplicity_index is None:
@@ -16180,25 +17436,25 @@ def _multiplicity_follows_count(fsp_ctx):
         return None
 
     count = 0
-    for child in getattr(fsp_ctx, 'children', None) or []:
+    for child in getattr(fsp_ctx, "children", None) or []:
         kind = type(child).__name__
-        if kind == 'MultiplicityPartContext':
+        if kind == "MultiplicityPartContext":
             return count
-        elif kind == 'FeatureSpecializationContext':
+        elif kind == "FeatureSpecializationContext":
             count += 1
     return None
 
 
 def _get_multiplicity_part(fsp_ctx):
     """Extract MultiplicityPart dict from featureSpecializationPart context.
-    
+
     Handles [N], [N..M], [*] forms. Returns None if no multiplicity.
     """
     if fsp_ctx is None:
         return None
-    
+
     for child in fsp_ctx.children:
-        if type(child).__name__ == 'MultiplicityPartContext':
+        if type(child).__name__ == "MultiplicityPartContext":
             mp_ctx = child
             break
     else:
@@ -16208,8 +17464,8 @@ def _get_multiplicity_part(fsp_ctx):
     # level and are valid without an OwnedMultiplicity; extract them
     # before the bounds chain so a bound-less MultiplicityPart still
     # round-trips its flags.
-    is_ordered = bool(mp_ctx.ORDERED()) if hasattr(mp_ctx, 'ORDERED') else False
-    is_nonunique = bool(mp_ctx.NONUNIQUE()) if hasattr(mp_ctx, 'NONUNIQUE') else False
+    is_ordered = bool(mp_ctx.ORDERED()) if hasattr(mp_ctx, "ORDERED") else False
+    is_nonunique = bool(mp_ctx.NONUNIQUE()) if hasattr(mp_ctx, "NONUNIQUE") else False
 
     def _flags_only_dict():
         return {
@@ -16222,49 +17478,67 @@ def _get_multiplicity_part(fsp_ctx):
     _has_flags = is_ordered or is_nonunique
 
     try:
-        omc = mp_ctx.children[0]       # OwnedMultiplicityContext
-        omrc = omc.children[0]          # OwnedMultiplicityRangeContext
-        bounds = omrc.children[0]       # MultiplicityBoundsContext
-        members = [c for c in bounds.children if 'ExpressionMember' in type(c).__name__]
-        
+        omc = mp_ctx.children[0]  # OwnedMultiplicityContext
+        omrc = omc.children[0]  # OwnedMultiplicityRangeContext
+        bounds = omrc.children[0]  # MultiplicityBoundsContext
+        members = [c for c in bounds.children if "ExpressionMember" in type(c).__name__]
+
         def _make_bound(value_text):
-            if value_text == '*':
+            if value_text == "*":
                 return {
                     "name": "MultiplicityExpressionMember",
                     "ownedRelatedElement": [
-                        {"name": "MultiplicityRelatedElement", "ownedRelatedElement":
-                            {"name": "LiteralInfinity", "value": "*"}
+                        {
+                            "name": "MultiplicityRelatedElement",
+                            "ownedRelatedElement": {
+                                "name": "LiteralInfinity",
+                                "value": "*",
+                            },
                         }
-                    ]
+                    ],
                 }
             elif value_text.isdigit():
                 return {
                     "name": "MultiplicityExpressionMember",
                     "ownedRelatedElement": [
-                        {"name": "MultiplicityRelatedElement", "ownedRelatedElement":
-                            {"name": "LiteralInteger", "value": int(value_text)}
+                        {
+                            "name": "MultiplicityRelatedElement",
+                            "ownedRelatedElement": {
+                                "name": "LiteralInteger",
+                                "value": int(value_text),
+                            },
                         }
-                    ]
+                    ],
                 }
             else:
                 # Variable reference like 'i'
                 return {
                     "name": "MultiplicityExpressionMember",
                     "ownedRelatedElement": [
-                        {"name": "MultiplicityRelatedElement", "ownedRelatedElement":
-                            {"name": "FeatureReferenceExpression", "ownedRelationship": [
-                                {"name": "FeatureReferenceMember", "memberElement": value_text}
-                            ]}
+                        {
+                            "name": "MultiplicityRelatedElement",
+                            "ownedRelatedElement": {
+                                "name": "FeatureReferenceExpression",
+                                "ownedRelationship": [
+                                    {
+                                        "name": "FeatureReferenceMember",
+                                        "memberElement": value_text,
+                                    }
+                                ],
+                            },
                         }
-                    ]
+                    ],
                 }
-        
+
         if len(members) == 1:
             # [N] or [*]
             bound_dicts = [_make_bound(members[0].getText())]
         elif len(members) == 2:
             # [N..M]
-            bound_dicts = [_make_bound(members[0].getText()), _make_bound(members[1].getText())]
+            bound_dicts = [
+                _make_bound(members[0].getText()),
+                _make_bound(members[1].getText()),
+            ]
         else:
             # Issue #247: unparsable bound count — keep the flags if the
             # MultiplicityPart carried any.
@@ -16284,13 +17558,10 @@ def _get_multiplicity_part(fsp_ctx):
                 {
                     "name": "OwnedMultiplicity",
                     "ownedRelatedElement": [
-                        {
-                            "name": "MultiplicityRange",
-                            "ownedRelationship": bound_dicts
-                        }
-                    ]
+                        {"name": "MultiplicityRange", "ownedRelationship": bound_dicts}
+                    ],
                 }
-            ]
+            ],
         }
     except (IndexError, AttributeError):
         return _flags_only_dict() if _has_flags else None
@@ -16298,35 +17569,35 @@ def _get_multiplicity_part(fsp_ctx):
 
 def _build_full_specialization_from_ctx(ctx):
     """Build a full FeatureSpecializationPart dict from a usage ANTLR context.
-    
+
     Extracts all specializations (typings, redefinitions, subsets) from the
     featureSpecializationPart of the usage declaration.
     Returns None if there are no specializations.
     """
     if ctx is None:
         return None
-    
+
     usage = None
-    if hasattr(ctx, 'usage') and ctx.usage():
+    if hasattr(ctx, "usage") and ctx.usage():
         usage = ctx.usage()
-    
+
     ud = None
-    if usage and hasattr(usage, 'usageDeclaration') and usage.usageDeclaration():
+    if usage and hasattr(usage, "usageDeclaration") and usage.usageDeclaration():
         ud = usage.usageDeclaration()
         # ud can be a list (multiple alternatives) or a single context
         if isinstance(ud, list):
             ud = ud[0] if ud else None
-    
-    if ud is None and hasattr(ctx, 'usageDeclaration') and ctx.usageDeclaration():
+
+    if ud is None and hasattr(ctx, "usageDeclaration") and ctx.usageDeclaration():
         # Some usage contexts (e.g. viewUsage) carry the usageDeclaration
         # directly instead of through a nested ``usage`` element.
         ud = ctx.usageDeclaration()
         if isinstance(ud, list):
             ud = ud[0] if ud else None
-    
+
     if ud is None:
         return None
-    
+
     return _build_full_specialization_from_ud(ud)
 
 
@@ -16335,25 +17606,25 @@ def _build_full_specialization_from_ud(ud):
     ANTLR context (the shared core of the ctx-based variant above)."""
     if ud is None:
         return None
-    
+
     fsp = None
-    if hasattr(ud, 'featureSpecializationPart') and ud.featureSpecializationPart():
+    if hasattr(ud, "featureSpecializationPart") and ud.featureSpecializationPart():
         fsp = ud.featureSpecializationPart()
-    
+
     if fsp is None:
         return None
-    
-    specs = fsp.featureSpecialization() if hasattr(fsp, 'featureSpecialization') else []
+
+    specs = fsp.featureSpecialization() if hasattr(fsp, "featureSpecialization") else []
     if not isinstance(specs, list):
         specs = [specs]
-    
+
     # Extract multiplicity first (before the early return check)
     multiplicity = _get_multiplicity_part(fsp)
-    
+
     # Only return None if there are neither specializations nor multiplicity
     if not specs and multiplicity is None:
         return None
-    
+
     specialization_list = _feature_specialization_dicts(specs)
 
     return {
@@ -16375,10 +17646,10 @@ def _feature_specialization_dicts(specs):
     members) builders.  Handles typings, redefinitions, subsettings and
     references."""
     specialization_list = []
-    
+
     for spec in specs:
         # Typings: ': TypeName'
-        if hasattr(spec, 'typings') and spec.typings():
+        if hasattr(spec, "typings") and spec.typings():
             typings = spec.typings()
             # Typings is `TypedBy (',' TypedBy)*`, and a single TypedBy only
             # exposes the first entry. Multiple typings (issue #70) and
@@ -16388,14 +17659,15 @@ def _feature_specialization_dicts(specs):
             # first entry arrives wrapped in a TypedByContext and every
             # following one as a bare FeatureTypingContext.
             typed_names = []  # list of (is_conjugated, qn_names)
-            for child in getattr(typings, 'children', None) or []:
+            for child in getattr(typings, "children", None) or []:
                 kind = type(child).__name__
-                if kind == 'TypedByContext':
+                if kind == "TypedByContext":
                     ft = (
                         child.featureTyping()
-                        if hasattr(child, 'featureTyping') else None
+                        if hasattr(child, "featureTyping")
+                        else None
                     )
-                elif kind == 'FeatureTypingContext':
+                elif kind == "FeatureTypingContext":
                     ft = child
                 else:
                     ft = None
@@ -16403,29 +17675,31 @@ def _feature_specialization_dicts(specs):
                     continue
                 conjugated = False
                 qn = None
-                for sub in (getattr(ft, 'children', None) or []):
+                for sub in getattr(ft, "children", None) or []:
                     sub_kind = type(sub).__name__
-                    if sub_kind == 'ConjugatedPortTypingContext':
+                    if sub_kind == "ConjugatedPortTypingContext":
                         conjugated = True
                         qn = (
                             sub.qualifiedName()
-                            if hasattr(sub, 'qualifiedName') else None
+                            if hasattr(sub, "qualifiedName")
+                            else None
                         )
                         break
-                    if sub_kind == 'OwnedFeatureTypingContext':
+                    if sub_kind == "OwnedFeatureTypingContext":
                         qn = (
                             sub.qualifiedName()
-                            if hasattr(sub, 'qualifiedName') else None
+                            if hasattr(sub, "qualifiedName")
+                            else None
                         )
                         break
                 text = _ctx_text(qn) if qn is not None else ft.getText()
-                text = text.lstrip('~').strip()
+                text = text.lstrip("~").strip()
                 if text:
                     typed_names.append((conjugated, text.split("::")))
             if not typed_names:
                 # Fallback: extract from typings getText
                 t_text = typings.getText()
-                if t_text.startswith(':'):
+                if t_text.startswith(":"):
                     t_text = t_text[1:].strip()
                 if t_text:
                     typed_names.append((False, t_text.split("::")))
@@ -16449,25 +17723,28 @@ def _feature_specialization_dicts(specs):
                                     "name": "QualifiedName",
                                     "names": qn_names,
                                 },
-                                "ownedRelatedElement": []
-                            }
+                                "ownedRelatedElement": [],
+                            },
                         }
                     feature_typings.append(
-                        {"name": "FeatureTyping", "ownedRelationship": inner})
-                specialization_list.append({
-                    "name": "FeatureSpecialization",
-                    "ownedRelationship": {
-                        "name": "Typings",
-                        "typedby": {
-                            "name": "TypedBy",
-                            "ownedRelationship": feature_typings,
+                        {"name": "FeatureTyping", "ownedRelationship": inner}
+                    )
+                specialization_list.append(
+                    {
+                        "name": "FeatureSpecialization",
+                        "ownedRelationship": {
+                            "name": "Typings",
+                            "typedby": {
+                                "name": "TypedBy",
+                                "ownedRelationship": feature_typings,
+                            },
+                            "ownedRelationship": [],
                         },
-                        "ownedRelationship": []
                     }
-                })
-        
+                )
+
         # Redefinitions: ':>> name' or 'redefines name'
-        elif hasattr(spec, 'redefinitions') and spec.redefinitions():
+        elif hasattr(spec, "redefinitions") and spec.redefinitions():
             redef_ctx = spec.redefinitions()
             # redef_ctx can be a single RedefinitionsContext or a list
             if not isinstance(redef_ctx, list):
@@ -16477,24 +17754,30 @@ def _feature_specialization_dicts(specs):
                 # OwnedRedefinitionContext may be a dotted chain
                 # (qualifiedName (DOT qualifiedName)*).
                 for or_ctx in _collect_owned_contexts(
-                    rc.children, 'OwnedRedefinitionContext',
-                    ('RedefinesContext',),
+                    rc.children,
+                    "OwnedRedefinitionContext",
+                    ("RedefinesContext",),
                 ):
                     segs = _dotted_segments(or_ctx)
                     if segs:
-                        owned.append(_emit_owned_chain(
-                            'OwnedRedefinition', 'redefinedFeature', segs))
+                        owned.append(
+                            _emit_owned_chain(
+                                "OwnedRedefinition", "redefinedFeature", segs
+                            )
+                        )
             if owned:
-                specialization_list.append({
-                    "name": "FeatureSpecialization",
-                    "ownedRelationship": {
-                        "name": "Redefinitions",
-                        "ownedRelationship": owned
+                specialization_list.append(
+                    {
+                        "name": "FeatureSpecialization",
+                        "ownedRelationship": {
+                            "name": "Redefinitions",
+                            "ownedRelationship": owned,
+                        },
                     }
-                })
-        
+                )
+
         # Subsettings: ':> name' or 'subsets name'
-        elif hasattr(spec, 'subsettings') and spec.subsettings():
+        elif hasattr(spec, "subsettings") and spec.subsettings():
             sub_ctx = spec.subsettings()
             # sub_ctx can be a single SubsettingsContext or a list
             if not isinstance(sub_ctx, list):
@@ -16504,24 +17787,30 @@ def _feature_specialization_dicts(specs):
                 # Each Owned*Context may be a dotted chain
                 # (qualifiedName (DOT qualifiedName)*).
                 for os_ctx in _collect_owned_contexts(
-                    sc.children, 'OwnedSubsettingContext',
-                    ('SubsetsContext', 'SpecializesContext'),
+                    sc.children,
+                    "OwnedSubsettingContext",
+                    ("SubsetsContext", "SpecializesContext"),
                 ):
                     segs = _dotted_segments(os_ctx)
                     if segs:
-                        owned.append(_emit_owned_chain(
-                            'OwnedSubsetting', 'subsettedFeature', segs))
+                        owned.append(
+                            _emit_owned_chain(
+                                "OwnedSubsetting", "subsettedFeature", segs
+                            )
+                        )
             if owned:
-                specialization_list.append({
-                    "name": "FeatureSpecialization",
-                    "ownedRelationship": {
-                        "name": "Subsettings",
-                        "ownedRelationship": owned
+                specialization_list.append(
+                    {
+                        "name": "FeatureSpecialization",
+                        "ownedRelationship": {
+                            "name": "Subsettings",
+                            "ownedRelationship": owned,
+                        },
                     }
-                })
+                )
 
         # References: '::> name' or 'references name'
-        elif hasattr(spec, 'references') and spec.references():
+        elif hasattr(spec, "references") and spec.references():
             ref_ctx = spec.references()
             if not isinstance(ref_ctx, list):
                 ref_ctx = [ref_ctx]
@@ -16529,21 +17818,27 @@ def _feature_specialization_dicts(specs):
             for rc in ref_ctx:
                 # OwnedReferenceSubsettingContext may be a dotted chain.
                 for ors_ctx in _collect_owned_contexts(
-                    rc.children, 'OwnedReferenceSubsettingContext',
-                    ('ReferencesContext',),
+                    rc.children,
+                    "OwnedReferenceSubsettingContext",
+                    ("ReferencesContext",),
                 ):
                     segs = _dotted_segments(ors_ctx)
                     if segs:
-                        owned.append(_emit_owned_chain(
-                            'OwnedReferenceSubsetting', 'referencedFeature', segs))
+                        owned.append(
+                            _emit_owned_chain(
+                                "OwnedReferenceSubsetting", "referencedFeature", segs
+                            )
+                        )
             if owned:
-                specialization_list.append({
-                    "name": "FeatureSpecialization",
-                    "ownedRelationship": {
-                        "name": "References",
-                        "ownedRelationship": owned
+                specialization_list.append(
+                    {
+                        "name": "FeatureSpecialization",
+                        "ownedRelationship": {
+                            "name": "References",
+                            "ownedRelationship": owned,
+                        },
                     }
-                })
+                )
 
     return specialization_list
 
@@ -16565,9 +17860,9 @@ def _build_pfsp_from_ctx(psp_ctx):
     seen_multiplicity = False
     for child in psp_ctx.children or []:
         child_name = type(child).__name__
-        if child_name == 'MultiplicityPartContext':
+        if child_name == "MultiplicityPartContext":
             seen_multiplicity = True
-        elif child_name == 'FeatureSpecializationContext':
+        elif child_name == "FeatureSpecializationContext":
             (second_group if seen_multiplicity else first_group).append(child)
 
     specs = first_group + second_group
@@ -16603,9 +17898,9 @@ def _build_fsp_from_ctx(fsp_ctx):
     seen_multiplicity = False
     for child in fsp_ctx.children or []:
         child_name = type(child).__name__
-        if child_name == 'MultiplicityPartContext':
+        if child_name == "MultiplicityPartContext":
             seen_multiplicity = True
-        elif child_name == 'FeatureSpecializationContext':
+        elif child_name == "FeatureSpecializationContext":
             (second_group if seen_multiplicity else first_group).append(child)
 
     specs = first_group + second_group
@@ -16625,88 +17920,90 @@ def _build_fsp_from_ctx(fsp_ctx):
 
 def _get_usage_body_items(ctx):
     """Extract body items from a usage context via usage().usageCompletion().usageBody().definitionBody().
-    
+
     Returns a list of body items or empty list.
     """
     body_items = []
     if ctx is None:
         return body_items
-    
+
     # Get usage -> usageCompletion -> usageBody -> definitionBody
     usage = None
-    if hasattr(ctx, 'usage') and ctx.usage():
+    if hasattr(ctx, "usage") and ctx.usage():
         usage = ctx.usage()
-    
-    if usage and hasattr(usage, 'usageCompletion') and usage.usageCompletion():
+
+    if usage and hasattr(usage, "usageCompletion") and usage.usageCompletion():
         uc = usage.usageCompletion()
-        if hasattr(uc, 'usageBody') and uc.usageBody():
+        if hasattr(uc, "usageBody") and uc.usageBody():
             ub = uc.usageBody()
-            if hasattr(ub, 'definitionBody') and ub.definitionBody():
+            if hasattr(ub, "definitionBody") and ub.definitionBody():
                 db = ub.definitionBody()
                 body_items = _visit_definition_body_dict(db)
-    
+
     return body_items
 
 
 def _extract_body_from_usage_ctx(ctx):
     """Extract body items directly from a usage context (not wrapped).
-    
+
     For AttributeUsageContext: ctx -> usage() -> usageCompletion -> usageBody -> definitionBody
     Returns a list of body items or empty list.
     """
     if ctx is None:
         return []
-    
+
     # Get usage from the context (e.g., AttributeUsageContext.usage())
     usage = None
-    if hasattr(ctx, 'usage') and ctx.usage():
+    if hasattr(ctx, "usage") and ctx.usage():
         usage = ctx.usage()
-    
-    if usage and hasattr(usage, 'usageCompletion') and usage.usageCompletion():
+
+    if usage and hasattr(usage, "usageCompletion") and usage.usageCompletion():
         uc = usage.usageCompletion()
-        if hasattr(uc, 'usageBody') and uc.usageBody():
+        if hasattr(uc, "usageBody") and uc.usageBody():
             ub = uc.usageBody()
-            if hasattr(ub, 'definitionBody') and ub.definitionBody():
+            if hasattr(ub, "definitionBody") and ub.definitionBody():
                 db = ub.definitionBody()
                 return _visit_definition_body_dict(db)
-    
+
     return []
-
-
 
 
 def _get_usage_subsetted_by(ctx):
     """Extract the subsetted-by reference from a usage context.
-    
+
     Returns the qualified name of the subsetting type, or None.
     """
     if ctx is None:
         return None
-    
+
     # Get usage -> usageDeclaration -> featureSpecializationPart -> featureSpecialization
     usage = None
-    if hasattr(ctx, 'usage') and ctx.usage():
+    if hasattr(ctx, "usage") and ctx.usage():
         usage = ctx.usage()
-    
+
     ud = None
-    if usage and hasattr(usage, 'usageDeclaration') and usage.usageDeclaration():
+    if usage and hasattr(usage, "usageDeclaration") and usage.usageDeclaration():
         ud = usage.usageDeclaration()
-    
-    if ud and hasattr(ud, 'featureSpecializationPart') and ud.featureSpecializationPart():
+
+    if (
+        ud
+        and hasattr(ud, "featureSpecializationPart")
+        and ud.featureSpecializationPart()
+    ):
         fsp = ud.featureSpecializationPart()
-        if hasattr(fsp, 'featureSpecialization') and fsp.featureSpecialization():
+        if hasattr(fsp, "featureSpecialization") and fsp.featureSpecialization():
             specs = fsp.featureSpecialization()
             if not isinstance(specs, list):
                 specs = [specs]
             for spec in specs:
-                if hasattr(spec, 'subsettings') and spec.subsettings():
+                if hasattr(spec, "subsettings") and spec.subsettings():
                     subs = spec.subsettings()
-                    if hasattr(subs, 'getText'):
+                    if hasattr(subs, "getText"):
                         text = subs.getText()
-                        if text.startswith(':>'):
+                        if text.startswith(":>"):
                             text = text[2:].strip()
                         return text
-    
+
     return None
 
 
@@ -16729,7 +18026,7 @@ def _build_full_specialization_from_fsp(fsp):
     if fsp is None:
         return None
 
-    specs = fsp.featureSpecialization() if hasattr(fsp, 'featureSpecialization') else []
+    specs = fsp.featureSpecialization() if hasattr(fsp, "featureSpecialization") else []
     if not specs:
         specs = []
     if not isinstance(specs, list):
@@ -16763,25 +18060,29 @@ def _make_nested_verification_case_usage_dict(ctx, prefix=None):
     """
     if ctx is None:
         return None
-    
+
     # Extract name and specialization from constraintUsageDeclaration
     name = None
     shortname = None
     specialization = None
-    
-    if hasattr(ctx, 'constraintUsageDeclaration') and ctx.constraintUsageDeclaration():
+
+    if hasattr(ctx, "constraintUsageDeclaration") and ctx.constraintUsageDeclaration():
         cud = ctx.constraintUsageDeclaration()
         if isinstance(cud, list):
             cud = cud[0] if cud else None
-        if cud is not None and hasattr(cud, 'usageDeclaration') and cud.usageDeclaration():
+        if (
+            cud is not None
+            and hasattr(cud, "usageDeclaration")
+            and cud.usageDeclaration()
+        ):
             ud = cud.usageDeclaration()
             if isinstance(ud, list):
                 ud = ud[0] if ud else None
-            if ud is not None and hasattr(ud, 'identification') and ud.identification():
+            if ud is not None and hasattr(ud, "identification") and ud.identification():
                 ident = ud.identification()
                 if isinstance(ident, list):
                     ident = ident[0] if ident else None
-                if ident is not None and hasattr(ident, 'name'):
+                if ident is not None and hasattr(ident, "name"):
                     name_list = ident.name()
                     if name_list and isinstance(name_list, list):
                         if len(name_list) == 2:
@@ -16790,20 +18091,20 @@ def _make_nested_verification_case_usage_dict(ctx, prefix=None):
                         elif len(name_list) == 1:
                             name_text = name_list[0].getText()
                             name, shortname = _extract_name_shortname(name_text)
-        
+
         # Extract specialization (typing) from constraintUsageDeclaration
         typed_by = _get_action_usage_typed_by(cud)
         if typed_by:
             specialization = _build_specialization(typed_by)
-    
+
     occ_prefix = _get_occurrence_usage_prefix(ctx) if ctx else None
-    
+
     # Get body items from caseBody
     body_items = []
-    if hasattr(ctx, 'caseBody') and ctx.caseBody():
+    if hasattr(ctx, "caseBody") and ctx.caseBody():
         cb = ctx.caseBody()
         body_items = _visit_case_body_items(cb)
-    
+
     return {
         "name": "UsageElement",
         "ownedRelatedElement": {
@@ -16822,20 +18123,17 @@ def _make_nested_verification_case_usage_dict(ctx, prefix=None):
                                 "identification": {
                                     "name": "Identification",
                                     "declaredShortName": shortname,
-                                    "declaredName": name
+                                    "declaredName": name,
                                 },
-                                "specialization": specialization
-                            }
+                                "specialization": specialization,
+                            },
                         },
-                        "valuepart": None
+                        "valuepart": None,
                     },
-                    "body": {
-                        "name": "CaseBody",
-                        "item": body_items
-                    }
-                }
-            }
-        }
+                    "body": {"name": "CaseBody", "item": body_items},
+                },
+            },
+        },
     }
 
 
@@ -16843,19 +18141,19 @@ def _make_nested_analysis_case_usage_dict(ctx, prefix=None):
     """Create an AnalysisCaseUsage dict for nested usage."""
     if ctx is None:
         return None
-    
+
     # Extract name and specialization from constraintUsageDeclaration
     name = None
     shortname = None
     specialization = None
-    
-    if hasattr(ctx, 'constraintUsageDeclaration') and ctx.constraintUsageDeclaration():
+
+    if hasattr(ctx, "constraintUsageDeclaration") and ctx.constraintUsageDeclaration():
         cud = ctx.constraintUsageDeclaration()
-        if hasattr(cud, 'usageDeclaration') and cud.usageDeclaration():
+        if hasattr(cud, "usageDeclaration") and cud.usageDeclaration():
             ud = cud.usageDeclaration()
-            if hasattr(ud, 'identification') and ud.identification():
+            if hasattr(ud, "identification") and ud.identification():
                 ident = ud.identification()
-                if hasattr(ident, 'name'):
+                if hasattr(ident, "name"):
                     name_list = ident.name()
                     if name_list and isinstance(name_list, list):
                         if len(name_list) == 2:
@@ -16864,20 +18162,20 @@ def _make_nested_analysis_case_usage_dict(ctx, prefix=None):
                         elif len(name_list) == 1:
                             name_text = name_list[0].getText()
                             name, shortname = _extract_name_shortname(name_text)
-        
+
         # Extract specialization (typing) from constraintUsageDeclaration
         typed_by = _get_action_usage_typed_by(cud)
         if typed_by:
             specialization = _build_specialization(typed_by)
-    
+
     occ_prefix = _get_occurrence_usage_prefix(ctx) if ctx else None
-    
+
     # Get body items from caseBody
     body_items = []
-    if hasattr(ctx, 'caseBody') and ctx.caseBody():
+    if hasattr(ctx, "caseBody") and ctx.caseBody():
         cb = ctx.caseBody()
         body_items = _visit_case_body_items(cb)
-    
+
     return {
         "name": "UsageElement",
         "ownedRelatedElement": {
@@ -16896,20 +18194,17 @@ def _make_nested_analysis_case_usage_dict(ctx, prefix=None):
                                 "identification": {
                                     "name": "Identification",
                                     "declaredShortName": shortname,
-                                    "declaredName": name
+                                    "declaredName": name,
                                 },
-                                "specialization": specialization
-                            }
+                                "specialization": specialization,
+                            },
                         },
-                        "valuepart": None
+                        "valuepart": None,
                     },
-                    "body": {
-                        "name": "CaseBody",
-                        "item": body_items
-                    }
-                }
-            }
-        }
+                    "body": {"name": "CaseBody", "item": body_items},
+                },
+            },
+        },
     }
 
 
@@ -16954,16 +18249,16 @@ def _make_nested_case_usage_dict(ctx, prefix=None):
     """Create a CaseUsage dict for nested usage."""
     if ctx is None:
         return None
-    
+
     name, shortname, specialization = _case_usage_name_and_specialization(ctx)
     occ_prefix = _get_occurrence_usage_prefix(ctx) if ctx else None
-    
+
     # Get body items from caseBody
     body_items = []
-    if hasattr(ctx, 'caseBody') and ctx.caseBody():
+    if hasattr(ctx, "caseBody") and ctx.caseBody():
         cb = ctx.caseBody()
         body_items = _visit_case_body_items(cb)
-    
+
     return {
         "name": "UsageElement",
         "ownedRelatedElement": {
@@ -16982,20 +18277,17 @@ def _make_nested_case_usage_dict(ctx, prefix=None):
                                 "identification": {
                                     "name": "Identification",
                                     "declaredShortName": shortname,
-                                    "declaredName": name
+                                    "declaredName": name,
                                 },
-                                "specialization": specialization
-                            }
+                                "specialization": specialization,
+                            },
                         },
-                        "valuepart": None
+                        "valuepart": None,
                     },
-                    "body": {
-                        "name": "CaseBody",
-                        "item": body_items
-                    }
-                }
-            }
-        }
+                    "body": {"name": "CaseBody", "item": body_items},
+                },
+            },
+        },
     }
 
 
@@ -17003,9 +18295,9 @@ def _visit_case_body_items(case_body):
     """Visit case body items and return a list of dicts."""
     if case_body is None:
         return []
-    
+
     items = []
-    if hasattr(case_body, 'caseBodyItem') and case_body.caseBodyItem():
+    if hasattr(case_body, "caseBodyItem") and case_body.caseBodyItem():
         cbi_list = case_body.caseBodyItem()
         if not isinstance(cbi_list, list):
             cbi_list = [cbi_list]
@@ -17013,7 +18305,7 @@ def _visit_case_body_items(case_body):
             item_dict = _visit_case_body_item(cbi)
             if item_dict:
                 items.append(item_dict)
-    
+
     return items
 
 
@@ -17021,9 +18313,9 @@ def _visit_case_body_item(cbi):
     """Visit a single case body item and return a dict."""
     if cbi is None:
         return None
-    
+
     # Handle subjectMember
-    if hasattr(cbi, 'subjectMember') and cbi.subjectMember():
+    if hasattr(cbi, "subjectMember") and cbi.subjectMember():
         sm = cbi.subjectMember()
         if isinstance(sm, list):
             sm = sm[0]
@@ -17033,12 +18325,12 @@ def _visit_case_body_item(cbi):
                 return {
                     "name": "CaseBodyItem",
                     "item": None,
-                    "ownedRelationship": inner
+                    "ownedRelationship": inner,
                 }
-    
+
     # Handle actorMember (Issue #105: use case / case bodies silently dropped
     # `actor x : T;` because this builder had no actor arm)
-    if hasattr(cbi, 'actorMember') and cbi.actorMember():
+    if hasattr(cbi, "actorMember") and cbi.actorMember():
         am = cbi.actorMember()
         if isinstance(am, list):
             am = am[0]
@@ -17048,11 +18340,11 @@ def _visit_case_body_item(cbi):
                 return {
                     "name": "CaseBodyItem",
                     "item": None,
-                    "ownedRelationship": inner
+                    "ownedRelationship": inner,
                 }
 
     # Handle objectiveMember
-    if hasattr(cbi, 'objectiveMember') and cbi.objectiveMember():
+    if hasattr(cbi, "objectiveMember") and cbi.objectiveMember():
         om = cbi.objectiveMember()
         if isinstance(om, list):
             om = om[0]
@@ -17062,11 +18354,11 @@ def _visit_case_body_item(cbi):
                 return {
                     "name": "CaseBodyItem",
                     "item": None,
-                    "ownedRelationship": inner
+                    "ownedRelationship": inner,
                 }
-    
+
     # Handle returnParameterMember
-    if hasattr(cbi, 'returnParameterMember') and cbi.returnParameterMember():
+    if hasattr(cbi, "returnParameterMember") and cbi.returnParameterMember():
         rpm = cbi.returnParameterMember()
         if isinstance(rpm, list):
             rpm = rpm[0]
@@ -17076,11 +18368,11 @@ def _visit_case_body_item(cbi):
                 return {
                     "name": "CaseBodyItem",
                     "item": inner,
-                    "ownedRelationship": None
+                    "ownedRelationship": None,
                 }
-    
+
     # Handle actionBodyItem (for nested calc/action usages)
-    if hasattr(cbi, 'actionBodyItem') and cbi.actionBodyItem():
+    if hasattr(cbi, "actionBodyItem") and cbi.actionBodyItem():
         abi = cbi.actionBodyItem()
         if isinstance(abi, list):
             abi = abi[0]
@@ -17090,11 +18382,11 @@ def _visit_case_body_item(cbi):
                 return {
                     "name": "CaseBodyItem",
                     "item": inner,
-                    "ownedRelationship": None
+                    "ownedRelationship": None,
                 }
-    
+
     # Handle nonOccurrenceUsageMember (in/out params)
-    if hasattr(cbi, 'nonOccurrenceUsageMember') and cbi.nonOccurrenceUsageMember():
+    if hasattr(cbi, "nonOccurrenceUsageMember") and cbi.nonOccurrenceUsageMember():
         nom = cbi.nonOccurrenceUsageMember()
         if isinstance(nom, list):
             nom = nom[0]
@@ -17104,9 +18396,9 @@ def _visit_case_body_item(cbi):
                 return {
                     "name": "CaseBodyItem",
                     "item": None,
-                    "ownedRelationship": inner
+                    "ownedRelationship": inner,
                 }
-    
+
     return None
 
 
@@ -17114,19 +18406,21 @@ def _visit_non_occurrence_usage_member(nom):
     """Visit a nonOccurrenceUsageMember and return a dict."""
     if nom is None:
         return None
-    
+
     prefix = None
-    if hasattr(nom, 'memberPrefix') and nom.memberPrefix():
+    if hasattr(nom, "memberPrefix") and nom.memberPrefix():
         mp = nom.memberPrefix()
-        if hasattr(mp, 'visibilityIndicator') and mp.visibilityIndicator():
+        if hasattr(mp, "visibilityIndicator") and mp.visibilityIndicator():
             prefix = {
                 "name": "MemberPrefix",
-                "visibility": _visit_visibility_indicator_dict(mp.visibilityIndicator())
+                "visibility": _visit_visibility_indicator_dict(
+                    mp.visibilityIndicator()
+                ),
             }
-    
+
     # Find nonOccurrenceUsageElement
     element = None
-    if hasattr(nom, 'nonOccurrenceUsageElement') and nom.nonOccurrenceUsageElement():
+    if hasattr(nom, "nonOccurrenceUsageElement") and nom.nonOccurrenceUsageElement():
         non_occ = nom.nonOccurrenceUsageElement()
         inner = _visit_nested_non_occurrence_usage(non_occ)
         if inner:
@@ -17135,14 +18429,14 @@ def _visit_non_occurrence_usage_member(nom):
             else:
                 element = {
                     "name": "NonOccurrenceUsageElement",
-                    "ownedRelatedElement": inner
+                    "ownedRelatedElement": inner,
                 }
-    
+
     return {
         "name": "NonOccurrenceUsageMember",
         "prefix": prefix,
-        "ownedRelatedElement": element
+        "ownedRelatedElement": element,
     }
 
 
-__all__ = ['parse_to_dict']
+__all__ = ["parse_to_dict"]

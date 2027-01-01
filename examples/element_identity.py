@@ -108,36 +108,55 @@ def main() -> None:
     banner("3) ROUND TRIP: rebuild via @id graph — identity preserved")
     m3 = from_interchange(d1)
     d3 = to_interchange(m3)
-    print("rebuild → re-export reproduces the identical @graph:",
-          d3["@graph"] == d1["@graph"])
+    print(
+        "rebuild → re-export reproduces the identical @graph:",
+        d3["@graph"] == d1["@graph"],
+    )
     print("\nJSON-LD excerpt:")
     print(interchange_to_json_text({"@graph": d1["@graph"][:2]}, indent=2))
 
     banner("4) stable_ids=True — content-addressed ids that survive edits")
     d_pos = to_interchange(m1)
     d_stb = to_interchange(m1, stable_ids=True)
-    eng_pos = next(e["@id"] for e in d_pos["@graph"]
-                   if e.get("declaredName") == "Engine")
-    eng_stb = next(e["@id"] for e in d_stb["@graph"]
-                   if e.get("declaredName") == "Engine")
+    eng_pos = next(
+        e["@id"] for e in d_pos["@graph"] if e.get("declaredName") == "Engine"
+    )
+    eng_stb = next(
+        e["@id"] for e in d_stb["@graph"] if e.get("declaredName") == "Engine"
+    )
     print("position id: ", eng_pos)
     print("stable id:   ", eng_stb)
     base = "package VehicleModel { part def Engine; }"
     edited = "package VehicleModel { part def Dummy; part def Engine; }"
-    eng_before = next(e["@id"] for e in
-                      to_interchange(base, stable_ids=True)["@graph"]
-                      if e.get("declaredName") == "Engine")
-    eng_after = next(e["@id"] for e in
-                     to_interchange(edited, stable_ids=True)["@graph"]
-                     if e.get("declaredName") == "Engine")
+    eng_before = next(
+        e["@id"]
+        for e in to_interchange(base, stable_ids=True)["@graph"]
+        if e.get("declaredName") == "Engine"
+    )
+    eng_after = next(
+        e["@id"]
+        for e in to_interchange(edited, stable_ids=True)["@graph"]
+        if e.get("declaredName") == "Engine"
+    )
     print("after inserting an unrelated sibling BEFORE Engine —")
-    print("  position ids: id", "unchanged" if
-          next(e["@id"] for e in to_interchange(base)["@graph"]
-               if e.get("declaredName") == "Engine")
-          == next(e["@id"] for e in to_interchange(edited)["@graph"]
-                  if e.get("declaredName") == "Engine") else "SHIFTED")
-    print("  stable ids:   id", "unchanged" if eng_before == eng_after
-          else "SHIFTED")
+    print(
+        "  position ids: id",
+        (
+            "unchanged"
+            if next(
+                e["@id"]
+                for e in to_interchange(base)["@graph"]
+                if e.get("declaredName") == "Engine"
+            )
+            == next(
+                e["@id"]
+                for e in to_interchange(edited)["@graph"]
+                if e.get("declaredName") == "Engine"
+            )
+            else "SHIFTED"
+        ),
+    )
+    print("  stable ids:   id", "unchanged" if eng_before == eng_after else "SHIFTED")
 
     banner("5) reconcile_ids — a registry sidecar follows the model forever")
     print("stable ids still re-mint when an ancestor is RENAMED (the")
@@ -145,61 +164,78 @@ def main() -> None:
     print("file and reconcile against it: name-matched elements adopt")
     print("their old ids indefinitely.")
     registry = to_interchange(base, stable_ids=True)
-    eng_v1 = next(e["@id"] for e in registry["@graph"]
-                  if e.get("declaredName") == "Engine")
+    eng_v1 = next(
+        e["@id"] for e in registry["@graph"] if e.get("declaredName") == "Engine"
+    )
     derived = to_interchange(edited, stable_ids=True)
-    eng_derived = next(e["@id"] for e in derived["@graph"]
-                       if e.get("declaredName") == "Engine")
+    eng_derived = next(
+        e["@id"] for e in derived["@graph"] if e.get("declaredName") == "Engine"
+    )
     reconciled = reconcile_ids(derived, registry)
-    eng_v2 = next(e["@id"] for e in reconciled["@graph"]
-                  if e.get("declaredName") == "Engine")
+    eng_v2 = next(
+        e["@id"] for e in reconciled["@graph"] if e.get("declaredName") == "Engine"
+    )
     print("Engine id, round 1 (registry):  ", eng_v1)
-    print("Engine id, round 2 derived:     ", eng_derived,
-          "← re-minted (P→Vehicle rename)")
-    print("Engine id, round 2 reconciled:  ", eng_v2,
-          "SAME" if eng_v2 == eng_v1 else "shifted")
+    print(
+        "Engine id, round 2 derived:     ",
+        eng_derived,
+        "← re-minted (P→Vehicle rename)",
+    )
+    print(
+        "Engine id, round 2 reconciled:  ",
+        eng_v2,
+        "SAME" if eng_v2 == eng_v1 else "shifted",
+    )
     ids = [e["@id"] for e in reconciled["@graph"]]
-    print("graph-wide unique after adopt:  ",
-          len(ids) == len(set(ids)), f"({len(ids)} elements)")
+    print(
+        "graph-wide unique after adopt:  ",
+        len(ids) == len(set(ids)),
+        f"({len(ids)} elements)",
+    )
 
     print("\nregistry carriers reconcile_ids() accepts: a Path (below),")
     print("a path str, the JSON text, or the document dict.")
     from pathlib import Path
     import tempfile
+
     tmp = Path(tempfile.mkdtemp())
     (tmp / "model.json").write_text(interchange_to_json_text(registry))
-    doc2 = to_interchange(loads(edited),
-                          reconcile_with=tmp / "model.json")
-    eng_v3 = next(e["@id"] for e in doc2["@graph"]
-                  if e.get("declaredName") == "Engine")
+    doc2 = to_interchange(loads(edited), reconcile_with=tmp / "model.json")
+    eng_v3 = next(e["@id"] for e in doc2["@graph"] if e.get("declaredName") == "Engine")
     print("from-file reconcile keeps the id:", eng_v3 == eng_v1)
 
     banner("6) doc_ids=True — explicit ids carried in the model's text")
     print("doc /* @id: EN */ INSIDE the element's braces fixes its @id:")
-    v_car = ("package Car { doc /* @id: TR */ part def Traction; "
-             "part def Engine { doc /* @id: EN */ attribute cylinders; } }")
-    v2_model = ("package VehicleFleet { doc /* @id: TR */ part def Traction; "
-                "part def Engine { doc /* @id: EN */ attribute cylinders;"
-                " } }")
+    v_car = (
+        "package Car { doc /* @id: TR */ part def Traction; "
+        "part def Engine { doc /* @id: EN */ attribute cylinders; } }"
+    )
+    v2_model = (
+        "package VehicleFleet { doc /* @id: TR */ part def Traction; "
+        "part def Engine { doc /* @id: EN */ attribute cylinders;"
+        " } }"
+    )
     d4 = to_interchange(loads(v_car), doc_ids=True)
     d5 = to_interchange(loads(v2_model), doc_ids=True)
-    tr4 = next(e["@id"] for e in d4["@graph"]
-               if e.get("declaredName") == "Traction")
-    tr5 = next(e["@id"] for e in d5["@graph"]
-               if e.get("declaredName") == "Traction")
-    en4 = next(e["@id"] for e in d4["@graph"]
-               if e.get("declaredName") == "Engine")
-    en5 = next(e["@id"] for e in d5["@graph"]
-               if e.get("declaredName") == "Engine")
+    tr4 = next(e["@id"] for e in d4["@graph"] if e.get("declaredName") == "Traction")
+    tr5 = next(e["@id"] for e in d5["@graph"] if e.get("declaredName") == "Traction")
+    en4 = next(e["@id"] for e in d4["@graph"] if e.get("declaredName") == "Engine")
+    en5 = next(e["@id"] for e in d5["@graph"] if e.get("declaredName") == "Engine")
     print("Traction @id (claims TR): ", tr4, "→", "TR" if tr4 == "TR" else "derived")
     print("Engine  @id (claims EN): ", en4, "→", "EN" if en4 == "EN" else "derived")
     print("after package rename Car→VehicleFleet — explicit ids follow")
-    print("(the comments moved with the text): Traction", "SAME" if tr5 == tr4 else "shifted",
-          "| Engine", "SAME (EN)" if en5 == en4 else "shifted")
+    print(
+        "(the comments moved with the text): Traction",
+        "SAME" if tr5 == tr4 else "shifted",
+        "| Engine",
+        "SAME (EN)" if en5 == en4 else "shifted",
+    )
     print("\nAPI: to_interchange(model, doc_ids=True); CLI: t.b.d. with --embed-ids")
     print("\nCLI (today): sysmlpy export model.sysml --stable-ids")
-    print("             sysmlpy export model.sysml --reconcile-with model.json"
-          " -o model.json")
+    print(
+        "             sysmlpy export model.sysml --reconcile-with model.json"
+        " -o model.json"
+    )
     print("scope + L3 options: docs/stable-identities.md")
 
 

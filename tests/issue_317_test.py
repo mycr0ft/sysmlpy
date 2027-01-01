@@ -15,15 +15,18 @@ INCOMPATIBLE = "CALC_INCOMPATIBLE_ARGUMENT"
 
 
 def _counts(model, code):
-    return [sum(issue.code == code for issue in sp.analyze(model, style_checks=False))
-            for _ in range(10)]
+    return [
+        sum(issue.code == code for issue in sp.analyze(model, style_checks=False))
+        for _ in range(10)
+    ]
 
 
 def test_sixty_call_sites_are_always_reported():
     """The report's model: 60 missing-argument diagnostics, every run."""
     calls = "".join(f"attribute v{i} = f(1);" for i in range(60))
-    model = sp.loads("package P { calc def f { in a; in b; return r = a; }"
-                     + calls + "}")
+    model = sp.loads(
+        "package P { calc def f { in a; in b; return r = a; }" + calls + "}"
+    )
 
     assert _counts(model, MISSING) == [60] * 10
 
@@ -32,8 +35,9 @@ def test_many_call_sites_are_always_reported():
     """The same stability at a size that churns through far more grammar
     dicts before the last body is reached."""
     calls = "".join(f"attribute v{i} = f(1);" for i in range(200))
-    model = sp.loads("package P { calc def f { in a; in b; return r = a; }"
-                     + calls + "}")
+    model = sp.loads(
+        "package P { calc def f { in a; in b; return r = a; }" + calls + "}"
+    )
 
     counts = _counts(model, MISSING)
 
@@ -61,19 +65,26 @@ def test_two_calls_in_one_body_are_both_reported():
         " calc def test { return r = f(1) + f(2); } }"
     )
 
-    issues = [issue for issue in sp.analyze(model, style_checks=False)
-              if issue.code == MISSING]
+    issues = [
+        issue
+        for issue in sp.analyze(model, style_checks=False)
+        if issue.code == MISSING
+    ]
 
     assert len(issues) == 2
 
 
 def test_genuinely_missing_argument_still_fails():
     """The reported diagnostic is not suppressed by the fix."""
-    model = sp.loads("package P { calc def f { in a; in b; return r = a; }"
-                     " attribute v = f(1); }")
+    model = sp.loads(
+        "package P { calc def f { in a; in b; return r = a; }" " attribute v = f(1); }"
+    )
 
-    issues = [issue for issue in sp.analyze(model, style_checks=False)
-              if issue.code == MISSING]
+    issues = [
+        issue
+        for issue in sp.analyze(model, style_checks=False)
+        if issue.code == MISSING
+    ]
 
     assert len(issues) == 1
     assert "expects at least 2 argument(s), supplied 1" in issues[0].message
@@ -84,7 +95,8 @@ def test_complete_calls_report_nothing():
     """A call that supplies every required argument stays clean, so the fix
     cannot pass by reporting unconditionally."""
     calls = "".join(f"attribute v{i} = f(1, 2);" for i in range(60))
-    model = sp.loads("package P { calc def f { in a; in b; return r = a; }"
-                     + calls + "}")
+    model = sp.loads(
+        "package P { calc def f { in a; in b; return r = a; }" + calls + "}"
+    )
 
     assert _counts(model, MISSING) == [0] * 10

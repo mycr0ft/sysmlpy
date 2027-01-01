@@ -16,10 +16,8 @@ def _norm(dumped):
 def test_issue_170_three_top_level_headers_stay_distinct():
     cases = {
         "package P { part def T; }": "package P { part def T; }",
-        "library package P { part def T; }":
-            "library package P { part def T; }",
-        "standard library package P { part def T; }":
-            "standard library package P { part def T; }",
+        "library package P { part def T; }": "library package P { part def T; }",
+        "standard library package P { part def T; }": "standard library package P { part def T; }",
     }
     for source, expect in cases.items():
         assert _norm(sp.loads(source).dump()) == expect

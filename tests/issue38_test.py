@@ -32,35 +32,44 @@ def _dump_line(dump, token):
     return [ln.strip() for ln in dump.splitlines() if token in ln][0]
 
 
-@pytest.mark.parametrize("src,token,expected", [
-    ("attribute :>> A::x, B::x;", ":>>", "attribute :>> A::x, B::x;"),
-    ("attribute :>> A::x, B::x : Real;", ":>>", "attribute :>> A::x, B::x : Real;"),
-    ("attribute y :>> A::x, B::x;", ":>>", "attribute y :>> A::x, B::x;"),
-    ("attribute :>> A::x;", ":>>", "attribute :>> A::x;"),
-])
+@pytest.mark.parametrize(
+    "src,token,expected",
+    [
+        ("attribute :>> A::x, B::x;", ":>>", "attribute :>> A::x, B::x;"),
+        ("attribute :>> A::x, B::x : Real;", ":>>", "attribute :>> A::x, B::x : Real;"),
+        ("attribute y :>> A::x, B::x;", ":>>", "attribute y :>> A::x, B::x;"),
+        ("attribute :>> A::x;", ":>>", "attribute :>> A::x;"),
+    ],
+)
 def test_redefinition_list_keeps_its_commas(src, token, expected):
     _, dump = _lines(src)
     assert _dump_line(dump, token) == expected
 
 
-@pytest.mark.parametrize("src,expected", [
-    ("attribute ::> A ::> B;", "attribute ::> A ::> B;"),
-    ("attribute ::> A;", "attribute ::> A;"),
-])
+@pytest.mark.parametrize(
+    "src,expected",
+    [
+        ("attribute ::> A ::> B;", "attribute ::> A ::> B;"),
+        ("attribute ::> A;", "attribute ::> A;"),
+    ],
+)
 def test_reference_list_repeats_the_operator(src, expected):
     """The grammar accepts `::> A ::> B`, not `::> A, B`."""
     _, dump = _lines(src)
     assert _dump_line(dump, "::>") == expected
 
 
-@pytest.mark.parametrize("src", [
-    "attribute :>> A::x, B::x;",
-    "attribute :>> A::x, B::x : Real;",
-    "attribute y :>> A::x, B::x;",
-    "part p :>> A::q, B::q;",
-    "attribute ::> A ::> B;",
-    "part p { attribute :>> A::x, B::x; }",
-])
+@pytest.mark.parametrize(
+    "src",
+    [
+        "attribute :>> A::x, B::x;",
+        "attribute :>> A::x, B::x : Real;",
+        "attribute y :>> A::x, B::x;",
+        "part p :>> A::q, B::q;",
+        "attribute ::> A ::> B;",
+        "part p { attribute :>> A::x, B::x; }",
+    ],
+)
 def test_redefinition_dump_is_a_fixed_point(src):
     model, dump = _lines(src)
     model2, warns = parse(dump)
@@ -74,13 +83,18 @@ def test_no_space_joined_redefinition_survives():
     assert ":>> A::x B::x" not in dump
 
 
-@pytest.mark.skipif(not (LIB / "domain/Quantities and Units/SI.sysml").exists(),
-                    reason="library layout differs")
-@pytest.mark.parametrize("rel", [
-    "domain/Quantities and Units/SI.sysml",
-    "domain/Quantities and Units/SIPrefixes.sysml",
-    "domain/Quantities and Units/USCustomaryUnits.sysml",
-])
+@pytest.mark.skipif(
+    not (LIB / "domain/Quantities and Units/SI.sysml").exists(),
+    reason="library layout differs",
+)
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "domain/Quantities and Units/SI.sysml",
+        "domain/Quantities and Units/SIPrefixes.sysml",
+        "domain/Quantities and Units/USCustomaryUnits.sysml",
+    ],
+)
 def test_redefinition_heavy_library_files_round_trip(rel):
     """These three could not be re-parsed before #38."""
     with warnings.catch_warnings():

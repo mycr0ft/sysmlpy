@@ -60,7 +60,6 @@ def test_issue_323_the_row_is_kept_and_does_not_count_as_a_violation():
 
 def test_issue_323_applied_metadata_evaluates():
     """The bound case stays evaluable: the check is not disabled outright."""
-    rows = {r.qualified_name: (r.value, r.reason)
-            for r in _report(APPLIED).results}
+    rows = {r.qualified_name: (r.value, r.reason) for r in _report(APPLIED).results}
 
     assert rows["P::Tag::onlyComments"] == (True, None), rows

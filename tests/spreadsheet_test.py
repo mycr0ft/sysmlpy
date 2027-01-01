@@ -18,9 +18,13 @@ import pytest
 
 from sysmlpy import loads, check_constraints, evaluate_expression
 from sysmlpy.spreadsheet import (
-    tabular_view_to_csv, data_value_tabular_to_csv,
-    relationship_matrix_to_csv, write_xlsx,
-    import_values_csv, import_values_xlsx, parse_value_literal,
+    tabular_view_to_csv,
+    data_value_tabular_to_csv,
+    relationship_matrix_to_csv,
+    write_xlsx,
+    import_values_csv,
+    import_values_xlsx,
+    parse_value_literal,
 )
 
 MODEL = """package VehicleSpec {
@@ -58,6 +62,7 @@ class TestParseValueLiteral:
 
     def test_unit_string(self):
         from sysmlpy.usage import ureg
+
         assert parse_value_literal("1200 kg") == 1200 * ureg.kg
         assert parse_value_literal("80 km/h") == 80 * ureg("km/h")
 
@@ -75,13 +80,13 @@ class TestCsvExport:
     def test_tabular_header_and_rows(self):
         text = tabular_view_to_csv(loads(MODEL))
         rows = list(csv.reader(io.StringIO(text)))
-        assert rows[0] == ["Name", "Type", "Kind", "Parent",
-                           "Typed By", "Specializes"]
+        assert rows[0] == ["Name", "Type", "Kind", "Parent", "Typed By", "Specializes"]
         names = {r[0] for r in rows[1:]}
         assert {"Vehicle", "Wheel", "mass", "radius", "wheels"} <= names
 
     def test_tabular_csv_via_view_format(self):
         from sysmlpy.plantuml import as_tabular_view
+
         direct = as_tabular_view(loads(MODEL), output_format="csv")
         assert list(csv.reader(io.StringIO(direct)))[0][0] == "Name"
 
@@ -104,8 +109,7 @@ class TestCsvExport:
         assert rows[1][0] == "Vehicle"
 
     def test_csv_quoting(self):
-        m = loads('package P { part def V { attribute note : String '
-                  ':= "a, b"; } }')
+        m = loads("package P { part def V { attribute note : String " ':= "a, b"; } }')
         text = data_value_tabular_to_csv(m)
         assert '"a, b"' in text  # embedded comma is quoted
 
@@ -122,9 +126,11 @@ class TestCsvExport:
 # XLSX export
 # ---------------------------------------------------------------------------
 
+
 def _has_openpyxl():
     try:
         import openpyxl  # noqa: F401
+
         return True
     except ImportError:
         return False
@@ -142,6 +148,7 @@ class TestXlsxExport:
         out = tmp_path / "model.xlsx"
         write_xlsx(loads(MODEL), out)
         import openpyxl
+
         wb = openpyxl.load_workbook(out)
         assert set(wb.sheetnames) == {"Tabular", "DataValues", "Matrix"}
 
@@ -150,20 +157,21 @@ class TestXlsxExport:
         out = tmp_path / "sel.xlsx"
         write_xlsx(loads(MODEL), out, include=("data_value",))
         import openpyxl
+
         wb = openpyxl.load_workbook(out)
         assert wb.sheetnames == ["DataValues"]
 
     @needs_openpyxl
     def test_unknown_sheet_kind_raises(self, tmp_path):
         with pytest.raises(ValueError):
-            write_xlsx(loads(MODEL), tmp_path / "x.xlsx",
-                       include=("bogus",))
+            write_xlsx(loads(MODEL), tmp_path / "x.xlsx", include=("bogus",))
 
     @needs_openpyxl
     def test_header_row_bold(self, tmp_path):
         out = tmp_path / "b.xlsx"
         write_xlsx(loads(MODEL), out, include=("tabular",))
         import openpyxl
+
         ws = openpyxl.load_workbook(out)["Tabular"]
         assert all(c.font.bold for c in ws[1])
 
@@ -194,6 +202,7 @@ class TestImportValuesCsv:
 
     def test_name_value_unit(self):
         from sysmlpy.usage import ureg
+
         b = import_values_csv("Name,Value,Unit\nmass,1200,kg\n")
         assert b == {"mass": 1200 * ureg.kg}
 
@@ -244,6 +253,7 @@ class TestImportValuesXlsx:
     @needs_openpyxl
     def test_round_trip_through_xlsx(self, tmp_path):
         import openpyxl
+
         wb = openpyxl.Workbook()
         ws = wb.active
         ws.append(["Name", "Value", "Unit"])
@@ -252,6 +262,7 @@ class TestImportValuesXlsx:
         f = tmp_path / "values.xlsx"
         wb.save(f)
         from sysmlpy.usage import ureg
+
         b = import_values_xlsx(f)
         assert b == {"mass": 1200 * ureg.kg, "speed": 80}
 
@@ -276,8 +287,20 @@ class TestCli:
 
     def test_view_csv_format(self, tmp_path, capsys):
         from sysmlpy.__main__ import main
-        assert main(["view", str(self._model_file(tmp_path)),
-                     "--view", "tabular", "--format", "csv"]) == 0
+
+        assert (
+            main(
+                [
+                    "view",
+                    str(self._model_file(tmp_path)),
+                    "--view",
+                    "tabular",
+                    "--format",
+                    "csv",
+                ]
+            )
+            == 0
+        )
         out = capsys.readouterr().out
         assert out.startswith("Name,Type,Kind,Parent")
 
@@ -286,9 +309,19 @@ class TestCli:
         values = tmp_path / "values.csv"
         values.write_text("Name,Value\nmass,6000\n")
         from sysmlpy.__main__ import main
-        assert main([
-            "eval", str(f), "--constraints", "--set-file", str(values),
-        ]) == 0
+
+        assert (
+            main(
+                [
+                    "eval",
+                    str(f),
+                    "--constraints",
+                    "--set-file",
+                    str(values),
+                ]
+            )
+            == 0
+        )
         assert "2 passed" in capsys.readouterr().out
 
     def test_eval_set_file_overridden_by_set(self, tmp_path, capsys):
@@ -296,41 +329,82 @@ class TestCli:
         values = tmp_path / "values.csv"
         values.write_text("Name,Value\nmass,6000\n")
         from sysmlpy.__main__ import main
+
         # --set wins over the file: mass=50 fails c1 and c3
-        assert main([
-            "eval", str(f), "--constraints", "--set-file", str(values),
-            "--set", "mass=50",
-        ]) == 1
+        assert (
+            main(
+                [
+                    "eval",
+                    str(f),
+                    "--constraints",
+                    "--set-file",
+                    str(values),
+                    "--set",
+                    "mass=50",
+                ]
+            )
+            == 1
+        )
 
     def test_eval_set_file_missing(self, tmp_path):
         from sysmlpy.__main__ import main
-        assert main([
-            "eval", str(self._model_file(tmp_path)), "--constraints",
-            "--set-file", str(tmp_path / "nope.csv"),
-        ]) == 2
+
+        assert (
+            main(
+                [
+                    "eval",
+                    str(self._model_file(tmp_path)),
+                    "--constraints",
+                    "--set-file",
+                    str(tmp_path / "nope.csv"),
+                ]
+            )
+            == 2
+        )
 
     def test_eval_set_file_bad_layout(self, tmp_path):
         f = self._model_file(tmp_path)
         values = tmp_path / "bad.csv"
         values.write_text("Foo,Bar\nbaz,qux\n")
         from sysmlpy.__main__ import main
-        assert main([
-            "eval", str(f), "--constraints", "--set-file", str(values),
-        ]) == 1
+
+        assert (
+            main(
+                [
+                    "eval",
+                    str(f),
+                    "--constraints",
+                    "--set-file",
+                    str(values),
+                ]
+            )
+            == 1
+        )
 
     @needs_openpyxl
     def test_xlsx_command(self, tmp_path):
         from sysmlpy.__main__ import main
+
         out = tmp_path / "model.xlsx"
-        assert main([
-            "xlsx", str(self._model_file(tmp_path)), "-o", str(out),
-        ]) == 0
+        assert (
+            main(
+                [
+                    "xlsx",
+                    str(self._model_file(tmp_path)),
+                    "-o",
+                    str(out),
+                ]
+            )
+            == 0
+        )
         import openpyxl
+
         wb = openpyxl.load_workbook(out)
         assert "Tabular" in wb.sheetnames
 
     def test_xlsx_missing_output_arg(self, tmp_path, capsys):
         from sysmlpy.__main__ import main
+
         # -o is required: argparse exits the process with code 2
         with pytest.raises(SystemExit):
             main(["xlsx", str(self._model_file(tmp_path))])
@@ -339,10 +413,18 @@ class TestCli:
         if _has_openpyxl():
             pytest.skip("openpyxl installed — cannot simulate absence here")
         from sysmlpy.__main__ import main
-        assert main([
-            "xlsx", str(self._model_file(tmp_path)), "-o",
-            str(tmp_path / "x.xlsx"),
-        ]) == 1
+
+        assert (
+            main(
+                [
+                    "xlsx",
+                    str(self._model_file(tmp_path)),
+                    "-o",
+                    str(tmp_path / "x.xlsx"),
+                ]
+            )
+            == 1
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -352,6 +434,7 @@ class TestCli:
 
 def test_public_exports():
     import sysmlpy
+
     assert sysmlpy.tabular_view_to_csv is tabular_view_to_csv
     assert sysmlpy.import_values_csv is import_values_csv
     assert sysmlpy.import_values_xlsx is import_values_xlsx

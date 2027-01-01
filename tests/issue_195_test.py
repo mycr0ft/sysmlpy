@@ -27,13 +27,10 @@ def _only(src: str):
 
 def test_reporter_reproducer():
     """The exact probe from the issue: every row must end True True."""
-    model = sysmlpy.loads(
-        "package P { action def A { action a; fork f; terminate; } }"
-    )
+    model = sysmlpy.loads("package P { action def A { action a; fork f; terminate; } }")
     a = model.find_one("A")
     rows = [
-        (node.sysml_type, hasattr(node, "parent"),
-         getattr(node, "parent", None) is a)
+        (node.sysml_type, hasattr(node, "parent"), getattr(node, "parent", None) is a)
         for node in a.children
     ]
     assert rows == [
@@ -72,9 +69,7 @@ def test_unnamed_terminate_gets_a_parent():
 
 
 def test_control_nodes_in_perform_action_body_get_parents():
-    model, issues = _only(
-        "package P { part def V { perform action run { fork f; } } }"
-    )
+    model, issues = _only("package P { part def V { perform action run { fork f; } } }")
     assert issues == []
     run = model.find_one("run")
     fork = model.find_one("f")
@@ -94,9 +89,7 @@ def test_parent_chain_walks_up_to_the_model():
 
 
 def test_control_nodes_are_covered_by_stable_ids():
-    model, _ = _only(
-        "package P { action def A { action a; fork f; terminate; } }"
-    )
+    model, _ = _only("package P { action def A { action a; fork f; terminate; } }")
     a = model.find_one("A")
     ids = sysmlpy.stable_ids(model)
     for node in a.children:

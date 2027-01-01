@@ -5,6 +5,7 @@ Created on Mon May 29 23:20:18 2023
 
 @author: mycr0ft
 """
+
 import pytest
 
 from sysmlpy import load, loads, load_grammar
@@ -65,6 +66,7 @@ def test_loads_wrapped_bare_definition():
     style, e.g. Simple Tests/DecisionTest.sysml) by synthesizing a
     package wrapper."""
     from sysmlpy import loads_wrapped
+
     m = loads_wrapped("part def Camera;\n")
     assert len(m.children) == 1
     assert type(m.children[0]).__name__ == "Package"
@@ -76,6 +78,7 @@ def test_loads_wrapped_passthrough_packaged():
     """Content already in a package passes through untouched (no
     double wrap)."""
     from sysmlpy import loads_wrapped
+
     text = "package P {\n    part def C;\n}\n"
     m = loads_wrapped(text)
     assert len(m.children) == 1
@@ -85,6 +88,7 @@ def test_loads_wrapped_passthrough_packaged():
 def test_loads_wrapped_standard_library_package():
     """`standard library package` headers also pass through."""
     from sysmlpy import loads_wrapped
+
     text = "standard library package Foo {\n    part def Bar;\n}\n"
     m = loads_wrapped(text)
     assert len(m.children) == 1
@@ -92,6 +96,7 @@ def test_loads_wrapped_standard_library_package():
 
 def test_loads_wrapped_custom_package_name():
     from sysmlpy import loads_wrapped
+
     m = loads_wrapped("part def Camera;\n", package_name="OMG")
     assert m.children[0].name == "OMG"
 
@@ -99,10 +104,11 @@ def test_loads_wrapped_custom_package_name():
 def test_load_wrapped_file_pointer_and_typecheck():
     import io
     from sysmlpy import load_wrapped
+
     m = load_wrapped(io.StringIO("port def C;\n"))
     assert type(m.children[0]).__name__ == "Package"
     with pytest.raises(TypeError):
-        load_wrapped("port def C;\n")   # str is not file-like
+        load_wrapped("port def C;\n")  # str is not file-like
 
 
 def test_loads_wrapped_omg_corpus_snippets():
@@ -110,13 +116,17 @@ def test_loads_wrapped_omg_corpus_snippets():
     loads_wrapped (regression for the corpus sweep 'package-less
     rejects')."""
     import os
+
     base = os.environ.get("OMG_CORPUS_ROOT")
     if not base or not os.path.isdir(base):
         pytest.skip("OMG corpus not available")
     from sysmlpy import loads_wrapped
-    for rel in ("examples/Simple Tests/DecisionTest.sysml",
-                "examples/Simple Tests/ControlNodeTest.sysml",
-                "examples/Camera Example/Camera.sysml"):
+
+    for rel in (
+        "examples/Simple Tests/DecisionTest.sysml",
+        "examples/Simple Tests/ControlNodeTest.sysml",
+        "examples/Camera Example/Camera.sysml",
+    ):
         with open(os.path.join(base, rel), encoding="utf-8") as fh:
             m = loads_wrapped(fh.read())
         assert len(m.children) == 1
@@ -125,6 +135,7 @@ def test_loads_wrapped_omg_corpus_snippets():
 def test_loads_wrapped_roundtrip():
     """Wrapped snippets round-trip through classtree().dump()."""
     from sysmlpy import loads_wrapped
+
     text = "action def DecisionTest {\n    action A1;\n}\n"
     m = loads_wrapped(text)
     dumped = classtree(m).dump()

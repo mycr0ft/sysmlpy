@@ -127,8 +127,7 @@ def test_semantic_flags_usage_and_variant():
     assert all(v.is_variant for v in four)
     dia = _find(model, "Attribute", "diameter")
     assert dia is not None and dia.is_variation is True
-    assert [v.name for v in dia.variants()] == [
-        "smallDiameter", "largeDiameter"]
+    assert [v.name for v in dia.variants()] == ["smallDiameter", "largeDiameter"]
     assert dia.variants()[0].is_variant is True
     assert dia.variants()[0].is_variation is False
 
@@ -141,9 +140,10 @@ def test_variant_types_helper():
     # Now with typing
     src2 = SRC.replace(
         "variant part transmissionAutomatic;",
-        "variant part transmissionAutomatic : Vehicle;").replace(
-        "variant part transmissionManual;",
-        "variant part transmissionManual : Vehicle;")
+        "variant part transmissionAutomatic : Vehicle;",
+    ).replace(
+        "variant part transmissionManual;", "variant part transmissionManual : Vehicle;"
+    )
     model2 = parse(src2)[0]
     tc2 = _find(model2, "Part", "TransmissionChoices")
     types = tc2.variant_types()
@@ -153,9 +153,11 @@ def test_variant_types_helper():
 def test_official_vehicle_example_parses_and_roundtrips(tmp_path):
     import pathlib
     import pytest
+
     candidate = pathlib.Path(
         "/home/jfox/proj/SysML-v2-Release/sysml/src/examples/"
-        "Vehicle Example/SysML v2 Spec Annex A SimpleVehicleModel.sysml")
+        "Vehicle Example/SysML v2 Spec Annex A SimpleVehicleModel.sysml"
+    )
     if not candidate.exists():
         pytest.skip("SysML-v2-Release checkout not present")
     text = candidate.read_text(encoding="utf-8")

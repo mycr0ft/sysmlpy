@@ -8,19 +8,19 @@ import sysmlpy
 
 
 def test_issue_183_doc_after_member_stays_after():
-    source = 'package P { part def A { part p; doc /* About A */ } }'
+    source = "package P { part def A { part p; doc /* About A */ } }"
     dumped = sysmlpy.loads(source).dump()
-    assert dumped.index('part p;') < dumped.index('doc /* About A */')
+    assert dumped.index("part p;") < dumped.index("doc /* About A */")
 
 
 def test_issue_183_doc_between_members_stays_between():
-    source = 'package P { part def A { part p; doc /* mid */ part q; } }'
+    source = "package P { part def A { part p; doc /* mid */ part q; } }"
     dumped = sysmlpy.loads(source).dump()
-    assert dumped.index('part p;') < dumped.index('doc /* mid */')
-    assert dumped.index('doc /* mid */') < dumped.index('part q;')
+    assert dumped.index("part p;") < dumped.index("doc /* mid */")
+    assert dumped.index("doc /* mid */") < dumped.index("part q;")
 
 
 def test_issue_183_doc_position_stable_over_round_trip():
-    source = 'package P { part def A { part p; doc /* mid */ part q; } }'
+    source = "package P { part def A { part p; doc /* mid */ part q; } }"
     first = sysmlpy.loads(source).dump()
     assert sysmlpy.loads(first).dump() == first

@@ -37,10 +37,15 @@ FIXTURES = Path(__file__).parent / "fixtures" / "report_2026_11"
 # matter (see sysmlpy-development skill).  Prefer its binary; the plain
 # checkout's bin/sysml (0.8.x, Sep 2026) predates both diagnostics and
 # accepts everything, which would pin a meaningless "both accept".
-_OPENSYSML_REFERENCE = Path.home() / "proj" / "third_party" / "OpenSysML-reference" / "bin" / "sysml"
-_OPENSYSML_WORKTREE = Path.home() / "proj" / "third_party" / "OpenSysML" / "bin" / "sysml"
-OPENSYSML_BIN = (_OPENSYSML_REFERENCE if _OPENSYSML_REFERENCE.is_file()
-                 else _OPENSYSML_WORKTREE)
+_OPENSYSML_REFERENCE = (
+    Path.home() / "proj" / "third_party" / "OpenSysML-reference" / "bin" / "sysml"
+)
+_OPENSYSML_WORKTREE = (
+    Path.home() / "proj" / "third_party" / "OpenSysML" / "bin" / "sysml"
+)
+OPENSYSML_BIN = (
+    _OPENSYSML_REFERENCE if _OPENSYSML_REFERENCE.is_file() else _OPENSYSML_WORKTREE
+)
 
 
 def _fixture(name):
@@ -66,7 +71,9 @@ def _opensysml_verdict(path):
         pytest.skip("OpenSysML checkout not built (bin/sysml)")
     run = subprocess.run(
         [str(OPENSYSML_BIN), "-validate", str(path)],
-        capture_output=True, text=True, timeout=120,
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
     out = run.stdout + run.stderr
     clean = "no errors" in out
@@ -76,6 +83,7 @@ def _opensysml_verdict(path):
 # --------------------------------------------------------------------------
 # sysmlpy verdicts (always pinned)
 # --------------------------------------------------------------------------
+
 
 def test_qualified_allocation_sysmlpy_resolves():
     """sysmlpy treats the qualified sibling-package allocation endpoint as
@@ -114,6 +122,7 @@ def test_version_pins_repro_env():
 # verbatim), TypedAllocation accepted.
 # --------------------------------------------------------------------------
 
+
 def test_qualified_allocation_opensysml_rejects():
     clean, out = _opensysml_verdict(_fixture("QualifiedAllocation.sysml"))
     assert not clean, out
@@ -125,8 +134,7 @@ def test_qualified_allocation_imported_opensysml_rejects():
     imported form 'makes OpenSysML accept the test' doesn't hold on
     0.12.1-998-gddc4a547fe; both endpoints still fail with
     connector-end-referent.  Record the delta either way."""
-    clean, out = _opensysml_verdict(
-        _fixture("QualifiedAllocationImported.sysml"))
+    clean, out = _opensysml_verdict(_fixture("QualifiedAllocationImported.sysml"))
     if clean:
         pytest.skip("OpenSysML now accepts the imported form — update this pin")
 

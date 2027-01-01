@@ -7,8 +7,8 @@ package holding ``Sensor``) was misreported INCOMPATIBLE_SUBSETTING.  The
 resolver now also consults enclosing-namespace imports.  A name not visible
 from any scope on the chain is still undefined.
 """
-import sysmlpy
 
+import sysmlpy
 
 SRC_IMPORT_VISIBLE = """package Measures { attribute readings[*]; }
 package P { private import Measures::*;
@@ -40,6 +40,5 @@ def test_import_visible_bare_subsetting_target_clean():
 def test_import_invisible_target_still_flagged():
     issues = _errors(SRC_NOT_VISIBLE)
     assert any(
-        code == "UNDEFINED_SYMBOL" and ref == "notThere"
-        for code, ref in issues
+        code == "UNDEFINED_SYMBOL" and ref == "notThere" for code, ref in issues
     ), issues

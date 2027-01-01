@@ -46,7 +46,9 @@ def blocks_of(text: str):
         start = match.end() + 1
         end_match = CLOSE.search(text, start)
         if end_match is None:
-            raise SystemExit(f"unterminated python fence at line {text.count(chr(10), 0, match.start()) + 1}")
+            raise SystemExit(
+                f"unterminated python fence at line {text.count(chr(10), 0, match.start()) + 1}"
+            )
         source = text[start : end_match.start()]
         yield text.count("\n", 0, match.start()) + 1, source
 
@@ -93,7 +95,10 @@ def main() -> int:
         failures.extend(page_failures)
     if failures:
         print("\n\n".join(failures), file=sys.stderr)
-        print(f"\n{len(failures)} problem(s) in the temporal documentation", file=sys.stderr)
+        print(
+            f"\n{len(failures)} problem(s) in the temporal documentation",
+            file=sys.stderr,
+        )
         return 1
     print(f"every block behaved as documented ({len(DOCS)} pages, {total} blocks)")
     return 0

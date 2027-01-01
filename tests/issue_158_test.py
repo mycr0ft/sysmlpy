@@ -24,7 +24,8 @@ package P {
 def _uncovered():
     model = sp.loads(_MODEL)
     return [
-        issue for issue in sp.analyze(model, style_checks=False)
+        issue
+        for issue in sp.analyze(model, style_checks=False)
         if issue.code == "REQUIREMENT_UNCOVERED"
     ]
 
@@ -43,8 +44,7 @@ def test_issue_158_anonymous_usages_distinguished():
     usage in ``part def X`` shown above: still ``X(anonymous-1)``, never
     the literal ``None``.
     """
-    anon = sorted(i.reference for i in _uncovered()
-                  if "(anonymous" in i.reference)
+    anon = sorted(i.reference for i in _uncovered() if "(anonymous" in i.reference)
     assert anon == ["P::X(anonymous-1)"]
 
 

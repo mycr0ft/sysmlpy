@@ -5,10 +5,10 @@
 ``_search_extras``) but the stable-ID walker visited only ``children``, so a
 transition was absent from the map and ``t.stable_id`` returned ``None``.
 """
+
 import sysmlpy as sp
 
-SRC = ("package P { state def S { state a; state b; "
-       "transition t first a then b; } }")
+SRC = "package P { state def S { state a; state b; " "transition t first a then b; } }"
 
 
 def test_transition_reachable_and_named():
@@ -42,8 +42,9 @@ def test_transition_stable_id_stable_across_reparse():
 
 
 def test_unnamed_transition():
-    src = ("package P { state def S { state a; state b; "
-           "transition first a then b; } }")
+    src = (
+        "package P { state def S { state a; state b; " "transition first a then b; } }"
+    )
     m = sp.loads(src)
     (t,) = m.find(sysml_type="transition")
     ids = sp.stable_ids(m)

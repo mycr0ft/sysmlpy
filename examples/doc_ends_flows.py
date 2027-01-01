@@ -88,7 +88,7 @@ def section_1_api_tree():
         kind = type(el).__name__
         name = getattr(el, "name", "?")
         print("  " * depth + "- " + kind + ": " + str(name))
-        for child in (el.children or []):
+        for child in el.children or []:
             walk(child, depth + 1)
 
     walk(package)
@@ -102,23 +102,32 @@ def section_2_doc(model, package):
     # with attributes/ports (as here), the visitor drops it. Same for
     # package-level doc and doc on a nested interface usage.
     dumped = classtree(model).dump()
-    for needle in ("stores the water", "makes coffee", "heats and brews",
-                   "the coffee water loop", "internal plumbing"):
+    for needle in (
+        "stores the water",
+        "makes coffee",
+        "heats and brews",
+        "the coffee water loop",
+        "internal plumbing",
+    ):
         print("  %-28r in dump(): %s" % (needle, needle in dumped))
-    solo = classtree(loads(
-        "package P { part def T { doc /* solo doc */ } }")).dump()
-    print("  %-28r in dump(): %s  (doc as the only body item)"
-          % ("solo doc", "solo doc" in solo))
+    solo = classtree(loads("package P { part def T { doc /* solo doc */ } }")).dump()
+    print(
+        "  %-28r in dump(): %s  (doc as the only body item)"
+        % ("solo doc", "solo doc" in solo)
+    )
 
     # Visitor-dict level: the Documentation element with its body
     raw = loads_partial(SOURCE)
     text = json_text = None
     import json
+
     text = json.dumps(raw, default=str)
-    for needle in ("/* package doc: the coffee water loop */",
-                   "/* stores the water */",
-                   "/* makes coffee */",
-                   "/* internal plumbing */"):
+    for needle in (
+        "/* package doc: the coffee water loop */",
+        "/* stores the water */",
+        "/* makes coffee */",
+        "/* internal plumbing */",
+    ):
         print("  visitor dict has %-38r: %s" % (needle, needle in text))
 
     # API level: doc text is not exposed as a .doc attribute on the
@@ -132,10 +141,10 @@ def section_2_doc(model, package):
 
 def section_3_interface_ends(package, model):
     banner("3. interface ends")
-    machine = next(c for c in package.children
-                   if getattr(c, "name", "") == "CoffeeMachine")
-    iface = next(c for c in machine.children
-                 if type(c).__name__ == "Interface")
+    machine = next(
+        c for c in package.children if getattr(c, "name", "") == "CoffeeMachine"
+    )
+    iface = next(c for c in machine.children if type(c).__name__ == "Interface")
     print("  interface:", iface.name)
     print("  .ends via add_end():", iface.ends)
     print("  .iface_connections:", iface.iface_connections)
@@ -145,12 +154,15 @@ def section_3_interface_ends(package, model):
     # ::> target as a structured feature chain):
     raw = loads_partial(SOURCE)
     import json as _json
+
     text = _json.dumps(raw, default=str)
-    print("  visitor dict has DefaultInterfaceEnd:",
-          text.count('"DefaultInterfaceEnd"'), "entries (both levels)")
+    print(
+        "  visitor dict has DefaultInterfaceEnd:",
+        text.count('"DefaultInterfaceEnd"'),
+        "entries (both levels)",
+    )
     print("  visitor dict has supplierPort:", text.count("supplierPort"), "mentions")
-    print("  visitor dict has the ::> feature chain:",
-          '"OwnedFeatureChain"' in text)
+    print("  visitor dict has the ::> feature chain:", '"OwnedFeatureChain"' in text)
 
     # And the Interconnection View renders the interface:
     view = as_interconnection_view(model)
@@ -159,16 +171,22 @@ def section_3_interface_ends(package, model):
 
 def section_4_flows(package, model):
     banner("4. flows and connections")
-    machine = next(c for c in package.children
-                   if getattr(c, "name", "") == "CoffeeMachine")
+    machine = next(
+        c for c in package.children if getattr(c, "name", "") == "CoffeeMachine"
+    )
     for child in machine.children:
         if type(child).__name__ in ("Connection", "Flow"):
-            print("  %s  (from %r)" % (type(child).__name__,
-                                       getattr(child, "name", None) or "anonymous"))
+            print(
+                "  %s  (from %r)"
+                % (type(child).__name__, getattr(child, "name", None) or "anonymous")
+            )
 
     view = as_interconnection_view(model)
-    flow_lines = [line.strip() for line in view.splitlines()
-                  if "flow" in line.lower() or "-[thickness" in line]
+    flow_lines = [
+        line.strip()
+        for line in view.splitlines()
+        if "flow" in line.lower() or "-[thickness" in line
+    ]
     print("  IV flow/connection edges:")
     for line in flow_lines[:8]:
         print("   ", line)

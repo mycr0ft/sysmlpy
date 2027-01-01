@@ -24,8 +24,10 @@ package P {
 
 
 def _rows():
-    return [(r.qualified_name, r.expression_text, r.value, r.reason)
-            for r in sysmlpy.check_constraints(sysmlpy.loads(SRC)).results]
+    return [
+        (r.qualified_name, r.expression_text, r.value, r.reason)
+        for r in sysmlpy.check_constraints(sysmlpy.loads(SRC)).results
+    ]
 
 
 def test_issue_329_specialized_usage_inherits_condition():

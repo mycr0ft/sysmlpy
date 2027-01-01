@@ -76,7 +76,7 @@ package Types {
             pkg = model.children[0]
             assert pkg.name == "Types"
             # Both definitions should be present
-            child_names = {c.name for c in pkg.children if hasattr(c, 'name')}
+            child_names = {c.name for c in pkg.children if hasattr(c, "name")}
             assert "Engine" in child_names
             assert "Wheel" in child_names
 
@@ -207,13 +207,19 @@ package SystemGateway {
     }
 }
 """)
-            model = load_files([
-                shared / "SystemGatewayRequirements.sysml",
-                main,
-            ])
+            model = load_files(
+                [
+                    shared / "SystemGatewayRequirements.sysml",
+                    main,
+                ]
+            )
             issues = analyze(model)
             # DriverType should be resolved since both files are loaded
-            undefined = [i for i in issues if i.code == "UNDEFINED_SYMBOL" and "DriverType" in i.message]
+            undefined = [
+                i
+                for i in issues
+                if i.code == "UNDEFINED_SYMBOL" and "DriverType" in i.message
+            ]
             assert len(undefined) == 0
 
     def test_standard_library_import_with_library_path(self):
@@ -228,12 +234,17 @@ package Test {
 """)
             # Get the bundled library path
             import sysmlpy as sp
+
             library_path = Path(sp.__file__).parent / "library"
 
             model = load_files([file_path], library=library_path)
             issues = analyze(model)
             # UNRESOLVED_IMPORT should not be reported for ScalarValues
-            unresolved = [i for i in issues if i.code == "UNRESOLVED_IMPORT" and "ScalarValues" in i.message]
+            unresolved = [
+                i
+                for i in issues
+                if i.code == "UNRESOLVED_IMPORT" and "ScalarValues" in i.message
+            ]
             assert len(unresolved) == 0
 
 
@@ -258,15 +269,23 @@ package Main {
 """)
             model = load_files([types, main])
             issues = analyze(model)
-            undefined = [i for i in issues if i.code == "UNDEFINED_SYMBOL" and "Engine" in i.message]
+            undefined = [
+                i
+                for i in issues
+                if i.code == "UNDEFINED_SYMBOL" and "Engine" in i.message
+            ]
             assert len(undefined) == 0
 
     def test_import_extraction_quoted_names(self):
         """Import extraction should handle quoted package names."""
         from sysmlpy.project import _extract_imports
 
-        assert _extract_imports("private import 'Enumeration Definitions'::*;") == ["'Enumeration Definitions'"]
-        assert _extract_imports("private import 'Port Example'::SomePort;") == ["'Port Example'::SomePort"]
+        assert _extract_imports("private import 'Enumeration Definitions'::*;") == [
+            "'Enumeration Definitions'"
+        ]
+        assert _extract_imports("private import 'Port Example'::SomePort;") == [
+            "'Port Example'::SomePort"
+        ]
         assert _extract_imports("private import A::'B Name'::*;") == ["A::'B Name'"]
 
     def test_import_extraction_bare_import(self):
@@ -320,7 +339,9 @@ package Main {
         from sysmlpy.project import _extract_imports
 
         assert _extract_imports("private import all Types::*;") == ["Types"]
-        assert _extract_imports("public import all ScalarValues::*;") == ["ScalarValues"]
+        assert _extract_imports("public import all ScalarValues::*;") == [
+            "ScalarValues"
+        ]
         assert _extract_imports("protected import all A::B::*::**;") == ["A::B"]
 
 

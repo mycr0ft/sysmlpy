@@ -9,6 +9,7 @@ typing, projects the exposed set and hands it to the existing boxes walkers.
 
 Skipped if ``diagramboxes`` is not installed (optional dependency).
 """
+
 from __future__ import annotations
 
 import pytest
@@ -23,7 +24,6 @@ from sysmlpy.boxes_view import (  # noqa: E402
     render_declared_view_svg,
     _declared_rendering_kind,
 )
-
 
 VIEWS = """
 package Annotations {
@@ -150,8 +150,7 @@ class TestExposureSet:
 
     def test_namespace_wildcard_projects_all_members(self, model):
         names = set(_names(as_declared_view_boxes(model, "structural")))
-        assert names == {"Pump", "Centrifugal", "Valve", "Tank",
-                         "pump", "tank", "feed"}
+        assert names == {"Pump", "Centrifugal", "Valve", "Tank", "pump", "tank", "feed"}
 
     def test_wildcard_excludes_other_packages(self, model):
         names = _names(as_declared_view_boxes(model, "structural"))
@@ -171,7 +170,7 @@ class TestExposureSet:
     def test_recursive_expose_walks_nested_members(self, model):
         names = set(_names(as_declared_view_boxes(model, "recursive")))
         assert {"Pump", "Centrifugal"} <= names
-        assert "rate" in names          # nested attribute of Pump
+        assert "rate" in names  # nested attribute of Pump
         assert "rate" not in set(_names(as_declared_view_boxes(model, "hierarchy")))
 
     def test_filter_keeps_only_annotated_members(self, model):
@@ -198,11 +197,12 @@ class TestViewResolution:
 
     def test_view_def_inherits_exposes_from_its_supertype(self, model):
         names = set(_names(as_declared_view_boxes(model, "inheriting")))
-        assert names == {"Pump", "Probe"}      # Pump from Base, Probe own
+        assert names == {"Pump", "Probe"}  # Pump from Base, Probe own
 
     def test_string_model_input_matches_loaded_model(self, model):
-        assert (_names(as_declared_view_boxes(VIEWS, "crossPackage"))
-                == _names(as_declared_view_boxes(model, "crossPackage")))
+        assert _names(as_declared_view_boxes(VIEWS, "crossPackage")) == _names(
+            as_declared_view_boxes(model, "crossPackage")
+        )
 
 
 class TestRenderingDispatch:
@@ -225,7 +225,7 @@ class TestRenderingDispatch:
 
     def test_tree_rendering_uses_tree_walker(self, model):
         names = _names(as_declared_view_boxes(model, "structural"))
-        assert "feed" in names            # the connection is a member too
+        assert "feed" in names  # the connection is a member too
 
     def test_state_transition_rendering_projects_states_and_transitions(self, model):
         d = as_declared_view_boxes(model, "machineView")
@@ -242,30 +242,34 @@ class TestRenderingDispatch:
         assert "providePower : Torque" in names
         assert "injectFuel : Inject" in names
         assert [(e.source.name, e.target.name) for e in d.edges] == [
-            ("providePower : Torque", "injectFuel : Inject")]
+            ("providePower : Torque", "injectFuel : Inject")
+        ]
 
     def test_interconnection_rendering_prunes_unexposed_parts(self, model):
         d = as_declared_view_boxes(model, "wiring")
         assert _names(d) == ["pump : Pump"]
-        assert d.edges == []             # feed reached the unexposed tank
+        assert d.edges == []  # feed reached the unexposed tank
 
     def test_interconnection_walker_would_show_both_parts(self, model):
         raw = bv.as_interconnection_view_boxes(model)
         assert {n.name for n in raw.nodes} == {"pump : Pump", "tank : Tank"}
 
-    @pytest.mark.parametrize("rendering,kind", [
-        ("bdd", "block"),
-        ("asBlockDefinitionDiagram", "block"),
-        ("tree", "block"),
-        ("general", "block"),
-        ("g", "block"),
-        ("stv", "state"),
-        ("asStateTransitionDiagram", "state"),
-        ("iv", "interconnection"),
-        ("asInterconnectionDiagram", "interconnection"),
-        ("afv", "action"),
-        ("asActionFlowDiagram", "action"),
-    ])
+    @pytest.mark.parametrize(
+        "rendering,kind",
+        [
+            ("bdd", "block"),
+            ("asBlockDefinitionDiagram", "block"),
+            ("tree", "block"),
+            ("general", "block"),
+            ("g", "block"),
+            ("stv", "state"),
+            ("asStateTransitionDiagram", "state"),
+            ("iv", "interconnection"),
+            ("asInterconnectionDiagram", "interconnection"),
+            ("afv", "action"),
+            ("asActionFlowDiagram", "action"),
+        ],
+    )
     def test_rendering_names_map_to_kinds(self, rendering, kind):
         assert _declared_rendering_kind(rendering) == kind
 

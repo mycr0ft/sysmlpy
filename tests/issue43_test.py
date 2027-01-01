@@ -54,6 +54,7 @@ def _walk(el):
 # 1. unresolved endpoints are errors
 # --------------------------------------------------------------------------
 
+
 def test_unresolved_simple_source_is_an_error():
     """``allocate Nope to Target;`` inside the Functions package: Nope does
     not resolve from any visible scope -> exactly one error, the source."""
@@ -108,9 +109,7 @@ def test_unresolved_nary_end_is_an_error():
 
 def test_reference_names_the_allocation():
     """The issue element is the Allocation, named or anonymous."""
-    model = loads(
-        "package P { part def A; allocate Nope to A; }"
-    )
+    model = loads("package P { part def A; allocate Nope to A; }")
     unres = unresolved_allocation_issues(analyze(model))
     assert unres, "expected an ALLOCATION_ENDPOINT_UNRESOLVED issue"
     assert type(unres[0].element).__name__ == "Allocation"
@@ -119,6 +118,7 @@ def test_reference_names_the_allocation():
 # --------------------------------------------------------------------------
 # 2. resolvable forms are silent, and resolve through the public API
 # --------------------------------------------------------------------------
+
 
 def test_simple_form_resolves_silently():
     model = loads(
@@ -294,6 +294,7 @@ def test_allocation_definition_resolved_end_type_is_silent():
 # --------------------------------------------------------------------------
 # 4. no library false positives
 # --------------------------------------------------------------------------
+
 
 def test_model_typed_end_does_not_leak_to_library_check():
     """A model element sharing a name with a library symbol resolves to the

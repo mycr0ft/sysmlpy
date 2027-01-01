@@ -238,9 +238,9 @@ class TestPlantUMLGenerator:
 
         # Check all relationship types present
         assert "--:|>" in puml  # typing
-        assert "--|>" in puml   # specialization
+        assert "--|>" in puml  # specialization
         assert "--||>" in puml  # redefinition
-        assert "*--" in puml    # composite containment
+        assert "*--" in puml  # composite containment
 
     def test_empty_model(self):
         """Test empty package generates valid PlantUML."""
@@ -267,9 +267,9 @@ class TestHelperFunctions:
             }
         }
         """)
-        frontLeft = model.find('frontLeft')[0]
+        frontLeft = model.find("frontLeft")[0]
         name = _get_typedby_name(frontLeft)
-        assert name == 'Wheel'
+        assert name == "Wheel"
 
     def test_get_typedby_name_no_typing(self):
         """Test extracting typed-by name when no typing exists."""
@@ -278,7 +278,7 @@ class TestHelperFunctions:
             part def Wheel;
         }
         """)
-        wheel = model.find('Wheel')[0]
+        wheel = model.find("Wheel")[0]
         name = _get_typedby_name(wheel)
         assert name is None
 
@@ -290,9 +290,9 @@ class TestHelperFunctions:
             part def Wheel :> RotatingPart;
         }
         """)
-        wheel = model.find('Wheel')[0]
+        wheel = model.find("Wheel")[0]
         names = _get_specializes_names(wheel)
-        assert names == ['RotatingPart']
+        assert names == ["RotatingPart"]
 
     def test_get_specializes_names_no_specialization(self):
         """Test extracting specialization names when none exist."""
@@ -301,7 +301,7 @@ class TestHelperFunctions:
             part def Wheel;
         }
         """)
-        wheel = model.find('Wheel')[0]
+        wheel = model.find("Wheel")[0]
         names = _get_specializes_names(wheel)
         assert names == []
 
@@ -317,12 +317,12 @@ class TestHelperFunctions:
             }
         }
         """)
-        carwheel = model.find('CarWheel')[0]
+        carwheel = model.find("CarWheel")[0]
         # Find the anonymous redefining attribute
         for child in carwheel.children:
             names = _get_redefines_names(child)
             if names:
-                assert 'radius' in names
+                assert "radius" in names
                 break
 
     def test_get_redefines_names_no_redefinition(self):
@@ -334,7 +334,7 @@ class TestHelperFunctions:
             }
         }
         """)
-        wheel = model.find('Wheel')[0]
+        wheel = model.find("Wheel")[0]
         radius = wheel.children[0]
         names = _get_redefines_names(radius)
         assert names == []
@@ -356,7 +356,7 @@ class TestPlantUMLFiltering:
             }
         }
         """)
-        vehicle = model.find('Vehicle')[0]
+        vehicle = model.find("Vehicle")[0]
         puml = to_plantuml(model, focus=vehicle)
 
         assert "Vehicle" in puml
@@ -375,7 +375,7 @@ class TestPlantUMLFiltering:
             }
         }
         """)
-        vehicle = model.find('Vehicle')[0]
+        vehicle = model.find("Vehicle")[0]
         puml = to_plantuml(model, focus=vehicle, show_external=True)
 
         # Should include Wheel (external) and the typing relationship
@@ -394,14 +394,16 @@ class TestPlantUMLFiltering:
             }
         }
         """)
-        vehicle = model.find('Vehicle')[0]
-        puml = to_plantuml(model, focus=vehicle, show_external=False, include_legend=False)
+        vehicle = model.find("Vehicle")[0]
+        puml = to_plantuml(
+            model, focus=vehicle, show_external=False, include_legend=False
+        )
 
         # Should NOT include Wheel or typing relationship
         assert "Wheel" not in puml
         # Check that no typing arrows appear in relationships (not in legend)
-        lines = [l for l in puml.split('\n') if not l.strip().startswith('|')]
-        rel_lines = [l for l in lines if '--:|>' in l]
+        lines = [l for l in puml.split("\n") if not l.strip().startswith("|")]
+        rel_lines = [l for l in lines if "--:|>" in l]
         assert len(rel_lines) == 0
 
     def test_elements_filter(self):
@@ -413,8 +415,8 @@ class TestPlantUMLFiltering:
             part def Engine;
         }
         """)
-        wheel = model.find('Wheel')[0]
-        axle = model.find('Axle')[0]
+        wheel = model.find("Wheel")[0]
+        axle = model.find("Axle")[0]
         puml = to_plantuml(model, elements=[wheel, axle])
 
         assert "Wheel" in puml
@@ -430,8 +432,8 @@ class TestPlantUMLFiltering:
             part def Engine;
         }
         """)
-        wheel = model.find('Wheel')[0]
-        rotating = model.find('RotatingPart')[0]
+        wheel = model.find("Wheel")[0]
+        rotating = model.find("RotatingPart")[0]
         puml = to_plantuml(model, elements=[wheel, rotating])
 
         assert "Wheel" in puml
@@ -450,7 +452,7 @@ class TestPlantUMLFiltering:
             }
         }
         """)
-        vehicle = model.find('Vehicle')[0]
+        vehicle = model.find("Vehicle")[0]
 
         # max_depth=1 should only show Vehicle and engine
         puml = to_plantuml(model, focus=vehicle, max_depth=1)
@@ -471,10 +473,10 @@ class TestPlantUMLFiltering:
             part def Vehicle;
         }
         """)
-        vehicle = model.find('Vehicle')[0]
+        vehicle = model.find("Vehicle")[0]
         puml = to_plantuml(model, focus=vehicle)
 
-        assert "Vehicle" in puml.split('title')[1].split('\n')[0]
+        assert "Vehicle" in puml.split("title")[1].split("\n")[0]
 
     def test_elements_title(self):
         """Test that header contains rendering kind and element info."""
@@ -484,8 +486,8 @@ class TestPlantUMLFiltering:
             part def Axle;
         }
         """)
-        wheel = model.find('Wheel')[0]
-        axle = model.find('Axle')[0]
+        wheel = model.find("Wheel")[0]
+        axle = model.find("Axle")[0]
         puml = to_plantuml(model, elements=[wheel, axle])
 
         assert "gv [part def] Wheel" in puml
@@ -521,7 +523,7 @@ class TestViewRenderings:
             }
         }
         """)
-        engine = model.find('Engine')[0]
+        engine = model.find("Engine")[0]
         puml = as_graphical_rendering(model, focus=engine)
 
         assert "Engine" in puml
@@ -563,7 +565,7 @@ class TestViewRenderings:
             part def Wheel;
         }
         """)
-        engine = model.find('Engine')[0]
+        engine = model.find("Engine")[0]
         puml = as_tree_diagram(model, focus=engine)
 
         assert "Engine" in puml
@@ -604,7 +606,7 @@ class TestViewRenderings:
             part def Wheel;
         }
         """)
-        engine = model.find('Engine')[0]
+        engine = model.find("Engine")[0]
         puml = as_element_table(model, focus=engine)
 
         assert "Engine" in puml
@@ -645,7 +647,7 @@ class TestViewRenderings:
             part def Wheel;
         }
         """)
-        engine = model.find('Engine')[0]
+        engine = model.find("Engine")[0]
         puml = as_textual_notation(model, focus=engine)
 
         assert "part def Engine" in puml
@@ -736,7 +738,7 @@ class TestActionFlowView:
             action def OtherAction;
         }
         """)
-        action_a = model.find('A')[0]
+        action_a = model.find("A")[0]
         puml = as_action_flow_view(model, focus=action_a)
 
         assert "A" in puml
@@ -883,7 +885,7 @@ class TestActionFlowView:
             }
         }
         """)
-        action_c = model.find('C')[0]
+        action_c = model.find("C")[0]
         puml = as_action_flow_view(model, focus=action_c, auto_include_flows=True)
 
         assert "C" in puml
@@ -907,7 +909,7 @@ class TestActionFlowView:
             }
         }
         """)
-        action_a = model.find('A')[0]
+        action_a = model.find("A")[0]
         puml = as_action_flow_view(model, focus=action_a, auto_include_flows=False)
 
         assert "A" in puml
@@ -939,8 +941,8 @@ class TestActionFlowControlNodes:
 
     def _afv(self, text=None, **kw):
         from sysmlpy.plantuml import as_action_flow_view
-        return as_action_flow_view(
-            sysmlpy.loads(text or self.CONTROL_MODEL), **kw)
+
+        return as_action_flow_view(sysmlpy.loads(text or self.CONTROL_MODEL), **kw)
 
     def test_initial_node(self):
         puml = self._afv()
@@ -948,7 +950,8 @@ class TestActionFlowControlNodes:
         assert "<<initial>>" in puml
         # the initial dot feeds the first chained action
         import re
-        m = re.search(r'(CN\d+) \.\.[a-z]*> ', puml)
+
+        m = re.search(r"(CN\d+) \.\.[a-z]*> ", puml)
         assert m, "initial node has no outgoing succession"
 
     def test_decision_node_hexagon(self):
@@ -1008,8 +1011,8 @@ class TestActionFlowControlNodes:
         }
         """
         puml = self._afv(text)
-        assert '<<fork>>' in puml
-        assert '<<join>>' in puml
+        assert "<<fork>>" in puml
+        assert "<<join>>" in puml
 
     def test_no_control_chain_when_plain_body(self):
         text = """
@@ -1022,7 +1025,7 @@ class TestActionFlowControlNodes:
         }
         """
         puml = self._afv(text)
-        assert 'circle " " as CN' not in puml   # no initial node declared
+        assert 'circle " " as CN' not in puml  # no initial node declared
         assert 'hexagon "' not in puml
         assert 'circle "done"' not in puml
 
@@ -1030,17 +1033,18 @@ class TestActionFlowControlNodes:
         """Every relationship endpoint must be a declared node (grammar-only
         ControlNode children used to leak as anonymous boxes)."""
         puml = self._afv()
-        declared = set(re.findall(r'as (E\d+|CN\d+)', puml))
+        declared = set(re.findall(r"as (E\d+|CN\d+)", puml))
         for line in puml.splitlines():
-            m = re.match(r'(E\d+|CN\d+) (?:[^ ]+) (E\d+|CN\d+)', line)
+            m = re.match(r"(E\d+|CN\d+) (?:[^ ]+) (E\d+|CN\d+)", line)
             if m and not line.startswith(("'", "title")):
                 assert m.group(1) in declared, f"undeclared src: {line}"
                 assert m.group(2) in declared, f"undeclared dst: {line}"
 
     def test_focus_includes_own_chain(self):
         from sysmlpy.plantuml import as_action_flow_view
+
         model = sysmlpy.loads(self.CONTROL_MODEL)
-        cruise = model.find('cruise')[0]
+        cruise = model.find("cruise")[0]
         puml = as_action_flow_view(model, focus=cruise)
         assert "<<initial>>" in puml
         assert "<<decide>>" in puml
@@ -1099,9 +1103,11 @@ class TestInterconnectionView:
         assert "--:|>" not in puml, "iv must not draw typing arrows"
         assert "--|>" not in puml, "iv must not draw specialization arrows"
         assert "{" in puml and "}" in puml, "nesting must be enclosure"
-        flow_boxes = [l for l in puml.splitlines()
-                      if l.strip().startswith("rectangle")
-                      and l.strip().endswith("<<flow>>")]
+        flow_boxes = [
+            l
+            for l in puml.splitlines()
+            if l.strip().startswith("rectangle") and l.strip().endswith("<<flow>>")
+        ]
         assert not flow_boxes, "flows are edges, not boxes"
 
     def test_iv_types_shown_in_labels(self):
@@ -1137,19 +1143,21 @@ class TestInterconnectionView:
         puml = as_interconnection_view(model)
         # the flow edge connects port aliases, not part aliases
         import re
+
         edge_lines = [l for l in puml.splitlines() if "-->" in l]
         assert edge_lines, "flow edge must be present"
         src, dst = edge_lines[0].split("-->")
         src = src.strip()
         dst = dst.split(":")[0].strip()
-        aliases = re.findall(r'as (\S+)', puml)
+        aliases = re.findall(r"as (\S+)", puml)
         port_aliases = set()
         for line in puml.splitlines():
-            m = re.search(r'as (P\d+|E\d+)', line)
+            m = re.search(r"as (P\d+|E\d+)", line)
             if m and "<<port>>" in line:
                 port_aliases.add(m.group(1))
-        assert src in port_aliases and dst in port_aliases, (
-            f"endpoints {src}/{dst} must be port nodes {port_aliases}")
+        assert (
+            src in port_aliases and dst in port_aliases
+        ), f"endpoints {src}/{dst} must be port nodes {port_aliases}"
         # and the declared flow name is recovered from the grammar
         assert ": f1" in edge_lines[0]
 
@@ -1171,6 +1179,7 @@ class TestInterconnectionView:
         puml = as_interconnection_view(model)
         assert "-[thickness=3]-" in puml
         assert ": clutch" in puml
+
     def test_iv_binding_edges_render(self):
         """Binding connectors render between the referenced features."""
         from sysmlpy.plantuml import as_interconnection_view
@@ -1330,7 +1339,7 @@ class TestInterconnectionView:
             part def Wheel;
         }
         """)
-        engine = model.find('Engine')[0]
+        engine = model.find("Engine")[0]
         puml = as_interconnection_view(model, focus=engine)
 
         assert "Engine" in puml
@@ -1348,8 +1357,8 @@ class TestInterconnectionView:
             part def Axle;
         }
         """)
-        engine = model.find('Engine')[0]
-        wheel = model.find('Wheel')[0]
+        engine = model.find("Engine")[0]
+        wheel = model.find("Wheel")[0]
         puml = as_interconnection_view(model, elements=[engine, wheel])
 
         assert "Engine" in puml
@@ -1470,9 +1479,10 @@ class TestInterconnectionView:
             }
         }
         """)
-        part_c = model.find('C')[0]
-        puml = as_interconnection_view(model, focus=part_c,
-                                       auto_include_connections=True)
+        part_c = model.find("C")[0]
+        puml = as_interconnection_view(
+            model, focus=part_c, auto_include_connections=True
+        )
 
         assert "C" in puml
         # The flow arrow should appear
@@ -1490,9 +1500,8 @@ class TestInterconnectionView:
             }
         }
         """)
-        vehicle = model.find('Vehicle')[0]
-        puml = as_interconnection_view(model, focus=vehicle,
-                                       show_external=True)
+        vehicle = model.find("Vehicle")[0]
+        puml = as_interconnection_view(model, focus=vehicle, show_external=True)
 
         assert "Vehicle" in puml
         # Wheel should appear as external reference
@@ -1558,7 +1567,7 @@ class TestStateTransitionView:
             }
         }
         """)
-        sm = model.find('SM')[0]
+        sm = model.find("SM")[0]
         puml = as_state_transition_view(model, focus=sm)
 
         assert "SM" in puml
@@ -1647,9 +1656,9 @@ class TestStateTransitionView:
             }
         }
         """)
-        sm = model.find('SM')[0]
-        idle = model.find('Idle')[0]
-        active = model.find('Active')[0]
+        sm = model.find("SM")[0]
+        idle = model.find("Idle")[0]
+        active = model.find("Active")[0]
         puml = as_state_transition_view(model, elements=[sm, idle, active])
 
         assert "SM" in puml
@@ -1763,7 +1772,7 @@ class TestGeneralView:
             part def Wheel;
         }
         """)
-        engine = model.find('Engine')[0]
+        engine = model.find("Engine")[0]
         puml = as_general_view(model, focus=engine)
 
         assert "Engine" in puml
@@ -1846,7 +1855,7 @@ class TestGeneralView:
             part def Wheel;
         }
         """)
-        engine = model.find('Engine')[0]
+        engine = model.find("Engine")[0]
         puml = as_general_view(model, elements=[engine])
 
         assert "Engine" in puml
@@ -1919,8 +1928,7 @@ class TestPackageView:
         assert "*--" not in puml, "containment must be enclosure, not edges"
         # members of Vehicles appear inside its block
         lines = puml.splitlines()
-        veh_idx = next(i for i, l in enumerate(lines)
-                       if 'package "Vehicles"' in l)
+        veh_idx = next(i for i, l in enumerate(lines) if 'package "Vehicles"' in l)
         # find the matching close brace of the Vehicles block (depth-aware)
         depth = 0
         close_idx = None
@@ -2117,7 +2125,7 @@ class TestTabularView:
         assert "| Name " in md
         assert "| Engine " in md
         assert "| part def " in md
-        assert re.search(r"\| :---+\s*\|", md)      # left-align marker
+        assert re.search(r"\| :---+\s*\|", md)  # left-align marker
 
     def test_as_tabular_view_html(self):
         """Tabular View produces HTML table."""
@@ -2164,7 +2172,7 @@ class TestTabularView:
             part def Wheel;
         }
         """)
-        engine = model.find('Engine')[0]
+        engine = model.find("Engine")[0]
         md = as_tabular_view(model, focus=engine, output_format="markdown")
 
         assert "Engine" in md
@@ -2268,7 +2276,7 @@ class TestDataValueTabularView:
             }
         }
         """)
-        engine = model.find('Engine')[0]
+        engine = model.find("Engine")[0]
         md = as_data_value_tabular_view(model, focus=engine, output_format="markdown")
 
         assert "power" in md
@@ -2482,7 +2490,9 @@ class TestRelationshipMatrixView:
             action def Start;
         }
         """)
-        md = as_relationship_matrix_view(model, row_type="part", output_format="markdown")
+        md = as_relationship_matrix_view(
+            model, row_type="part", output_format="markdown"
+        )
 
         assert "Engine" in md
         assert "Start" not in md
@@ -2514,12 +2524,13 @@ class TestRelationshipMatrixView:
             }
         }
         """)
-        engine = model.find('Engine')[0]
+        engine = model.find("Engine")[0]
         md = as_relationship_matrix_view(model, focus=engine, output_format="markdown")
 
         assert "Engine" in md
         assert "power" in md
         assert "Wheel" not in md
+
 
 class TestSequenceView:
     """Tests for as_sequence_view."""
@@ -2548,7 +2559,7 @@ class TestSequenceView:
         model = sysmlpy.loads("""
         package P { action def MyAction; }
         """)
-        focus = model.find('MyAction')[0]
+        focus = model.find("MyAction")[0]
         puml = as_sequence_view(model, focus=focus)
 
         assert "sv [action def] MyAction [Sequence View]" in puml
@@ -2592,7 +2603,7 @@ class TestCaseView:
         model = sysmlpy.loads("""
         package P { action def MyCase; }
         """)
-        focus = model.find('MyCase')[0]
+        focus = model.find("MyCase")[0]
         puml = as_case_view(model, focus=focus)
 
         assert "gv [action def] MyCase [Case View]" in puml
@@ -2649,9 +2660,13 @@ class TestBrowserView:
         puml = as_browser_view(model)
 
         # Check hierarchy markers — deeper nesting = more asterisks
-        lines = [l for l in puml.splitlines() if l.strip().startswith(('*', ' ', 'skinparam', '@', 'title'))]
+        lines = [
+            l
+            for l in puml.splitlines()
+            if l.strip().startswith(("*", " ", "skinparam", "@", "title"))
+        ]
         # Find the WBS items (asterisk lines)
-        wbs_lines = [l for l in lines if l.startswith('*')]
+        wbs_lines = [l for l in lines if l.startswith("*")]
         assert len(wbs_lines) >= 3  # root + Outer + Inner + Widget
 
         # Outer and Inner should both be present
@@ -2669,7 +2684,7 @@ class TestBrowserView:
             part def OtherPart;
         }
         """)
-        focus = model.find('FocusPart')[0]
+        focus = model.find("FocusPart")[0]
         puml = as_browser_view(model, focus=focus)
 
         assert "FocusPart" in puml
@@ -2721,8 +2736,8 @@ class TestBrowserView:
             part def B;
         }
         """)
-        a = model.find('A')[0]
-        b = model.find('B')[0]
+        a = model.find("A")[0]
+        b = model.find("B")[0]
         puml = as_browser_view(model, elements=[a, b])
 
         assert "A" in puml
@@ -2765,6 +2780,7 @@ class TestOfficialNotationV067:
     def test_arrow_styles_match_official(self):
         """Edge encodings match the official reference implementation."""
         from sysmlpy.plantuml import ARROW_STYLES
+
         assert ARROW_STYLES["typing"] == "--:|>"
         assert ARROW_STYLES["specialization"] == "--|>"
         assert ARROW_STYLES["redefinition"] == "--||>"
@@ -2781,9 +2797,10 @@ class TestOfficialNotationV067:
     def test_extract_connections(self):
         """Connector endpoints survive parsing (was a parse stub)."""
         from sysmlpy.plantuml import _extract_connections
+
         model = sysmlpy.loads(self.MODEL)
         conns = _extract_connections(model)
-        assert conns == [(['engine'], ['drivetrain'], 'clutch')]
+        assert conns == [(["engine"], ["drivetrain"], "clutch")]
 
     def test_gv_connection_edges(self):
         """General View renders connections as thick plain lines."""
@@ -2796,8 +2813,7 @@ class TestOfficialNotationV067:
         """Connection edges are opt-in for backwards compatibility."""
         model = sysmlpy.loads(self.MODEL)
         puml = sysmlpy.as_general_view(model)
-        assert "thickness=3]- E" not in puml.replace(
-            "Connection: -[thickness=3]-", "")
+        assert "thickness=3]- E" not in puml.replace("Connection: -[thickness=3]-", "")
 
     def test_gv_legend_updated(self):
         """Legend reflects official edge encodings (opt-in since v0.68.0)."""
@@ -2813,34 +2829,35 @@ class TestOfficialNotationV067:
 
     def test_stv_nested_states(self):
         """Composite states render as nested state blocks (official)."""
-        puml = sysmlpy.as_state_transition_view(
-            sysmlpy.loads(self.STATE_MODEL))
+        puml = sysmlpy.as_state_transition_view(sysmlpy.loads(self.STATE_MODEL))
         assert 'state "SM" as' in puml
         assert 'state "Running" as' in puml
         # nesting braces present: Running contains Spinning/Stopped
         assert 'state "Spinning" as' in puml
-        assert '}' in puml
+        assert "}" in puml
 
     def test_stv_containment_not_fake_transitions(self):
         """Hierarchy is nesting, not transition arrows (v0.67.0)."""
-        puml = sysmlpy.as_state_transition_view(
-            sysmlpy.loads(self.STATE_MODEL))
+        puml = sysmlpy.as_state_transition_view(sysmlpy.loads(self.STATE_MODEL))
         # the composite edges must not appear as transition arrows
         lines = puml.splitlines()
         # transitions: Idle->Running (t1), Running->Idle, Running->Stopped
-        trans_lines = [l for l in lines if l.strip().startswith("E")
-                       and "-->" in l and "[*]" not in l]
+        trans_lines = [
+            l
+            for l in lines
+            if l.strip().startswith("E") and "-->" in l and "[*]" not in l
+        ]
         # exactly 3 transitions, no part->state containment arrows
         assert len(trans_lines) == 3
 
     def test_stv_initial_and_final_markers(self):
-        puml = sysmlpy.as_state_transition_view(
-            sysmlpy.loads(self.STATE_MODEL))
-        assert "[*] -->" in puml          # initial marker
-        assert "--> [*]" in puml          # final marker (Stopped)
+        puml = sysmlpy.as_state_transition_view(sysmlpy.loads(self.STATE_MODEL))
+        assert "[*] -->" in puml  # initial marker
+        assert "--> [*]" in puml  # final marker (Stopped)
 
     def test_stv_legend_updated(self):
         puml = sysmlpy.as_state_transition_view(
-            sysmlpy.loads(self.STATE_MODEL), include_legend=True)
+            sysmlpy.loads(self.STATE_MODEL), include_legend=True
+        )
         assert "Composite states: nested state blocks" in puml
         assert "Containment: simple arrow" not in puml

@@ -13,7 +13,6 @@ from sysmlpy import loads
 from sysmlpy.antlr_parser import parse, SysMLSyntaxError
 from sysmlpy.antlr_visitor import parse_to_dict
 
-
 SAMPLE_VALID = """
 package P {
     part def Vehicle {
@@ -41,6 +40,7 @@ class TestTwoStageParsing:
     def test_valid_input_succeeds_single_stage(self, monkeypatch):
         """Valid input uses exactly one parser build (SLL fast path)."""
         import sysmlpy.antlr_parser as ap
+
         calls = []
         orig = ap._make_parser
 
@@ -75,6 +75,7 @@ class TestTwoStageParsing:
             # "missing '}' at '<EOF>'") — parse out "at L:C" and compare
             # positions only.
             import re
+
             ll_pos = re.findall(r"at (\d+:\d+)", text_ll)
             sll_pos = re.findall(r"at (\d+:\d+)", text_sll)
             assert ll_pos and sll_pos, f"missing position: {text_ll!r} / {text_sll!r}"
@@ -108,6 +109,7 @@ class TestParseBenchmark:
     def test_sll_not_slower_than_ll(self):
         import gc
         import time
+
         parts = [
             f"    part def Component{i} {{ attribute m : Integer; }}"
             for i in range(300)
@@ -139,6 +141,7 @@ class TestParseBenchmark:
         # best-of runs)
         assert sll <= ll * 1.2, f"SLL {sll:.2f}s vs LL {ll:.2f}s"
 
+
 class TestSLLOnlyMode:
     """Goal 10: SLL error parity — ``sll_only`` stays in SLL prediction
     for every pass, so diagnostics reflect the fast-path behaviour."""
@@ -153,8 +156,9 @@ class TestSLLOnlyMode:
         assert sll == ll
 
     def test_sll_only_invalid_reports_real_errors(self):
-        tree, errors = parse("package P { part def X; @@@ }",
-                             prediction_mode="sll_only", recover=True)
+        tree, errors = parse(
+            "package P { part def X; @@@ }", prediction_mode="sll_only", recover=True
+        )
         assert tree is not None
         assert errors, "sll_only must report the collected errors"
         assert errors[0] != "<sll>"
@@ -162,8 +166,9 @@ class TestSLLOnlyMode:
 
     def test_sll_only_invalid_all_modes_report_errors(self):
         for mode in ("sll", "sll_only", "ll"):
-            _, errors = parse("package P { part def X; @@@ }",
-                              prediction_mode=mode, recover=True)
+            _, errors = parse(
+                "package P { part def X; @@@ }", prediction_mode=mode, recover=True
+            )
             assert errors, f"mode {mode} reported no errors"
 
     def test_forced_ll_unaffected(self):

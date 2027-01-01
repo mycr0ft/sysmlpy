@@ -18,6 +18,7 @@ Three distinct causes, each covered here:
    ~17k DFA states finished installing, so a second thread could start
    parsing half-installed tables on cold start.
 """
+
 import hashlib
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -35,7 +36,8 @@ SECOND = LIB / "domain" / "Quantities and Units" / "ISQBase.sysml"
 
 needs_library = pytest.mark.skipif(
     not WITNESS.is_file() or not SECOND.is_file(),
-    reason="shipped library models not found")
+    reason="shipped library models not found",
+)
 
 
 def _sig(text):
@@ -63,7 +65,8 @@ def test_threaded_dump_matches_serial():
 
     assert set(seen) == {expected}, (
         f"{len(set(seen))} distinct results under threads: "
-        f"{sorted(set(seen))[:4]} (serial {expected})")
+        f"{sorted(set(seen))[:4]} (serial {expected})"
+    )
 
 
 @needs_library
@@ -97,12 +100,14 @@ def test_parse_source_is_thread_local():
 
     def worker(name, text):
         antlr_visitor._set_parse_source(text)
-        barrier.wait()          # both threads have their source installed
+        barrier.wait()  # both threads have their source installed
         results[name] = antlr_visitor._get_parse_source()
-        barrier.wait()          # neither has cleared it yet
+        barrier.wait()  # neither has cleared it yet
 
-    threads = [threading.Thread(target=worker, args=("a", "AAA")),
-               threading.Thread(target=worker, args=("b", "BBB"))]
+    threads = [
+        threading.Thread(target=worker, args=("a", "AAA")),
+        threading.Thread(target=worker, args=("b", "BBB")),
+    ]
     for t in threads:
         t.start()
     for t in threads:
@@ -118,7 +123,7 @@ def test_parse_source_restores_previous_value():
     try:
         antlr_visitor._set_parse_source("outer")
         with pytest.raises(Exception):
-            antlr_visitor.parse_to_dict(123456)          # not str / file-like
+            antlr_visitor.parse_to_dict(123456)  # not str / file-like
         assert antlr_visitor._get_parse_source() == "outer"
     finally:
         antlr_visitor._set_parse_source("")
@@ -137,9 +142,9 @@ def test_each_thread_gets_private_prediction_tables():
 
     def task(_):
         from sysmlpy.antlr_parser import _make_parser
+
         parser = _make_parser(source)[2]
-        rec = (id(parser.decisionsToDFA), id(parser.sharedContextCache),
-               id(parser.atn))
+        rec = (id(parser.decisionsToDFA), id(parser.sharedContextCache), id(parser.atn))
         with lock:
             seen.append(rec)
 
@@ -157,14 +162,16 @@ def test_secondary_threads_do_not_touch_class_tables():
     """Prediction on a worker thread must leave the class tables alone."""
     source = SECOND.read_text(encoding="utf-8")
     recognizers.reset()
-    sysmlpy.loads(source)                      # this thread adopts them
+    sysmlpy.loads(source)  # this thread adopts them
 
     from sysmlpy.antlr.SysMLv2Parser import SysMLv2Parser
     from sysmlpy.antlr.SysMLv2Lexer import SysMLv2Lexer
 
     def counts():
-        return (sum(len(d.states) for d in SysMLv2Parser.decisionsToDFA),
-                sum(len(d.states) for d in SysMLv2Lexer.decisionsToDFA))
+        return (
+            sum(len(d.states) for d in SysMLv2Parser.decisionsToDFA),
+            sum(len(d.states) for d in SysMLv2Lexer.decisionsToDFA),
+        )
 
     before = counts()
     assert before[0] > 0, "expected a warmed class DFA table to compare against"
@@ -211,17 +218,20 @@ def test_load_flag_published_after_install(monkeypatch):
         # Read the flag without taking _lock: this is what a racing thread
         # sees while the tables are still landing.
         raw = dfa_cache._state["targets"]["sysml"]
-        assert raw["load_attempted"] is False, (
-            "load_attempted was published before the tables were installed")
+        assert (
+            raw["load_attempted"] is False
+        ), "load_attempted was published before the tables were installed"
         assert raw["loaded"] is False
 
         two = threading.Thread(
-            target=lambda: second.update(r=dfa_cache.load_dfa_cache()))
+            target=lambda: second.update(r=dfa_cache.load_dfa_cache())
+        )
         threads.append(two)
         two.start()
         two.join(timeout=1.0)
-        assert two.is_alive(), (
-            "a second loader returned while the tables were half-installed")
+        assert (
+            two.is_alive()
+        ), "a second loader returned while the tables were half-installed"
     finally:
         release.set()
         for t in threads:
@@ -243,9 +253,12 @@ def test_process_pool_matches_serial(tmp_path):
     assert [r.path for r in pooled] == paths
     assert all(r.ok for r in pooled), [r.error for r in pooled]
 
-    serial = {p: hashlib.sha1(
-        sysmlpy.loads(Path(p).read_text(encoding="utf-8")).dump().encode()
-    ).hexdigest() for p in paths}
+    serial = {
+        p: hashlib.sha1(
+            sysmlpy.loads(Path(p).read_text(encoding="utf-8")).dump().encode()
+        ).hexdigest()
+        for p in paths
+    }
     pooled_hashes = {p: v["sha1"] for p, v in dump_hashes(paths, workers=2).items()}
     assert pooled_hashes == serial
 

@@ -8,8 +8,8 @@ now only applies when the qualified prefix itself fails to resolve, so a
 declared ``Q`` with a missing leaf is reported: UNDEFINED_SYMBOL plus
 INCOMPATIBLE_SUBSETTING on ``Q::readings``.
 """
-import sysmlpy
 
+import sysmlpy
 
 SRC_PREFIX_RESOLVES = """package Q { attribute otherValues[*]; }
 package P { part def Sensor {

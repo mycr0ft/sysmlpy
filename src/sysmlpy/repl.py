@@ -42,6 +42,7 @@ Commands (``%help`` lists them)::
 The module keeps I/O injectable (``input_func``/``output``) so tests can
 drive it headlessly — the same pattern :func:`sysmlpy.sim.run_tui` uses.
 """
+
 from __future__ import annotations
 
 import re
@@ -57,6 +58,7 @@ __all__ = ["ReplSession", "SubmitResult", "main", "run_repl"]
 # ---------------------------------------------------------------------------
 # session
 # ---------------------------------------------------------------------------
+
 
 class SubmitResult:
     """Outcome of one submission (declarations or parse failure)."""
@@ -116,22 +118,33 @@ class ReplSession:
         replaced: List[str] = []
         for pkg in getattr(model, "packages", []) or model.children:
             pkg_name = getattr(pkg, "name", None)
-            existing = next(
-                (c for c in self.model.children
-                 if getattr(c, "name", None) == pkg_name
-                 and c.__class__.__name__ == "Package"),
-                None,
-            ) if pkg_name else None
+            existing = (
+                next(
+                    (
+                        c
+                        for c in self.model.children
+                        if getattr(c, "name", None) == pkg_name
+                        and c.__class__.__name__ == "Package"
+                    ),
+                    None,
+                )
+                if pkg_name
+                else None
+            )
             if existing is None or existing is pkg:
                 if existing is not pkg:
                     self.model.children.append(pkg)
                 continue
             for member in getattr(pkg, "children", []) or []:
-                key = (getattr(member, "name", None),
-                       getattr(member, "sysml_type", None))
+                key = (
+                    getattr(member, "name", None),
+                    getattr(member, "sysml_type", None),
+                )
                 for i, old in enumerate(existing.children):
-                    if ((getattr(old, "name", None),
-                         getattr(old, "sysml_type", None)) == key):
+                    if (
+                        getattr(old, "name", None),
+                        getattr(old, "sysml_type", None),
+                    ) == key:
                         existing.children[i] = member
                         replaced.append(str(key[0]))
                         break
@@ -163,8 +176,9 @@ class ReplSession:
             for ch in getattr(node, "children", []) or []:
                 n = getattr(ch, "name", None)
                 if n and not re.fullmatch(
-                        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-"
-                        r"[0-9a-f]{4}-[0-9a-f]{12}", str(n)):
+                    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-" r"[0-9a-f]{4}-[0-9a-f]{12}",
+                    str(n),
+                ):
                     names.append(str(n))
                 walk(ch)
 
@@ -224,19 +238,23 @@ def _format_value(value) -> str:
     return str(value)
 
 
-def _run_command(session: ReplSession, line: str,
-                 output: Callable[[str], None]) -> bool:
+def _run_command(
+    session: ReplSession, line: str, output: Callable[[str], None]
+) -> bool:
     """Execute one ``%`` command; returns False only for %quit."""
     parts = line[1:].split()
     cmd = parts[0].lower() if parts else "help"
-    rest = line[1 + len(parts[0]):].strip() if parts else ""
+    rest = line[1 + len(parts[0]) :].strip() if parts else ""
 
     if cmd in ("quit", "exit", "q"):
         return False
 
     if cmd == "help":
-        output(__doc__.split("Commands (``%help`` lists them)::")[1]
-               .split("The module keeps")[0].rstrip())
+        output(
+            __doc__.split("Commands (``%help`` lists them)::")[1]
+            .split("The module keeps")[0]
+            .rstrip()
+        )
         return True
 
     if cmd == "list":
@@ -253,8 +271,10 @@ def _run_command(session: ReplSession, line: str,
         else:
             for c in session.model.children:
                 n = len(getattr(c, "children", []) or [])
-                output(f"{c.__class__.__name__} {getattr(c, 'name', '?')} "
-                       f"({n} member(s))")
+                output(
+                    f"{c.__class__.__name__} {getattr(c, 'name', '?')} "
+                    f"({n} member(s))"
+                )
         return True
 
     if cmd == "show":
@@ -280,9 +300,11 @@ def _run_command(session: ReplSession, line: str,
             output("(no model loaded)")
             return True
         from sysmlpy.evaluator import evaluate_expression, EvaluationError
+
         try:
-            value = evaluate_expression(rest, model=session.model,
-                                        bindings=dict(session.bindings))
+            value = evaluate_expression(
+                rest, model=session.model, bindings=dict(session.bindings)
+            )
             output(f"= {_format_value(value)}")
         except (EvaluationError, Exception) as e:  # noqa: BLE001
             output(f"error: {e}")
@@ -294,8 +316,9 @@ def _run_command(session: ReplSession, line: str,
             return True
         name, _, raw = rest.partition("=")
         session.bindings[name.strip()] = session.parse_value(raw)
-        output(f"✓ {name.strip()} = "
-               f"{_format_value(session.bindings[name.strip()])}")
+        output(
+            f"✓ {name.strip()} = " f"{_format_value(session.bindings[name.strip()])}"
+        )
         return True
 
     if cmd == "bindings":
@@ -311,6 +334,7 @@ def _run_command(session: ReplSession, line: str,
             output("(no model loaded)")
             return True
         from sysmlpy.evaluator import evaluate_calculation, EvaluationError
+
         toks = [t for t in rest.split(",") if t.strip()] if rest else []
         # %calc NAME [arg, arg, ...]
         name, _, argtext = rest.partition(" ")
@@ -328,8 +352,8 @@ def _run_command(session: ReplSession, line: str,
             output("(no model loaded)")
             return True
         from sysmlpy.evaluator import check_constraints
-        report = check_constraints(session.model,
-                                   bindings=dict(session.bindings))
+
+        report = check_constraints(session.model, bindings=dict(session.bindings))
         output(report.to_text())
         return True
 
@@ -338,12 +362,11 @@ def _run_command(session: ReplSession, line: str,
             output("(no model loaded)")
             return True
         from sysmlpy.evaluator import collect_values
-        values = collect_values(session.model,
-                                bindings=dict(session.bindings))
+
+        values = collect_values(session.model, bindings=dict(session.bindings))
         # collect_values returns a plain dict; don't getattr("values")
         # (that returns the dict method, not the items).
-        items = values if isinstance(values, dict) else getattr(
-            values, "values", {})
+        items = values if isinstance(values, dict) else getattr(values, "values", {})
         try:
             pairs = sorted(items.items())
         except AttributeError:
@@ -359,10 +382,11 @@ def _run_command(session: ReplSession, line: str,
             output("(no model loaded)")
             return True
         from sysmlpy.sim import StateSimulator, SimulationError
+
         try:
-            session.sim = StateSimulator(session.model,
-                                         focus=rest or None,
-                                         values=dict(session.bindings))
+            session.sim = StateSimulator(
+                session.model, focus=rest or None, values=dict(session.bindings)
+            )
         except (SimulationError, ImportError) as e:
             output(f"error: {e}")
             return True
@@ -376,8 +400,7 @@ def _run_command(session: ReplSession, line: str,
             output("(no simulator session — run %sim first)")
             return True
         fired = session.sim.send(rest)
-        output(f"{'fired' if fired else 'blocked'} -> "
-               f"{session.sim.state!r}")
+        output(f"{'fired' if fired else 'blocked'} -> " f"{session.sim.state!r}")
         return True
 
     if cmd == "step":
@@ -403,6 +426,7 @@ def _run_command(session: ReplSession, line: str,
             output("(no model loaded)")
             return True
         import shlex
+
         toks = shlex.split(rest)
         if not toks:
             output("usage: %view NAME [gv|pkg|afv|iv|stv|tab|dvt|matrix]")
@@ -411,10 +435,12 @@ def _run_command(session: ReplSession, line: str,
         view = toks[1].lower() if len(toks) > 1 else "pkg"
         fn_name = _VIEWS.get(view)
         if fn_name is None:
-            output(f"error: unknown view {view!r} — "
-                   f"choose from {', '.join(_VIEWS)}")
+            output(
+                f"error: unknown view {view!r} — " f"choose from {', '.join(_VIEWS)}"
+            )
             return True
         import sysmlpy.plantuml as pu
+
         try:
             fn = getattr(pu, fn_name)
             if fn_name == "as_tabular_view" or fn_name == "as_data_value_tabular_view":
@@ -465,8 +491,8 @@ def _qualified_name(el) -> str:
     while node is not None:
         n = getattr(node, "name", None)
         if n and not re.fullmatch(
-                r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-"
-                r"[0-9a-f]{4}-[0-9a-f]{12}", str(n)):
+            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-" r"[0-9a-f]{4}-[0-9a-f]{12}", str(n)
+        ):
             parts.append(str(n))
         node = getattr(node, "parent", None)
     return "::".join(reversed(parts))
@@ -500,9 +526,24 @@ class _Completer:
     def __init__(self, session: ReplSession):
         self.session = session
         self.commands = [
-            "%help", "%list", "%show", "%dump", "%eval", "%set",
-            "%bindings", "%calc", "%check", "%values", "%sim", "%send",
-            "%step", "%state", "%view", "%load", "%save", "%reset",
+            "%help",
+            "%list",
+            "%show",
+            "%dump",
+            "%eval",
+            "%set",
+            "%bindings",
+            "%calc",
+            "%check",
+            "%values",
+            "%sim",
+            "%send",
+            "%step",
+            "%state",
+            "%view",
+            "%load",
+            "%save",
+            "%reset",
             "%quit",
         ]
 
@@ -511,15 +552,16 @@ class _Completer:
         if text.startswith("%"):
             opts = [c for c in self.commands if c.startswith(text)]
         else:
-            opts = [n for n in self.session.element_names()
-                    if n.startswith(text)]
+            opts = [n for n in self.session.element_names() if n.startswith(text)]
         return opts[state] if state < len(opts) else None
 
 
-def run_repl(session: Optional[ReplSession] = None,
-             input_func: Optional[Callable[[str], str]] = None,
-             output: Callable[[str], None] = print,
-             banner: bool = True) -> ReplSession:
+def run_repl(
+    session: Optional[ReplSession] = None,
+    input_func: Optional[Callable[[str], str]] = None,
+    output: Callable[[str], None] = print,
+    banner: bool = True,
+) -> ReplSession:
     """Run the read-eval-print loop; returns the session on exit.
 
     A submission continues onto the next line (``...>``) while any
@@ -531,12 +573,15 @@ def run_repl(session: Optional[ReplSession] = None,
         input_func = input  # resolved at call time (test monkeypatching)
     session = session or ReplSession()
     if banner:
-        output(f"sysmlpy {sysmlpy.__version__} REPL — %help for commands, "
-               "Ctrl-D to exit")
+        output(
+            f"sysmlpy {sysmlpy.__version__} REPL — %help for commands, "
+            "Ctrl-D to exit"
+        )
 
     # Readline completion when interactive (never required).
     try:
         import readline
+
         completer = _Completer(session)
         readline.set_completer(completer.complete)
         readline.parse_and_bind("tab: complete")
@@ -579,9 +624,11 @@ def run_repl(session: Optional[ReplSession] = None,
         if not result.ok and _looks_like_expression(source):
             # Not a declaration — try it as an expression.
             from sysmlpy.evaluator import evaluate_expression
+
             try:
-                value = evaluate_expression(source, model=session.model,
-                                            bindings=dict(session.bindings))
+                value = evaluate_expression(
+                    source, model=session.model, bindings=dict(session.bindings)
+                )
                 output(f"= {_format_value(value)}")
                 continue
             except Exception:  # noqa: BLE001 - fall through to parse error
@@ -593,14 +640,17 @@ def run_repl(session: Optional[ReplSession] = None,
 
 def _looks_like_expression(text: str) -> bool:
     """Heuristic: an operator/paren line that cannot start a declaration."""
-    return bool(re.search(r"[+\-*/^<>=]|^[0-9.()]", text.strip())) and \
-        not re.match(r"\s*(abstract|individual|package|library|part|item|"
-                     r"attribute|port|action|state|calc|constraint|"
-                     r"requirement|interface|connection|allocation|flow|"
-                     r"metadata|rendering|view|viewpoint|concern|analysis|"
-                     r"verification|use\s+case|enum|import|ref|perform|"
-                     r"exhibit|alias|succession|message|bind|variant|"
-                     r"abstract|doc|comment)\b", text, re.IGNORECASE)
+    return bool(re.search(r"[+\-*/^<>=]|^[0-9.()]", text.strip())) and not re.match(
+        r"\s*(abstract|individual|package|library|part|item|"
+        r"attribute|port|action|state|calc|constraint|"
+        r"requirement|interface|connection|allocation|flow|"
+        r"metadata|rendering|view|viewpoint|concern|analysis|"
+        r"verification|use\s+case|enum|import|ref|perform|"
+        r"exhibit|alias|succession|message|bind|variant|"
+        r"abstract|doc|comment)\b",
+        text,
+        re.IGNORECASE,
+    )
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -610,14 +660,20 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="sysmlpy repl",
         description="Interactive SysML v2 REPL (declarations accumulate "
-                    "into a session model; %commands inspect it).",
+        "into a session model; %commands inspect it).",
     )
-    parser.add_argument("files", nargs="*", metavar="FILE",
-                        help="model file(s) to load into the session first")
-    parser.add_argument("-l", "--library", default=None,
-                        help="path to SysML v2 library files")
-    parser.add_argument("--no-banner", action="store_true",
-                        help="suppress the startup banner")
+    parser.add_argument(
+        "files",
+        nargs="*",
+        metavar="FILE",
+        help="model file(s) to load into the session first",
+    )
+    parser.add_argument(
+        "-l", "--library", default=None, help="path to SysML v2 library files"
+    )
+    parser.add_argument(
+        "--no-banner", action="store_true", help="suppress the startup banner"
+    )
     args = parser.parse_args(argv)
 
     session = ReplSession()
@@ -630,8 +686,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         for ln in result:
             print(ln)
     if args.library:
-        print(f"note: -l/--library is accepted for parity with other "
-              f"subcommands but submissions parse without it", file=sys.stderr)
+        print(
+            f"note: -l/--library is accepted for parity with other "
+            f"subcommands but submissions parse without it",
+            file=sys.stderr,
+        )
 
     run_repl(session, banner=not args.no_banner)
     return 0

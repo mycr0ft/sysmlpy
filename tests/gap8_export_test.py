@@ -128,9 +128,7 @@ def test_export_normalizes_through_the_legacy_profile(commands, model, tmp_path)
     target = tmp_path / "export.json"
     commands.export(str(target))
 
-    legacy = standard_to_legacy_document(
-        json.loads(target.read_text(encoding="utf-8"))
-    )
+    legacy = standard_to_legacy_document(json.loads(target.read_text(encoding="utf-8")))
     assert document_profile(legacy) == LEGACY_PROFILE
     assert from_interchange(legacy).dump() == model.dump()
 

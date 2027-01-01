@@ -20,8 +20,10 @@ package P {
 
 def _results(body):
     model = sp.loads(_MODEL % body)
-    return {r.expression_text: (r.value, r.error)
-            for r in sp.check_constraints(model).results}
+    return {
+        r.expression_text: (r.value, r.error)
+        for r in sp.check_constraints(model).results
+    }
 
 
 def test_issue_161_named_operand_istype_true():

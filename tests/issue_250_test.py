@@ -166,7 +166,8 @@ SHORT_NAMED_UNIT = """package Units {
 
 def test_merged_library_namespaces_reach_the_tree_path(tmp_path, monkeypatch):
     (tmp_path / "Katalog.sysml").write_text(
-        "package Katalog {\n  attribute priceA : Real = 640;\n}\n", encoding="utf-8")
+        "package Katalog {\n  attribute priceA : Real = 640;\n}\n", encoding="utf-8"
+    )
     model = sp.loads(LIBRARY_MODEL, library=str(tmp_path))
 
     monkeypatch.setattr(ev, "_parse_root_dict", lambda _m: 1 / 0)  # tree only
@@ -206,9 +207,7 @@ def test_a_dump_that_cannot_be_reparsed_no_longer_blocks_the_check(
     model = sp.loads(DUMP_UNREPARSEABLE)
     assert [r.value for r in check_constraints(model).results] == [True]
 
-    monkeypatch.setattr(
-        model, "dump", lambda: "package S {\n  state def Mode {\n"
-    )
+    monkeypatch.setattr(model, "dump", lambda: "package S {\n  state def Mode {\n")
     with pytest.raises(sp.SysMLSyntaxError):
         sp.loads(model.dump())  # the serialized form no longer parses
     assert [r.value for r in check_constraints(model).results] == [True]

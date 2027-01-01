@@ -31,15 +31,20 @@ package P {
 
 
 def _rows(source):
-    return {r.qualified_name: (r.value, r.reason)
-            for r in sysmlpy.check_constraints(sysmlpy.loads(source)).results}
+    return {
+        r.qualified_name: (r.value, r.reason)
+        for r in sysmlpy.check_constraints(sysmlpy.loads(source)).results
+    }
 
 
-@pytest.mark.parametrize("name, want", [
-    ("P::positive", True),
-    ("P::aboveOne", False),
-    ("P::imported", True),
-])
+@pytest.mark.parametrize(
+    "name, want",
+    [
+        ("P::positive", True),
+        ("P::aboveOne", False),
+        ("P::imported", True),
+    ],
+)
 def test_issue_324_forall_over_a_sequence(name, want):
     rows = _rows(SRC)
 

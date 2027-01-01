@@ -9,4 +9,8 @@ def test_package_members_keep_source_order():
         private import L::*;
         part x : T; }"""
     first = " ".join(sysmlpy.loads(src).dump().split())
-    assert first.index("doc /* About P */") < first.index("private import L::*;") < first.index("part x : T;"), first
+    assert (
+        first.index("doc /* About P */")
+        < first.index("private import L::*;")
+        < first.index("part x : T;")
+    ), first

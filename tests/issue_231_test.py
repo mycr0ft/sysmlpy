@@ -49,4 +49,3 @@ package P { private import SI::*; private import MeasurementReferences::*;
     r = results[0]
     assert r.value is None
     assert "declared by the model" in r.error
-

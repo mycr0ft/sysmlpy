@@ -4,6 +4,7 @@
 ``Core`` and ``Root``; the member read ``e.ownedElement`` must resolve
 instead of raising UNRESOLVED_EXPRESSION_IDENTIFIER.
 """
+
 import sysmlpy
 
 
@@ -39,8 +40,10 @@ def test_owned_element_via_root_star_import():
 def test_typo_still_flagged():
     src = SRC.replace("e.ownedElement", "e.typo")
     errors = _errors(src)
-    assert any(code == "UNRESOLVED_EXPRESSION_IDENTIFIER" and "e.typo" in ref
-               for code, ref in errors), errors
+    assert any(
+        code == "UNRESOLVED_EXPRESSION_IDENTIFIER" and "e.typo" in ref
+        for code, ref in errors
+    ), errors
 
 
 def test_direct_qualified_import_still_works():

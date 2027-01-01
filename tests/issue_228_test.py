@@ -20,8 +20,7 @@ package P { private import SI::*;
 
 
 def _result(expression):
-    results = sp.check_constraints(
-        sp.loads(_REPRO % {"expr": expression})).results
+    results = sp.check_constraints(sp.loads(_REPRO % {"expr": expression})).results
     assert len(results) == 1, [r.expression_text for r in results]
     return results[0]
 

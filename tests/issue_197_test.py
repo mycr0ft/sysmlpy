@@ -6,6 +6,7 @@ the registry branch but omitted from the unnamed-fallback ID input, so both
 references hashed to identical stable IDs (one dict entry was lost to the
 collision).
 """
+
 import sysmlpy as sp
 
 SRC = """

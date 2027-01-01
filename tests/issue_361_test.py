@@ -26,7 +26,9 @@ def _errors(text: str) -> list[tuple[str, str]]:
 
 
 def test_chain_resolves_in_every_spelling():
-    assert [_errors(SOURCE.replace("references collect", clause)) for clause in CLAUSES] == [
+    assert [
+        _errors(SOURCE.replace("references collect", clause)) for clause in CLAUSES
+    ] == [
         [],
         [],
         [],

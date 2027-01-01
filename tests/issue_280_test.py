@@ -93,7 +93,8 @@ def _check(source):
 
 
 @pytest.mark.parametrize(
-    "source", [TWICE_WILDCARD, TWICE_MEMBERSHIP],
+    "source",
+    [TWICE_WILDCARD, TWICE_MEMBERSHIP],
     ids=["wildcard", "membership"],
 )
 def test_imported_calc_resolves(source):
@@ -177,8 +178,7 @@ package Client {
 
 @pytest.mark.parametrize("name", ["bump", "ln"])
 def test_reporter_model_resolves_both_names(name):
-    assert _check(FN_TEMPLATE.replace("FN", name)) == [
-        (True, None), (True, None)]
+    assert _check(FN_TEMPLATE.replace("FN", name)) == [(True, None), (True, None)]
 
 
 # ---------------------------------------------------------------------------

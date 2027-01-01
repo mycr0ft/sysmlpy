@@ -8,8 +8,8 @@ same-named ends then collided in that namespace, raising DUPLICATE_NAME for
 scope, so duplicate detection sees one namespace per connection.  Duplicates
 declared inside a single connection still clash in that connection's scope.
 """
-import sysmlpy
 
+import sysmlpy
 
 SRC_CROSS_CONNECTION = """package P {
     part def Assembly {

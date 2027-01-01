@@ -38,7 +38,13 @@ LIB = """package Lib {
 
 def _import_lines(text):
     """The import statements of a dump, stripped of indentation."""
-    return [line.strip() for line in text.splitlines() if line.strip().startswith(("private import", "public import", "protected import", "import "))]
+    return [
+        line.strip()
+        for line in text.splitlines()
+        if line.strip().startswith(
+            ("private import", "public import", "protected import", "import ")
+        )
+    ]
 
 
 def _undefined(model):

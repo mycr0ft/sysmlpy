@@ -17,6 +17,7 @@ Run it from the repository root:
 faster on the largest model *and* every size agrees verdict-for-verdict
 on name, value, reason and error.
 """
+
 import argparse
 import statistics
 import sys
@@ -36,15 +37,18 @@ def synthetic_model(packages, parts=PARTS, constraints=CONSTRAINTS):
     body = "\n".join(
         f"  part p{i} {{ attribute mass : Real = {i + 1}.0;"
         f" attribute cost : Real = {i * 2 + 1}.0; }}"
-        for i in range(parts))
+        for i in range(parts)
+    )
     checks = "\n".join(
         f"  constraint c{j} {{ p{j}.mass * 2.0 + p{j}.cost <= 10000.0 }}"
-        for j in range(constraints))
+        for j in range(constraints)
+    )
     return "\n".join(
         f"package Chunk{k} {{\n  private import ScalarValues::*;\n"
         f"  calc def scale{k} {{ in x : Real; return : Real = x * {k + 2}.0; }}\n"
         f"{body}\n{checks}\n}}"
-        for k in range(packages))
+        for k in range(packages)
+    )
 
 
 def median_of(fn, repeat=5, warmup=1):
@@ -78,12 +82,17 @@ def time_paths(model):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--gate", action="store_true",
-                        help=f"fail unless the tree path is {GATE_FACTOR:g}x faster")
+    parser.add_argument(
+        "--gate",
+        action="store_true",
+        help=f"fail unless the tree path is {GATE_FACTOR:g}x faster",
+    )
     args = parser.parse_args(argv)
 
-    print(f"{'source':>9} {'constraints':>11} {'dump+parse':>11} "
-          f"{'tree':>8} {'speedup':>8}  identical")
+    print(
+        f"{'source':>9} {'constraints':>11} {'dump+parse':>11} "
+        f"{'tree':>8} {'speedup':>8}  identical"
+    )
     ratios = []
     failures = 0
     for packages in SIZES:
@@ -93,12 +102,16 @@ def main(argv=None):
         ratio = legacy / tree if tree else float("inf")
         ratios.append((len(text), ratio))
         failures += 0 if same else 1
-        print(f"{len(text):>9,} {packages * CONSTRAINTS:>11} {legacy:>10.3f}s "
-              f"{tree:>7.3f}s {ratio:>7.1f}x  {same}")
+        print(
+            f"{len(text):>9,} {packages * CONSTRAINTS:>11} {legacy:>10.3f}s "
+            f"{tree:>7.3f}s {ratio:>7.1f}x  {same}"
+        )
 
     biggest_size, biggest_ratio = ratios[-1]
-    print(f"\nlargest model: {biggest_size:,} B, {biggest_ratio:.1f}x faster "
-          f"(gate {GATE_FACTOR:g}x)")
+    print(
+        f"\nlargest model: {biggest_size:,} B, {biggest_ratio:.1f}x faster "
+        f"(gate {GATE_FACTOR:g}x)"
+    )
     if failures:
         print(f"FAIL: {failures} model(s) disagreed between the two paths")
         return 1

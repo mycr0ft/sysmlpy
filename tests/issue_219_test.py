@@ -7,8 +7,8 @@ imports (``ISQ::length`` is a re-exported ``ISQBase`` symbol) via its
 so ``width :> ISQ::length`` is recognized as subsetting a real library
 feature instead of raising INCOMPATIBLE_SUBSETTING.
 """
-import sysmlpy
 
+import sysmlpy
 
 SRC_ISQ_REEXPORT = """package P { part def Beam {
     attribute width :> ISQ::length;

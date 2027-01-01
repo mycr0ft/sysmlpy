@@ -36,10 +36,10 @@ def test_named_connect_keeps_paths():
 
 
 def test_body_ends_keep_reference_subsetting():
-    _, iface = _iface(
-        "interface wireX { end pX ::> leftX.aX; end qX ::> rightX.bX; }")
+    _, iface = _iface("interface wireX { end pX ::> leftX.aX; end qX ::> rightX.bX; }")
     assert _norm(iface.dump()) == (
-        "interface wireX { end pX ::> leftX.aX; end qX ::> rightX.bX; }")
+        "interface wireX { end pX ::> leftX.aX; end qX ::> rightX.bX; }"
+    )
 
 
 def test_constructed_interface_control():
@@ -52,9 +52,10 @@ def test_constructed_interface_control():
 
 def test_dump_round_trips():
     for statement in (
-            "interface leftX.aX to rightX.bX;",
-            "interface wireX connect leftX.aX to rightX.bX;",
-            "interface wireX { end pX ::> leftX.aX; end qX ::> rightX.bX; }"):
+        "interface leftX.aX to rightX.bX;",
+        "interface wireX connect leftX.aX to rightX.bX;",
+        "interface wireX { end pX ::> leftX.aX; end qX ::> rightX.bX; }",
+    ):
         _, iface = _iface(statement)
         first = iface.dump()
         reparsed, again = _iface(first + (" " if not first.endswith(";") else ""))

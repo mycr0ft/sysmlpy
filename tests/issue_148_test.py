@@ -5,6 +5,7 @@ neither metaclass conforms to the other, so ``action def A`` plus
 ``perform action A`` is a legal pair while two definitions (or two usages)
 named ``A`` are still DUPLICATE_NAME.
 """
+
 import sysmlpy
 
 

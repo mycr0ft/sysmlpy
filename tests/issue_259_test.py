@@ -33,13 +33,19 @@ def _single(src):
 def test_issue_259_quoted_psi_long_name_resolves():
     r = _single(_BASE % "'pound-force per square inch (psi)'")
     assert (r.value, r.error, r.reason) == (True, None, None), (
-        r.value, r.error, r.reason)
+        r.value,
+        r.error,
+        r.reason,
+    )
 
 
 def test_issue_259_canonical_spelling_still_passes():
     r = _single(_BASE % "'lbf/in²'")
     assert (r.value, r.error, r.reason) == (True, None, None), (
-        r.value, r.error, r.reason)
+        r.value,
+        r.error,
+        r.reason,
+    )
 
 
 def test_issue_259_unknown_quoted_name_stays_unevaluable():

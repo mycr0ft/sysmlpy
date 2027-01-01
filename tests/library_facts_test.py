@@ -40,9 +40,11 @@ def test_facade_reexports_members_declared_elsewhere(facts):
     """ISQ declares three members and re-exports the rest of ISO 80000."""
     isq = facts.namespace("ISQ")
     assert isq is not None
-    assert set(isq["members"]) >= {"TemperatureDifferenceValue",
-                                   "TemperatureDifferenceUnit",
-                                   "temperatureDifference"}
+    assert set(isq["members"]) >= {
+        "TemperatureDifferenceValue",
+        "TemperatureDifferenceUnit",
+        "temperatureDifference",
+    }
     # declared in ISQSpaceTime, visible through ISQ
     assert "mass" in isq["reexports"] or "mass" in isq["members"]
     assert facts.exists("ISQ::mass") is True
@@ -138,8 +140,13 @@ def test_short_name_and_member_are_the_same_symbol(facts):
 
 def test_get_symbols_is_a_superset_of_the_old_index(facts):
     symbols = LibrarySymbolIndex.get_symbols(None)
-    for name in ("ScalarValues::Real", "ISQ::LengthValue", "ISQ::mass",
-                 "SI::kg", "VectorFunctions::VectorOf"):
+    for name in (
+        "ScalarValues::Real",
+        "ISQ::LengthValue",
+        "ISQ::mass",
+        "SI::kg",
+        "VectorFunctions::VectorOf",
+    ):
         assert name in symbols, name
 
 
@@ -163,11 +170,13 @@ def test_shipped_snapshot_matches_this_build_and_library():
     path = library_facts.snapshot_path()
     assert path.exists(), "run scripts/gen_library_facts.py"
     payload = json.loads(path.read_text())
-    assert payload["build"] == library_facts.build_id(), \
-        "version bumped without regenerating the snapshot"
+    assert (
+        payload["build"] == library_facts.build_id()
+    ), "version bumped without regenerating the snapshot"
     expected = library_facts.set_digest(library_facts._library_files(None))
-    assert payload["digest"] == expected, \
-        "library changed without regenerating the snapshot"
+    assert (
+        payload["digest"] == expected
+    ), "library changed without regenerating the snapshot"
     assert payload["version"] == library_facts.FACTS_VERSION
     assert "ISQ" in payload["facts"]
 
@@ -180,8 +189,9 @@ def test_snapshot_is_used_for_the_bundled_library(tmp_path, monkeypatch):
     elapsed = time.perf_counter() - start
     assert "ISQ" in facts
     assert elapsed < 5.0, f"snapshot path should be fast, took {elapsed:.1f}s"
-    assert not list(tmp_path.glob("facts-*.json")), \
-        "a snapshot hit must not write a cache record"
+    assert not list(
+        tmp_path.glob("facts-*.json")
+    ), "a snapshot hit must not write a cache record"
 
 
 def test_snapshot_does_not_apply_to_a_custom_library(tmp_path, monkeypatch):
@@ -190,7 +200,8 @@ def test_snapshot_does_not_apply_to_a_custom_library(tmp_path, monkeypatch):
     custom = tmp_path / "custom"
     custom.mkdir()
     (custom / "CustomTypes.kerml").write_text(
-        "package CustomTypes { part def CustomPart; }")
+        "package CustomTypes { part def CustomPart; }"
+    )
     facts = library_facts.load([custom], force=True)
     assert "CustomTypes" in facts
     assert "ISQ" not in facts
@@ -225,7 +236,8 @@ def test_cached_record_round_trips(tmp_path, monkeypatch):
     small.mkdir()
     (small / "Tiny.sysml").write_text(
         "package Tiny { private import ScalarValues::Real; "
-        "attribute a : Real; part def B; }")
+        "attribute a : Real; part def B; }"
+    )
 
     first = library_facts.load([small], force=True)
     assert "Tiny" in first

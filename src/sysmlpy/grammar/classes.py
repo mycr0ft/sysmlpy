@@ -174,7 +174,9 @@ class DefinitionElement:
         if valid_definition(definition, "DefinitionElement"):
             # This is a SysML Element
             if isinstance(definition["ownedRelatedElement"], str):
-                print(f"DefinitionElement string element: {definition['ownedRelatedElement']}")  # pragma: no cover
+                print(
+                    f"DefinitionElement string element: {definition['ownedRelatedElement']}"
+                )  # pragma: no cover
                 return
 
             de = definition["ownedRelatedElement"]["name"]
@@ -254,13 +256,9 @@ class DefinitionElement:
                     IndividualDefinition(definition["ownedRelatedElement"])
                 )
             elif de == "FlowDefinition":
-                self.children.append(
-                    FlowDefinition(definition["ownedRelatedElement"])
-                )
+                self.children.append(FlowDefinition(definition["ownedRelatedElement"]))
             elif de == "ViewDefinition":
-                self.children.append(
-                    ViewDefinition(definition["ownedRelatedElement"])
-                )
+                self.children.append(ViewDefinition(definition["ownedRelatedElement"]))
             elif de == "ViewpointDefinition":
                 self.children.append(
                     ViewpointDefinition(definition["ownedRelatedElement"])
@@ -270,9 +268,7 @@ class DefinitionElement:
                     ConcernDefinition(definition["ownedRelatedElement"])
                 )
             elif de == "CaseDefinition":
-                self.children.append(
-                    CaseDefinition(definition["ownedRelatedElement"])
-                )
+                self.children.append(CaseDefinition(definition["ownedRelatedElement"]))
             elif de == "VerificationCaseDefinition":
                 self.children.append(
                     VerificationCaseDefinition(definition["ownedRelatedElement"])
@@ -286,9 +282,7 @@ class DefinitionElement:
                     SatisfyRequirementUsage(definition["ownedRelatedElement"])
                 )
             elif de == "InterfaceUsage":
-                self.children.append(
-                    InterfaceUsage(definition["ownedRelatedElement"])
-                )
+                self.children.append(InterfaceUsage(definition["ownedRelatedElement"]))
             elif de == "Dependency":
                 # Issue #4: dependency statements were silently dropped
                 # because no visitor dispatch produced a Dependency dict and
@@ -309,9 +303,7 @@ class DefinitionElement:
                 )
             elif de == "OccurrenceUsage":
                 # Issue #62
-                self.children.append(
-                    OccurrenceUsage(definition["ownedRelatedElement"])
-                )
+                self.children.append(OccurrenceUsage(definition["ownedRelatedElement"]))
             elif de == "LibraryPackage":
                 # `standard library package Foo { ... }` shares the same
                 # {identification, body} shape as `package Foo { ... }` plus
@@ -450,7 +442,9 @@ class UseCaseUsage:
                 self.reference = definition.get("reference")
                 if definition["prefix"] is not None:
                     self.prefix = OccurrenceUsagePrefix(definition["prefix"])
-                self.declaration = CalculationUsageDeclaration(definition["declaration"])
+                self.declaration = CalculationUsageDeclaration(
+                    definition["declaration"]
+                )
                 self.body = CaseBody(definition["body"])
         else:
             self.declaration = CalculationUsageDeclaration(None)
@@ -472,7 +466,7 @@ class UseCaseUsage:
             name = self._declared_name()
             suffix = declaration_text
             if name and suffix.startswith(name):
-                suffix = suffix[len(name):].lstrip()
+                suffix = suffix[len(name) :].lstrip()
             entry = self.reference
             if suffix.strip():
                 entry = entry + " " + suffix
@@ -488,8 +482,9 @@ class UseCaseUsage:
         return " ".join(x for x in output if x.strip())
 
     def _declared_name(self):
-        feat = getattr(getattr(self.declaration, "declaration", None),
-                       "declaration", None)
+        feat = getattr(
+            getattr(self.declaration, "declaration", None), "declaration", None
+        )
         ident = getattr(feat, "identification", None)
         return getattr(ident, "declaredName", None) if ident is not None else None
 
@@ -544,7 +539,10 @@ class CaseBody:
             )
 
     def get_definition(self):
-        result = {"name": self.__class__.__name__, "item": [item.get_definition() for item in self.items]}
+        result = {
+            "name": self.__class__.__name__,
+            "item": [item.get_definition() for item in self.items],
+        }
         if self.child is not None:
             result["ownedRelationship"] = self.child.get_definition()
         else:
@@ -563,8 +561,13 @@ class CaseBodyItem:
     # ;
     def __init__(self, definition):
         self.child = None
-        if definition is not None and valid_definition(definition, self.__class__.__name__):
-            if "ownedRelationship" in definition and definition["ownedRelationship"] is not None:
+        if definition is not None and valid_definition(
+            definition, self.__class__.__name__
+        ):
+            if (
+                "ownedRelationship" in definition
+                and definition["ownedRelationship"] is not None
+            ):
                 child = definition["ownedRelationship"]
                 name = child["name"]
                 if name == "CalculationBodyItem":
@@ -593,17 +596,21 @@ class CaseBodyItem:
 
     def get_definition(self):
         if self.child is None:
-            return {"name": self.__class__.__name__, "ownedRelationship": None, "item": None}
+            return {
+                "name": self.__class__.__name__,
+                "ownedRelationship": None,
+                "item": None,
+            }
         child_name = self.child.__class__.__name__
         if child_name in ("ActionBodyItem", "ReturnParameterMember"):
             return {
                 "name": self.__class__.__name__,
                 "ownedRelationship": None,
-                "item": self.child.get_definition()
+                "item": self.child.get_definition(),
             }
         return {
             "name": self.__class__.__name__,
-            "ownedRelationship": self.child.get_definition()
+            "ownedRelationship": self.child.get_definition(),
         }
 
 
@@ -661,7 +668,9 @@ class ObjectiveRequirementUsage:
         return {
             "name": self.__class__.__name__,
             "keyword": [k.get_definition() for k in self.keyword],
-            "declaration": self.declaration.get_definition() if self.declaration else None,
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
             "body": self.body.get_definition() if self.body else None,
         }
 
@@ -676,13 +685,20 @@ class RequirementDefinition:
         self.keyword = "requirement def"
         self.declaration = None
         self.body = RequirementBody(None)
-        if definition is not None and valid_definition(definition, self.__class__.__name__):
+        if definition is not None and valid_definition(
+            definition, self.__class__.__name__
+        ):
             if definition.get("prefix") is not None:
-                prefix_name = definition["prefix"].get("name", "OccurrenceDefinitionPrefix")
+                prefix_name = definition["prefix"].get(
+                    "name", "OccurrenceDefinitionPrefix"
+                )
                 self.prefix = globals()[prefix_name](definition["prefix"])
             if definition.get("declaration") is not None:
                 decl_def = definition["declaration"]
-                if isinstance(decl_def, dict) and decl_def.get("name") == "DefinitionDeclaration":
+                if (
+                    isinstance(decl_def, dict)
+                    and decl_def.get("name") == "DefinitionDeclaration"
+                ):
                     self.declaration = DefinitionDeclaration(decl_def)
                 else:
                     self.declaration = DefinitionDeclaration(None)
@@ -707,11 +723,17 @@ class RequirementDefinition:
         output = {"name": self.__class__.__name__, "prefix": None}
         if self.prefix is not None:
             output["prefix"] = self.prefix.get_definition()
-        
+
         # RequirementDefinition uses 'declaration' directly
-        output["declaration"] = self.declaration.get_definition() if self.declaration else None
-        output["body"] = self.body.get_definition() if hasattr(self.body, 'get_definition') else {"name": "RequirementBody", "item": []}
-        
+        output["declaration"] = (
+            self.declaration.get_definition() if self.declaration else None
+        )
+        output["body"] = (
+            self.body.get_definition()
+            if hasattr(self.body, "get_definition")
+            else {"name": "RequirementBody", "item": []}
+        )
+
         return output
 
 
@@ -719,7 +741,10 @@ class RequirementBody:
     def __init__(self, definition):
         self.items = []
         if definition is not None:
-            if isinstance(definition, dict) and definition.get("name") == "RequirementBody":
+            if (
+                isinstance(definition, dict)
+                and definition.get("name") == "RequirementBody"
+            ):
                 if "item" in definition:
                     for item in definition["item"]:
                         self.items.append(RequirementBodyItem(item))
@@ -733,7 +758,7 @@ class RequirementBody:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "item": [item.get_definition() for item in self.items]
+            "item": [item.get_definition() for item in self.items],
         }
 
 
@@ -749,7 +774,9 @@ class RequirementBodyItem:
     # ;
     def __init__(self, definition):
         self.child = None
-        if definition is not None and valid_definition(definition, self.__class__.__name__):
+        if definition is not None and valid_definition(
+            definition, self.__class__.__name__
+        ):
             child = definition["ownedRelationship"]
             name = child["name"]
             if name == "DefinitionBodyItem":
@@ -775,7 +802,7 @@ class RequirementBodyItem:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelationship": self.child.get_definition()
+            "ownedRelationship": self.child.get_definition(),
         }
 
 
@@ -990,7 +1017,9 @@ class FramedConcernUsage:
         self.owned_reference_subsetting = None
         self.specialization = None
         self.body = RequirementBody(None)
-        if definition is not None and valid_definition(definition, self.__class__.__name__):
+        if definition is not None and valid_definition(
+            definition, self.__class__.__name__
+        ):
             for keyword in definition.get("keyword") or []:
                 self.keywords.append(UsageExtensionKeyword(keyword))
             if definition.get("declaration") is not None:
@@ -1032,7 +1061,8 @@ class FramedConcernUsage:
             ),
             "ownedReferenceSubsetting": (
                 self.owned_reference_subsetting.get_definition()
-                if self.owned_reference_subsetting else None
+                if self.owned_reference_subsetting
+                else None
             ),
             "specialization": self.specialization,
             "body": self.body.get_definition() if self.body else None,
@@ -1176,10 +1206,16 @@ class RequirementConstraintUsage:
             output["fs"] = [fs.get_definition() for fs in self.fs]
             output["body"] = self.body.get_definition()
         else:
-            output["keyword1"] = [kw.get_definition() for kw in self.keyword] if hasattr(self, 'keyword1') else []
+            output["keyword1"] = (
+                [kw.get_definition() for kw in self.keyword]
+                if hasattr(self, "keyword1")
+                else []
+            )
             output["keyword2"] = []
             output["constraint"] = self.constraint
-            output["declaration"] = self.declaration.get_definition() if self.declaration else None
+            output["declaration"] = (
+                self.declaration.get_definition() if self.declaration else None
+            )
             output["body"] = self.body.get_definition()
         return output
 
@@ -1288,7 +1324,11 @@ class StateDefBody:
             return " ".join(output)
 
     def get_definition(self):
-        output = {"name": self.__class__.__name__, "part": None, "isParallel": self.isParallel}
+        output = {
+            "name": self.__class__.__name__,
+            "part": None,
+            "isParallel": self.isParallel,
+        }
         if self.children is not None:
             output["part"] = self.children.get_definition()
         return output
@@ -1440,7 +1480,11 @@ class StateUsage:
         return " ".join(output)
 
     def get_definition(self):
-        output = {"name": self.__class__.__name__, "prefix": None, "exhibit": self.exhibit}
+        output = {
+            "name": self.__class__.__name__,
+            "prefix": None,
+            "exhibit": self.exhibit,
+        }
         if self.prefix is not None:
             output["prefix"] = self.prefix.get_definition()
         output["declaration"] = self.declaration.get_definition()
@@ -1655,7 +1699,9 @@ class StateAcceptActionUsage:
     def get_definition(self):
         output = {
             "name": self.__class__.__name__,
-            "declaration": self.declaration.get_definition() if self.declaration else None,
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
             "body": self.body.get_definition() if self.body else None,
         }
         return output
@@ -1689,7 +1735,9 @@ class StateSendActionUsage:
     def get_definition(self):
         output = {
             "name": self.__class__.__name__,
-            "declaration": self.declaration.get_definition() if self.declaration else None,
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
             "body": self.body.get_definition() if self.body else None,
         }
         return output
@@ -1799,7 +1847,9 @@ class AssignmentNodeDeclaration:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "declaration": self.declaration.get_definition() if self.declaration else None,
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
             "target": self.target.get_definition() if self.target else None,
             "ownedRelationship1": self.fcm.get_definition() if self.fcm else None,
             "ownedRelationship2": self.npm.get_definition() if self.npm else None,
@@ -1827,7 +1877,9 @@ class ActionNodeUsageDeclaration:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "declaration": self.declaration.get_definition() if self.declaration else None,
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
         }
 
 
@@ -1857,8 +1909,12 @@ class IfNodeDeclaration:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "declaration": self.declaration.get_definition() if self.declaration else None,
-            "nodeParameter": self.nodeParameter.get_definition() if self.nodeParameter else None,
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
+            "nodeParameter": (
+                self.nodeParameter.get_definition() if self.nodeParameter else None
+            ),
         }
 
 
@@ -1888,8 +1944,12 @@ class WhileLoopNodeDeclaration:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "declaration": self.declaration.get_definition() if self.declaration else None,
-            "nodeParameter": self.nodeParameter.get_definition() if self.nodeParameter else None,
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
+            "nodeParameter": (
+                self.nodeParameter.get_definition() if self.nodeParameter else None
+            ),
         }
 
 
@@ -1937,8 +1997,12 @@ class ForLoopNodeDeclaration:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "declaration": self.declaration.get_definition() if self.declaration else None,
-            "nodeParameter": self.nodeParameter.get_definition() if self.nodeParameter else None,
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
+            "nodeParameter": (
+                self.nodeParameter.get_definition() if self.nodeParameter else None
+            ),
             "variable": self.variable,
             "collection": self.collection,
         }
@@ -2029,7 +2093,9 @@ class ControlNodeDeclaration:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "declaration": self.declaration.get_definition() if self.declaration else None,
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
             "keyword": self.keyword,
         }
 
@@ -2044,7 +2110,11 @@ class AcceptNodeDeclaration:
         if valid_definition(definition, self.__class__.__name__):
             if definition.get("declaration") is not None:
                 self.declaration = ActionNodeUsageDeclaration(definition["declaration"])
-            self.acceptParameter = AcceptParameterPart(definition["acceptParameter"]) if definition.get("acceptParameter") else None
+            self.acceptParameter = (
+                AcceptParameterPart(definition["acceptParameter"])
+                if definition.get("acceptParameter")
+                else None
+            )
 
     def dump(self):
         output = []
@@ -2058,8 +2128,12 @@ class AcceptNodeDeclaration:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "declaration": self.declaration.get_definition() if self.declaration else None,
-            "acceptParameter": self.acceptParameter.get_definition() if self.acceptParameter else None,
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
+            "acceptParameter": (
+                self.acceptParameter.get_definition() if self.acceptParameter else None
+            ),
         }
 
 
@@ -2073,8 +2147,16 @@ class SendNodeDeclaration:
         if valid_definition(definition, self.__class__.__name__):
             if definition.get("declaration") is not None:
                 self.declaration = ActionNodeUsageDeclaration(definition["declaration"])
-            self.nodeParameter = NodeParameterMember(definition["nodeParameter"]) if definition.get("nodeParameter") else None
-            self.senderReceiver = SenderReceiverPart(definition["senderReceiver"]) if definition.get("senderReceiver") else None
+            self.nodeParameter = (
+                NodeParameterMember(definition["nodeParameter"])
+                if definition.get("nodeParameter")
+                else None
+            )
+            self.senderReceiver = (
+                SenderReceiverPart(definition["senderReceiver"])
+                if definition.get("senderReceiver")
+                else None
+            )
 
     def dump(self):
         output = []
@@ -2090,9 +2172,15 @@ class SendNodeDeclaration:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "declaration": self.declaration.get_definition() if self.declaration else None,
-            "nodeParameter": self.nodeParameter.get_definition() if self.nodeParameter else None,
-            "senderReceiver": self.senderReceiver.get_definition() if self.senderReceiver else None,
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
+            "nodeParameter": (
+                self.nodeParameter.get_definition() if self.nodeParameter else None
+            ),
+            "senderReceiver": (
+                self.senderReceiver.get_definition() if self.senderReceiver else None
+            ),
         }
 
 
@@ -2114,7 +2202,9 @@ class NodeParameterMember:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelatedElement": self.children.get_definition() if self.children else None,
+            "ownedRelatedElement": (
+                self.children.get_definition() if self.children else None
+            ),
         }
 
 
@@ -2138,7 +2228,9 @@ class NodeParameter:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelationship": self.children.get_definition() if self.children else None,
+            "ownedRelationship": (
+                self.children.get_definition() if self.children else None
+            ),
             "memberElement": None,
         }
 
@@ -2379,7 +2471,11 @@ class TransitionSuccession:
             # ownedRelationship can be a list (from visitor) or a dict (from grammar)
             rel = definition["ownedRelationship"]
             if isinstance(rel, list):
-                rel = rel[0] if rel else {"name": "ConnectorEndMember", "ownedRelatedElement": []}
+                rel = (
+                    rel[0]
+                    if rel
+                    else {"name": "ConnectorEndMember", "ownedRelatedElement": []}
+                )
             self.children = ConnectorEndMember(rel)
 
     def dump(self):
@@ -2644,8 +2740,7 @@ class EffectBehaviorMember:
         self.children = None
         # send/accept/assignment effects (not yet class-constructable)
         # ride a sibling ``text`` key emitted by the visitor.
-        self.text = definition.get("text") \
-            if isinstance(definition, dict) else None
+        self.text = definition.get("text") if isinstance(definition, dict) else None
         if valid_definition(definition, self.__class__.__name__):
             if definition.get("ownedRelatedElement") is not None:
                 self.children = EffectBehaviorUsage(definition["ownedRelatedElement"])
@@ -2849,7 +2944,9 @@ class EmptyParameterMember:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "featureChain": self.featureChain.get_definition() if self.featureChain else None,
+            "featureChain": (
+                self.featureChain.get_definition() if self.featureChain else None
+            ),
         }
 
 
@@ -2946,7 +3043,9 @@ class TriggerValuePart:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelationship": self.children.get_definition() if self.children else None,
+            "ownedRelationship": (
+                self.children.get_definition() if self.children else None
+            ),
         }
 
 
@@ -2969,7 +3068,9 @@ class TriggerFeatureValue:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelatedElement": self.children.get_definition() if self.children else None,
+            "ownedRelatedElement": (
+                self.children.get_definition() if self.children else None
+            ),
         }
 
 
@@ -2989,9 +3090,7 @@ class TriggerExpression:
                 self.children = OwnedExpressionMember(rel)
             kind = definition.get("kind")
             if isinstance(kind, dict):
-                if kind.get("isWhen") and not (
-                    kind.get("isAt") or kind.get("isAfter")
-                ):
+                if kind.get("isWhen") and not (kind.get("isAt") or kind.get("isAfter")):
                     # WHEN triggers carry a change expression
                     self.kind = "when"
                 else:
@@ -3008,9 +3107,18 @@ class TriggerExpression:
         return " ".join([kind, self.children.dump()])
 
     def get_definition(self):
-        output = {"name": self.__class__.__name__, "kind": None, "ownedRelationship": None}
+        output = {
+            "name": self.__class__.__name__,
+            "kind": None,
+            "ownedRelationship": None,
+        }
         if isinstance(self.kind, str):
-            output["kind"] = {"name": "TimeTriggerKind", "isAt": False, "isAfter": False, "isWhen": True}
+            output["kind"] = {
+                "name": "TimeTriggerKind",
+                "isAt": False,
+                "isAfter": False,
+                "isWhen": True,
+            }
         elif self.kind is not None:
             output["kind"] = self.kind.get_definition()
         if self.children is not None:
@@ -3180,11 +3288,11 @@ class ActionDefinition:
         output = {"name": self.__class__.__name__, "prefix": None}
         if self.prefix is not None:
             output["prefix"] = self.prefix.get_definition()
-        
+
         # ActionDefinition uses 'declaration' directly (not wrapped in 'definition')
         output["declaration"] = self.declaration.get_definition()
         output["body"] = self.body.get_definition()
-        
+
         return output
 
 
@@ -3207,7 +3315,7 @@ class ActionBody:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "items": [child.get_definition() for child in self.children]
+            "items": [child.get_definition() for child in self.children],
         }
 
 
@@ -3247,7 +3355,7 @@ class ActionBodyItem:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelationship": [child.get_definition() for child in self.children]
+            "ownedRelationship": [child.get_definition() for child in self.children],
         }
 
 
@@ -3628,8 +3736,7 @@ class WhileLoopNode(_ControlFlowNodeView):
             if definition.get("prefix") is not None:
                 self.prefix = OccurrenceUsagePrefix(definition["prefix"])
             if definition.get("declaration") is not None:
-                self.declaration = ActionNodeUsageDeclaration(
-                    definition["declaration"])
+                self.declaration = ActionNodeUsageDeclaration(definition["declaration"])
             self.keyword = definition.get("keyword")
             self.condition = definition.get("condition")
             if definition.get("body") is not None:
@@ -3873,14 +3980,18 @@ class EmptySuccessionMember:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelatedElement": [self.children.get_definition()] if self.children else [],
+            "ownedRelatedElement": (
+                [self.children.get_definition()] if self.children else []
+            ),
         }
 
 
 class EmptySuccession:
     def __init__(self, definition):
         self.children = None
-        if definition is not None and valid_definition(definition, self.__class__.__name__):
+        if definition is not None and valid_definition(
+            definition, self.__class__.__name__
+        ):
             owned_rel = definition.get("ownedRelationship")
             if owned_rel and len(owned_rel) > 0:
                 self.children = MultiplicitySourceEndMember(owned_rel)
@@ -3894,7 +4005,9 @@ class EmptySuccession:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelationship": [self.children.get_definition()] if self.children else [],
+            "ownedRelationship": (
+                [self.children.get_definition()] if self.children else []
+            ),
         }
 
 
@@ -3909,7 +4022,9 @@ class MultiplicitySourceEndMember:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelatedElement": self.children.get_definition() if self.children else None,
+            "ownedRelatedElement": (
+                self.children.get_definition() if self.children else None
+            ),
         }
 
 
@@ -3970,9 +4085,7 @@ class BehaviorUsageMember:
                 if isinstance(rel, list):
                     rel = rel[0] if rel else None
                 if rel is not None:
-                    self.children.append(
-                        BehaviorUsageElement(rel)
-                    )
+                    self.children.append(BehaviorUsageElement(rel))
 
     def dump(self):
         output = []
@@ -4096,8 +4209,12 @@ class AssertConstraintUsage:
             "prefix": self.prefix.get_definition() if self.prefix else None,
             "isNegated": self.isNegated,
             "ownedRelationship": [child.get_definition() for child in self.children],
-            "featurespecializationpart": self.fsp.get_definition() if self.fsp else None,
-            "declaration": self.declaration.get_definition() if self.declaration else None,
+            "featurespecializationpart": (
+                self.fsp.get_definition() if self.fsp else None
+            ),
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
             "body": self.body.get_definition(),
         }
         return output
@@ -4168,10 +4285,14 @@ class CalculationBodyItem:
         return "".join([x.dump() for x in self.children])
 
     def get_definition(self):
-        output = {"name": self.__class__.__name__, "item": None, "ownedRelationship": None}
+        output = {
+            "name": self.__class__.__name__,
+            "item": None,
+            "ownedRelationship": None,
+        }
         if len(self.children) > 0:
             child = self.children[0]
-            if hasattr(child, 'get_definition'):
+            if hasattr(child, "get_definition"):
                 child_def = child.get_definition()
                 if child_def.get("name") == "ActionBodyItem":
                     output["item"] = child_def
@@ -4199,11 +4320,14 @@ class ReturnParameterMember:
             output.append(child.dump())
         text = " ".join(x for x in output if x.strip())
         return text.replace(" ;", ";")
+
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
             "prefix": self.prefix.get_definition() if self.prefix else None,
-            "ownedRelatedElement": self.children[0].get_definition() if self.children else None,
+            "ownedRelatedElement": (
+                self.children[0].get_definition() if self.children else None
+            ),
         }
 
 
@@ -4245,7 +4369,9 @@ class AnalysisCaseUsage:
             if valid_definition(definition, self.__class__.__name__):
                 if definition["prefix"] is not None:
                     self.prefix = OccurrenceUsagePrefix(definition["prefix"])
-                self.declaration = CalculationUsageDeclaration(definition["declaration"])
+                self.declaration = CalculationUsageDeclaration(
+                    definition["declaration"]
+                )
                 self.body = CaseBody(definition["body"])
         else:
             self.declaration = CalculationUsageDeclaration()
@@ -4284,7 +4410,9 @@ class CaseUsage:
             if valid_definition(definition, self.__class__.__name__):
                 if definition["prefix"] is not None:
                     self.prefix = OccurrenceUsagePrefix(definition["prefix"])
-                self.declaration = CalculationUsageDeclaration(definition["declaration"])
+                self.declaration = CalculationUsageDeclaration(
+                    definition["declaration"]
+                )
                 self.body = CaseBody(definition["body"])
         else:
             self.declaration = CalculationUsageDeclaration()
@@ -4323,7 +4451,9 @@ class VerificationCaseUsage:
             if valid_definition(definition, self.__class__.__name__):
                 if definition["prefix"] is not None:
                     self.prefix = OccurrenceUsagePrefix(definition["prefix"])
-                self.declaration = CalculationUsageDeclaration(definition["declaration"])
+                self.declaration = CalculationUsageDeclaration(
+                    definition["declaration"]
+                )
                 self.body = CaseBody(definition["body"])
         else:
             self.declaration = CalculationUsageDeclaration()
@@ -4400,7 +4530,11 @@ class RequirementUsage:
             "name": self.__class__.__name__,
             "prefix": self.prefix.get_definition() if self.prefix else None,
             "declaration": self.declaration.get_definition(),
-            "body": self.body.get_definition() if hasattr(self.body, 'get_definition') else {"name": "RequirementBody", "item": []},
+            "body": (
+                self.body.get_definition()
+                if hasattr(self.body, "get_definition")
+                else {"name": "RequirementBody", "item": []}
+            ),
         }
         return output
 
@@ -4451,12 +4585,19 @@ class CalculationUsage:
             if valid_definition(definition, self.__class__.__name__):
                 if definition["prefix"] is not None:
                     self.prefix = OccurrenceUsagePrefix(definition["prefix"])
-                self.declaration = CalculationUsageDeclaration(definition["declaration"])
+                self.declaration = CalculationUsageDeclaration(
+                    definition["declaration"]
+                )
                 self.body = CalculationBody(definition["body"])
-                if "ownedRelationship" in definition and definition["ownedRelationship"]:
+                if (
+                    "ownedRelationship" in definition
+                    and definition["ownedRelationship"]
+                ):
                     for rel in definition["ownedRelationship"]:
                         if rel["name"] == "OwnedReferenceSubsetting":
-                            self.owned_relationship.append(OwnedReferenceSubsetting(rel))
+                            self.owned_relationship.append(
+                                OwnedReferenceSubsetting(rel)
+                            )
         else:
             self.declaration = CalculationUsageDeclaration()
             self.body = CalculationBody()
@@ -4486,7 +4627,9 @@ class CalculationUsage:
         output["declaration"] = self.declaration.get_definition()
         output["body"] = self.body.get_definition()
         if self.owned_relationship:
-            output["ownedRelationship"] = [rel.get_definition() for rel in self.owned_relationship]
+            output["ownedRelationship"] = [
+                rel.get_definition() for rel in self.owned_relationship
+            ]
         return output
 
 
@@ -4512,7 +4655,11 @@ class CalculationUsageDeclaration:
         return " ".join(output)
 
     def get_definition(self):
-        output = {"name": self.__class__.__name__, "declaration": None, "valuepart": None}
+        output = {
+            "name": self.__class__.__name__,
+            "declaration": None,
+            "valuepart": None,
+        }
         if self.declaration is not None:
             output["declaration"] = self.declaration.get_definition()
         if self.valuepart is not None:
@@ -4582,7 +4729,11 @@ class ActionUsageDeclaration:
         return " ".join(output)
 
     def get_definition(self):
-        output = {"name": self.__class__.__name__, "declaration": None, "valuepart": None}
+        output = {
+            "name": self.__class__.__name__,
+            "declaration": None,
+            "valuepart": None,
+        }
         if self.declaration is not None:
             output["declaration"] = self.declaration.get_definition()
         if self.valuepart is not None:
@@ -4635,19 +4786,27 @@ class InterfaceDefinition:
             # and nested format (declaration/body inside "definition" key)
             if "definition" in definition and definition["definition"] is not None:
                 def_dict = definition["definition"]
-                if isinstance(def_dict, dict) and def_dict.get("declaration") is not None:
+                if (
+                    isinstance(def_dict, dict)
+                    and def_dict.get("declaration") is not None
+                ):
                     self.declaration = DefinitionDeclaration(def_dict["declaration"])
                 if isinstance(def_dict, dict) and def_dict.get("body") is not None:
                     body_dict = def_dict["body"]
-                    if isinstance(body_dict, dict) and body_dict.get("name") in ("DefinitionBody", "InterfaceBody"):
+                    if isinstance(body_dict, dict) and body_dict.get("name") in (
+                        "DefinitionBody",
+                        "InterfaceBody",
+                    ):
                         # v0.96.1: a rebuilt DefinitionBody dict carries
                         # its items in "ownedRelatedElement" (the
                         # standard relationship name); a native
                         # InterfaceBody dict carries them in "item".
-                        items = body_dict.get("item",
-                                              body_dict.get("ownedRelatedElement", []))
+                        items = body_dict.get(
+                            "item", body_dict.get("ownedRelatedElement", [])
+                        )
                         self.body = InterfaceBody(
-                            {"name": "InterfaceBody", "item": items})
+                            {"name": "InterfaceBody", "item": items}
+                        )
                     else:
                         self.body = InterfaceBody(body_dict)
             else:
@@ -4677,8 +4836,10 @@ class InterfaceDefinition:
             output["prefix"] = self.prefix.get_definition()
         output["definition"] = {
             "name": "Definition",
-            "declaration": self.declaration.get_definition() if self.declaration else None,
-            "body": self.body.get_definition() if self.body else None
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
+            "body": self.body.get_definition() if self.body else None,
         }
         return output
 
@@ -4711,11 +4872,17 @@ class InterfaceBodyItem:
                 if relationship["name"] == "DefinitionMember":
                     self.children.append(DefinitionMember(relationship))
                 elif relationship["name"] == "VariantUsageMember":
-                    print("InterfaceBodyItem: VariantUsageMember ignored")  # pragma: no cover
+                    print(
+                        "InterfaceBodyItem: VariantUsageMember ignored"
+                    )  # pragma: no cover
                 elif relationship["name"] == "InterfaceNonOccurrenceUsageMember":
-                    print("InterfaceBodyItem: InterfaceNonOccurrenceUsageMember ignored")  # pragma: no cover
+                    print(
+                        "InterfaceBodyItem: InterfaceNonOccurrenceUsageMember ignored"
+                    )  # pragma: no cover
                 elif relationship["name"] == "EmptySuccessionMember":
-                    print("InterfaceBodyItem: EmptySuccessionMember ignored")  # pragma: no cover
+                    print(
+                        "InterfaceBodyItem: EmptySuccessionMember ignored"
+                    )  # pragma: no cover
                 elif relationship["name"] == "InterfaceOccurrenceUsageMember":
                     self.children.append(InterfaceOccurrenceUsageMember(relationship))
                 elif relationship["name"] == "AliasMember":
@@ -4760,7 +4927,9 @@ class InterfaceOccurrenceUsageMember:
         output = {
             "name": self.__class__.__name__,
             "prefix": self.prefix.get_definition() if self.prefix else None,
-            "ownedRelatedElement": [element.get_definition() for element in self.elements]
+            "ownedRelatedElement": [
+                element.get_definition() for element in self.elements
+            ],
         }
         return output
 
@@ -4773,7 +4942,9 @@ class InterfaceOccurrenceUsageElement:
             elif definition["element"]["name"] == "StructureUsageElement":
                 self.element = StructureUsageElement(definition["element"])
             else:
-                print(f"Unknown InterfaceOccurrenceUsageElement: {definition['element']['name']}")  # pragma: no cover
+                print(
+                    f"Unknown InterfaceOccurrenceUsageElement: {definition['element']['name']}"
+                )  # pragma: no cover
                 self.element = None  # pragma: no cover
 
     def dump(self):
@@ -4782,17 +4953,15 @@ class InterfaceOccurrenceUsageElement:
         return self.element.dump()
 
     def get_definition(self):
-        output = {
-            "name": self.__class__.__name__
-        }
+        output = {"name": self.__class__.__name__}
         if self.element is not None:
             output["element"] = self.element.get_definition()
         # Add isAbstract, isVariation, isEnd if they exist
-        if hasattr(self, 'isAbstract'):
+        if hasattr(self, "isAbstract"):
             output["isAbstract"] = self.isAbstract
-        if hasattr(self, 'isVariation'):
+        if hasattr(self, "isVariation"):
             output["isVariation"] = self.isVariation
-        if hasattr(self, 'isEnd'):
+        if hasattr(self, "isEnd"):
             output["isEnd"] = self.isEnd
         return output
 
@@ -5043,7 +5212,9 @@ class EnumerationBody:
                         if relationship["name"] == "AnnotatingMember":
                             self.relationships.append(AnnotatingMember(relationship))
                         else:
-                            self.relationships.append(EnumerationUsageMember(relationship))
+                            self.relationships.append(
+                                EnumerationUsageMember(relationship)
+                            )
 
     def dump(self):
         if self.relationships is None:
@@ -5086,7 +5257,7 @@ class EnumerationUsageMember:
         return {
             "name": self.__class__.__name__,
             "prefix": self.prefix.get_definition() if self.prefix else None,
-            "ownedRelatedElement": [rel.get_definition() for rel in self.relationships]
+            "ownedRelatedElement": [rel.get_definition() for rel in self.relationships],
         }
 
 
@@ -5109,7 +5280,7 @@ class EnumeratedValue:
         return {
             "name": self.__class__.__name__,
             "keyword": self.keyword,
-            "usage": self.usage.get_definition()
+            "usage": self.usage.get_definition(),
         }
 
 
@@ -5142,7 +5313,9 @@ class AnnotatingElement:
             elif definition["ownedRelatedElement"]["name"] == "TextualRepresentation":
                 self.children = TextualRepresentation(definition["ownedRelatedElement"])
             else:
-                print(f"Unknown AnnotatingElement: {definition['ownedRelatedElement']['name']}")  # pragma: no cover
+                print(
+                    f"Unknown AnnotatingElement: {definition['ownedRelatedElement']['name']}"
+                )  # pragma: no cover
                 self.children = None  # pragma: no cover
 
     def dump(self):
@@ -5151,7 +5324,7 @@ class AnnotatingElement:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelatedElement": self.children.get_definition()
+            "ownedRelatedElement": self.children.get_definition(),
         }
 
 
@@ -5193,7 +5366,9 @@ class CommentSysML:
                 + id_part
                 + "about "
                 + ", ".join([child.dump() for child in self.children])
-                + " " + locale_part + self.body
+                + " "
+                + locale_part
+                + self.body
             )
         else:
             if self.identification is not None:
@@ -5278,8 +5453,9 @@ class VariantReference:
         return {
             "name": self.__class__.__name__,
             "prefix": self.prefix.get_definition() if self.prefix else None,
-            "specialization": self.specialization.get_definition()
-            if self.specialization else None,
+            "specialization": (
+                self.specialization.get_definition() if self.specialization else None
+            ),
             "body": self.body.get_definition(),
         }
 
@@ -5295,7 +5471,7 @@ class Annotation:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "annotatedElement": self.annotation.get_definition()
+            "annotatedElement": self.annotation.get_definition(),
         }
 
 
@@ -5350,7 +5526,7 @@ class TextualRepresentation:
             self.identification = None
             if definition.get("identification") is not None:
                 self.identification = Identification(definition["identification"])
-            
+
             self.language = definition.get("language", "")
             self.body = definition.get("body", "")
 
@@ -5367,9 +5543,11 @@ class TextualRepresentation:
     def get_definition(self):
         output = {
             "name": self.__class__.__name__,
-            "identification": self.identification.get_definition() if self.identification else None,
+            "identification": (
+                self.identification.get_definition() if self.identification else None
+            ),
             "language": self.language,
-            "body": self.body
+            "body": self.body,
         }
         return output
 
@@ -5457,7 +5635,9 @@ class MetadataFeature:
         output = {
             "name": self.__class__.__name__,
             "prefixMetadataMember": [p.get_definition() for p in self.prefix],
-            "identification": self.identification.get_definition() if self.identification else None,
+            "identification": (
+                self.identification.get_definition() if self.identification else None
+            ),
             "ownedFeatureTyping": self.typing.get_definition() if self.typing else None,
             "ownedRelationship_about": [a.get_definition() for a in self.annotations],
             "declaredKeyword": getattr(self, "keyword", None),
@@ -5485,7 +5665,7 @@ class PrefixMetadataMember:
         return {
             "name": self.__class__.__name__,
             "visibility": self.visibility,
-            "direction": self.direction
+            "direction": self.direction,
         }
 
 
@@ -5511,7 +5691,7 @@ class OccurrenceUsageBody:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelationship": [c.get_definition() for c in self.children]
+            "ownedRelationship": [c.get_definition() for c in self.children],
         }
 
 
@@ -5531,8 +5711,14 @@ class AttributeDefinition:
 
     def dump(self):
         return " ".join(
-            filter(None, (self.prefix.dump() if self.prefix is not None else None,
-                          self.keyword, self.definition.dump()))
+            filter(
+                None,
+                (
+                    self.prefix.dump() if self.prefix is not None else None,
+                    self.keyword,
+                    self.definition.dump(),
+                ),
+            )
         )
 
     def get_definition(self):
@@ -5677,7 +5863,9 @@ class OccurrenceDefinitionPrefix:
             "isIndividual": self.isIndividual,
             "ownedRelationship": [c.get_definition() for c in self.children],
             "keyword": self.keywords,
-            "prefixMetadata": [p.get_definition() for p in getattr(self, "prefixMetadata", None) or []],
+            "prefixMetadata": [
+                p.get_definition() for p in getattr(self, "prefixMetadata", None) or []
+            ],
         }
 
 
@@ -5878,9 +6066,7 @@ class DefinitionBodyItem:
                         # v0.96.1: interface ends inside a rebuilt
                         # definition body (the ends have no public-API
                         # child to re-serialize).
-                        self.children.append(
-                            InterfaceOccurrenceUsageMember(item)
-                        )
+                        self.children.append(InterfaceOccurrenceUsageMember(item))
                     elif item["name"] == "VariantUsageMember":
                         # v0.99.0: ``variant part x : T;`` /
                         # ``variant attribute a : T;`` members of a
@@ -5905,7 +6091,9 @@ class DefinitionBodyItem:
                         # (v0.88.0).
                         self.children.append(Import(item))
                     else:
-                        print(f"DefinitionBodyItem: unknown relationship {definition}")  # pragma: no cover
+                        print(
+                            f"DefinitionBodyItem: unknown relationship {definition}"
+                        )  # pragma: no cover
 
     def dump(self):
         return "\n".join([x.dump() for x in self.children])
@@ -6003,8 +6191,7 @@ class VariantUsageMember:
                 # (part/item/port) or a NonOccurrenceUsageElement
                 # (attribute/ref).
                 if element.get("name") == "NonOccurrenceUsageElement":
-                    self.children.append(
-                        NonOccurrenceUsageElement(element))
+                    self.children.append(NonOccurrenceUsageElement(element))
                 else:
                     self.children.append(OccurrenceUsageElement(element))
 
@@ -6014,8 +6201,7 @@ class VariantUsageMember:
             v = self.prefix.dump()
             if v and v.strip():
                 visibility = v.strip() + " "
-        lines = [visibility + "variant " + child.dump()
-                 for child in self.children]
+        lines = [visibility + "variant " + child.dump() for child in self.children]
         return "\n".join(lines)
 
     def get_definition(self):
@@ -6129,14 +6315,15 @@ class NonOccurrenceUsageElement:
             elif name == "VariantReference":
                 # v0.100.1: `variant automatic;` / `variant 'six cyl' { … }` —
                 # the keyword-less variant member (issue #25).
-                self.children = VariantReference(
-                    definition["ownedRelatedElement"])
+                self.children = VariantReference(definition["ownedRelatedElement"])
             elif name == "EndFeatureUsage":
                 self.children = EndFeatureUsage(definition["ownedRelatedElement"])
             elif name == "AssertConstraintUsage":
                 self.children = AssertConstraintUsage(definition["ownedRelatedElement"])
             else:
-                print(f"NonOccurrenceUsageElement: unhandled {name}")  # pragma: no cover
+                print(
+                    f"NonOccurrenceUsageElement: unhandled {name}"
+                )  # pragma: no cover
 
     def dump(self):
         return self.children.dump()
@@ -6187,8 +6374,7 @@ class ReferenceUsage:
             "prefix": self.prefix.get_definition() if self.prefix else None,
             "usage": self.child.get_definition(),
         }
-        output["prefixMetadata"] = [mf.get_definition()
-                                    for mf in self.prefixMetadata]
+        output["prefixMetadata"] = [mf.get_definition() for mf in self.prefixMetadata]
         return output
 
 
@@ -6201,7 +6387,9 @@ class EndFeatureUsage:
         if valid_definition(definition, self.__class__.__name__):
             if definition["prefix"] is not None:
                 self.prefix = EndUsagePrefix(definition["prefix"])
-            self.declaration = FeatureDeclaration(definition["usage"]["declaration"]["declaration"])
+            self.declaration = FeatureDeclaration(
+                definition["usage"]["declaration"]["declaration"]
+            )
             self.completion = UsageCompletion(definition["usage"]["completion"])
 
     def dump(self):
@@ -6217,13 +6405,20 @@ class EndFeatureUsage:
             if completion.strip():
                 output.append(completion)
         return " ".join(x for x in output if x.strip())
+
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
             "prefix": self.prefix.get_definition() if self.prefix else None,
             "usage": {
-                "declaration": {"declaration": self.declaration.get_definition() if self.declaration else None},
-                "completion": self.completion.get_definition() if self.completion else None,
+                "declaration": {
+                    "declaration": (
+                        self.declaration.get_definition() if self.declaration else None
+                    )
+                },
+                "completion": (
+                    self.completion.get_definition() if self.completion else None
+                ),
             },
         }
 
@@ -6327,12 +6522,22 @@ class SatisfyRequirementUsage:
             "prefix": self.prefix.get_definition() if self.prefix else None,
             "isAssert": self.keyword[1] == "assert",
             "isNegated": self.keyword[2] == "not",
-            "declaration": self.declaration.get_definition() if hasattr(self, 'declaration') and self.declaration else None,
+            "declaration": (
+                self.declaration.get_definition()
+                if hasattr(self, "declaration") and self.declaration
+                else None
+            ),
             "ors": self.ors.get_definition() if self.ors else None,
-            "fsp": self.fsp.get_definition() if hasattr(self, 'fsp') and self.fsp else None,
+            "fsp": (
+                self.fsp.get_definition() if hasattr(self, "fsp") and self.fsp else None
+            ),
             "valuepart": self.valuepart.get_definition() if self.valuepart else None,
             "ssm": self.ssm.get_definition() if self.ssm else None,
-            "body": self.body.get_definition() if hasattr(self.body, 'get_definition') else {"name": "RequirementBody", "item": []},
+            "body": (
+                self.body.get_definition()
+                if hasattr(self.body, "get_definition")
+                else {"name": "RequirementBody", "item": []}
+            ),
         }
         return output
 
@@ -6421,7 +6626,8 @@ class Succession:
         self.has_succession_keyword = True
         if valid_definition(definition, self.__class__.__name__):
             self.has_succession_keyword = bool(
-                definition.get("hasSuccessionKeyword", True))
+                definition.get("hasSuccessionKeyword", True)
+            )
             if definition["prefix"] is not None:
                 self.prefix = MemberPrefix(definition["prefix"])
 
@@ -6468,7 +6674,9 @@ class Succession:
         return {
             "name": self.__class__.__name__,
             "prefix": self.prefix.get_definition() if self.prefix else None,
-            "declaration": self.declaration.get_definition() if self.declaration else None,
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
             "hasSuccessionKeyword": self.has_succession_keyword,
             "ownedRelationship": [x.get_definition() for x in self.children],
             "body": self.body.get_definition(),
@@ -6488,7 +6696,8 @@ class BindingConnector:
         if definition is not None:
             if valid_definition(definition, self.__class__.__name__):
                 self.has_binding_keyword = bool(
-                    definition.get("hasBindingKeyword", True))
+                    definition.get("hasBindingKeyword", True)
+                )
                 if definition.get("declaration") is not None:
                     self.declaration = UsageDeclaration(definition["declaration"])
                 owned_rel = definition.get("ownedRelationship")
@@ -6535,7 +6744,9 @@ class BindingConnector:
         return {
             "name": self.__class__.__name__,
             "prefix": None,
-            "declaration": self.declaration.get_definition() if self.declaration else None,
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
             "ownedRelationship": [c.get_definition() for c in self.children],
             "hasBindingKeyword": self.has_binding_keyword,
             "body": self.body.get_definition() if self.body else None,
@@ -6596,8 +6807,7 @@ class DefaultReferenceUsage:
             output["valuepart"] = self.valuepart.get_definition()
         output["declaration"] = self.declaration.get_definition()
         output["body"] = self.body.get_definition()
-        output["prefixMetadata"] = [mf.get_definition()
-                                    for mf in self.prefixMetadata]
+        output["prefixMetadata"] = [mf.get_definition() for mf in self.prefixMetadata]
         return output
 
 
@@ -6609,11 +6819,17 @@ class ValuePart:
                 if relationship["name"] == "FeatureValue":
                     self.relationships.append(FeatureValue(relationship))
                 elif relationship["name"] == "FeatureValueExpression":
-                    print("ValuePart: FeatureValueExpression not yet implemented")  # pragma: no cover
+                    print(
+                        "ValuePart: FeatureValueExpression not yet implemented"
+                    )  # pragma: no cover
                 elif relationship["name"] == "EmptyAssignmentActionMember":
-                    print("ValuePart: EmptyAssignmentActionMember not yet implemented")  # pragma: no cover
+                    print(
+                        "ValuePart: EmptyAssignmentActionMember not yet implemented"
+                    )  # pragma: no cover
                 else:
-                    print(f"ValuePart: unknown relationship {relationship['name']}")  # pragma: no cover
+                    print(
+                        f"ValuePart: unknown relationship {relationship['name']}"
+                    )  # pragma: no cover
 
     def dump(self):
         return "".join([child.dump() for child in self.relationships])
@@ -6850,7 +7066,9 @@ class EqualityExpressionReference:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelationship": self.children[0].get_definition() if self.children else None,
+            "ownedRelationship": (
+                self.children[0].get_definition() if self.children else None
+            ),
         }
 
 
@@ -6869,7 +7087,9 @@ class EqualityExpressionMember:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelatedElement": self.children[0].get_definition() if self.children else None,
+            "ownedRelatedElement": (
+                self.children[0].get_definition() if self.children else None
+            ),
         }
 
 
@@ -7370,7 +7590,9 @@ class BodyExpression:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelationship": self.children.get_definition() if self.children else None,
+            "ownedRelationship": (
+                self.children.get_definition() if self.children else None
+            ),
         }
 
 
@@ -7386,7 +7608,9 @@ class ExpressionBodyMember:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelatedElement": self.children.get_definition() if self.children else None,
+            "ownedRelatedElement": (
+                self.children.get_definition() if self.children else None
+            ),
         }
 
 
@@ -7506,7 +7730,9 @@ class BaseExpression:
                     definition["ownedRelationship"]
                 )
             else:
-                print(f"PrimaryExpression: unhandled {definition['ownedRelationship']['name']}")  # pragma: no cover
+                print(
+                    f"PrimaryExpression: unhandled {definition['ownedRelationship']['name']}"
+                )  # pragma: no cover
                 self.relationship = None  # pragma: no cover
 
     def dump(self):
@@ -7563,7 +7789,9 @@ class ArgumentList:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "pos_list": self.children.get_definition() if self.children is not None else None,
+            "pos_list": (
+                self.children.get_definition() if self.children is not None else None
+            ),
             "named_list": None,
         }
 
@@ -7597,7 +7825,9 @@ class ArgumentMember:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelatedElement": self.children.get_definition() if self.children is not None else None,
+            "ownedRelatedElement": (
+                self.children.get_definition() if self.children is not None else None
+            ),
         }
 
 
@@ -7613,7 +7843,9 @@ class Argument:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelationship": self.children.get_definition() if self.children is not None else None,
+            "ownedRelationship": (
+                self.children.get_definition() if self.children is not None else None
+            ),
         }
 
 
@@ -7629,7 +7861,9 @@ class ArgumentValue:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelatedElement": self.children.get_definition() if self.children is not None else None,
+            "ownedRelatedElement": (
+                self.children.get_definition() if self.children is not None else None
+            ),
         }
 
 
@@ -7662,7 +7896,9 @@ class NamedArgumentMember:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelatedElement": self.children.get_definition() if self.children else None,
+            "ownedRelatedElement": (
+                self.children.get_definition() if self.children else None
+            ),
         }
 
 
@@ -7694,7 +7930,9 @@ class ParameterRedefinition:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "redefinedFeature": self.children.get_definition() if self.children else None,
+            "redefinedFeature": (
+                self.children.get_definition() if self.children else None
+            ),
         }
 
 
@@ -7748,7 +7986,9 @@ class FeatureReferenceMember:
         if valid_definition(definition, self.__class__.__name__):
             member_element = definition["memberElement"]
             if isinstance(member_element, str):
-                self.memberElement = QualifiedName({"name": "QualifiedName", "parts": [member_element]})
+                self.memberElement = QualifiedName(
+                    {"name": "QualifiedName", "parts": [member_element]}
+                )
             else:
                 self.memberElement = QualifiedName(member_element)
 
@@ -7774,7 +8014,9 @@ class OccurrenceUsageElement:
             elif ore_name == "InterfaceUsage":
                 self.children = InterfaceUsage(definition["ownedRelatedElement"])
             else:
-                print(f"OccurrenceUsageElement: unhandled {ore_name}")  # pragma: no cover
+                print(
+                    f"OccurrenceUsageElement: unhandled {ore_name}"
+                )  # pragma: no cover
                 self.children = None  # pragma: no cover
 
     def dump(self):
@@ -7839,7 +8081,9 @@ class StructureUsageElement:
                 # with AttributeError on the unhandled member.
                 self.children = EndFeatureUsage(definition["ownedRelatedElement"])
             else:
-                print(f"NonOccurrenceUsageElement: unhandled {name}")  # pragma: no cover
+                print(
+                    f"NonOccurrenceUsageElement: unhandled {name}"
+                )  # pragma: no cover
 
     def dump(self):
         return self.children.dump()
@@ -7889,7 +8133,9 @@ class SuccessionFlowConnectionUsage:
         output = {
             "name": self.__class__.__name__,
             "prefix": self.prefix.get_definition() if self.prefix else None,
-            "declaration": self.declaration.get_definition() if self.declaration else None,
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
             "body": self.body.get_definition() if self.body else None,
         }
         return output
@@ -7939,16 +8185,18 @@ class UsageExtensionKeyword:
                 self.children = PrefixMetadataMember(definition["ownedRelationship"])
 
     def dump(self):
-        if hasattr(self, 'keyword'):
+        if hasattr(self, "keyword"):
             return self.keyword
         return self.children.dump()
 
     def get_definition(self):
-        if hasattr(self, 'keyword'):
+        if hasattr(self, "keyword"):
             return {"name": self.__class__.__name__, "keyword": self.keyword}
         return {
             "name": self.__class__.__name__,
-            "ownedRelationship": self.children.get_definition() if self.children else None,
+            "ownedRelationship": (
+                self.children.get_definition() if self.children else None
+            ),
         }
 
 
@@ -8029,8 +8277,7 @@ class MessageDeclaration:
 
             if definition.get("ownedRelationship_of") is not None:
                 # the 'of <type>' payload member carries its name
-                self.of_item = definition["ownedRelationship_of"].get(
-                    "declaredName")
+                self.of_item = definition["ownedRelationship_of"].get("declaredName")
             # Parse from/to from ownedRelationship list
             relationships = definition.get("ownedRelationship", [])
             if len(relationships) >= 2:
@@ -8164,10 +8411,14 @@ class FlowConnectionDeclaration:
                     self.declaration = ValuePart(definition["valuepart"])
 
                 if definition["ownedRelationship_of"] is not None:
-                    self.children[0] = ItemFeatureMember(definition["ownedRelationship_of"])
+                    self.children[0] = ItemFeatureMember(
+                        definition["ownedRelationship_of"]
+                    )
 
                 if definition["ownedRelationship_from"] is not None:
-                    self.children[1] = FlowEndMember(definition["ownedRelationship_from"])
+                    self.children[1] = FlowEndMember(
+                        definition["ownedRelationship_from"]
+                    )
 
                 if definition["ownedRelationship_to"] is not None:
                     self.children[2] = FlowEndMember(definition["ownedRelationship_to"])
@@ -8199,8 +8450,14 @@ class FlowConnectionDeclaration:
         return " ".join(output)
 
     def get_definition(self):
-        output = {"name": self.__class__.__name__, "declaration": None, "valuepart": None,
-                  "ownedRelationship_of": None, "ownedRelationship_from": None, "ownedRelationship_to": None}
+        output = {
+            "name": self.__class__.__name__,
+            "declaration": None,
+            "valuepart": None,
+            "ownedRelationship_of": None,
+            "ownedRelationship_from": None,
+            "ownedRelationship_to": None,
+        }
         if self.declaration is not None:
             output["declaration"] = self.declaration.get_definition()
         if self.valuepart is not None:
@@ -8225,7 +8482,9 @@ class ItemFeatureMember:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelatedElement": [self.children.get_definition()] if self.children else [],
+            "ownedRelatedElement": (
+                [self.children.get_definition()] if self.children else []
+            ),
         }
 
 
@@ -8240,7 +8499,9 @@ class ItemFeature:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelatedElement": self.children.get_definition() if self.children else None,
+            "ownedRelatedElement": (
+                self.children.get_definition() if self.children else None
+            ),
         }
 
 
@@ -8379,7 +8640,9 @@ class FlowEndMember:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelatedElement": [self.children.get_definition()] if self.children else [],
+            "ownedRelatedElement": (
+                [self.children.get_definition()] if self.children else []
+            ),
         }
 
 
@@ -8409,8 +8672,16 @@ class FlowEnd:
         return "".join(output)
 
     def get_definition(self):
-        fes = [c.get_definition() for c in self.children if c.__class__.__name__ == "FlowEndSubsetting"]
-        ffm = [c.get_definition() for c in self.children if c.__class__.__name__ == "FlowFeatureMember"]
+        fes = [
+            c.get_definition()
+            for c in self.children
+            if c.__class__.__name__ == "FlowEndSubsetting"
+        ]
+        ffm = [
+            c.get_definition()
+            for c in self.children
+            if c.__class__.__name__ == "FlowFeatureMember"
+        ]
         return {"name": self.__class__.__name__, "fes": fes, "ffm": ffm}
 
 
@@ -8428,9 +8699,17 @@ class FlowEndSubsetting:
 
     def get_definition(self):
         if self.children.__class__.__name__ == "QualifiedName":
-            return {"name": self.__class__.__name__, "referencedFeature": self.children.get_definition(), "ownedRelatedElement": None}
+            return {
+                "name": self.__class__.__name__,
+                "referencedFeature": self.children.get_definition(),
+                "ownedRelatedElement": None,
+            }
         else:
-            return {"name": self.__class__.__name__, "referencedFeature": None, "ownedRelatedElement": self.children.get_definition()}
+            return {
+                "name": self.__class__.__name__,
+                "referencedFeature": None,
+                "ownedRelatedElement": self.children.get_definition(),
+            }
 
 
 class FeatureChainPrefix:
@@ -8462,7 +8741,12 @@ class FlowFeatureMember:
         return self.children.dump()
 
     def get_definition(self):
-        return {"name": self.__class__.__name__, "ownedRelatedElement": [self.children.get_definition()] if self.children else []}
+        return {
+            "name": self.__class__.__name__,
+            "ownedRelatedElement": (
+                [self.children.get_definition()] if self.children else []
+            ),
+        }
 
 
 class FlowFeature:
@@ -8474,7 +8758,12 @@ class FlowFeature:
         return self.children.dump()
 
     def get_definition(self):
-        return {"name": self.__class__.__name__, "ownedRelationship": [self.children.get_definition()] if self.children else []}
+        return {
+            "name": self.__class__.__name__,
+            "ownedRelationship": (
+                [self.children.get_definition()] if self.children else []
+            ),
+        }
 
 
 class FlowRedefinition:
@@ -8486,7 +8775,12 @@ class FlowRedefinition:
         return self.children.dump()
 
     def get_definition(self):
-        return {"name": self.__class__.__name__, "redefinedFeature": self.children.get_definition() if self.children else None}
+        return {
+            "name": self.__class__.__name__,
+            "redefinedFeature": (
+                self.children.get_definition() if self.children else None
+            ),
+        }
 
 
 class InterfaceUsage:
@@ -8503,18 +8797,36 @@ class InterfaceUsage:
             # Handle both flat and nested formats
             if "usage" in definition and definition["usage"] is not None:
                 usage_dict = definition["usage"]
-                if isinstance(usage_dict, dict) and usage_dict.get("declaration") is not None:
-                    self.declaration = InterfaceUsageDeclaration(usage_dict["declaration"])
+                if (
+                    isinstance(usage_dict, dict)
+                    and usage_dict.get("declaration") is not None
+                ):
+                    self.declaration = InterfaceUsageDeclaration(
+                        usage_dict["declaration"]
+                    )
             else:
                 if definition.get("declaration") is not None:
-                    self.declaration = InterfaceUsageDeclaration(definition["declaration"])
+                    self.declaration = InterfaceUsageDeclaration(
+                        definition["declaration"]
+                    )
 
             if definition.get("body") is not None:
                 body_dict = definition["body"]
-                if isinstance(body_dict, dict) and body_dict.get("name") == "InterfaceBody":
+                if (
+                    isinstance(body_dict, dict)
+                    and body_dict.get("name") == "InterfaceBody"
+                ):
                     self.body = InterfaceBody(body_dict)
-                elif isinstance(body_dict, dict) and body_dict.get("name") == "DefinitionBody":
-                    self.body = InterfaceBody({"name": "InterfaceBody", "item": body_dict.get("ownedRelatedElement", [])})
+                elif (
+                    isinstance(body_dict, dict)
+                    and body_dict.get("name") == "DefinitionBody"
+                ):
+                    self.body = InterfaceBody(
+                        {
+                            "name": "InterfaceBody",
+                            "item": body_dict.get("ownedRelatedElement", []),
+                        }
+                    )
                 else:
                     self.body = InterfaceBody(body_dict)
 
@@ -8533,13 +8845,16 @@ class InterfaceUsage:
             output.append(body_text)
             return " ".join(x.strip() for x in output if x.strip())
         return " ".join(x.strip() for x in output if x.strip()) + ";"
+
     def get_definition(self):
         output = {"name": self.__class__.__name__, "prefix": None}
         if self.prefix is not None:
             output["prefix"] = self.prefix.get_definition()
         output["usage"] = {
             "name": "Usage",
-            "declaration": self.declaration.get_definition() if self.declaration else None
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
         }
         output["body"] = self.body.get_definition() if self.body else None
         return output
@@ -8563,12 +8878,13 @@ class InterfaceUsageDeclaration:
                 # part1 for plain ``interface x : T { ... }`` (body-form
                 # ends), and marking those "connect" produced a
                 # reparse-breaking ``interface x: T connect ...`` dump.
-                binpart = getattr(self.part, 'children', None)
+                binpart = getattr(self.part, "children", None)
                 has_end_members = False
                 if binpart is not None and binpart.__class__.__name__ in (
-                        "BinaryInterfacePart", "NaryInterfacePart"):
-                    has_end_members = bool(
-                        getattr(binpart, 'children', []) or [])
+                    "BinaryInterfacePart",
+                    "NaryInterfacePart",
+                ):
+                    has_end_members = bool(getattr(binpart, "children", []) or [])
                 if has_end_members:
                     # Issue #29: the keyword carried a literal newline
                     # ("connect\n") so `interface ib connect a to b;` dumped
@@ -8592,7 +8908,9 @@ class InterfaceUsageDeclaration:
 
     def get_definition(self):
         output = {"name": self.__class__.__name__}
-        output["declaration"] = self.declaration.get_definition() if self.declaration else None
+        output["declaration"] = (
+            self.declaration.get_definition() if self.declaration else None
+        )
         output["part1"] = self.part.get_definition() if self.part else None
         output["part2"] = None
         return output
@@ -8609,7 +8927,9 @@ class InterfacePart:
                 # statement to a two-end binary part.
                 self.children = NaryInterfacePart(definition["narypart"])
             else:
-                print("InterfacePart: neither binarypart nor narypart")  # pragma: no cover
+                print(
+                    "InterfacePart: neither binarypart nor narypart"
+                )  # pragma: no cover
                 self.children = None  # pragma: no cover
 
     def dump(self):
@@ -8619,12 +8939,16 @@ class InterfacePart:
 
     def get_definition(self):
         if self.children is None:
-            return {"name": self.__class__.__name__, "binarypart": None, "narypart": None}
+            return {
+                "name": self.__class__.__name__,
+                "binarypart": None,
+                "narypart": None,
+            }
         is_nary = self.children.__class__.__name__ == "NaryInterfacePart"
         return {
             "name": self.__class__.__name__,
             "binarypart": None if is_nary else self.children.get_definition(),
-            "narypart": self.children.get_definition() if is_nary else None
+            "narypart": self.children.get_definition() if is_nary else None,
         }
 
 
@@ -8653,7 +8977,7 @@ class BinaryInterfacePart:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelationship": [c.get_definition() for c in self.children]
+            "ownedRelationship": [c.get_definition() for c in self.children],
         }
 
 
@@ -8679,7 +9003,7 @@ class InterfaceEndMember:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelatedElement": self.child.get_definition()
+            "ownedRelatedElement": self.child.get_definition(),
         }
 
 
@@ -8699,7 +9023,9 @@ class InterfaceEnd:
                 elif relationship["name"] == "OwnedMultiplicity":
                     self.relationships.append(OwnedMultiplicity(relationship))
                 else:
-                    print(f"InterfaceEnd: Unknown relationship type {relationship['name']}")
+                    print(
+                        f"InterfaceEnd: Unknown relationship type {relationship['name']}"
+                    )
 
     def dump(self):
         # Grammar: connectorEnd : (ownedCrossMultiplicityMember)?
@@ -8720,11 +9046,12 @@ class InterfaceEnd:
             output.append(self.keyword)
         output.extend(others)
         return " ".join(x.strip() for x in output if x.strip())
+
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
             "declaredName": self.name,
-            "ownedRelationship": [r.get_definition() for r in self.relationships]
+            "ownedRelationship": [r.get_definition() for r in self.relationships],
         }
 
 
@@ -8831,7 +9158,12 @@ class ConnectionUsage:
         return " ".join(x.strip() for x in output if x.strip())
 
     def get_definition(self):
-        output = {"name": self.__class__.__name__, "prefix": None, "declaration": None, "part": None}
+        output = {
+            "name": self.__class__.__name__,
+            "prefix": None,
+            "declaration": None,
+            "part": None,
+        }
         if self.prefix is not None:
             output["prefix"] = self.prefix.get_definition()
         if self.declaration is not None:
@@ -8850,7 +9182,9 @@ class ConnectorPart:
             elif definition["part"]["name"] == "NaryConnectorPart":
                 self.part = NaryConnectorPart(definition["part"])
             else:
-                print(f"ConnectorPart: unhandled {definition['part']['name']}")  # pragma: no cover
+                print(
+                    f"ConnectorPart: unhandled {definition['part']['name']}"
+                )  # pragma: no cover
                 self.part = None  # pragma: no cover
 
     def dump(self):
@@ -9044,7 +9378,8 @@ class OccurrenceUsage:
             if valid_definition(definition, "OccurrenceUsage"):
                 if definition["prefix"] is not None:
                     prefix_name = definition["prefix"].get(
-                        "name", "OccurrenceUsagePrefix")
+                        "name", "OccurrenceUsagePrefix"
+                    )
                     self.prefix = globals()[prefix_name](definition["prefix"])
                 else:
                     self.prefix = None
@@ -9114,8 +9449,9 @@ class UsagePrefix:
             "usageKeyword": [kw.get_definition() for kw in self.keyword],
         }
         if self.prefixMetadata:
-            output["prefixMetadata"] = [mf.get_definition()
-                                        for mf in self.prefixMetadata]
+            output["prefixMetadata"] = [
+                mf.get_definition() for mf in self.prefixMetadata
+            ]
         return output
 
 
@@ -9124,7 +9460,9 @@ class PartUsage:
         if definition is not None:
             if valid_definition(definition, "PartUsage"):
                 if definition["prefix"] is not None:
-                    prefix_name = definition["prefix"].get("name", "OccurrenceUsagePrefix")
+                    prefix_name = definition["prefix"].get(
+                        "name", "OccurrenceUsagePrefix"
+                    )
                     self.prefix = globals()[prefix_name](definition["prefix"])
                 else:
                     self.prefix = None
@@ -9212,9 +9550,13 @@ class OccurrenceUsagePrefix:
             "name": self.__class__.__name__,
             "prefix": self.prefix.get_definition() if self.prefix else None,
             "isIndividual": self.isIndividual,
-            "portionKind": self.portionKind.get_definition() if self.portionKind else None,
+            "portionKind": (
+                self.portionKind.get_definition() if self.portionKind else None
+            ),
             "usageExtension": [e.get_definition() for e in self.usageExtension],
-            "prefixMetadata": [p.get_definition() for p in getattr(self, "prefixMetadata", None) or []],
+            "prefixMetadata": [
+                p.get_definition() for p in getattr(self, "prefixMetadata", None) or []
+            ],
         }
 
 
@@ -9393,7 +9735,11 @@ class Usage:
         if definition is not None:
             if valid_definition(definition, "Usage"):
                 self.declaration = UsageDeclaration(definition["declaration"])
-                self.completion = UsageCompletion(definition["completion"]) if "completion" in definition else None
+                self.completion = (
+                    UsageCompletion(definition["completion"])
+                    if "completion" in definition
+                    else None
+                )
         else:
             self.declaration = UsageDeclaration()
             self.completion = UsageCompletion()
@@ -9406,8 +9752,13 @@ class Usage:
         completion = self.completion.dump() if self.completion is not None else ""
         if completion.strip() == ";":
             return self.declaration.dump() + ";"
-        parts = [x.strip() for x in (self.declaration.dump(), completion.strip()) if x.strip()]
+        parts = [
+            x.strip()
+            for x in (self.declaration.dump(), completion.strip())
+            if x.strip()
+        ]
         return " ".join(parts)
+
     def get_definition(self):
         output = {}
         output["name"] = self.__class__.__name__
@@ -9470,6 +9821,7 @@ class FeatureDeclaration:
         if self.multiplicity:
             output.append(self.multiplicity)
         return " ".join(x for x in output if x.strip())
+
     def get_definition(self):
         iden = None
         spec = None
@@ -9499,9 +9851,7 @@ class FeatureSpecializationPart:
         self.multiplicity_after = None
         if definition is not None:
             if valid_definition(definition, "FeatureSpecializationPart"):
-                self.multiplicity_first = bool(
-                    definition.get("multiplicity_first")
-                )
+                self.multiplicity_first = bool(definition.get("multiplicity_first"))
                 # issue #181: ``:>> x : T [0]`` puts the bound after *two*
                 # specializations; ``multiplicity_first`` cannot express
                 # that, so the visitor also records how many
@@ -9537,10 +9887,7 @@ class FeatureSpecializationPart:
             self.specializations2 = []
 
     def dump(self):
-        if (
-            self.multiplicity is not None
-            and self.multiplicity_after is not None
-        ):
+        if self.multiplicity is not None and self.multiplicity_after is not None:
             # issue #181: exact bound position — dump it after that many
             # specializations, wherever in the chain it sat.
             n = self.multiplicity_after
@@ -9569,10 +9916,7 @@ class FeatureSpecializationPart:
             for child in self.specializations2:
                 output.append(child.dump())
 
-        elif (
-            len(self.specializations) == 1
-            and self.multiplicity is not None
-        ):
+        elif len(self.specializations) == 1 and self.multiplicity is not None:
             # Case 1 - modified for the case where specializations2 would be empty.
             output = [child.dump() for child in self.specializations]
             output.append(self.multiplicity.dump())
@@ -9652,7 +9996,7 @@ class MultiplicityPart:
             "name": self.__class__.__name__,
             "isOrdered": self.isOrdered,
             "isNonunique": self.isNonunique,
-            "ownedRelationship": []
+            "ownedRelationship": [],
         }
         for child in self.children:
             output["ownedRelationship"].append(child.get_definition())
@@ -9720,10 +10064,17 @@ class MultiplicityRelatedElement:
                     self.element = LiteralInteger(definition["ownedRelatedElement"])
                 elif definition["ownedRelatedElement"]["name"] == "LiteralInfinity":
                     self.element = LiteralInfinity(definition["ownedRelatedElement"])
-                elif definition["ownedRelatedElement"]["name"] == "FeatureReferenceExpression":
-                    self.element = FeatureReferenceExpression(definition["ownedRelatedElement"])
+                elif (
+                    definition["ownedRelatedElement"]["name"]
+                    == "FeatureReferenceExpression"
+                ):
+                    self.element = FeatureReferenceExpression(
+                        definition["ownedRelatedElement"]
+                    )
                 else:
-                    print(f"MultiplicityRelatedElement: unhandled {definition['ownedRelatedElement']['name']}")  # pragma: no cover
+                    print(
+                        f"MultiplicityRelatedElement: unhandled {definition['ownedRelatedElement']['name']}"
+                    )  # pragma: no cover
                     self.element = None  # pragma: no cover
 
     def dump(self):
@@ -9736,7 +10087,7 @@ class MultiplicityRelatedElement:
             return {"name": self.__class__.__name__, "ownedRelatedElement": None}
         return {
             "name": self.__class__.__name__,
-            "ownedRelatedElement": self.element.get_definition()
+            "ownedRelatedElement": self.element.get_definition(),
         }
 
 
@@ -9813,7 +10164,9 @@ class FeatureSpecialization:
             elif definition["ownedRelationship"]["name"] == "Redefinitions":
                 self.relationship = Redefinitions(definition["ownedRelationship"])
             else:
-                print(f"FeatureSpecialization: unhandled {definition['ownedRelationship']['name']}")  # pragma: no cover
+                print(
+                    f"FeatureSpecialization: unhandled {definition['ownedRelationship']['name']}"
+                )  # pragma: no cover
 
     def dump(self):
         if self.relationship is None:
@@ -9920,7 +10273,11 @@ class OwnedRedefinition:
         else:
             output = {
                 "name": self.__class__.__name__,
-                "redefinedFeature": self.redefinedFeature.get_definition() if self.redefinedFeature is not None else None,
+                "redefinedFeature": (
+                    self.redefinedFeature.get_definition()
+                    if self.redefinedFeature is not None
+                    else None
+                ),
                 "ownedRelatedElement": [e.get_definition() for e in self.elements],
             }
             if self.redefinedFeature is None and not self.elements:
@@ -10067,7 +10424,9 @@ class TypedBy:
                 if "FeatureTyping" == relationship["name"]:
                     self.relationships.append(FeatureTyping(relationship))
                 else:
-                    print(f"TypedBy: unhandled {relationship['name']}")  # pragma: no cover
+                    print(
+                        f"TypedBy: unhandled {relationship['name']}"
+                    )  # pragma: no cover
 
     def dump(self):
         output = []
@@ -10095,7 +10454,9 @@ class FeatureTyping:
                     definition["ownedRelationship"]
                 )
             else:
-                print(f"FeatureTyping: unhandled {definition['ownedRelationship']['name']}")  # pragma: no cover
+                print(
+                    f"FeatureTyping: unhandled {definition['ownedRelationship']['name']}"
+                )  # pragma: no cover
                 self.relationship = None  # pragma: no cover
 
     def dump(self):
@@ -10198,6 +10559,7 @@ class UsageCompletion:
             return vp.strip() + ";" if vp.strip() else ";"
         parts = [x.strip() for x in (vp.strip(), body.strip()) if x.strip()]
         return " ".join(parts)
+
     def get_definition(self):
         vp = None
         if self.valuepart is not None:
@@ -10303,11 +10665,14 @@ class Package:
                     self.relationships.append(json.dumps(rel))
                 self.declaration = PackageDeclaration(definition["declaration"])
                 self.body = PackageBody(definition["body"])
-                self.is_standard_library = bool(definition.get("isStandardLibrary", False))
+                self.is_standard_library = bool(
+                    definition.get("isStandardLibrary", False)
+                )
                 # Issue #170: distinguish `library package` from plain
                 # `package` and from `standard library package`.
                 self.is_library = bool(
-                    definition.get("isLibrary", self.is_standard_library))
+                    definition.get("isLibrary", self.is_standard_library)
+                )
         else:
             self.relationships = []
             self.declaration = PackageDeclaration()
@@ -10404,14 +10769,20 @@ class PackageBody:
                             elif relationship["name"] == "DefinitionElement":
                                 self.children.append(DefinitionElement(relationship))
                             else:
-                                print(f"Unknown relationship in PackageBody: {json.dumps(relationship, indent=2, default=str)[:500]}")
+                                print(
+                                    f"Unknown relationship in PackageBody: {json.dumps(relationship, indent=2, default=str)[:500]}"
+                                )
                                 raise AttributeError(
                                     "Failed to match this relationship"
                                 )  # pragma: no cover
                         else:
-                            print(f"PackageBody relationship without name key: {json.dumps(relationship, default=str)[:200]}")  # pragma: no cover
+                            print(
+                                f"PackageBody relationship without name key: {json.dumps(relationship, default=str)[:200]}"
+                            )  # pragma: no cover
                 else:
-                    print("PackageBody without ownedRelationship key")  # pragma: no cover
+                    print(
+                        "PackageBody without ownedRelationship key"
+                    )  # pragma: no cover
             # else: handled inside function
         # else: no new definitions needed
 
@@ -10473,7 +10844,7 @@ class AliasMember:
             "body": self.body.get_definition(),
             "memberShortName": self.memberShortName,
             "memberName": self.memberName,
-            "memberElement": self.memberElement.get_definition()
+            "memberElement": self.memberElement.get_definition(),
         }
 
 
@@ -10485,7 +10856,9 @@ class RelationshipBody:
                 if relationship["name"] == "OwnedAnnotation":
                     self.children.append(OwnedAnnotation(relationship))
                 else:
-                    print(f"RelationshipBody: unhandled {relationship['name']}")  # pragma: no cover
+                    print(
+                        f"RelationshipBody: unhandled {relationship['name']}"
+                    )  # pragma: no cover
 
     def dump(self):
         if len(self.children) == 0:
@@ -10496,7 +10869,7 @@ class RelationshipBody:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelationship": [c.get_definition() for c in self.children]
+            "ownedRelationship": [c.get_definition() for c in self.children],
         }
 
 
@@ -10513,7 +10886,7 @@ class OwnedAnnotation:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "ownedRelatedElement": [c.get_definition() for c in self.children]
+            "ownedRelatedElement": [c.get_definition() for c in self.children],
         }
 
 
@@ -10542,7 +10915,9 @@ class Import:
         return {
             "name": self.__class__.__name__,
             "body": self.body.get_definition(),
-            "ownedRelationship": self.children[0].get_definition() if self.children else None
+            "ownedRelationship": (
+                self.children[0].get_definition() if self.children else None
+            ),
         }
 
 
@@ -10559,7 +10934,7 @@ class MembershipImport:
         return {
             "name": self.__class__.__name__,
             "prefix": self.prefix.get_definition(),
-            "membership": self.membership.get_definition()
+            "membership": self.membership.get_definition(),
         }
 
 
@@ -10583,7 +10958,7 @@ class ImportedMembership:
         return {
             "name": self.__class__.__name__,
             "importedMembership": self.name.get_definition(),
-            "isRecursive": self.isRecursive
+            "isRecursive": self.isRecursive,
         }
 
 
@@ -10609,7 +10984,7 @@ class NamespaceImport:
             "name": self.__class__.__name__,
             "prefix": self.prefix.get_definition(),
             "ownedRelatedElement": [],
-            "namespace": self.namespace.get_definition()
+            "namespace": self.namespace.get_definition(),
         }
 
 
@@ -10633,8 +11008,10 @@ class ImportPrefix:
 
     def get_definition(self):
         output = {"name": self.__class__.__name__}
-        output["visibility"] = self.visibility.get_definition() if self.visibility else None
-        output["isImportAll"] = (self.keyword == "import all ")
+        output["visibility"] = (
+            self.visibility.get_definition() if self.visibility else None
+        )
+        output["isImportAll"] = self.keyword == "import all "
         return output
 
 
@@ -10655,7 +11032,7 @@ class ImportedNamespace:
 
     def dump(self):
         suffix = "::*"
-        if getattr(self, 'isRecursive', False):
+        if getattr(self, "isRecursive", False):
             suffix = "::*::**"
         return self.namespaces.dump() + suffix
 
@@ -10663,7 +11040,7 @@ class ImportedNamespace:
         return {
             "name": self.__class__.__name__,
             "namespace": self.namespaces.get_definition(),
-            "isRecursive": getattr(self, 'isRecursive', False)
+            "isRecursive": getattr(self, "isRecursive", False),
         }
 
 
@@ -10685,6 +11062,7 @@ class QualifiedName:
             # dump to re-parse (``ifx>0?1.0else2.0`` lexes ``ifx`` as
             # an identifier).
             from sysmlpy.evaluator import _respace_ternary_glue
+
             spaced = _respace_ternary_glue(self.names[0])
             if spaced is not None:
                 return spaced
@@ -10729,12 +11107,13 @@ class VisibilityIndicator:
             "name": self.__class__.__name__,
             "private": "private" if kw == "private " else "",
             "protected": "protected" if kw == "protected " else "",
-            "public": "public" if kw == "public " else ""
+            "public": "public" if kw == "public " else "",
         }
 
 
 class _PrefixedDefinitionBase:
     """Base class for definitions that have: prefix + keyword + Definition body."""
+
     keyword = "def"
 
     def __init__(self, definition=None):
@@ -10886,7 +11265,9 @@ class LibraryPackage:
         return {
             "name": self.__class__.__name__,
             "isStandard": self.is_standard,
-            "declaration": self.declaration.get_definition() if self.declaration else None,
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
             "body": self.body.get_definition() if self.body else None,
         }
 
@@ -10898,6 +11279,7 @@ class LibraryPackage:
 
 class _DeclaredDefinitionBase:
     """Base class for definitions with: prefix + keyword + declaration + body."""
+
     keyword = "def"
     body_class = None  # Must be set in subclass
 
@@ -10936,7 +11318,9 @@ class _DeclaredDefinitionBase:
         return {
             "name": self.__class__.__name__,
             "prefix": self.prefix.get_definition() if self.prefix else None,
-            "declaration": self.declaration.get_definition() if self.declaration else None,
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
             "body": self.body.get_definition() if self.body else None,
         }
 
@@ -10959,16 +11343,19 @@ class VerifyRequirementUsage:
     requirement; the requirement-keyword form declares an inline
     verification usage.
     """
+
     def __init__(self, definition=None):
         self.keyword = "verify"
         self.ors = None
         self.fsp = []
         self.declaration = None
         self.body = RequirementBody(None)
-        if definition is not None and valid_definition(definition, self.__class__.__name__):
+        if definition is not None and valid_definition(
+            definition, self.__class__.__name__
+        ):
             if definition.get("ors") is not None:
                 self.ors = OwnedReferenceSubsetting(definition["ors"])
-            for spec in (definition.get("fsp") or []):
+            for spec in definition.get("fsp") or []:
                 self.fsp.append(FeatureSpecializationPart(spec))
             if definition.get("declaration") is not None:
                 decl_dict = definition["declaration"]
@@ -10977,9 +11364,11 @@ class VerifyRequirementUsage:
                     self.declaration = CalculationUsageDeclaration(decl_dict)
                 else:
                     self.declaration = CalculationUsageDeclaration(
-                        {"name": "CalculationUsageDeclaration",
-                         "declaration": decl_dict,
-                         "valuepart": None}
+                        {
+                            "name": "CalculationUsageDeclaration",
+                            "declaration": decl_dict,
+                            "valuepart": None,
+                        }
                     )
             if definition.get("body") is not None:
                 self.body = RequirementBody(definition["body"])
@@ -11001,8 +11390,14 @@ class VerifyRequirementUsage:
             "name": self.__class__.__name__,
             "ors": self.ors.get_definition() if self.ors else None,
             "fsp": [spec.get_definition() for spec in self.fsp],
-            "declaration": self.declaration.get_definition() if self.declaration else None,
-            "body": self.body.get_definition() if hasattr(self.body, 'get_definition') else {"name": "RequirementBody", "item": []},
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
+            "body": (
+                self.body.get_definition()
+                if hasattr(self.body, "get_definition")
+                else {"name": "RequirementBody", "item": []}
+            ),
         }
 
 
@@ -11013,7 +11408,9 @@ class RequirementVerificationMember:
     def __init__(self, definition=None):
         self.prefix = None
         self.child = None
-        if definition is not None and valid_definition(definition, self.__class__.__name__):
+        if definition is not None and valid_definition(
+            definition, self.__class__.__name__
+        ):
             if definition.get("prefix") is not None:
                 self.prefix = MemberPrefix(definition["prefix"])
             self.child = VerifyRequirementUsage(definition["ownedRelatedElement"])
@@ -11115,7 +11512,9 @@ class Expose:
     # e.g. ``expose e;`` or ``expose P::*;`` — a member of a view body.
     def __init__(self, definition=None):
         self.children = []
-        self.body = RelationshipBody({"name": "RelationshipBody", "ownedRelationship": []})
+        self.body = RelationshipBody(
+            {"name": "RelationshipBody", "ownedRelationship": []}
+        )
         if definition is not None:
             if valid_definition(definition, "Expose"):
                 self.body = RelationshipBody(definition["body"])
@@ -11214,7 +11613,9 @@ class ViewRenderingUsage:
                 if definition.get("reference") is not None:
                     self.reference = QualifiedName(definition["reference"])
                 if definition.get("specialization") is not None:
-                    self.specialization = FeatureSpecializationPart(definition["specialization"])
+                    self.specialization = FeatureSpecializationPart(
+                        definition["specialization"]
+                    )
                 if definition.get("body") is not None:
                     self.body = UsageBody(definition["body"])
                 if definition.get("renderingUsage") is not None:
@@ -11270,10 +11671,13 @@ class ViewRenderingUsage:
         return {
             "name": self.__class__.__name__,
             "reference": self.reference.get_definition() if self.reference else None,
-            "specialization": self.specialization.get_definition() if self.specialization else None,
+            "specialization": (
+                self.specialization.get_definition() if self.specialization else None
+            ),
             "body": self.body.get_definition() if self.body else None,
-            "renderingUsage": (self.rendering_usage.get_definition()
-                               if self.rendering_usage else None),
+            "renderingUsage": (
+                self.rendering_usage.get_definition() if self.rendering_usage else None
+            ),
             "usage": self.usage.get_definition() if self.usage else None,
         }
 
@@ -11333,7 +11737,9 @@ class ViewDefinitionBody:
                     elif item_name == "Expose":
                         self.children.append(Expose(item))
                     else:
-                        print(f"ViewDefinitionBody: unknown item {item_name}")  # pragma: no cover
+                        print(
+                            f"ViewDefinitionBody: unknown item {item_name}"
+                        )  # pragma: no cover
 
     def dump(self):
         if len(self.children) == 0:
@@ -11413,6 +11819,7 @@ class ConcernDefinition(_DeclaredDefinitionBase):
 
 class _TypeDefinitionBase:
     """Base class for simple type definitions that use Definition as body."""
+
     keyword = "type"  # Override in subclass
 
     def __init__(self, definition=None):
@@ -11518,7 +11925,8 @@ class InteractionUsage:
             if valid_definition(definition, "InteractionUsage"):
                 if definition["prefix"] is not None:
                     prefix_name = definition["prefix"].get(
-                        "name", "OccurrenceUsagePrefix")
+                        "name", "OccurrenceUsagePrefix"
+                    )
                     self.prefix = globals()[prefix_name](definition["prefix"])
                 else:
                     self.prefix = None
@@ -11620,6 +12028,7 @@ class OccurrenceDefinition:
 
 class _RelationshipDefinitionBase:
     """Base class for binary relationship definitions with source and target."""
+
     keyword = "relationship"
     source_key = "source"
     target_key = "target"
@@ -11662,7 +12071,9 @@ class _RelationshipDefinitionBase:
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
-            "identification": self.identification.get_definition() if self.identification else None,
+            "identification": (
+                self.identification.get_definition() if self.identification else None
+            ),
             self.source_key: self.source.get_definition() if self.source else None,
             self.target_key: self.target.get_definition() if self.target else None,
             "body": self.body.get_definition() if self.body else None,
@@ -11766,7 +12177,9 @@ class Dependency:
         return {
             "name": self.__class__.__name__,
             "prefixMetadata": [mf.get_definition() for mf in self.prefixMetadata],
-            "identification": self.identification.get_definition() if self.identification else None,
+            "identification": (
+                self.identification.get_definition() if self.identification else None
+            ),
             "clients": [c.get_definition() for c in self.clients],
             "suppliers": [s.get_definition() for s in self.suppliers],
             "body": self.body.get_definition() if self.body else None,
@@ -11781,6 +12194,7 @@ class Dependency:
 
 class _PrefixedUsageBase:
     """Base class for usages with: prefix + keyword + Usage."""
+
     keyword = "usage"
     body_class = None  # Set in subclass, defaults to UsageBody
 
@@ -11815,11 +12229,14 @@ class _PrefixedUsageBase:
         if body_text.strip():
             output.append(body_text)
         return " ".join(x.strip() for x in output if x.strip())
+
     def get_definition(self):
         return {
             "name": self.__class__.__name__,
             "prefix": self.prefix.get_definition() if self.prefix else None,
-            "declaration": self.declaration.get_definition() if self.declaration else None,
+            "declaration": (
+                self.declaration.get_definition() if self.declaration else None
+            ),
             "body": self.body.get_definition() if self.body else None,
         }
 
@@ -11840,7 +12257,9 @@ class AllocationUsage(_PrefixedUsageBase):
         # is also accepted as a fallback so callers that built dicts using
         # the v0.47.0 contract keep working until they migrate.
         self.connectorPart = None
-        if definition is not None and valid_definition(definition, self.__class__.__name__):
+        if definition is not None and valid_definition(
+            definition, self.__class__.__name__
+        ):
             raw = definition.get("part", definition.get("connectorPart"))
             if raw is not None:
                 self.connectorPart = ConnectorPart(raw)
@@ -11874,7 +12293,9 @@ class AllocationUsage(_PrefixedUsageBase):
         # from PR #6). The legacy `connectorPart` alias is no longer emitted
         # but ``__init__`` still accepts it for back-compat reads.
         output = super().get_definition()
-        output["part"] = self.connectorPart.get_definition() if self.connectorPart else None
+        output["part"] = (
+            self.connectorPart.get_definition() if self.connectorPart else None
+        )
         return output
 
 
@@ -11890,6 +12311,7 @@ class MetadataUsage(_PrefixedUsageBase):
 
 class IndividualUsageSimple(_PrefixedUsageBase):
     """Simpler IndividualUsage for the user-facing API."""
+
     keyword = "individual"
 
 
@@ -11900,7 +12322,9 @@ class PortionUsage:
         if definition is not None:
             if valid_definition(definition, "PortionUsage"):
                 if definition.get("prefix") is not None:
-                    prefix_name = definition["prefix"].get("name", "OccurrenceUsagePrefix")
+                    prefix_name = definition["prefix"].get(
+                        "name", "OccurrenceUsagePrefix"
+                    )
                     self.prefix = globals()[prefix_name](definition["prefix"])
                 else:
                     self.prefix = None
@@ -11929,6 +12353,7 @@ class PortionUsage:
 
 class FlowUsageSimple(_PrefixedUsageBase):
     """Alternative FlowUsage (flow without connection - simple usage)."""
+
     keyword = "flow"
 
 

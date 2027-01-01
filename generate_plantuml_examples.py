@@ -12,10 +12,18 @@ nested composite states, boxes-backed iv/afv, opt-in legends).
 
 import sysmlpy
 from sysmlpy.plantuml import (
-    as_graphical_rendering, as_general_view, as_package_view,
-    as_action_flow_view, as_interconnection_view, as_state_transition_view,
-    as_tree_diagram, as_element_table, as_textual_notation,
-    as_tabular_view, as_data_value_tabular_view, as_relationship_matrix_view,
+    as_graphical_rendering,
+    as_general_view,
+    as_package_view,
+    as_action_flow_view,
+    as_interconnection_view,
+    as_state_transition_view,
+    as_tree_diagram,
+    as_element_table,
+    as_textual_notation,
+    as_tabular_view,
+    as_data_value_tabular_view,
+    as_relationship_matrix_view,
 )
 from sysmlpy.boxes_view import (
     render_state_transition_view,
@@ -30,7 +38,8 @@ import os
 
 OUTPUT_DIR = "docs/plantuml-examples"
 PLANTUML_JAR = os.environ.get(
-    "PLANTUML_JAR", os.path.expanduser("~/tools/plantuml.jar"))
+    "PLANTUML_JAR", os.path.expanduser("~/tools/plantuml.jar")
+)
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 # Sample model for most examples
@@ -58,7 +67,7 @@ def generate_puml(name, puml_text):
     puml_path = os.path.join(OUTPUT_DIR, f"{name}.puml")
     png_path = os.path.join(OUTPUT_DIR, f"{name}.png")
 
-    with open(puml_path, 'w') as f:
+    with open(puml_path, "w") as f:
         f.write(puml_text)
 
     if not os.path.exists(PLANTUML_JAR):
@@ -67,10 +76,10 @@ def generate_puml(name, puml_text):
 
     try:
         subprocess.run(
-            ['java', '-jar', PLANTUML_JAR, '-tpng', f"{name}.puml"],
+            ["java", "-jar", PLANTUML_JAR, "-tpng", f"{name}.puml"],
             cwd=OUTPUT_DIR,
             check=True,
-            capture_output=True
+            capture_output=True,
         )
         print(f"✓ Generated {name}.puml + .png")
     except subprocess.CalledProcessError as e:
@@ -80,19 +89,19 @@ def generate_puml(name, puml_text):
 def generate_boxes(name, braille_text, svg_text=None):
     """Save a boxes view as braille text (+ optional SVG)."""
     txt_path = os.path.join(OUTPUT_DIR, f"{name}.txt")
-    with open(txt_path, 'w') as f:
+    with open(txt_path, "w") as f:
         f.write(braille_text)
     print(f"✓ Generated {name}.txt")
     if svg_text is not None:
         svg_path = os.path.join(OUTPUT_DIR, f"{name}.svg")
-        with open(svg_path, 'w') as f:
+        with open(svg_path, "w") as f:
             f.write(svg_text)
         print(f"✓ Generated {name}.svg")
 
 
 def generate_md(name, md_text):
     md_path = os.path.join(OUTPUT_DIR, f"{name}.md")
-    with open(md_path, 'w') as f:
+    with open(md_path, "w") as f:
         f.write(md_text)
     print(f"✓ Generated {name}.md")
 
@@ -204,9 +213,10 @@ package States {
     }
 }
 """)
-operational = model14.find('Operational')[0]
-generate_puml("11-state-transition-view",
-              as_state_transition_view(model14, focus=operational))
+operational = model14.find("Operational")[0]
+generate_puml(
+    "11-state-transition-view", as_state_transition_view(model14, focus=operational)
+)
 
 # 11. Tree Diagram
 print("\n12. Tree Diagram")
@@ -222,27 +232,35 @@ generate_puml("14-textual-notation", as_textual_notation(VEHICLE_MODEL))
 
 # 14. Tabular View
 print("\n15. Tabular View")
-generate_md("15-tabular-view",
-            as_tabular_view(VEHICLE_MODEL, output_format="markdown"))
+generate_md("15-tabular-view", as_tabular_view(VEHICLE_MODEL, output_format="markdown"))
 
 # 15. Data Value View
 print("\n16. Data Value View")
-generate_md("16-data-value-view",
-            as_data_value_tabular_view(VEHICLE_MODEL, output_format="markdown"))
+generate_md(
+    "16-data-value-view",
+    as_data_value_tabular_view(VEHICLE_MODEL, output_format="markdown"),
+)
 
 # 16. Relationship Matrix
 print("\n17. Relationship Matrix")
-generate_md("17-relationship-matrix",
-            as_relationship_matrix_view(VEHICLE_MODEL, output_format="markdown"))
+generate_md(
+    "17-relationship-matrix",
+    as_relationship_matrix_view(VEHICLE_MODEL, output_format="markdown"),
+)
 
 # 17. Tabular View (Color) - HTML format for styling
 print("\n18. Tabular View (Color)")
-generate_md("18-tabular-view-color",
-            as_tabular_view(VEHICLE_MODEL, output_format="html", style="color")
-            ) if False else None
+(
+    generate_md(
+        "18-tabular-view-color",
+        as_tabular_view(VEHICLE_MODEL, output_format="html", style="color"),
+    )
+    if False
+    else None
+)
 # 18 is HTML — keep the raw file name convention:
 html = as_tabular_view(VEHICLE_MODEL, output_format="html", style="color")
-with open(os.path.join(OUTPUT_DIR, "18-tabular-view-color.html"), 'w') as f:
+with open(os.path.join(OUTPUT_DIR, "18-tabular-view-color.html"), "w") as f:
     f.write(html)
 print("✓ Generated 18-tabular-view-color.html")
 
@@ -308,18 +326,15 @@ package Operation {
 
 print("\n19. State Transition View (boxes, braille + SVG)")
 st_boxes = as_state_transition_view_boxes(ST_MODEL)
-generate_boxes("19-state-transition-boxes",
-               st_boxes.render(), st_boxes.render_svg())
+generate_boxes("19-state-transition-boxes", st_boxes.render(), st_boxes.render_svg())
 
 print("\n20. Interconnection View (boxes, braille + SVG)")
 iv_boxes = as_interconnection_view_boxes(IV_MODEL)
-generate_boxes("20-interconnection-boxes",
-               iv_boxes.render(), iv_boxes.render_svg())
+generate_boxes("20-interconnection-boxes", iv_boxes.render(), iv_boxes.render_svg())
 
 print("\n21. Action Flow View (boxes, braille + SVG)")
 afv_boxes = as_action_flow_view_boxes(AFV_MODEL)
-generate_boxes("21-action-flow-boxes",
-               afv_boxes.render(), afv_boxes.render_svg())
+generate_boxes("21-action-flow-boxes", afv_boxes.render(), afv_boxes.render_svg())
 
 # 22. README hero: rich powertrain structure graph with relationship legend
 print("\n22. README hero (powertrain structure view)")
@@ -362,8 +377,10 @@ package VehiclePowertrain {
     }
 }
 """)
-generate_puml("00-hero-vehicle-powertrain",
-              as_graphical_rendering(HERO_MODEL, include_legend=True))
+generate_puml(
+    "00-hero-vehicle-powertrain",
+    as_graphical_rendering(HERO_MODEL, include_legend=True),
+)
 
 print("\n" + "=" * 60)
 print("Generation complete!")

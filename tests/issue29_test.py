@@ -14,7 +14,6 @@ because ``Interface.grammar`` stayed None).
 
 from sysmlpy import Interface, InterfaceEnd, Model, Package, loads, parse
 
-
 REPORTER_MODEL = """
 package P {
   port def PD;

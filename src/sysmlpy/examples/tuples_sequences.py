@@ -39,14 +39,14 @@ print("-" * 40)
 
 # Simple values: WORKING
 print("\nSimple values (Integer, Real, String, Boolean):")
-model = loads('''
+model = loads("""
 package Example {
     attribute count : Integer = 42;
     attribute price : Real = 19.99;
     attribute name : String = "Widget";
     attribute mass : Real = 100 [kilogram];
 }
-''')
+""")
 pkg = model.children[0]
 for attr in pkg.children:
     try:
@@ -58,11 +58,11 @@ for attr in pkg.children:
 # Tuples: PARTIAL (parse succeeds but value extraction needs work)
 print("\nTuples like (10, 20):")
 try:
-    model = loads('''
+    model = loads("""
     package Example {
         attribute point : Real[2] = (10, 20);
     }
-    ''')
+    """)
     print("  SUCCESS - tuple parsing works!")
 except Exception as e:
     print(f"  FAILED - {type(e).__name__}")
@@ -76,7 +76,7 @@ print("\n4. Recommended Workaround: Use Parts with Named Fields")
 print("-" * 40)
 
 # Instead of tuples, use parts with named attributes:
-model = loads('''
+model = loads("""
 package Example {
     /** A 2D position using a Part */
     part def Position2D {
@@ -98,7 +98,7 @@ package Example {
         part bodyColor : RGBColor;
     }
 }
-''')
+""")
 
 # Get parts directly
 parts = [c for c in model.children[0].children if isinstance(c, Part)]
@@ -107,7 +107,7 @@ for part in parts:
     print(f"  Part: {part.name}")
 
 # Find Vehicle
-vehicle = next((p for p in parts if p.name == 'Vehicle'), None)
+vehicle = next((p for p in parts if p.name == "Vehicle"), None)
 if vehicle:
     print(f"\nVehicle '{vehicle.name}':")
     for child in vehicle.children:
@@ -132,7 +132,7 @@ if vehicle:
 print("\n5. Alternative: Use Multiple Single-Value Attributes")
 print("-" * 40)
 
-model = loads('''
+model = loads("""
 package Example {
     part def TemperatureReading {
         attribute reading1 : Real;
@@ -146,11 +146,11 @@ package Example {
         reading3 = 21.5 [degC];
     }
 }
-''')
+""")
 
 pkg = model.children[0]
 parts = [c for c in pkg.children if isinstance(c, Part)]
-sensor = next((p for p in parts if p.name == 'sensor1'), None)
+sensor = next((p for p in parts if p.name == "sensor1"), None)
 if sensor:
     print(f"\nTemperature readings for '{sensor.name}':")
     for attr in sensor.children:

@@ -46,6 +46,7 @@ Invalidation
 rebuilds its tables on next use, so an install never leaves a parser
 pinned to superseded tables.
 """
+
 from __future__ import annotations
 
 import os
@@ -81,6 +82,7 @@ _COLD_ENV = "SYSMLPY_THREAD_DFA_COLD"
 # internals
 # ---------------------------------------------------------------------------
 
+
 def _tstate(target: str) -> Dict[str, Any]:
     st = _state.get(target)
     if st is None:
@@ -96,6 +98,7 @@ def _force_cold() -> bool:
 def _base_classes(target: str) -> Tuple[type, type]:
     """The generated (parser, lexer) classes that own the shared tables."""
     from sysmlpy.dfa_cache import _target_classes
+
     return _target_classes(target)
 
 
@@ -119,6 +122,7 @@ def _private_tables(target: str, P: type, L: type) -> Tuple[tuple, str]:
     if not _force_cold():
         try:
             from sysmlpy import dfa_cache
+
             payload = dfa_cache.private_tables(target)
         except Exception:
             payload = None
@@ -135,11 +139,15 @@ def _subclass(base: type, atn: Any, dfa: list, ctx: Any, name: str) -> type:
     ``ATNConfig`` from one ATN never compares equal to one from another,
     so mixing them corrupts prediction outright.
     """
-    return type(name, (base,), {
-        "atn": atn,
-        "decisionsToDFA": dfa,
-        "sharedContextCache": ctx,
-    })
+    return type(
+        name,
+        (base,),
+        {
+            "atn": atn,
+            "decisionsToDFA": dfa,
+            "sharedContextCache": ctx,
+        },
+    )
 
 
 def _build(target: str) -> Dict[str, Any]:
@@ -157,8 +165,12 @@ def _build(target: str) -> Dict[str, Any]:
         # Adopt the installed tables: zero copy, and the single-threaded
         # profile is bit-for-bit what it was before this module existed.
         atn_p, dfa_p, ctx, atn_l, dfa_l = (
-            P0.atn, P0.decisionsToDFA, P0.sharedContextCache,
-            L0.atn, L0.decisionsToDFA)
+            P0.atn,
+            P0.decisionsToDFA,
+            P0.sharedContextCache,
+            L0.atn,
+            L0.decisionsToDFA,
+        )
         P, L, source = P0, L0, "class"
     else:
         (atn_p, dfa_p, ctx, atn_l, dfa_l), source = _private_tables(target, P0, L0)
@@ -166,17 +178,26 @@ def _build(target: str) -> Dict[str, Any]:
         P = _subclass(P0, atn_p, dfa_p, ctx, P0.__name__ + "_" + suffix)
         L = _subclass(L0, atn_l, dfa_l, None, L0.__name__ + "_" + suffix)
 
-    _stats[{"class": "adoptions", "cache": "copies",
-            "cold": "cold_builds"}[source]] += 1
+    _stats[
+        {"class": "adoptions", "cache": "copies", "cold": "cold_builds"}[source]
+    ] += 1
     if P is not P0:
         _stats["class_sets"] += 1
-    return {"gen": gen, "parser": P, "lexer": L,
-            "dfa_p": dfa_p, "ctx": ctx, "dfa_l": dfa_l, "source": source}
+    return {
+        "gen": gen,
+        "parser": P,
+        "lexer": L,
+        "dfa_p": dfa_p,
+        "ctx": ctx,
+        "dfa_l": dfa_l,
+        "source": source,
+    }
 
 
 # ---------------------------------------------------------------------------
 # public API
 # ---------------------------------------------------------------------------
+
 
 def thread_classes(target: str = "sysml") -> Tuple[type, type]:
     """``(lexer_class, parser_class)`` bound to this thread's tables.

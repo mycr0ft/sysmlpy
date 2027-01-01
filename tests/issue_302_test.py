@@ -1,4 +1,5 @@
 """#302: sequence indexing xs#(1) reported as an unknown name."""
+
 import pytest
 
 import sysmlpy as sp
@@ -24,8 +25,7 @@ package P {
 def _body(expression):
     return sp.loads(
         "package P { calc def C { in xs : ScalarValues::Integer[1..*]"
-        " ordered nonunique; return : ScalarValues::Integer; %s } }"
-        % expression
+        " ordered nonunique; return : ScalarValues::Integer; %s } }" % expression
     )
 
 
@@ -42,8 +42,7 @@ def test_indexing_not_reported_as_unknown_name():
 
 
 def test_last_element_of_a_longer_sequence():
-    assert sp.evaluate_calculation(_body("xs#(3)"), "C",
-                                   args=[[4, 5, 6]]) == 6
+    assert sp.evaluate_calculation(_body("xs#(3)"), "C", args=[[4, 5, 6]]) == 6
 
 
 def test_out_of_range_index_is_an_error():
@@ -60,17 +59,20 @@ def test_index_zero_is_an_error():
 
 
 def test_non_sequence_operand_is_an_error():
-    m = sp.loads("package P { calc def C {"
-                 " attribute v : ScalarValues::Integer := 5;"
-                 " return : ScalarValues::Integer; v#(1) } }")
+    m = sp.loads(
+        "package P { calc def C {"
+        " attribute v : ScalarValues::Integer := 5;"
+        " return : ScalarValues::Integer; v#(1) } }"
+    )
     with pytest.raises(sp.evaluator.EvaluationError) as exc:
         sp.evaluate_calculation(m, "C")
     assert "sequence operand" in str(exc.value)
 
 
 def test_index_of_a_literal_sequence():
-    m = sp.loads("package P { calc def C {"
-                 " return : ScalarValues::Integer; (1, 2)#(1) } }")
+    m = sp.loads(
+        "package P { calc def C {" " return : ScalarValues::Integer; (1, 2)#(1) } }"
+    )
     assert sp.evaluate_calculation(m, "C") == 1
 
 

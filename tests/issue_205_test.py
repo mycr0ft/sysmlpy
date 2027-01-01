@@ -33,10 +33,7 @@ def test_issue_205_participant_resolves_through_library_lineage():
 
 
 def test_issue_205_misspelled_feature_still_flagged():
-    codes = [
-        code
-        for code, _ref in _issues("""
+    codes = [code for code, _ref in _issues("""
         package P { connection def A { occurrence p :>> participantz; } }
-        """)
-    ]
+        """)]
     assert "UNDEFINED_SYMBOL" in codes, codes

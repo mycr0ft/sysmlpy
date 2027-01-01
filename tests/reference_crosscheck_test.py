@@ -39,8 +39,9 @@ pytestmark = pytest.mark.crosscheck
 
 @pytest.fixture(scope="module")
 def pinned():
-    assert EXPECTATIONS.is_file(), (
-        f"missing {EXPECTATIONS}; regenerate it with scripts/crosscheck.py --record")
+    assert (
+        EXPECTATIONS.is_file()
+    ), f"missing {EXPECTATIONS}; regenerate it with scripts/crosscheck.py --record"
     return json.loads(EXPECTATIONS.read_text())
 
 
@@ -58,7 +59,8 @@ def reference_rows(case_dirs):
     if not ok:
         pytest.skip(f"reference implementation unavailable: {why}")
     rows, note = crosscheck.reference_verdicts(
-        [(d.name, sorted(p.name for p in d.glob("*.sysml")), d) for d in case_dirs])
+        [(d.name, sorted(p.name for p in d.glob("*.sysml")), d) for d in case_dirs]
+    )
     if rows is None:
         pytest.skip(f"reference kernel did not run: {note}")
     return rows
@@ -69,25 +71,33 @@ def _measured_sysmlpy(case_dirs):
     for directory in case_dirs:
         for path in sorted(directory.glob("*.sysml")):
             measured[(directory.name, path.name)] = crosscheck.sysmlpy_verdict(
-                [path.name], directory)
+                [path.name], directory
+            )
     return measured
 
 
 def test_sysmlpy_verdicts_match_the_pin(pinned, case_dirs):
     """Every fixture still gets the verdict sysmlpy gave when the pin was recorded."""
     measured = _measured_sysmlpy(case_dirs)
-    assert len(measured) == sum(len(c["files"]) for c in pinned["cases"].values()), (
-        "fixture files on disk do not match the pinned set")
+    assert len(measured) == sum(
+        len(c["files"]) for c in pinned["cases"].values()
+    ), "fixture files on disk do not match the pinned set"
     problems = []
     for case, entry in pinned["cases"].items():
         for filename, expected in entry["files"].items():
             got = measured[(case, filename)]
             codes = sorted({d["message"].split(":")[0] for d in got["diags"]})
             if got["status"] != expected["sysmlpy"]:
-                problems.append(f"{case}/{filename}: status {got['status']} != {expected['sysmlpy']}")
+                problems.append(
+                    f"{case}/{filename}: status {got['status']} != {expected['sysmlpy']}"
+                )
             elif codes != expected["sysmlpy_codes"]:
-                problems.append(f"{case}/{filename}: codes {codes} != {expected['sysmlpy_codes']}")
-    assert not problems, "sysmlpy verdicts drifted from the pin:\n  " + "\n  ".join(problems)
+                problems.append(
+                    f"{case}/{filename}: codes {codes} != {expected['sysmlpy_codes']}"
+                )
+    assert not problems, "sysmlpy verdicts drifted from the pin:\n  " + "\n  ".join(
+        problems
+    )
 
 
 def test_opensysml_verdicts_match_the_pin(pinned, case_dirs):
@@ -103,7 +113,9 @@ def test_opensysml_verdicts_match_the_pin(pinned, case_dirs):
         got = crosscheck.opensysml_verdict(files, directory)["status"]
         if got != expected:
             problems.append(f"{directory.name}: {got} != {expected}")
-    assert not problems, "OpenSysML verdicts drifted from the pin:\n  " + "\n  ".join(problems)
+    assert not problems, "OpenSysML verdicts drifted from the pin:\n  " + "\n  ".join(
+        problems
+    )
 
 
 def test_reference_verdicts_match_the_pin(pinned, reference_rows):
@@ -114,13 +126,15 @@ def test_reference_verdicts_match_the_pin(pinned, reference_rows):
             if "reference" not in expected:
                 continue
             raw = (reference_rows.get(case) or {}).get(filename)
-            got = (crosscheck.reference_file_verdict(raw)["status"] if raw
-                   else "crash")
+            got = crosscheck.reference_file_verdict(raw)["status"] if raw else "crash"
             if got != expected["reference"]:
-                problems.append(f"{case}/{filename}: reference {got} != {expected['reference']}")
+                problems.append(
+                    f"{case}/{filename}: reference {got} != {expected['reference']}"
+                )
     assert not problems, (
         "the reference implementation's verdict changed; if that is a reference-side "
-        "change, re-record the pin:\n  " + "\n  ".join(problems))
+        "change, re-record the pin:\n  " + "\n  ".join(problems)
+    )
 
 
 def test_divergences_are_explained_and_still_real(pinned, case_dirs):
@@ -135,9 +149,11 @@ def test_divergences_are_explained_and_still_real(pinned, case_dirs):
     unexplained, stale = [], []
     for (case, filename), item in documented.items():
         if item.get("why", "UNEXPLAINED") == "UNEXPLAINED" or not item.get("why"):
-            unexplained.append(f"{case}/{filename}: sysmlpy={item['sysmlpy']} "
-                              f"reference={item['reference']} (no reason recorded)")
-        expected = (pinned["cases"][case]["files"][filename])
+            unexplained.append(
+                f"{case}/{filename}: sysmlpy={item['sysmlpy']} "
+                f"reference={item['reference']} (no reason recorded)"
+            )
+        expected = pinned["cases"][case]["files"][filename]
         got = measured[(case, filename)]["status"]
         if got == expected.get("reference"):
             stale.append(f"{case}/{filename}: both now report {got}; drop the entry")
@@ -148,7 +164,9 @@ def test_divergences_are_explained_and_still_real(pinned, case_dirs):
                 continue
             got = measured[(case, filename)]["status"]
             if got != expected["reference"]:
-                new.append(f"{case}/{filename}: sysmlpy={got} reference={expected['reference']}")
+                new.append(
+                    f"{case}/{filename}: sysmlpy={got} reference={expected['reference']}"
+                )
     assert not unexplained, "undocumented divergences:\n  " + "\n  ".join(unexplained)
     assert not stale, "stale divergence entries:\n  " + "\n  ".join(stale)
     assert not new, f"new divergences: {new}"
@@ -169,5 +187,11 @@ def test_absent_backends_report_unavailable_rather_than_failing(monkeypatch):
     assert verdict["status"] == "unavailable", verdict
 
     monkeypatch.setattr(crosscheck, "reference_python", lambda: None)
-    assert crosscheck.reference_available() == (False, "no interpreter with jupyter_client")
-    assert crosscheck.reference_verdicts([("i136", ["m.sysml"], CASES / "i136")])[0] is None
+    assert crosscheck.reference_available() == (
+        False,
+        "no interpreter with jupyter_client",
+    )
+    assert (
+        crosscheck.reference_verdicts([("i136", ["m.sysml"], CASES / "i136")])[0]
+        is None
+    )

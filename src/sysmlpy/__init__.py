@@ -8,86 +8,200 @@ Uses the ANTLR4 parser for full SysML v2 grammar support.
 """
 
 __all__ = [
-    "load", "loads", "load_wrapped", "loads_wrapped", "parse", "load_grammar", "load_antlr", "load_grammar_antlr",
-    "load_files", "load_project", "load_with_dependencies",
+    "load",
+    "loads",
+    "load_wrapped",
+    "loads_wrapped",
+    "parse",
+    "load_grammar",
+    "load_antlr",
+    "load_grammar_antlr",
+    "load_files",
+    "load_project",
+    "load_with_dependencies",
     "Searchable",
-    "Store", "InMemoryStore", "NetworkXStore", "KuzuStore", "CayleyStore", "create_store", "new_id",
-    "to_plantuml", "PlantUMLGenerator",
-    "as_action_flow_view", "as_interconnection_view", "as_state_transition_view",
-    "as_general_view", "as_package_view",
-    "as_tabular_view", "as_data_value_tabular_view", "as_relationship_matrix_view",
+    "Store",
+    "InMemoryStore",
+    "NetworkXStore",
+    "KuzuStore",
+    "CayleyStore",
+    "create_store",
+    "new_id",
+    "to_plantuml",
+    "PlantUMLGenerator",
+    "as_action_flow_view",
+    "as_interconnection_view",
+    "as_state_transition_view",
+    "as_general_view",
+    "as_package_view",
+    "as_tabular_view",
+    "as_data_value_tabular_view",
+    "as_relationship_matrix_view",
     "as_traceability_matrix_view",
-    "as_sequence_view", "as_case_view", "as_browser_view",
-    "extract_traceability", "TraceabilityReport", "RequirementTrace",
-    "to_interchange", "from_interchange", "interchange_to_json_text",
-    "reconcile_ids", "qn_registry", "stable_ids", "elements_to_interchange",
-    "SysMLAPIClient", "SysMLAPIError", "SysMLAPIAuthError",
-    "SysMLAPINotFoundError", "SysMLAPITimeoutError", "SysMLAPIConnectionError",
-    "reqif_import", "reqif_import_model", "reqif_export",
-    "evaluate_expression", "evaluate_calculation", "collect_values",
-    "check_constraints", "ConstraintReport", "ConstraintResult",
+    "as_sequence_view",
+    "as_case_view",
+    "as_browser_view",
+    "extract_traceability",
+    "TraceabilityReport",
+    "RequirementTrace",
+    "to_interchange",
+    "from_interchange",
+    "interchange_to_json_text",
+    "reconcile_ids",
+    "qn_registry",
+    "stable_ids",
+    "elements_to_interchange",
+    "SysMLAPIClient",
+    "SysMLAPIError",
+    "SysMLAPIAuthError",
+    "SysMLAPINotFoundError",
+    "SysMLAPITimeoutError",
+    "SysMLAPIConnectionError",
+    "reqif_import",
+    "reqif_import_model",
+    "reqif_export",
+    "evaluate_expression",
+    "evaluate_calculation",
+    "collect_values",
+    "check_constraints",
+    "ConstraintReport",
+    "ConstraintResult",
     # occurrence timing (issues #287, #295)
-    "Clock", "Instant", "Extent", "Timeline",
-    "TemporalError", "MissingTemporalContext",
-    "tabular_view_to_csv", "data_value_tabular_to_csv",
-    "relationship_matrix_to_csv", "write_xlsx",
-    "import_values_csv", "import_values_xlsx", "parse_value_literal",
-    "analyze", "AnalysisResult", "SemanticIssue", "SemanticAnalyzer",
-    "SysMLSyntaxError", "PartialParseError",
-    "loads_partial", "load_partial",
+    "Clock",
+    "Instant",
+    "Extent",
+    "Timeline",
+    "TemporalError",
+    "MissingTemporalContext",
+    "tabular_view_to_csv",
+    "data_value_tabular_to_csv",
+    "relationship_matrix_to_csv",
+    "write_xlsx",
+    "import_values_csv",
+    "import_values_xlsx",
+    "parse_value_literal",
+    "analyze",
+    "AnalysisResult",
+    "SemanticIssue",
+    "SemanticAnalyzer",
+    "SysMLSyntaxError",
+    "PartialParseError",
+    "loads_partial",
+    "load_partial",
     # diagramboxes-backed optional renderers (the sibling package formerly
-# named `boxes` — renamed in its v0.3.0; install with pip install -e ../boxes)
-    "as_state_transition_view_boxes", "render_state_transition_view",
-    "render_state_transition_view_svg", "boxes_view",
+    # named `boxes` — renamed in its v0.3.0; install with pip install -e ../boxes)
+    "as_state_transition_view_boxes",
+    "render_state_transition_view",
+    "render_state_transition_view_svg",
+    "boxes_view",
     # declared SysML v2 views (issue #269)
-    "as_declared_view_boxes", "render_declared_view",
+    "as_declared_view_boxes",
+    "render_declared_view",
     "render_declared_view_svg",
 ]
 __author__ = "Jon Fox"
 __version__ = "0.124.0"
 
 from sysmlpy.usage import (
-    Item, Attribute, Part, Occurrence, Port, Action, Reference, UseCase, Requirement, Interface, Message,
-    State, Constraint, Connection, Flow, Calculation, Enumeration,
-    Allocation, Metadata, Rendering, Individual, FlowDef,
-    View, Viewpoint, Concern,
-    Case, AnalysisCase, VerificationCase, Dependency, Verify,
+    Item,
+    Attribute,
+    Part,
+    Occurrence,
+    Port,
+    Action,
+    Reference,
+    UseCase,
+    Requirement,
+    Interface,
+    Message,
+    State,
+    Constraint,
+    Connection,
+    Flow,
+    Calculation,
+    Enumeration,
+    Allocation,
+    Metadata,
+    Rendering,
+    Individual,
+    FlowDef,
+    View,
+    Viewpoint,
+    Concern,
+    Case,
+    AnalysisCase,
+    VerificationCase,
+    Dependency,
+    Verify,
     InterfaceEnd,
 )
 
 from sysmlpy.definition import Model, Package
 from sysmlpy.navigate import Searchable
-from sysmlpy.store import Store, InMemoryStore, NetworkXStore, KuzuStore, CayleyStore, create_store, new_id
+from sysmlpy.store import (
+    Store,
+    InMemoryStore,
+    NetworkXStore,
+    KuzuStore,
+    CayleyStore,
+    create_store,
+    new_id,
+)
 
 from sysmlpy.usage import ureg
 from sysmlpy.antlr_parser import SysMLSyntaxError
 from sysmlpy.traceability import (
-    extract_traceability, TraceabilityReport, RequirementTrace,
+    extract_traceability,
+    TraceabilityReport,
+    RequirementTrace,
     as_traceability_matrix_view,
 )
 from sysmlpy.interchange import (
-    to_interchange, from_interchange, interchange_to_json_text,
-    reconcile_ids, qn_registry, stable_ids, elements_to_interchange,
+    to_interchange,
+    from_interchange,
+    interchange_to_json_text,
+    reconcile_ids,
+    qn_registry,
+    stable_ids,
+    elements_to_interchange,
 )
 from sysmlpy.api import (
-    SysMLAPIClient, SysMLAPIError, SysMLAPIAuthError,
-    SysMLAPINotFoundError, SysMLAPITimeoutError, SysMLAPIConnectionError,
+    SysMLAPIClient,
+    SysMLAPIError,
+    SysMLAPIAuthError,
+    SysMLAPINotFoundError,
+    SysMLAPITimeoutError,
+    SysMLAPIConnectionError,
 )
 from sysmlpy.reqif_io import (
-    reqif_import, reqif_import_model, reqif_export,
+    reqif_import,
+    reqif_import_model,
+    reqif_export,
 )
 from sysmlpy.evaluator import (
-    evaluate_expression, evaluate_calculation, collect_values,
-    check_constraints, ConstraintReport, ConstraintResult,
+    evaluate_expression,
+    evaluate_calculation,
+    collect_values,
+    check_constraints,
+    ConstraintReport,
+    ConstraintResult,
 )
 from sysmlpy.temporal import (
-    Clock, Extent, Instant, Timeline,
-    TemporalError, MissingTemporalContext,
+    Clock,
+    Extent,
+    Instant,
+    Timeline,
+    TemporalError,
+    MissingTemporalContext,
 )
 from sysmlpy.spreadsheet import (
-    tabular_view_to_csv, data_value_tabular_to_csv,
-    relationship_matrix_to_csv, write_xlsx,
-    import_values_csv, import_values_xlsx, parse_value_literal,
+    tabular_view_to_csv,
+    data_value_tabular_to_csv,
+    relationship_matrix_to_csv,
+    write_xlsx,
+    import_values_csv,
+    import_values_xlsx,
+    parse_value_literal,
 )
 
 
@@ -150,32 +264,32 @@ def load_grammar(s, debug=False):
 
     # Wrap in package if not starting with 'package' for parsing
     s_stripped = s.strip()
-    needs_unwrap = not s_stripped.startswith('package')
+    needs_unwrap = not s_stripped.startswith("package")
     if needs_unwrap:
         # Ensure the implicit closing brace cannot be swallowed by a
         # trailing line comment without a terminating newline.
-        if not s_stripped.endswith('\n'):
-            s_stripped += '\n'
-        s = f'package __implicit__ {{ {s_stripped} }}'
+        if not s_stripped.endswith("\n"):
+            s_stripped += "\n"
+        s = f"package __implicit__ {{ {s_stripped} }}"
 
     try:
         result = antlr_visitor.parse_to_dict(s)
-        
+
         # If we wrapped, we need to return a format compatible with what the tests expect
         # The grammar classes expect "PackageBodyElement" as the top-level name
         if needs_unwrap:
             # Navigate to Package body ownedRelationship
-            pkg_member = result['ownedRelationship'][0]
-            pkg_elem = pkg_member['ownedRelatedElement']
-            pkg = pkg_elem['ownedRelatedElement']
-            body = pkg['body']
-            
+            pkg_member = result["ownedRelationship"][0]
+            pkg_elem = pkg_member["ownedRelatedElement"]
+            pkg = pkg_elem["ownedRelatedElement"]
+            body = pkg["body"]
+
             # Return in PackageBodyElement format (no Package wrapper)
             return {
                 "name": "PackageBodyElement",
-                "ownedRelationship": body['ownedRelationship']
+                "ownedRelationship": body["ownedRelationship"],
             }
-        
+
         return result
     except antlr_parser.SysMLSyntaxError as e:
         raise
@@ -270,6 +384,7 @@ def load_partial(text):
     # load()); before v0.78.0 this returned a RootNamespace grammar
     # object by mistake.
     from sysmlpy.definition import Model
+
     return Model()._load_definition(partial["ownedRelationship"])
 
 
@@ -342,8 +457,7 @@ def loads(s: str, library=None, rescue_language="English") -> Model:
     Model
         Model instance built from the SysML source.
     """
-    return Model().load(s, library=library,
-                        rescue_language=rescue_language)
+    return Model().load(s, library=library, rescue_language=rescue_language)
 
 
 def _is_bare_top_level(s: str) -> bool:
@@ -353,15 +467,36 @@ def _is_bare_top_level(s: str) -> bool:
     s_stripped = s.strip() if isinstance(s, str) else s
     if not isinstance(s_stripped, str) or not s_stripped.split():
         return False
-    invalid_starts = ['item', 'part', 'port', 'attribute', 'action', 'state',
-                      'connection', 'interface', 'requirement', 'case', 'use',
-                      'calc', 'constraint', 'concern', 'ref', 'flow', 'allocation',
-                      'view', 'viewpoint', 'rendering', 'metadata', 'individual']
+    invalid_starts = [
+        "item",
+        "part",
+        "port",
+        "attribute",
+        "action",
+        "state",
+        "connection",
+        "interface",
+        "requirement",
+        "case",
+        "use",
+        "calc",
+        "constraint",
+        "concern",
+        "ref",
+        "flow",
+        "allocation",
+        "view",
+        "viewpoint",
+        "rendering",
+        "metadata",
+        "individual",
+    ]
     return s_stripped.split(None, 1)[0] in invalid_starts
 
 
-def loads_wrapped(s: str, package_name="Snippets", library=None,
-                  rescue_language="English") -> Model:
+def loads_wrapped(
+    s: str, package_name="Snippets", library=None, rescue_language="English"
+) -> Model:
     """Load bare top-level SysML (no enclosing package) into a Model by
     wrapping it in a synthetic package.
 
@@ -454,8 +589,7 @@ def parse(s: str, library=None):
         return None, str(e).splitlines()
 
 
-def load_grammar_antlr(fp, debug=False, library=None,
-                  rescue_language="English"):
+def load_grammar_antlr(fp, debug=False, library=None, rescue_language="English"):
     """SysML load from file pointer using ANTLR4 parser.
 
     Deserialize ``fp`` (a ``.read()``-supporting file-like object containing
@@ -498,8 +632,9 @@ def load_grammar_antlr(fp, debug=False, library=None,
         )
 
     try:
-        return antlr_visitor.parse_to_dict(s, library=library,
-                                  rescue_language=rescue_language)
+        return antlr_visitor.parse_to_dict(
+            s, library=library, rescue_language=rescue_language
+        )
     except antlr_parser.SysMLSyntaxError as e:
         raise
 
@@ -536,15 +671,26 @@ def load_antlr(fp) -> Model:
     return loads(fp.read())
 
 
-from sysmlpy.plantuml import (to_plantuml, PlantUMLGenerator,
-    as_action_flow_view, as_interconnection_view, as_state_transition_view,
-    as_general_view, as_package_view,
-    as_tabular_view, as_data_value_tabular_view, as_relationship_matrix_view,
-    as_sequence_view, as_case_view, as_browser_view)
+from sysmlpy.plantuml import (
+    to_plantuml,
+    PlantUMLGenerator,
+    as_action_flow_view,
+    as_interconnection_view,
+    as_state_transition_view,
+    as_general_view,
+    as_package_view,
+    as_tabular_view,
+    as_data_value_tabular_view,
+    as_relationship_matrix_view,
+    as_sequence_view,
+    as_case_view,
+    as_browser_view,
+)
 
 from sysmlpy.semantic import analyze, AnalysisResult, SemanticIssue, SemanticAnalyzer
 
 from sysmlpy.project import load_files, load_project, load_with_dependencies
+
 
 # Optional diagramboxes-backed state-machine renderer (lazy import on first
 # use so `import sysmlpy` works without `diagramboxes` installed). The first
@@ -554,37 +700,50 @@ from sysmlpy.project import load_files, load_project, load_with_dependencies
 def __getattr__(name):
     if name == "boxes_view":
         import sysmlpy.boxes_view as bv
+
         globals()[name] = bv
         return bv
-    if name in ("as_state_transition_view_boxes",
-                "render_state_transition_view",
-                "render_state_transition_view_svg",
-                "as_declared_view_boxes",
-                "render_declared_view",
-                "render_declared_view_svg"):
+    if name in (
+        "as_state_transition_view_boxes",
+        "render_state_transition_view",
+        "render_state_transition_view_svg",
+        "as_declared_view_boxes",
+        "render_declared_view",
+        "render_declared_view_svg",
+    ):
         from sysmlpy import boxes_view as bv
+
         fn = getattr(bv, name)
         globals()[name] = fn
         return fn
-    if name in ("StateSimulator", "SimulationError",
-                "build_state_machine", "run_tui"):
+    if name in ("StateSimulator", "SimulationError", "build_state_machine", "run_tui"):
         from sysmlpy import sim as _sim
+
         fn = getattr(sim, name)
         globals()[name] = fn
         return fn
     if name == "set_stereotype_palette":
         from sysmlpy import plantuml as _pu
+
         fn = _pu.set_stereotype_palette
         globals()[name] = fn
         return fn
-    if name in ("ModelDiff", "ElementChange", "FieldChange",
-                "diff_models", "diff_files", "diff_state_machines"):
+    if name in (
+        "ModelDiff",
+        "ElementChange",
+        "FieldChange",
+        "diff_models",
+        "diff_files",
+        "diff_state_machines",
+    ):
         from sysmlpy import diff as _diff
+
         fn = getattr(_diff, name)
         globals()[name] = fn
         return fn
     if name == "set_dfa_cache":
         from sysmlpy import dfa_cache as _dc
+
         fn = _dc.set_dfa_cache
         globals()[name] = fn
         return fn

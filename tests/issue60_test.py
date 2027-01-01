@@ -63,9 +63,7 @@ def test_missing_segment_is_reported_once_by_its_own_owner():
     # requirement around it, because issue #130 made that attribute a modeled
     # child that carries its own scope; before that it was only reachable
     # through the requirement's grammar, which is what caused the duplicate.
-    assert _unresolved(TEMPLATE, "unitX.missingX") == [
-        ("resultX", "unitX.missingX")
-    ]
+    assert _unresolved(TEMPLATE, "unitX.missingX") == [("resultX", "unitX.missingX")]
 
 
 def test_part_control_resolves_the_same_paths():

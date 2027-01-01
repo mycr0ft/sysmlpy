@@ -38,8 +38,7 @@ package P {
 def _results(source):
     model = sp.loads(source)
     return {
-        r.qualified_name.split("::")[-1]: r
-        for r in sp.check_constraints(model).results
+        r.qualified_name.split("::")[-1]: r for r in sp.check_constraints(model).results
     }
 
 

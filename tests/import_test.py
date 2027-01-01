@@ -14,6 +14,7 @@ class TestImportVisibility:
     def test_import_without_visibility_raises_error(self):
         """Import without visibility keyword should raise a syntax error."""
         from sysmlpy.antlr_parser import SysMLSyntaxError
+
         with pytest.raises(SysMLSyntaxError):
             sysmlpy.loads("""
             package P {
@@ -51,6 +52,7 @@ class TestImportVisibility:
     def test_membership_import_without_visibility_raises_error(self):
         """Membership import without visibility should raise a syntax error."""
         from sysmlpy.antlr_parser import SysMLSyntaxError
+
         with pytest.raises(SysMLSyntaxError):
             sysmlpy.loads("""
             package P {
@@ -85,7 +87,9 @@ class TestImportRoundTrip:
         model2 = sysmlpy.loads(output)
 
         pkg = model2.children[0]
-        import_count = sum(1 for c in pkg.grammar.body.children if c.__class__.__name__ == 'Import')
+        import_count = sum(
+            1 for c in pkg.grammar.body.children if c.__class__.__name__ == "Import"
+        )
         assert import_count == 3
 
     def test_membership_import_round_trip(self):
@@ -101,7 +105,9 @@ class TestImportRoundTrip:
         model2 = sysmlpy.loads(output)
 
         pkg = model2.children[0]
-        import_count = sum(1 for c in pkg.grammar.body.children if c.__class__.__name__ == 'Import')
+        import_count = sum(
+            1 for c in pkg.grammar.body.children if c.__class__.__name__ == "Import"
+        )
         assert import_count == 2
 
     def test_visibility_preserved_in_dump(self):
@@ -128,7 +134,7 @@ class TestAddImport:
         model = sysmlpy.loads("package P { part def X; }")
         pkg = model.children[0]
 
-        pkg.add_import('ScalarValues', visibility='private')
+        pkg.add_import("ScalarValues", visibility="private")
         output = model.dump()
 
         assert "private import" in output
@@ -138,7 +144,7 @@ class TestAddImport:
         model = sysmlpy.loads("package P { part def X; }")
         pkg = model.children[0]
 
-        pkg.add_import('BaseTypes', visibility='public')
+        pkg.add_import("BaseTypes", visibility="public")
         output = model.dump()
 
         assert "public import" in output
@@ -148,7 +154,7 @@ class TestAddImport:
         model = sysmlpy.loads("package P { part def X; }")
         pkg = model.children[0]
 
-        pkg.add_import('ISQ', visibility='protected')
+        pkg.add_import("ISQ", visibility="protected")
         output = model.dump()
 
         assert "protected import" in output
@@ -159,14 +165,14 @@ class TestAddImport:
         pkg = model.children[0]
 
         with pytest.raises(ValueError, match="visibility must be"):
-            pkg.add_import('ScalarValues', visibility='invalid')
+            pkg.add_import("ScalarValues", visibility="invalid")
 
     def test_add_membership_import(self):
         """Adding a membership import should work."""
         model = sysmlpy.loads("package P { part def X; }")
         pkg = model.children[0]
 
-        pkg.add_import('ISQ', visibility='private', membership='LengthValue')
+        pkg.add_import("ISQ", visibility="private", membership="LengthValue")
         output = model.dump()
 
         assert "private import ISQ::LengthValue" in output
@@ -176,15 +182,17 @@ class TestAddImport:
         model = sysmlpy.loads("package P { part def X; }")
         pkg = model.children[0]
 
-        pkg.add_import('ScalarValues', visibility='private')
-        pkg.add_import('BaseTypes', visibility='public')
-        pkg.add_import('ISQ', visibility='protected', membership='LengthValue')
+        pkg.add_import("ScalarValues", visibility="private")
+        pkg.add_import("BaseTypes", visibility="public")
+        pkg.add_import("ISQ", visibility="protected", membership="LengthValue")
 
         output = model.dump()
         model2 = sysmlpy.loads(output)
 
         pkg2 = model2.children[0]
-        import_count = sum(1 for c in pkg2.grammar.body.children if c.__class__.__name__ == 'Import')
+        import_count = sum(
+            1 for c in pkg2.grammar.body.children if c.__class__.__name__ == "Import"
+        )
         assert import_count == 3
 
     def test_add_import_chaining(self):
@@ -192,7 +200,9 @@ class TestAddImport:
         model = sysmlpy.loads("package P { part def X; }")
         pkg = model.children[0]
 
-        result = pkg.add_import('A', visibility='private').add_import('B', visibility='public')
+        result = pkg.add_import("A", visibility="private").add_import(
+            "B", visibility="public"
+        )
         assert result is pkg
 
 
@@ -209,7 +219,7 @@ class TestPackageImportsProperty:
         """)
         pkg = model.children[0]
         assert len(pkg.imports) == 2
-        assert all(imp.__class__.__name__ == 'Import' for imp in pkg.imports)
+        assert all(imp.__class__.__name__ == "Import" for imp in pkg.imports)
 
     def test_imports_after_add_import(self):
         """Imports added via add_import should appear in .imports."""
@@ -217,9 +227,9 @@ class TestPackageImportsProperty:
         pkg = model.children[0]
         assert len(pkg.imports) == 0
 
-        pkg.add_import('ScalarValues', visibility='private')
+        pkg.add_import("ScalarValues", visibility="private")
         assert len(pkg.imports) == 1
-        assert pkg.imports[0].__class__.__name__ == 'Import'
+        assert pkg.imports[0].__class__.__name__ == "Import"
 
     def test_imports_survive_round_trip(self):
         """Imports should be accessible via .imports after round-trip parse -> dump -> parse."""
@@ -234,7 +244,7 @@ class TestPackageImportsProperty:
         model2 = sysmlpy.loads(output)
         pkg = model2.children[0]
         assert len(pkg.imports) == 3
-        assert all(imp.__class__.__name__ == 'Import' for imp in pkg.imports)
+        assert all(imp.__class__.__name__ == "Import" for imp in pkg.imports)
 
     def test_imports_empty_when_no_imports(self):
         """Package with no imports should have empty imports list."""

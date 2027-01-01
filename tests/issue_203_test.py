@@ -14,10 +14,12 @@ import sysmlpy as sp
 _CASES = [
     ("item", "Items::Item", "item p : A :>> subitems;"),
     ("item", "Items::Item", "item p : A :>> subitemz;"),
-    ("occurrence", "Occurrences::Occurrence",
-     "occurrence p : A :>> suboccurrences;"),
-    ("occurrence", "Occurrences::Occurrence",
-     "timeslice t { snapshot :>> startShot; snapshot :>> endShot; }"),
+    ("occurrence", "Occurrences::Occurrence", "occurrence p : A :>> suboccurrences;"),
+    (
+        "occurrence",
+        "Occurrences::Occurrence",
+        "timeslice t { snapshot :>> startShot; snapshot :>> endShot; }",
+    ),
 ]
 
 
@@ -48,6 +50,7 @@ def test_issue_203_misspelled_target_still_flagged():
 
 
 def test_issue_203_inherited_through_model_definition():
-    assert _issues(
-        "package P { item def A; item def B :> A { item q :>> subitems; } }"
-    ) == []
+    assert (
+        _issues("package P { item def A; item def B :> A { item q :>> subitems; } }")
+        == []
+    )

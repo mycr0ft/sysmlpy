@@ -46,7 +46,9 @@ class AnalysisResult(list):
         """Return only warning-severity issues."""
         return [i for i in self if i.severity == "warning"]
 
-    def raise_on_errors(self, message: str = "Semantic errors found") -> "AnalysisResult":
+    def raise_on_errors(
+        self, message: str = "Semantic errors found"
+    ) -> "AnalysisResult":
         """Raise ValueError if any error-severity issues exist.
 
         Returns self for chaining when no errors are present.
@@ -67,7 +69,7 @@ class AnalysisResult(list):
 
 # Regex patterns for extracting symbols from library files
 _PACKAGE_RE = re.compile(
-    r'(?:standard\s+library\s+)?package\s+(\w+)\s*\{',
+    r"(?:standard\s+library\s+)?package\s+(\w+)\s*\{",
     re.IGNORECASE,
 )
 #: KerML declarations, for the lexical leaf fingerprint (issue #34 step 7).
@@ -89,15 +91,15 @@ _KERML_DECL_RE = re.compile(
     r"(['\"][^'\"]+['\"]|[A-Za-z_]\w*)"
 )
 _DEFINITION_RE = re.compile(
-    r'(?:abstract\s+)?'
-    r'(?:datatype|class|metaclass|attribute\s+def|part\s+def|item\s+def|port\s+def|'
-    r'action\s+def|state\s+def|constraint\s+def|calc\s+def|requirement\s+def|'
-    r'interface\s+def|connection\s+def|flow\s+def|enumeration\s+def|enum\s+def|'
-    r'use\s+case\s+def|case\s+def|analysis\s+case\s+def|verification\s+case\s+def|'
-    r'view\s+def|viewpoint\s+def|concern\s+def|allocation\s+def|metadata\s+def|'
-    r'rendering\s+def|individual\s+def|feature\s+def|reference\s+def|'
-    r'structure\s+def|behavior\s+def|occurrence\s+def|assertion\s+def|'
-    r'typedef|classifier|function)\s+'
+    r"(?:abstract\s+)?"
+    r"(?:datatype|class|metaclass|attribute\s+def|part\s+def|item\s+def|port\s+def|"
+    r"action\s+def|state\s+def|constraint\s+def|calc\s+def|requirement\s+def|"
+    r"interface\s+def|connection\s+def|flow\s+def|enumeration\s+def|enum\s+def|"
+    r"use\s+case\s+def|case\s+def|analysis\s+case\s+def|verification\s+case\s+def|"
+    r"view\s+def|viewpoint\s+def|concern\s+def|allocation\s+def|metadata\s+def|"
+    r"rendering\s+def|individual\s+def|feature\s+def|reference\s+def|"
+    r"structure\s+def|behavior\s+def|occurrence\s+def|assertion\s+def|"
+    r"typedef|classifier|function)\s+"
     r"""(['"]?\w+['"]?)""",
     re.IGNORECASE,
 )
@@ -206,6 +208,7 @@ class LibrarySymbolIndex:
         """Qualified symbol names from the library-wide facts index."""
         try:
             from sysmlpy import library_facts
+
             facts = library_facts.get(library_roots)
         except Exception:
             return set()
@@ -241,6 +244,7 @@ class LibrarySymbolIndex:
         """Find the bundled library directory."""
         try:
             import sysmlpy
+
             pkg_path = Path(sysmlpy.__file__).parent
             lib_path = pkg_path / "library"
             if lib_path.is_dir():
@@ -260,10 +264,11 @@ class LibrarySymbolIndex:
     # bare `attribute <kg> kilogram : MassUnit` lines (not defs), and
     # short-name/leaf resolution needs them
     _MEMBER_RE = re.compile(
-        r'^\s*(?:public\s+|private\s+|protected\s+)?'
-        r'(?:abstract\s+|variation\s+|constant\s+|derived\s+|)'
-        r'(attribute|part|item|port|action|state|calc|requirement|'
-        r'constraint|interface|connection|flow|actor|perform|exhibit)\b')
+        r"^\s*(?:public\s+|private\s+|protected\s+)?"
+        r"(?:abstract\s+|variation\s+|constant\s+|derived\s+|)"
+        r"(attribute|part|item|port|action|state|calc|requirement|"
+        r"constraint|interface|connection|flow|actor|perform|exhibit)\b"
+    )
 
     @classmethod
     def _leaves_on_line(cls, stripped: str) -> list[str]:
@@ -294,10 +299,10 @@ class LibrarySymbolIndex:
             else:
                 mem_match = cls._MEMBER_RE.match(stripped)
                 if mem_match:
-                    tail = stripped[mem_match.end():].strip()
+                    tail = stripped[mem_match.end() :].strip()
                     m2 = re.match(
-                        r"(?:<([^<>]+)>\s*\(?)?"
-                        r"('(?:[^'])+'|[A-Za-z_][\w']*)?", tail)
+                        r"(?:<([^<>]+)>\s*\(?)?" r"('(?:[^'])+'|[A-Za-z_][\w']*)?", tail
+                    )
                     if m2:
                         if m2.group(2):
                             _add(m2.group(2))
@@ -338,7 +343,11 @@ class LibrarySymbolIndex:
         for line in content.splitlines():
             # Strip comments
             stripped = line.strip()
-            if stripped.startswith("doc") or stripped.startswith("/*") or stripped.startswith("*"):
+            if (
+                stripped.startswith("doc")
+                or stripped.startswith("/*")
+                or stripped.startswith("*")
+            ):
                 continue
 
             # Count braces in this line
@@ -360,7 +369,9 @@ class LibrarySymbolIndex:
             def_match = _DEFINITION_RE.search(stripped)
             if def_match and package_stack:
                 def_name = def_match.group(1).strip("'\"")
-                qualified = "::".join(name for name, _ in package_stack) + "::" + def_name
+                qualified = (
+                    "::".join(name for name, _ in package_stack) + "::" + def_name
+                )
                 symbols.add(qualified)
 
             # issue #34: fingerprint every leaf this line declares — the
@@ -407,8 +418,9 @@ class LibrarySymbolIndex:
                         fp.setdefault(leaf, set()).add(file_key)
                     short = re.search(r"<([^<>]+)>", stripped)
                     if short:
-                        fp.setdefault(
-                            short.group(1).strip("'\"<> "), set()).add(file_key)
+                        fp.setdefault(short.group(1).strip("'\"<> "), set()).add(
+                            file_key
+                        )
                 continue
             for leaf in cls._leaves_on_line(stripped):
                 fp.setdefault(leaf, set()).add(file_key)
@@ -435,7 +447,7 @@ class LibrarySymbolIndex:
             # was unresolvable during ``analyze()``.  Walk when the side map
             # is empty, whatever built the symbol cache.
             if not cls._leaf_fp:
-                for (filepath, _is_kerml) in cls._candidate_files(roots):
+                for filepath, _is_kerml in cls._candidate_files(roots):
                     cls._leaf_fp_from_file(filepath)
             cls._leaf_fingerprint = dict(cls._leaf_fp)
         return cls._leaf_fp
@@ -444,8 +456,11 @@ class LibrarySymbolIndex:
     def _candidate_files(cls, roots) -> list[tuple[Path, bool]]:
         """(path, is_kerml) pairs for the default/current library roots."""
         out = []
-        resolved = cls._resolve_roots(None) if roots is None else (
-            [roots] if isinstance(roots, Path) else list(roots))
+        resolved = (
+            cls._resolve_roots(None)
+            if roots is None
+            else ([roots] if isinstance(roots, Path) else list(roots))
+        )
         for root in resolved or []:
             if not root.is_dir():
                 continue
@@ -467,6 +482,7 @@ class LibrarySymbolIndex:
             return cls._loaded_models[fp_key]
         try:
             import sysmlpy as _sysmlpy
+
             model = _sysmlpy.loads(Path(fp_key).read_text(encoding="utf-8"))
         except Exception:
             cls._loaded_models[fp_key] = None
@@ -495,8 +511,8 @@ class LibrarySymbolIndex:
         table = None
         try:
             from sysmlpy.kerml import kerml as _kerml
-            doc = _kerml.parse_to_dict(
-                Path(fp_key).read_text(encoding="utf-8"))
+
+            doc = _kerml.parse_to_dict(Path(fp_key).read_text(encoding="utf-8"))
             table = type(SymbolTable())()
             cls._kerml_table_walk(doc.get("children") or [], table)
         except Exception:
@@ -515,8 +531,9 @@ class LibrarySymbolIndex:
             kind = node.get("name") or "element"
             child_table = table
             if name:
-                symbol = _LibrarySymbol(name, kind,
-                                        node.get("typed_by") or [], short or None)
+                symbol = _LibrarySymbol(
+                    name, kind, node.get("typed_by") or [], short or None
+                )
                 table.register(name, symbol)
                 if short:
                     table.register(short, symbol)
@@ -583,8 +600,8 @@ class LibrarySymbolIndex:
                 continue
             try:
                 import sysmlpy as _sysmlpy
-                model = _sysmlpy.loads(
-                    Path(fp_key).read_text(encoding="utf-8"))
+
+                model = _sysmlpy.loads(Path(fp_key).read_text(encoding="utf-8"))
             except Exception:
                 cls._loaded_models[fp_key] = None
                 continue
@@ -603,6 +620,7 @@ class LibrarySymbolIndex:
         doc = None
         try:
             from sysmlpy.kerml import parse_to_dict as _kerml_parse_to_dict
+
             doc = _kerml_parse_to_dict(Path(filepath).read_text(encoding="utf-8"))
         except Exception:  # noqa: BLE001 — an unreadable source answers nothing
             doc = None
@@ -713,6 +731,7 @@ class LibrarySymbolIndex:
         """SymbolTable for *qn_str* from the library-wide facts index."""
         try:
             from sysmlpy import library_facts
+
             facts = library_facts.get(lib_roots)
         except Exception:
             return None
@@ -795,6 +814,7 @@ class LibrarySymbolIndex:
         table._facts_supplemented = True
         try:
             from sysmlpy import library_facts
+
             facts = library_facts.get(lib_roots)
         except Exception:
             return
@@ -812,9 +832,9 @@ class LibrarySymbolIndex:
                 for short, member in record.get("shortnames", {}).items():
                     if short in tbl._symbols:
                         continue
-                    tbl._symbols[short] = tbl._symbols.get(
-                        member
-                    ) or _LibrarySymbol(short, "ShortName")
+                    tbl._symbols[short] = tbl._symbols.get(member) or _LibrarySymbol(
+                        short, "ShortName"
+                    )
                 for name, kind in record["reexports"].items():
                     if name in tbl._symbols or name in tbl._imported_symbols:
                         continue
@@ -834,8 +854,11 @@ class LibrarySymbolIndex:
         """Fallback: build the table by loading the defining source (pre-facts)."""
         fp = cls._fingerprint_for(lib_roots)
         first = qn_str.split("::")[0]
-        candidates: set[str] = {fp_key for fp_key in fp.get(first, set())
-                                if fp_key.endswith((".sysml", ".kerml"))}
+        candidates: set[str] = {
+            fp_key
+            for fp_key in fp.get(first, set())
+            if fp_key.endswith((".sysml", ".kerml"))
+        }
         table_cls = SymbolTable
         # Issue #34 step 5: build SHALLOW (no library root) — a table that
         # resolved its own imports recursively walked the whole library
@@ -906,6 +929,7 @@ class LibrarySymbolIndex:
         # qualified names — short names included — without loading a model.
         try:
             from sysmlpy import library_facts
+
             if library_facts.get(lib_roots).exists(ref_str):
                 cls._exists_cache[ref_str] = True
                 return True
@@ -915,8 +939,7 @@ class LibrarySymbolIndex:
         # issue #34 step 7: a .kerml source declares the name somewhere in its
         # own table (nested members included) — no model load needed.
         for fp_key in sorted(cls._leaf_fp.get(ref_str, ())):
-            if fp_key.endswith(".kerml") and cls._kerml_symbol_exists(
-                    fp_key, ref_str):
+            if fp_key.endswith(".kerml") and cls._kerml_symbol_exists(fp_key, ref_str):
                 cls._exists_cache[ref_str] = True
                 return True
         models = cls.model_for_name(lib_roots, {ref_str})
@@ -999,6 +1022,7 @@ class LibrarySymbolIndex:
         cls._namespace_table_building = set()
         try:
             from sysmlpy import library_facts
+
             library_facts._CACHE.clear()
         except Exception:
             pass
@@ -1017,6 +1041,7 @@ class LibrarySymbolIndex:
         try:
             content = filepath.read_text(encoding="utf-8")
             from sysmlpy.kerml import parse_to_dict as _kerml_parse_to_dict
+
             tree = _kerml_parse_to_dict(content)
         except Exception:  # noqa: BLE001 — parse failure: fall back to regex
             cls._extract_regex(content, symbols)
@@ -1025,8 +1050,7 @@ class LibrarySymbolIndex:
         def walk(el: dict, namespace: list[str]) -> None:
             kind = el.get("name", "")
             nm = el.get("declaredName") or el.get("declaredShortName")
-            if kind in ("package", "library package",
-                        "standard library package"):
+            if kind in ("package", "library package", "standard library package"):
                 if nm:
                     namespace.append(nm)
                     symbols.add("::".join(namespace))
@@ -1047,8 +1071,7 @@ class LibrarySymbolIndex:
                     # issue #34: fingerprint the leaf → this file
                     cls._leaf_fp.setdefault(bare, set()).add(str(filepath))
                     if namespace:
-                        cls._leaf_fp.setdefault(
-                            namespace[-1], set()).add(str(filepath))
+                        cls._leaf_fp.setdefault(namespace[-1], set()).add(str(filepath))
                 for c in el.get("children", []):
                     walk(c, namespace + ([nm.strip("'\"")] if nm else []))
 
@@ -1064,8 +1087,11 @@ class LibrarySymbolIndex:
         brace_depth = 0
         for line in content.splitlines():
             stripped = line.strip()
-            if stripped.startswith("doc") or stripped.startswith("/*") \
-                    or stripped.startswith("*"):
+            if (
+                stripped.startswith("doc")
+                or stripped.startswith("/*")
+                or stripped.startswith("*")
+            ):
                 continue
             open_braces = stripped.count("{")
             close_braces = stripped.count("}")
@@ -1078,8 +1104,9 @@ class LibrarySymbolIndex:
             def_match = _DEFINITION_RE.search(stripped)
             if def_match and package_stack:
                 def_name = def_match.group(1).strip("'\"")
-                qualified = "::".join(name for name, _ in package_stack) \
-                    + "::" + def_name
+                qualified = (
+                    "::".join(name for name, _ in package_stack) + "::" + def_name
+                )
                 symbols.add(qualified)
             brace_depth += open_braces - close_braces
             while package_stack and package_stack[-1][1] >= brace_depth:
@@ -1103,58 +1130,117 @@ class LibrarySymbolIndex:
         return cls._simple_names_cache
 
 
-
 # Backwards-compatible constant (populated lazily from library files)
-_KNOWN_LIBRARY_SYMBOLS: frozenset[str] = frozenset({
-    # Scalar values
-    "ScalarValues::Boolean", "ScalarValues::Integer", "ScalarValues::Natural",
-    "ScalarValues::Positive", "ScalarValues::Nonnegative",
-    "ScalarValues::Rational", "ScalarValues::Real", "ScalarValues::String",
-    "ScalarValues::Complex", "ScalarValues::UnlimitedNatural",
-    "ScalarValues::Number", "ScalarValues::ScalarValue",
-    # ISQ base quantities
-    "ISQ::Length", "ISQ::Mass", "ISQ::Time", "ISQ::ElectricCurrent",
-    "ISQ::ThermodynamicTemperature", "ISQ::AmountOfSubstance",
-    "ISQ::LuminousIntensity", "ISQ::Angle", "ISQ::SolidAngle",
-    "ISQ::Information",
-    # ISQ value types
-    "ISQ::LengthValue", "ISQ::MassValue", "ISQ::TimeValue",
-    "ISQ::ElectricCurrentValue", "ISQ::ThermodynamicTemperatureValue",
-    "ISQ::AmountOfSubstanceValue", "ISQ::LuminousIntensityValue",
-    "ISQ::AngleValue", "ISQ::SolidAngleValue", "ISQ::InformationValue",
-    # Common derived quantities
-    "ISQ::Area", "ISQ::Volume", "ISQ::Velocity", "ISQ::Acceleration",
-    "ISQ::Force", "ISQ::Pressure", "ISQ::Energy", "ISQ::Power",
-    "ISQ::ElectricCharge", "ISQ::Voltage", "ISQ::Capacitance",
-    "ISQ::Resistance", "ISQ::Conductance", "ISQ::MagneticFlux",
-    "ISQ::MagneticFluxDensity", "ISQ::Inductance", "ISQ::Frequency",
-    "ISQ::AreaValue", "ISQ::VolumeValue", "ISQ::VelocityValue",
-    "ISQ::AccelerationValue", "ISQ::ForceValue", "ISQ::PressureValue",
-    "ISQ::EnergyValue", "ISQ::PowerValue", "ISQ::ElectricChargeValue",
-    "ISQ::VoltageValue", "ISQ::CapacitanceValue", "ISQ::ResistanceValue",
-    "ISQ::ConductanceValue", "ISQ::MagneticFluxValue",
-    "ISQ::MagneticFluxDensityValue", "ISQ::InductanceValue",
-    "ISQ::FrequencyValue",
-    # Base KerML/SysML types
-    "KerML::Element", "KerML::Type", "KerML::Feature",
-    "KerML::Namespace", "KerML::Relationship",
-    "SysML::Occurrence", "SysML::Item", "SysML::Part",
-    "SysML::Port", "SysML::Action", "SysML::State",
-    "SysML::Requirement", "SysML::Connection",
-    "SysML::Flow", "SysML::Interface",
-    "SysML::Calculation", "SysML::Constraint",
-    "SysML::Enumeration", "SysML::Case",
-    "SysML::UseCase", "SysML::AnalysisCase",
-    "SysML::VerificationCase", "SysML::View",
-    "SysML::Viewpoint", "SysML::Concern",
-    "SysML::Allocation", "SysML::Metadata",
-    "SysML::Rendering", "SysML::Individual",
-})
+_KNOWN_LIBRARY_SYMBOLS: frozenset[str] = frozenset(
+    {
+        # Scalar values
+        "ScalarValues::Boolean",
+        "ScalarValues::Integer",
+        "ScalarValues::Natural",
+        "ScalarValues::Positive",
+        "ScalarValues::Nonnegative",
+        "ScalarValues::Rational",
+        "ScalarValues::Real",
+        "ScalarValues::String",
+        "ScalarValues::Complex",
+        "ScalarValues::UnlimitedNatural",
+        "ScalarValues::Number",
+        "ScalarValues::ScalarValue",
+        # ISQ base quantities
+        "ISQ::Length",
+        "ISQ::Mass",
+        "ISQ::Time",
+        "ISQ::ElectricCurrent",
+        "ISQ::ThermodynamicTemperature",
+        "ISQ::AmountOfSubstance",
+        "ISQ::LuminousIntensity",
+        "ISQ::Angle",
+        "ISQ::SolidAngle",
+        "ISQ::Information",
+        # ISQ value types
+        "ISQ::LengthValue",
+        "ISQ::MassValue",
+        "ISQ::TimeValue",
+        "ISQ::ElectricCurrentValue",
+        "ISQ::ThermodynamicTemperatureValue",
+        "ISQ::AmountOfSubstanceValue",
+        "ISQ::LuminousIntensityValue",
+        "ISQ::AngleValue",
+        "ISQ::SolidAngleValue",
+        "ISQ::InformationValue",
+        # Common derived quantities
+        "ISQ::Area",
+        "ISQ::Volume",
+        "ISQ::Velocity",
+        "ISQ::Acceleration",
+        "ISQ::Force",
+        "ISQ::Pressure",
+        "ISQ::Energy",
+        "ISQ::Power",
+        "ISQ::ElectricCharge",
+        "ISQ::Voltage",
+        "ISQ::Capacitance",
+        "ISQ::Resistance",
+        "ISQ::Conductance",
+        "ISQ::MagneticFlux",
+        "ISQ::MagneticFluxDensity",
+        "ISQ::Inductance",
+        "ISQ::Frequency",
+        "ISQ::AreaValue",
+        "ISQ::VolumeValue",
+        "ISQ::VelocityValue",
+        "ISQ::AccelerationValue",
+        "ISQ::ForceValue",
+        "ISQ::PressureValue",
+        "ISQ::EnergyValue",
+        "ISQ::PowerValue",
+        "ISQ::ElectricChargeValue",
+        "ISQ::VoltageValue",
+        "ISQ::CapacitanceValue",
+        "ISQ::ResistanceValue",
+        "ISQ::ConductanceValue",
+        "ISQ::MagneticFluxValue",
+        "ISQ::MagneticFluxDensityValue",
+        "ISQ::InductanceValue",
+        "ISQ::FrequencyValue",
+        # Base KerML/SysML types
+        "KerML::Element",
+        "KerML::Type",
+        "KerML::Feature",
+        "KerML::Namespace",
+        "KerML::Relationship",
+        "SysML::Occurrence",
+        "SysML::Item",
+        "SysML::Part",
+        "SysML::Port",
+        "SysML::Action",
+        "SysML::State",
+        "SysML::Requirement",
+        "SysML::Connection",
+        "SysML::Flow",
+        "SysML::Interface",
+        "SysML::Calculation",
+        "SysML::Constraint",
+        "SysML::Enumeration",
+        "SysML::Case",
+        "SysML::UseCase",
+        "SysML::AnalysisCase",
+        "SysML::VerificationCase",
+        "SysML::View",
+        "SysML::Viewpoint",
+        "SysML::Concern",
+        "SysML::Allocation",
+        "SysML::Metadata",
+        "SysML::Rendering",
+        "SysML::Individual",
+    }
+)
 
 
 # ---------------------------------------------------------------------------
 # Namespace membership
 # ---------------------------------------------------------------------------
+
 
 def owns_namespace(element: Any) -> bool:
     """True when *element* is a namespace for the members it owns.
@@ -1242,15 +1328,17 @@ _IMPLIED_LIBRARY_BASE = {
 #: Element kinds that do not own an occurrence for `this` to name: a
 #: package/model is a namespace, and a constraint or assertion is the
 #: expression carrier rather than the feature that holds it (issue #343).
-_THIS_CONTEXT_SKIPPED_KINDS = frozenset({
-    "Constraint",
-    "AssertConstraintUsage",
-    "AssertionConstraint",
-    "Package",
-    "LibraryPackage",
-    "Model",
-    "Namespace",
-})
+_THIS_CONTEXT_SKIPPED_KINDS = frozenset(
+    {
+        "Constraint",
+        "AssertConstraintUsage",
+        "AssertionConstraint",
+        "Package",
+        "LibraryPackage",
+        "Model",
+        "Namespace",
+    }
+)
 
 
 def _library_element_names(type_name: str) -> list:
@@ -1537,9 +1625,7 @@ def _library_own_feature_types(type_name: str) -> dict:
             name = getattr(child, "name", None)
             typed = getattr(child, "_typed_by_name", None)
             if name and typed:
-                found.setdefault(
-                    str(name), _library_qualify(type_name, str(typed))
-                )
+                found.setdefault(str(name), _library_qualify(type_name, str(typed)))
     node = LibrarySymbolIndex.library_type_node(type_name)
     if isinstance(node, dict):
         for child in node.get("children") or []:
@@ -1549,9 +1635,7 @@ def _library_own_feature_types(type_name: str) -> dict:
             name = raw.strip("'\"") if isinstance(raw, str) else ""
             typed = (child.get("typed_by") or [None])[0]
             if name and typed:
-                found.setdefault(
-                    name, _library_qualify(type_name, str(typed))
-                )
+                found.setdefault(name, _library_qualify(type_name, str(typed)))
     _LIBRARY_OWN_FEATURE_TYPE_CACHE[type_name] = found
     return found
 
@@ -1570,6 +1654,7 @@ def implied_library_base(kind: str):
 # Symbol Table
 # ---------------------------------------------------------------------------
 
+
 class SymbolTable:
     """Hierarchical symbol table for a parsed SysML model.
 
@@ -1584,8 +1669,12 @@ class SymbolTable:
         self._parent: Optional[SymbolTable] = None
         self._imports: list[Any] = []  # Import grammar objects
         self._imported_symbols: dict[str, Any] = {}  # Resolved imported symbols
-        self._import_visibility: dict[str, str] = {}  # symbol_name -> "private"|"public"|"protected"
-        self._definition_features: dict[str, dict[str, Any]] = {}  # definition_name -> {element, features, supertypes}
+        self._import_visibility: dict[str, str] = (
+            {}
+        )  # symbol_name -> "private"|"public"|"protected"
+        self._definition_features: dict[str, dict[str, Any]] = (
+            {}
+        )  # definition_name -> {element, features, supertypes}
         #: declared short name -> definition element (issue #104).  Kept apart
         #  from ``_symbols`` because a member usage may carry the same simple
         #  name and would otherwise shadow the alias.
@@ -1601,7 +1690,9 @@ class SymbolTable:
         #: simple name of the element that owns this scope (None on the root
         #  table).  Used to build qualified definition keys -- issue #47.
         self.scope_name: Optional[str] = None
-        self._duplicate_names: list[tuple[str, Any]] = []  # (name, element) for duplicates
+        self._duplicate_names: list[tuple[str, Any]] = (
+            []
+        )  # (name, element) for duplicates
         #: id(element) -> the table that holds that element's members
         #  (kept on the ROOT table; see ``_scope_for_member`` — issue #37)
         self._element_scopes: dict[int, "SymbolTable"] = {}
@@ -1656,8 +1747,10 @@ class SymbolTable:
         return None
 
     def __repr__(self) -> str:
-        return (f"SymbolTable(symbols={len(self._symbols)}, "
-                f"children={len(self._children)})")
+        return (
+            f"SymbolTable(symbols={len(self._symbols)}, "
+            f"children={len(self._children)})"
+        )
 
     # -- public API ----------------------------------------------------------
 
@@ -1796,11 +1889,15 @@ class SymbolTable:
             # Matching on the last segment alone let `Std::gv` fall through to
             # the LOCAL short name `gv` of the view that was specializing it,
             # which then read as a self-inheritance cycle.
-            matches = [key for key in self._definition_features
-                       if key == name or key.endswith("::" + name)]
+            matches = [
+                key
+                for key in self._definition_features
+                if key == name or key.endswith("::" + name)
+            ]
         else:
-            matches = [key for key in self._definition_features
-                       if key.endswith("::" + simple)]
+            matches = [
+                key for key in self._definition_features if key.endswith("::" + simple)
+            ]
         if len(matches) == 1:
             return matches[0]
         # issue #131: `A::Box` where `package <A> Alpha` declares the short
@@ -1831,16 +1928,23 @@ class SymbolTable:
                         declared_names.add(declared)
                 element = table._symbols.get(simple)
                 declared = getattr(element, "name", None)
-                if (isinstance(declared, str) and declared and declared != simple
-                        and getattr(element, "is_definition", False)):
+                if (
+                    isinstance(declared, str)
+                    and declared
+                    and declared != simple
+                    and getattr(element, "is_definition", False)
+                ):
                     declared_names.add(declared)
                 stack.extend(table._children.values())
             if len(declared_names) == 1:
                 declared = declared_names.pop()
                 if declared in self._definition_features:
                     return declared
-                matches = [key for key in self._definition_features
-                           if key.endswith("::" + declared)]
+                matches = [
+                    key
+                    for key in self._definition_features
+                    if key.endswith("::" + declared)
+                ]
                 if len(matches) == 1:
                     return matches[0]
         return None
@@ -1872,8 +1976,9 @@ class SymbolTable:
         candidate = targets[0] + "::" + rest
         if candidate in self._definition_features:
             return candidate
-        matches = [key for key in self._definition_features
-                   if key.endswith("::" + candidate)]
+        matches = [
+            key for key in self._definition_features if key.endswith("::" + candidate)
+        ]
         return matches[0] if len(matches) == 1 else None
 
     def definition_info(self, name: Any) -> Optional[dict[str, Any]]:
@@ -1948,7 +2053,9 @@ class SymbolTable:
             # issue #131: remember the namespace a declared short name stands
             # for, so `A::Box` can be retried as `Alpha::Box`.
             if getattr(element, "is_definition", False) or elem_type in (
-                    "Package", "LibraryPackage"):
+                "Package",
+                "LibraryPackage",
+            ):
                 qualified = child_table.qualified_prefix()
                 for short in LibrarySymbolIndex._grammar_short_names(element):
                     if short and short != name:
@@ -1983,8 +2090,12 @@ class SymbolTable:
         # expressions to whichever case the walk visited first.  Key the
         # stand-in to the case's own child scope instead.
         grammar_table = child_table
-        if (grammar_table is table and elem_type == "AnalysisCase"
-                and name is not None and getattr(element, "subject", None)):
+        if (
+            grammar_table is table
+            and elem_type == "AnalysisCase"
+            and name is not None
+            and getattr(element, "subject", None)
+        ):
             grammar_table = table._children.setdefault(name, SymbolTable())
             grammar_table._parent = table
             if grammar_table.scope_name is None:
@@ -2000,8 +2111,7 @@ class SymbolTable:
         for child in getattr(element, "children", []):
             self._walk_element(child, child_table)
 
-    def _register_subject_members(self, element: Any,
-                                  table: SymbolTable) -> None:
+    def _register_subject_members(self, element: Any, table: SymbolTable) -> None:
         """Register ``subject`` declarations as symbols (issue #213(a)).
 
         The API stores a subject as ``(name, type_name)``; without a symbol
@@ -2011,8 +2121,11 @@ class SymbolTable:
         subjects = getattr(element, "subject", None)
         if not subjects:
             return
-        if (isinstance(subjects, tuple) and len(subjects) == 2
-                and isinstance(subjects[0], str)):
+        if (
+            isinstance(subjects, tuple)
+            and len(subjects) == 2
+            and isinstance(subjects[0], str)
+        ):
             entries: list[Any] = [subjects]
         elif isinstance(subjects, (list, tuple)):
             entries = list(subjects)
@@ -2044,7 +2157,9 @@ class SymbolTable:
             if child_type == "Import":
                 table._imports.append(child)
 
-    def _resolve_imports(self, table: SymbolTable, lib_roots: list[Path] | None = None) -> None:
+    def _resolve_imports(
+        self, table: SymbolTable, lib_roots: list[Path] | None = None
+    ) -> None:
         """Resolve all imports for this scope and its children."""
         for imp in table._imports:
             self._resolve_single_import(imp, table, lib_roots)
@@ -2117,7 +2232,10 @@ class SymbolTable:
                         continue
                     visibility = self._extract_import_visibility(imp)
                     for sym_name, element in list(target._imported_symbols.items()):
-                        if target._import_visibility.get(sym_name, "private") != "public":
+                        if (
+                            target._import_visibility.get(sym_name, "private")
+                            != "public"
+                        ):
                             continue
                         existing = tbl._imported_symbols.get(sym_name)
                         if existing is element:
@@ -2134,7 +2252,9 @@ class SymbolTable:
         for child in table._children.values():
             yield from self._iter_tables(child)
 
-    def _resolve_single_import(self, imp: Any, table: SymbolTable, lib_roots: list[Path] | None = None) -> None:
+    def _resolve_single_import(
+        self, imp: Any, table: SymbolTable, lib_roots: list[Path] | None = None
+    ) -> None:
         """Resolve a single Import object into the symbol table."""
         if not imp.children:
             return
@@ -2176,7 +2296,13 @@ class SymbolTable:
         else:
             return "private"
 
-    def _resolve_membership_import(self, mem_import: Any, table: SymbolTable, visibility: str, lib_roots: list[Path] | None = None) -> None:
+    def _resolve_membership_import(
+        self,
+        mem_import: Any,
+        table: SymbolTable,
+        visibility: str,
+        lib_roots: list[Path] | None = None,
+    ) -> None:
         """Resolve a MembershipImport (import specific element)."""
         imported_mem = getattr(mem_import, "membership", None)
         if imported_mem is None:
@@ -2215,8 +2341,7 @@ class SymbolTable:
             # Library namespaces reach here with no model element: take the
             # library table (same source ``_resolve_namespace_import`` uses)
             # and import its members plus every nested namespace's members.
-            lib_table = LibrarySymbolIndex.library_namespace_table(
-                ref_str, lib_roots)
+            lib_table = LibrarySymbolIndex.library_namespace_table(ref_str, lib_roots)
             if lib_table is not None:
                 table._imported_symbols[simple_name] = ref_str
                 table._import_visibility[simple_name] = visibility
@@ -2233,13 +2358,14 @@ class SymbolTable:
             prefix = ref_str + "::"
             lib_symbols = LibrarySymbolIndex.get_symbols(lib_roots)
             if ref_str in lib_symbols or any(
-                    sym.startswith(prefix) for sym in lib_symbols):
+                sym.startswith(prefix) for sym in lib_symbols
+            ):
                 table._imported_symbols[simple_name] = ref_str
                 table._import_visibility[simple_name] = visibility
                 for sym in lib_symbols:
                     if not sym.startswith(prefix):
                         continue
-                    remainder = sym[len(prefix):]
+                    remainder = sym[len(prefix) :]
                     next_name = remainder.split("::")[0]
                     if next_name not in table._imported_symbols:
                         table._imported_symbols[next_name] = sym
@@ -2251,7 +2377,9 @@ class SymbolTable:
             table._imported_symbols[simple_name] = ref_str
             table._import_visibility[simple_name] = visibility
 
-    def _import_membership_tree(self, ref_str: str, table: SymbolTable, visibility: str) -> None:
+    def _import_membership_tree(
+        self, ref_str: str, table: SymbolTable, visibility: str
+    ) -> None:
         """Import every owned member below a recursive membership target.
 
         Issue #214: ``private import Lib::**`` makes the members of ``Lib``
@@ -2276,7 +2404,13 @@ class SymbolTable:
                 table._import_visibility[sym_name] = visibility
         self._recursive_import(target, table, visibility)
 
-    def _resolve_namespace_import(self, ns_import: Any, table: SymbolTable, visibility: str, lib_roots: list[Path] | None = None) -> None:
+    def _resolve_namespace_import(
+        self,
+        ns_import: Any,
+        table: SymbolTable,
+        visibility: str,
+        lib_roots: list[Path] | None = None,
+    ) -> None:
         """Resolve a NamespaceImport (import all from namespace)."""
         imported_ns = getattr(ns_import, "namespace", None)
         if imported_ns is None:
@@ -2315,8 +2449,7 @@ class SymbolTable:
             # the facade's re-exports, nested members and SHORT names, which
             # the scraped index cannot see.  `.kerml`-only namespaces keep the
             # scraped path (no semantic model loading for KerML yet, step 7).
-            lib_table = LibrarySymbolIndex.library_namespace_table(
-                ref_str, lib_roots)
+            lib_table = LibrarySymbolIndex.library_namespace_table(ref_str, lib_roots)
             if lib_table is not None:
                 for sym_name, element in lib_table._symbols.items():
                     table._imported_symbols[sym_name] = element
@@ -2336,7 +2469,7 @@ class SymbolTable:
             lib_symbols = LibrarySymbolIndex.get_symbols(lib_roots)
             for sym in lib_symbols:
                 if sym.startswith(prefix):
-                    simple_name = sym[len(prefix):]
+                    simple_name = sym[len(prefix) :]
                     # Only import direct children (no nested :: in the remainder)
                     if "::" not in simple_name:
                         table._imported_symbols[simple_name] = sym
@@ -2349,7 +2482,9 @@ class SymbolTable:
                             table._imported_symbols[next_name] = sym
                             table._import_visibility[next_name] = visibility
 
-    def _recursive_import(self, source_table: SymbolTable, dest_table: SymbolTable, visibility: str) -> None:
+    def _recursive_import(
+        self, source_table: SymbolTable, dest_table: SymbolTable, visibility: str
+    ) -> None:
         """Recursively import symbols from all child namespaces."""
         for child_name, child_table in source_table._children.items():
             for sym_name, element in child_table._symbols.items():
@@ -2363,7 +2498,9 @@ class SymbolTable:
                     dest_table._import_visibility[sym_name] = visibility
             self._recursive_import(child_table, dest_table, visibility)
 
-    def _resolve_qualified_name(self, ref_str: str, table: SymbolTable) -> Optional[Any]:
+    def _resolve_qualified_name(
+        self, ref_str: str, table: SymbolTable
+    ) -> Optional[Any]:
         """Resolve a qualified name reference from the given scope."""
         # Direct lookup
         if "::" not in ref_str:
@@ -2397,7 +2534,9 @@ class SymbolTable:
         # Fall back to simple name lookup
         return table.lookup(parts[-1])
 
-    def _find_namespace_table(self, ref_str: str, from_table: SymbolTable) -> Optional[SymbolTable]:
+    def _find_namespace_table(
+        self, ref_str: str, from_table: SymbolTable
+    ) -> Optional[SymbolTable]:
         """Find the symbol table for a namespace path."""
         if "::" not in ref_str:
             # A simple name can reach this scope as a direct child, as a
@@ -2412,8 +2551,7 @@ class SymbolTable:
         parts = ref_str.split("::")
         lookup_table = from_table
         for part in parts:
-            child = lookup_table._scope_for_member(
-                part, lookup_table.lookup(part))
+            child = lookup_table._scope_for_member(part, lookup_table.lookup(part))
             if child is not None:
                 lookup_table = child
             else:
@@ -2467,8 +2605,7 @@ class SymbolTable:
         kind = type(grammar).__name__
         implied_base = _IMPLIED_LIBRARY_BASE.get(kind)
         if implied_base and not any(
-            str(s).split("::")[-1] == implied_base.split("::")[-1]
-            for s in supertypes
+            str(s).split("::")[-1] == implied_base.split("::")[-1] for s in supertypes
         ):
             supertypes.append(implied_base)
 
@@ -2621,9 +2758,10 @@ class SymbolTable:
     @staticmethod
     def _is_usage_shaped(item: Any) -> bool:
         """True when *item* is a usage (has ``usage`` or ``declaration``)."""
-        return getattr(item, "usage", None) is not None or getattr(
-            item, "declaration", None
-        ) is not None
+        return (
+            getattr(item, "usage", None) is not None
+            or getattr(item, "declaration", None) is not None
+        )
 
     def _get_feature_name(self, usage: Any) -> Optional[str]:
         """Extract the declared name from a Usage object or wrapper."""
@@ -2676,7 +2814,9 @@ class SymbolTable:
         except AttributeError:
             return None
 
-    def resolve_inherited_feature(self, feature_name: str, defining_type: str, visited: Optional[set] = None) -> Optional[Any]:
+    def resolve_inherited_feature(
+        self, feature_name: str, defining_type: str, visited: Optional[set] = None
+    ) -> Optional[Any]:
         """Resolve a feature name by walking the supertype chain of *defining_type*.
 
         Returns the element that defines the feature, or None if not found.
@@ -2745,7 +2885,8 @@ class SymbolTable:
 
         for supertype in def_info["supertypes"]:
             result = self.find_defining_type_for_feature(
-                feature_name, supertype, visited)
+                feature_name, supertype, visited
+            )
             if result is not None:
                 return result
 
@@ -2815,7 +2956,12 @@ class ReferenceCollector:
         self._walk(model, results, [])
         return results
 
-    def _walk(self, element: Any, results: list[tuple[str, Any, list[str], str]], scope_path: list[str]) -> None:
+    def _walk(
+        self,
+        element: Any,
+        results: list[tuple[str, Any, list[str], str]],
+        scope_path: list[str],
+    ) -> None:
         if element is None:
             return
 
@@ -2840,7 +2986,11 @@ class ReferenceCollector:
             self._walk(child, results, child_scope)
 
     def _extract_from_grammar(
-        self, grammar: Any, element: Any, results: list[tuple[str, Any, list[str], str]], scope_path: list[str]
+        self,
+        grammar: Any,
+        element: Any,
+        results: list[tuple[str, Any, list[str], str]],
+        scope_path: list[str],
     ) -> None:
         # Issue #128: the drill below (``usage.declaration.declaration.
         # specialization``) describes an attribute or a part, but not every
@@ -2868,12 +3018,17 @@ class ReferenceCollector:
         if usage is None:
             usage = grammar
         typed = _typing_name_of(usage) or _typing_name_of(
-            getattr(grammar, "declaration", None))
+            getattr(grammar, "declaration", None)
+        )
         if typed:
             results.append((typed, element, scope_path, "typing"))
 
     def _extract_from_grammar_decl(
-        self, grammar: Any, element: Any, results: list[tuple[str, Any, list[str], str]], scope_path: list[str]
+        self,
+        grammar: Any,
+        element: Any,
+        results: list[tuple[str, Any, list[str], str]],
+        scope_path: list[str],
     ) -> None:
         # Declarations of body members that never load as children are read
         # straight from the parsed body (issue #107: `end x :>> missingEnd;`
@@ -2884,9 +3039,15 @@ class ReferenceCollector:
         # dedicated ALLOCATION_END_TYPE_UNRESOLVED check.
         for end in _grammar_end_features(getattr(grammar, "body", None)):
             end_decl = getattr(end, "declaration", None)
-            end_spec = getattr(end_decl, "specialization", None) if end_decl is not None else None
+            end_spec = (
+                getattr(end_decl, "specialization", None)
+                if end_decl is not None
+                else None
+            )
             if end_spec is not None:
-                self._collect_specialization_part(end_spec, element, results, scope_path)
+                self._collect_specialization_part(
+                    end_spec, element, results, scope_path
+                )
 
         usage = getattr(grammar, "usage", None)
         if usage is None:
@@ -2910,7 +3071,11 @@ class ReferenceCollector:
         self._collect_specialization_part(spec, element, results, scope_path)
 
     def _collect_specialization_part(
-        self, spec: Any, element: Any, results: list[tuple[str, Any, list[str], str]], scope_path: list[str]
+        self,
+        spec: Any,
+        element: Any,
+        results: list[tuple[str, Any, list[str], str]],
+        scope_path: list[str],
     ) -> None:
         if spec is None:
             return
@@ -2922,7 +3087,11 @@ class ReferenceCollector:
             self._collect_feature_specialization(fs, element, results, scope_path)
 
     def _collect_feature_specialization(
-        self, fs: Any, element: Any, results: list[tuple[str, Any, list[str], str]], scope_path: list[str]
+        self,
+        fs: Any,
+        element: Any,
+        results: list[tuple[str, Any, list[str], str]],
+        scope_path: list[str],
     ) -> None:
         if fs is None:
             return
@@ -2943,7 +3112,11 @@ class ReferenceCollector:
             self._collect_subclassification(rel, element, results, scope_path)
 
     def _collect_typings(
-        self, typings: Any, element: Any, results: list[tuple[str, Any, list[str], str]], scope_path: list[str],
+        self,
+        typings: Any,
+        element: Any,
+        results: list[tuple[str, Any, list[str], str]],
+        scope_path: list[str],
         kind: str = "typing",
     ) -> None:
         tb = getattr(typings, "typing", None)
@@ -2955,7 +3128,11 @@ class ReferenceCollector:
             self._collect_feature_typing(ft, element, results, scope_path, kind)
 
     def _collect_feature_typing(
-        self, ft: Any, element: Any, results: list[tuple[str, Any, list[str], str]], scope_path: list[str],
+        self,
+        ft: Any,
+        element: Any,
+        results: list[tuple[str, Any, list[str], str]],
+        scope_path: list[str],
         kind: str = "typing",
     ) -> None:
         if ft is None:
@@ -2983,12 +3160,14 @@ class ReferenceCollector:
                 if names:
                     # Issue #72: report the reference as written; the
                     # resolver strips the conjugation operator before lookup.
-                    results.append(
-                        ("~" + "::".join(names), element, scope_path, kind)
-                    )
+                    results.append(("~" + "::".join(names), element, scope_path, kind))
 
     def _collect_subsettings(
-        self, sub: Any, element: Any, results: list[tuple[str, Any, list[str], str]], scope_path: list[str]
+        self,
+        sub: Any,
+        element: Any,
+        results: list[tuple[str, Any, list[str], str]],
+        scope_path: list[str],
     ) -> None:
         for child in getattr(sub, "children", []):
             segments = _chain_segments(child)
@@ -3000,24 +3179,35 @@ class ReferenceCollector:
                 results.append((".".join(segments), element, scope_path, "subsetting"))
 
     def _collect_redefinitions(
-        self, red: Any, element: Any, results: list[tuple[str, Any, list[str], str]], scope_path: list[str]
+        self,
+        red: Any,
+        element: Any,
+        results: list[tuple[str, Any, list[str], str]],
+        scope_path: list[str],
     ) -> None:
         for child in getattr(red, "children", []):
             segments = _chain_segments(child)
             if segments:
                 # Namespace qualification stays inside a segment ('A::B');
                 # feature-chain segments join with '.'.
-                results.append((".".join(segments), element, scope_path, "redefinition"))
+                results.append(
+                    (".".join(segments), element, scope_path, "redefinition")
+                )
 
     def _collect_subclassification(
-        self, sc: Any, element: Any, results: list[tuple[str, Any, list[str], str]], scope_path: list[str]
+        self,
+        sc: Any,
+        element: Any,
+        results: list[tuple[str, Any, list[str], str]],
+        scope_path: list[str],
     ) -> None:
         for child in getattr(sc, "children", []):
             for el in getattr(child, "elements", []):
                 names = getattr(el, "names", [])
                 if names:
-                    results.append(("::".join(names), element, scope_path, "subclassification"))
-
+                    results.append(
+                        ("::".join(names), element, scope_path, "subclassification")
+                    )
 
 
 def _chain_segments(child: Any) -> list[str]:
@@ -3028,9 +3218,11 @@ def _chain_segments(child: Any) -> list[str]:
     chain steps become separate segments (``:> base.x`` -> ``['base','x']``).
     """
     segments: list[str] = []
-    qn = getattr(child, "redefinedFeature", None) or getattr(
-        child, "referencedFeature", None
-    ) or getattr(child, "subsettedFeature", None)
+    qn = (
+        getattr(child, "redefinedFeature", None)
+        or getattr(child, "referencedFeature", None)
+        or getattr(child, "subsettedFeature", None)
+    )
     if qn is not None:
         names = getattr(qn, "names", [])
         if names:
@@ -3059,21 +3251,23 @@ def _chain_segments(child: Any) -> list[str]:
 # element's *own* grammar (get_definition()), so nested usages inside a
 # definition body are reached via the tree walk, not by descending into
 # a definition's full grammar dict (which would duplicate identifiers).
-_EXPRESSION_OWNER_TYPES = frozenset({
-    "AnalysisCase",    # analysis / analysis def bodies (issue #253): the
-                       # loader never surfaces CaseBody members as child
-                       # elements, so member expressions are only reachable
-                       # through the case's own grammar
-    "Constraint",      # constraint / assert constraint bodies
-    "Calculation",     # calc bodies (result expressions, return members)
-    "Action",          # action bodies with value expressions
-    "State",           # guard expressions on transitions
-    "Attribute",       # default value expressions (`= expr`)
-    "Item",            # default value expressions
-    "Port",            # default value expressions
-    "Reference",       # default value expressions
-    "Requirement",     # requirement constraint bodies
-})
+_EXPRESSION_OWNER_TYPES = frozenset(
+    {
+        "AnalysisCase",  # analysis / analysis def bodies (issue #253): the
+        # loader never surfaces CaseBody members as child
+        # elements, so member expressions are only reachable
+        # through the case's own grammar
+        "Constraint",  # constraint / assert constraint bodies
+        "Calculation",  # calc bodies (result expressions, return members)
+        "Action",  # action bodies with value expressions
+        "State",  # guard expressions on transitions
+        "Attribute",  # default value expressions (`= expr`)
+        "Item",  # default value expressions
+        "Port",  # default value expressions
+        "Reference",  # default value expressions
+        "Requirement",  # requirement constraint bodies
+    }
+)
 
 
 _RAW_EXPRESSION_KEYWORDS = frozenset(
@@ -3110,9 +3304,7 @@ _EXPRESSION_SEGMENT = r"(?:'[^']*'|[A-Za-z_]\w*)"
 _LONE_QUOTED_NAME = re.compile(r"'[^']*'")
 # A reference the resolver can look up as written: qualified name with an
 # optional dotted feature chain (``ScalarValues::Real``, ``wheel1.mass``).
-_RESOLVABLE_REFERENCE = re.compile(
-    r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*(?:\.\w+)*"
-)
+_RESOLVABLE_REFERENCE = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*(?:\.\w+)*")
 # Identifier tokens inside free-form expression text.  The dotted tail lets a
 # chain such as ``MissingX.metadata`` arrive as one token.  A quoted segment
 # is a name like any other, so ``'my box'.readingQ7`` and
@@ -3120,8 +3312,12 @@ _RESOLVABLE_REFERENCE = re.compile(
 # string-literal pass (issue #303).
 _RAW_EXPRESSION_TOKEN = re.compile(
     _EXPRESSION_SEGMENT
-    + r"(?:::" + _EXPRESSION_SEGMENT + r")*"
-    + r"(?:\.(?:" + _EXPRESSION_SEGMENT + r"|\w+))*"
+    + r"(?:::"
+    + _EXPRESSION_SEGMENT
+    + r")*"
+    + r"(?:\.(?:"
+    + _EXPRESSION_SEGMENT
+    + r"|\w+))*"
 )
 # Only double-quoted text is a string literal; single quotes are names.
 _EXPRESSION_STRING_LITERAL = re.compile(r'"[^"]*"')
@@ -3133,10 +3329,10 @@ _EXPRESSION_UNIT_BRACKETS = re.compile(r"\[[^\]]*\]")
 #  guards keep it from biting into a name that merely contains digits
 #  (``wheel1``) or into a standalone name such as ``E3``.
 _EXPRESSION_NUMERIC_LITERAL = re.compile(
-    r"(?<![A-Za-z_0-9.])"          # not the tail of a name or a chain
-    r"[0-9]+(?:\.[0-9]+)?"        # integer or decimal part
-    r"(?:[eE][+-]?[0-9]+)?"       # optional exponent, sign included
-    r"(?![0-9.A-Za-z_])"          # not the head of a longer name
+    r"(?<![A-Za-z_0-9.])"  # not the tail of a name or a chain
+    r"[0-9]+(?:\.[0-9]+)?"  # integer or decimal part
+    r"(?:[eE][+-]?[0-9]+)?"  # optional exponent, sign included
+    r"(?![0-9.A-Za-z_])"  # not the head of a longer name
 )
 #: A cast type: a qualified name, never dotted.
 _CAST_TYPE_RE = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
@@ -3173,10 +3369,7 @@ def _split_quoted_segments(ref_str: str) -> list[str]:
 def _quote_variant(segment: str, quoted: bool) -> Optional[str]:
     """*segment* respelled with (or without) its single quotes."""
     if quoted:
-        if (
-            _PLAIN_NAME.fullmatch(segment)
-            and segment not in _RAW_EXPRESSION_KEYWORDS
-        ):
+        if _PLAIN_NAME.fullmatch(segment) and segment not in _RAW_EXPRESSION_KEYWORDS:
             return f"'{segment}'"
         return None
     if len(segment) > 2 and segment[0] == "'" and segment[-1] == "'":
@@ -3286,7 +3479,7 @@ def _top_level_as_split(text: str) -> tuple[str, Optional[str]]:
     if position < 0:
         return text, None
     value = text[:position].strip()
-    cast = text[position + 4:].strip()
+    cast = text[position + 4 :].strip()
     if not value or _CAST_TYPE_RE.fullmatch(cast) is None:
         return text, None
     return value, cast
@@ -3400,14 +3593,18 @@ def _parenthesized_chain_references(text: str) -> Optional[list[str]]:
 
         found = True
         references.extend(_tokenized_references(text[cursor:index]))
-        navigation, cast, compound_refs = _cast_receiver(text[index:close + 1])
-        chain = [segment.strip() for segment in tail.group(0).split(".") if segment.strip()]
+        navigation, cast, compound_refs = _cast_receiver(text[index : close + 1])
+        chain = [
+            segment.strip() for segment in tail.group(0).split(".") if segment.strip()
+        ]
         if navigation is not None:
             if cast:
                 # A cast sets the type of the parenthesized expression, so the
                 # navigation continues against the cast type from that point
                 # on; the annotation keeps the cast position (issue #103).
-                references.append(_CAST_SEPARATOR.join([navigation, ".".join([cast] + chain)]))
+                references.append(
+                    _CAST_SEPARATOR.join([navigation, ".".join([cast] + chain)])
+                )
                 references.append(cast)
             else:
                 references.append(".".join([navigation] + chain))
@@ -3627,7 +3824,10 @@ def _walk_expression_identifiers(expr_dict: Any) -> list[str]:
                 base_names: list[str] = []
                 if isinstance(base, dict):
                     base_rel = base.get("ownedRelationship")
-                    if isinstance(base_rel, dict) and base_rel.get("name") == "FeatureReferenceExpression":
+                    if (
+                        isinstance(base_rel, dict)
+                        and base_rel.get("name") == "FeatureReferenceExpression"
+                    ):
                         members = base_rel.get("ownedRelationship", [])
                         if members and isinstance(members[0], dict):
                             me = members[0].get("memberElement")
@@ -3638,22 +3838,38 @@ def _walk_expression_identifiers(expr_dict: Any) -> list[str]:
                                         _expression_reference_names(raw_name)
                                     )
                 # ownedRelationship1/2 are the chain steps after the base
-                for chains in (node.get("ownedRelationship1"), node.get("ownedRelationship2")):
+                for chains in (
+                    node.get("ownedRelationship1"),
+                    node.get("ownedRelationship2"),
+                ):
                     if not isinstance(chains, list):
                         continue
                     for chain in chains:
-                        me = chain.get("memberElement") if isinstance(chain, dict) else None
+                        me = (
+                            chain.get("memberElement")
+                            if isinstance(chain, dict)
+                            else None
+                        )
                         if owner_base is not None or base_names:
                             head = owner_base if owner_base is not None else base_names
                             if isinstance(me, dict):
                                 qn = me.get("names", [])
                                 if qn:
                                     names.append(
-                                        ".".join(["::".join(head)] + [str(x) for x in qn])
+                                        ".".join(
+                                            ["::".join(head)] + [str(x) for x in qn]
+                                        )
                                     )
                                     continue
-                            ore = chain.get("ownedRelatedElement") if isinstance(chain, dict) else None
-                            if isinstance(ore, dict) and ore.get("name") == "OwnedFeatureChain":
+                            ore = (
+                                chain.get("ownedRelatedElement")
+                                if isinstance(chain, dict)
+                                else None
+                            )
+                            if (
+                                isinstance(ore, dict)
+                                and ore.get("name") == "OwnedFeatureChain"
+                            ):
                                 steps = []
                                 feature = ore.get("feature")
                                 if isinstance(feature, dict):
@@ -3663,11 +3879,13 @@ def _walk_expression_identifiers(expr_dict: Any) -> list[str]:
                                             if isinstance(cf, dict):
                                                 seg_qn = cf.get("names", [])
                                                 if seg_qn:
-                                                    steps.append("::".join(str(n) for n in seg_qn))
+                                                    steps.append(
+                                                        "::".join(
+                                                            str(n) for n in seg_qn
+                                                        )
+                                                    )
                                 if steps:
-                                    names.append(
-                                        ".".join(["::".join(head)] + steps)
-                                    )
+                                    names.append(".".join(["::".join(head)] + steps))
                 # Recurse into base (handles qualified names + literals)
                 if isinstance(base, dict):
                     visit(base)
@@ -3681,7 +3899,10 @@ def _walk_expression_identifiers(expr_dict: Any) -> list[str]:
             # Generic recursion into child dicts/lists, passing chain context
             # into FeatureChainMember nodes that hang off a PrimaryExpression.
             for key, value in node.items():
-                if key in ("ownedRelationship1", "ownedRelationship2") and node_name == "PrimaryExpression":
+                if (
+                    key in ("ownedRelationship1", "ownedRelationship2")
+                    and node_name == "PrimaryExpression"
+                ):
                     continue  # handled above
                 if isinstance(value, (dict, list)):
                     visit(value, owner_base)
@@ -3732,8 +3953,7 @@ class ExpressionIdentifierCollector:
             # harvest resolves from there; with children present the scope
             # name is already in child_scope (and the harvest is skipped,
             # issue #253).
-            if (elem_type == "AnalysisCase" and name is not None
-                    and not is_container):
+            if elem_type == "AnalysisCase" and name is not None and not is_container:
                 harvest_scope = scope_path + [name]
             else:
                 harvest_scope = child_scope
@@ -3744,7 +3964,9 @@ class ExpressionIdentifierCollector:
             except Exception:
                 grammar_def = None
             if grammar_def is not None:
-                for expr in _find_owned_expressions(grammar_def, _owned_child_names(element)):
+                for expr in _find_owned_expressions(
+                    grammar_def, _owned_child_names(element)
+                ):
                     for ref in _walk_expression_identifiers(expr):
                         # A default value declared in this element's body is
                         # evaluated in this element's namespace (e.g. the SI
@@ -4020,7 +4242,11 @@ def _invocation_positional_arguments(invocation: dict) -> list[dict]:
         return []
     expressions: list[dict] = []
     for relationship in relationships:
-        node = relationship.get("ownedRelatedElement") if isinstance(relationship, dict) else None
+        node = (
+            relationship.get("ownedRelatedElement")
+            if isinstance(relationship, dict)
+            else None
+        )
         for _ in range(4):
             if not isinstance(node, dict):
                 break
@@ -4029,7 +4255,11 @@ def _invocation_positional_arguments(invocation: dict) -> list[dict]:
                 expressions.append(expression)
                 break
             wrapper = node.get("ownedRelationship")
-            node = wrapper.get("ownedRelatedElement") if isinstance(wrapper, dict) else None
+            node = (
+                wrapper.get("ownedRelatedElement")
+                if isinstance(wrapper, dict)
+                else None
+            )
     return expressions
 
 
@@ -4167,15 +4397,17 @@ def _expression_bare_reference_text(expression: Any) -> Optional[str]:
 # operator that dominates the ladder (``n > 0`` and ``and`` are Booleans) --
 # and never the type of some identifier the expression happens to mention.
 
-_EXPRESSION_BOOLEAN_LEVELS: frozenset[str] = frozenset({
-    "ImpliesExpression",
-    "OrExpression",
-    "XorExpression",
-    "AndExpression",
-    "EqualityExpression",
-    "ClassificationExpression",
-    "RelationalExpression",
-})
+_EXPRESSION_BOOLEAN_LEVELS: frozenset[str] = frozenset(
+    {
+        "ImpliesExpression",
+        "OrExpression",
+        "XorExpression",
+        "AndExpression",
+        "EqualityExpression",
+        "ClassificationExpression",
+        "RelationalExpression",
+    }
+)
 
 _EXPRESSION_LADDER_KEYS: tuple[str, ...] = (
     "operand",
@@ -4448,7 +4680,7 @@ def _allocation_definition_ends(allocation: Any) -> list[tuple]:
         """The ``: Type`` typing from a FeatureSpecializationPart dict: the
         Typings arm's QualifiedName ``names`` list."""
         for fs in spec.get("specialization") or []:
-            rel = (fs.get("ownedRelationship") or {})
+            rel = fs.get("ownedRelationship") or {}
             typedby = rel.get("typedby") or {}
             for tr in typedby.get("ownedRelationship") or []:
                 ort = tr.get("ownedRelationship") or {}
@@ -4709,10 +4941,11 @@ def _payload_reference(payload: Any) -> str | None:
         return None
     feature = payload.get("feature") or {}
     rels = feature.get("ownedRelationship")
-    rel_list = rels if isinstance(rels, list) else         [rels] if isinstance(rels, dict) else []
+    rel_list = (
+        rels if isinstance(rels, list) else [rels] if isinstance(rels, dict) else []
+    )
     for rel in rel_list:
-        t = ((rel.get("type") or {}).get("type") or {}) \
-            if isinstance(rel, dict) else {}
+        t = ((rel.get("type") or {}).get("type") or {}) if isinstance(rel, dict) else {}
         names = t.get("names")
         if isinstance(names, list) and names:
             return "::".join(str(n) for n in names)
@@ -4848,7 +5081,9 @@ def _shallow_declared_name(node: Any, depth: int = 0) -> Optional[str]:
     return None
 
 
-def _find_owned_expressions(node: Any, owned_names: frozenset = frozenset()) -> list[dict]:
+def _find_owned_expressions(
+    node: Any, owned_names: frozenset = frozenset()
+) -> list[dict]:
     """Locate every ``OwnedExpression`` dict in a grammar definition tree.
 
     A nested usage that carries its own body *and* declares one of this
@@ -5039,10 +5274,21 @@ def _dimension_to_pint(dims: Optional[dict[str, int]]) -> Optional[Any]:
 
 def _numeric_types() -> frozenset[str]:
     """Simple names of numeric scalar types."""
-    return frozenset({
-        "Integer", "Natural", "Positive", "Nonnegative", "Negative", "Nonpositive",
-        "Rational", "Real", "Number", "Complex", "UnlimitedNatural",
-    })
+    return frozenset(
+        {
+            "Integer",
+            "Natural",
+            "Positive",
+            "Nonnegative",
+            "Negative",
+            "Nonpositive",
+            "Rational",
+            "Real",
+            "Number",
+            "Complex",
+            "UnlimitedNatural",
+        }
+    )
 
 
 def _string_types() -> frozenset[str]:
@@ -5067,7 +5313,7 @@ class _Operand:
         literal_is_int: bool = False,
     ) -> None:
         self.kind = kind  # "literal_int" | "literal_float" | "literal_string" |
-                         # "literal_bool" | "typed" | "chain" | "invocation" | "unknown"
+        # "literal_bool" | "typed" | "chain" | "invocation" | "unknown"
         self.type_name = type_name
         self.dimension = dimension
         self.literal_value = literal_value
@@ -5165,9 +5411,9 @@ class ExpressionTypeChecker:
 
         if units_only and elem_type not in _UNIT_CHECK_OWNERS:
             pass
-        elif (
-            not units_only and elem_type in _EXPRESSION_OWNER_TYPES
-        ) or (units_only and elem_type in _UNIT_CHECK_OWNERS):
+        elif (not units_only and elem_type in _EXPRESSION_OWNER_TYPES) or (
+            units_only and elem_type in _UNIT_CHECK_OWNERS
+        ):
             grammar = getattr(element, "grammar", None)
             if grammar is not None:
                 try:
@@ -5175,7 +5421,9 @@ class ExpressionTypeChecker:
                 except Exception:
                     grammar_def = None
                 if grammar_def is not None:
-                    for expr in _find_owned_expressions(grammar_def, _owned_child_names(element)):
+                    for expr in _find_owned_expressions(
+                        grammar_def, _owned_child_names(element)
+                    ):
                         self._check_expression(
                             expr, element, scope_path, issues, units_only
                         )
@@ -5232,10 +5480,20 @@ class ExpressionTypeChecker:
         if name == "NullCoalescingExpression":
             pairs = zip(node.get("operator", []), node.get("operand", []))
             for op, rhs in pairs:
-                self._binary(op, node.get("implies"), rhs, element, scope_path, issues, units_only)
+                self._binary(
+                    op,
+                    node.get("implies"),
+                    rhs,
+                    element,
+                    scope_path,
+                    issues,
+                    units_only,
+                )
             implies = node.get("implies")
             if isinstance(implies, dict):
-                self._check_level(implies, "implies", element, scope_path, issues, units_only)
+                self._check_level(
+                    implies, "implies", element, scope_path, issues, units_only
+                )
         elif name == "ImpliesExpression":
             self._check_level(node, "implies", element, scope_path, issues, units_only)
         elif name == "OrExpression":
@@ -5264,7 +5522,9 @@ class ExpressionTypeChecker:
         elif name == "ExtentExpression":
             primary = node.get("primary")
             if isinstance(primary, dict):
-                self._check_primary_postfix(primary, element, scope_path, issues, units_only)
+                self._check_primary_postfix(
+                    primary, element, scope_path, issues, units_only
+                )
         elif name == "PrimaryExpression":
             self._check_primary_postfix(node, element, scope_path, issues, units_only)
 
@@ -5283,7 +5543,9 @@ class ExpressionTypeChecker:
         lists (or/xor/implies), and the and layer keeps an ``operation``
         list of ``AndOperand`` dicts.  Both are checked here.
         """
-        child_key = {"implies": "or", "or": "xor", "xor": "and", "and": "equality"}[op_key]
+        child_key = {"implies": "or", "or": "xor", "xor": "and", "and": "equality"}[
+            op_key
+        ]
         child = node.get(child_key)
         if isinstance(child, dict):
             self._check_nce(child, element, scope_path, issues, units_only)
@@ -5306,7 +5568,10 @@ class ExpressionTypeChecker:
                 continue
             op = op_dict.get("operator")
             rhs = op_dict.get("operand")
-            if isinstance(rhs, dict) and rhs.get("name") == "EqualityExpressionReference":
+            if (
+                isinstance(rhs, dict)
+                and rhs.get("name") == "EqualityExpressionReference"
+            ):
                 member = rhs.get("ownedRelationship")
                 if isinstance(member, dict):
                     rhs = member.get("ownedRelatedElement")
@@ -5384,7 +5649,11 @@ class ExpressionTypeChecker:
             return
         # range: both bounds must be ordered/numeric
         lo = self._classify_operand(operand, scope_path)
-        hi = self._classify_operand(operand, scope_path) if operand is node.get("operand") else lo
+        hi = (
+            self._classify_operand(operand, scope_path)
+            if operand is node.get("operand")
+            else lo
+        )
 
     def _check_additive(
         self,
@@ -5460,32 +5729,38 @@ class ExpressionTypeChecker:
         if isinstance(extent, dict):
             primary = extent.get("primary")
             if isinstance(primary, dict):
-                self._check_primary_postfix(primary, element, scope_path, issues, units_only)
+                self._check_primary_postfix(
+                    primary, element, scope_path, issues, units_only
+                )
         op = node.get("operator")
         if op and not units_only:
             operand = self._classify_operand(extent, scope_path)
             if op == "not":
                 cat = self._category_from_operand(operand)
                 if cat not in ("unknown", "unknown_type", "boolean"):
-                    issues.append(SemanticIssue(
-                        severity="error",
-                        code="OPERAND_TYPE_MISMATCH",
-                        message=f"Unary operator 'not' requires a boolean operand; "
-                                f"got '{cat}'",
-                        element=element,
-                        reference="not",
-                    ))
+                    issues.append(
+                        SemanticIssue(
+                            severity="error",
+                            code="OPERAND_TYPE_MISMATCH",
+                            message=f"Unary operator 'not' requires a boolean operand; "
+                            f"got '{cat}'",
+                            element=element,
+                            reference="not",
+                        )
+                    )
             elif op in ("-", "+"):
                 cat = self._category_from_operand(operand)
                 if cat in ("boolean", "string"):
-                    issues.append(SemanticIssue(
-                        severity="error",
-                        code="OPERAND_TYPE_MISMATCH",
-                        message=f"Unary operator '{op}' requires a numeric "
-                                f"operand; got '{cat}'",
-                        element=element,
-                        reference=str(op),
-                    ))
+                    issues.append(
+                        SemanticIssue(
+                            severity="error",
+                            code="OPERAND_TYPE_MISMATCH",
+                            message=f"Unary operator '{op}' requires a numeric "
+                            f"operand; got '{cat}'",
+                            element=element,
+                            reference=str(op),
+                        )
+                    )
 
     # -- pair checks ------------------------------------------------------
 
@@ -5495,14 +5770,16 @@ class ExpressionTypeChecker:
         for cat, label in ((lhs_cat, "left"), (rhs_cat, "right")):
             if cat in ("boolean", "unknown"):
                 continue
-            issues.append(SemanticIssue(
-                severity="error",
-                code="OPERAND_TYPE_MISMATCH",
-                message=f"Logical operator '{op}' requires boolean operands; "
-                        f"{label} operand has type category '{cat}'",
-                element=element,
-                reference=str(op),
-            ))
+            issues.append(
+                SemanticIssue(
+                    severity="error",
+                    code="OPERAND_TYPE_MISMATCH",
+                    message=f"Logical operator '{op}' requires boolean operands; "
+                    f"{label} operand has type category '{cat}'",
+                    element=element,
+                    reference=str(op),
+                )
+            )
 
     def _check_equality_pair(self, op, lhs, rhs, element, scope_path, issues) -> None:
         lhs_cat = self._category_of_operand(lhs, scope_path)
@@ -5513,14 +5790,16 @@ class ExpressionTypeChecker:
             return
         # bool vs non-bool is always a bug
         if {lhs_cat, rhs_cat} & {"boolean"} and {lhs_cat, rhs_cat} - {"boolean"}:
-            issues.append(SemanticIssue(
-                severity="error",
-                code="OPERAND_TYPE_MISMATCH",
-                message=f"Equality operator '{op}' compares boolean with "
-                        f"'{rhs_cat if lhs_cat == 'boolean' else lhs_cat}'",
-                element=element,
-                reference=str(op),
-            ))
+            issues.append(
+                SemanticIssue(
+                    severity="error",
+                    code="OPERAND_TYPE_MISMATCH",
+                    message=f"Equality operator '{op}' compares boolean with "
+                    f"'{rhs_cat if lhs_cat == 'boolean' else lhs_cat}'",
+                    element=element,
+                    reference=str(op),
+                )
+            )
 
     def _check_relational_pair(self, op, lhs, rhs, element, scope_path, issues) -> None:
         lhs_cat = self._category_of_operand(lhs, scope_path)
@@ -5529,16 +5808,20 @@ class ExpressionTypeChecker:
             if cat == "unknown" or cat == "unknown_type":
                 continue
             if cat not in ("numeric", "quantity", "string"):
-                issues.append(SemanticIssue(
-                    severity="error",
-                    code="OPERAND_TYPE_MISMATCH",
-                    message=f"Relational operator '{op}' requires ordered "
-                            f"(numeric/string/quantity) operands; got '{cat}'",
-                    element=element,
-                    reference=str(op),
-                ))
+                issues.append(
+                    SemanticIssue(
+                        severity="error",
+                        code="OPERAND_TYPE_MISMATCH",
+                        message=f"Relational operator '{op}' requires ordered "
+                        f"(numeric/string/quantity) operands; got '{cat}'",
+                        element=element,
+                        reference=str(op),
+                    )
+                )
 
-    def _check_arithmetic_pair(self, op, lhs, rhs, element, scope_path, issues, units_only) -> None:
+    def _check_arithmetic_pair(
+        self, op, lhs, rhs, element, scope_path, issues, units_only
+    ) -> None:
         lhs_cat = self._category_of_operand(lhs, scope_path)
         rhs_cat = self._category_of_operand(rhs, scope_path)
         if op == "+":
@@ -5562,7 +5845,9 @@ class ExpressionTypeChecker:
             self._check_unit_dimensions(op, lhs, rhs, element, scope_path, issues)
             return
 
-    def _check_multiplicative_pair(self, op, lhs, rhs, element, scope_path, issues, units_only) -> None:
+    def _check_multiplicative_pair(
+        self, op, lhs, rhs, element, scope_path, issues, units_only
+    ) -> None:
         lhs_cat = self._category_of_operand(lhs, scope_path)
         rhs_cat = self._category_of_operand(rhs, scope_path)
         if lhs_cat in ("boolean", "string") or rhs_cat in ("boolean", "string"):
@@ -5628,10 +5913,17 @@ class ExpressionTypeChecker:
                         except Exception:
                             grammar_def = None
                         if grammar_def is not None:
-                            for expr in _find_owned_expressions(grammar_def, _owned_child_names(element)):
+                            for expr in _find_owned_expressions(
+                                grammar_def, _owned_child_names(element)
+                            ):
                                 self._check_derivation(
-                                    expr, element, str(typed), declared,
-                                    scope_path, issues)
+                                    expr,
+                                    element,
+                                    str(typed),
+                                    declared,
+                                    scope_path,
+                                    issues,
+                                )
 
         for child in getattr(element, "children", []):
             self._walk_derivation_owners(child, issues, child_scope)
@@ -5662,17 +5954,19 @@ class ExpressionTypeChecker:
         if derived is None or not contributed:
             return
         if derived != declared:
-            issues.append(SemanticIssue(
-                severity="error",
-                code="UNIT_DIMENSION_DERIVATION_MISMATCH",
-                message=(
-                    f"Initializer of '{getattr(element, 'name', '?')}' derives "
-                    f"dimension '{_format_dimension(derived)}' but declared type "
-                    f"'{type_name}' has dimension '{_format_dimension(declared)}'"
-                ),
-                element=element,
-                reference=_format_dimension(declared),
-            ))
+            issues.append(
+                SemanticIssue(
+                    severity="error",
+                    code="UNIT_DIMENSION_DERIVATION_MISMATCH",
+                    message=(
+                        f"Initializer of '{getattr(element, 'name', '?')}' derives "
+                        f"dimension '{_format_dimension(derived)}' but declared type "
+                        f"'{type_name}' has dimension '{_format_dimension(declared)}'"
+                    ),
+                    element=element,
+                    reference=_format_dimension(declared),
+                )
+            )
 
     def _derive_dimension(
         self,
@@ -5705,26 +5999,29 @@ class ExpressionTypeChecker:
             if node.get("operator"):
                 return (None, False)
             return self._derive_dimension(node.get("implies"), scope_path)
-        if name in ("ImpliesExpression", "OrExpression", "XorExpression",
-                    "AndExpression"):
-            if node.get("operator") or node.get("operand") \
-                    or node.get("operation"):
+        if name in (
+            "ImpliesExpression",
+            "OrExpression",
+            "XorExpression",
+            "AndExpression",
+        ):
+            if node.get("operator") or node.get("operand") or node.get("operation"):
                 return (None, False)
-            child_key = {"ImpliesExpression": "or",
-                         "OrExpression": "xor",
-                         "XorExpression": "and",
-                         "AndExpression": "equality"}[name]
+            child_key = {
+                "ImpliesExpression": "or",
+                "OrExpression": "xor",
+                "XorExpression": "and",
+                "AndExpression": "equality",
+            }[name]
             return self._derive_dimension(node.get(child_key), scope_path)
         if name == "EqualityExpression":
             if node.get("operation"):
                 return (None, False)
-            return self._derive_dimension(
-                node.get("classification"), scope_path)
+            return self._derive_dimension(node.get("classification"), scope_path)
         if name == "ClassificationExpression":
             if node.get("operator"):
                 return (None, False)
-            return self._derive_dimension(
-                node.get("relational"), scope_path)
+            return self._derive_dimension(node.get("relational"), scope_path)
         if name == "RelationalExpression":
             if node.get("operation"):
                 return (None, False)
@@ -5737,28 +6034,27 @@ class ExpressionTypeChecker:
 
         if name == "AdditiveExpression":
             dims, contributed = self._derive_dimension(
-                node.get("multiplicitive"), scope_path)
+                node.get("multiplicitive"), scope_path
+            )
             for op_dict in node.get("operation", []) or []:
                 if not isinstance(op_dict, dict):
                     continue
                 op = op_dict.get("operator")
-                rhs, c = self._derive_dimension(
-                    op_dict.get("operand"), scope_path)
-                if op not in ("+", "-") or dims is None or rhs is None \
-                        or dims != rhs:
+                rhs, c = self._derive_dimension(op_dict.get("operand"), scope_path)
+                if op not in ("+", "-") or dims is None or rhs is None or dims != rhs:
                     return (None, False)
                 contributed = contributed or c
             return (dims, contributed)
 
         if name == "MultiplicativeExpression":
             dims, contributed = self._derive_dimension(
-                node.get("exponential"), scope_path)
+                node.get("exponential"), scope_path
+            )
             for op_dict in node.get("operation", []) or []:
                 if not isinstance(op_dict, dict):
                     continue
                 op = op_dict.get("operator")
-                rhs, c = self._derive_dimension(
-                    op_dict.get("operand"), scope_path)
+                rhs, c = self._derive_dimension(op_dict.get("operand"), scope_path)
                 if dims is None or rhs is None:
                     return (None, False)
                 contributed = contributed or c
@@ -5771,8 +6067,7 @@ class ExpressionTypeChecker:
             return (dims, contributed)
 
         if name == "ExponentiationExpression":
-            dims, contributed = self._derive_dimension(
-                node.get("unary"), scope_path)
+            dims, contributed = self._derive_dimension(node.get("unary"), scope_path)
             if dims is None:
                 return (None, False)
             # Two shapes: parallel operator/operand lists (visitor form)
@@ -5784,8 +6079,7 @@ class ExpressionTypeChecker:
                     if op not in ("**", "^"):
                         return (None, False)
                     exponent = const_fold(rhs_node)
-                    if not isinstance(exponent, int) \
-                            or isinstance(exponent, bool):
+                    if not isinstance(exponent, int) or isinstance(exponent, bool):
                         return (None, False)
                     dims = {k: v * exponent for k, v in dims.items()}
                 return (dims, contributed)
@@ -5818,8 +6112,7 @@ class ExpressionTypeChecker:
         """Dimension of a leaf operand: literal, typed reference or unwrap."""
         if not isinstance(node, dict):
             return (None, False)
-        if node.get("name") in ("LiteralInteger", "LiteralReal",
-                                "LiteralInfinity"):
+        if node.get("name") in ("LiteralInteger", "LiteralReal", "LiteralInfinity"):
             return ({}, False)
         dims = self._dimension_of_operand(node, scope_path)
         if dims is not None:
@@ -5855,14 +6148,16 @@ class ExpressionTypeChecker:
             if lhs_dim != rhs_dim:
                 lhs_txt = _format_dimension(lhs_dim)
                 rhs_txt = _format_dimension(rhs_dim)
-                issues.append(SemanticIssue(
-                    severity="error",
-                    code="UNIT_DIMENSION_MISMATCH",
-                    message=f"Operator '{op}' combines incompatible unit dimensions "
-                            f"'{lhs_txt}' and '{rhs_txt}'",
-                    element=element,
-                    reference=_format_dimension(rhs_dim),
-                ))
+                issues.append(
+                    SemanticIssue(
+                        severity="error",
+                        code="UNIT_DIMENSION_MISMATCH",
+                        message=f"Operator '{op}' combines incompatible unit dimensions "
+                        f"'{lhs_txt}' and '{rhs_txt}'",
+                        element=element,
+                        reference=_format_dimension(rhs_dim),
+                    )
+                )
 
     def _dimension_of_operand(self, node, scope_path):
         """Retrieve the pint dimensionality of an operand node, if any."""
@@ -5902,12 +6197,18 @@ class ExpressionTypeChecker:
             return self._classify_operand(node.get("classification"), scope_path)
         if name in ("LiteralInteger",):
             try:
-                return _Operand("literal_int", literal_value=int(node.get("value", 0)), literal_is_int=True)
+                return _Operand(
+                    "literal_int",
+                    literal_value=int(node.get("value", 0)),
+                    literal_is_int=True,
+                )
             except (TypeError, ValueError):
                 return _Operand("unknown")
         if name == "LiteralReal":
             try:
-                return _Operand("literal_float", literal_value=float(node.get("value", 0)))
+                return _Operand(
+                    "literal_float", literal_value=float(node.get("value", 0))
+                )
             except (TypeError, ValueError):
                 return _Operand("unknown")
         if name == "LiteralString":
@@ -5915,7 +6216,9 @@ class ExpressionTypeChecker:
         if name == "LiteralInfinity":
             return _Operand("literal_float")
         if name in ("BaseExpression", "ExtentExpression"):
-            return self._classify_operand(node.get("primary") or node.get("ownedRelationship"), scope_path)
+            return self._classify_operand(
+                node.get("primary") or node.get("ownedRelationship"), scope_path
+            )
         if name == "FeatureReferenceExpression":
             members = node.get("ownedRelationship", [])
             if members and isinstance(members[0], dict):
@@ -5923,7 +6226,9 @@ class ExpressionTypeChecker:
                 if isinstance(me, dict):
                     names = me.get("names", [])
                     if names:
-                        return self._typed_operand("::".join(str(n) for n in names), scope_path)
+                        return self._typed_operand(
+                            "::".join(str(n) for n in names), scope_path
+                        )
             return _Operand("unknown")
         if name == "PrimaryExpression":
             base = node.get("base")
@@ -5932,8 +6237,13 @@ class ExpressionTypeChecker:
             return _Operand("invocation")
         if name == "FeatureChainExpression":
             return _Operand("chain")
-        if name in ("NullCoalescingExpression", "ImpliesExpression", "OrExpression",
-                    "XorExpression", "AndExpression"):
+        if name in (
+            "NullCoalescingExpression",
+            "ImpliesExpression",
+            "OrExpression",
+            "XorExpression",
+            "AndExpression",
+        ):
             # first non-empty child layer
             for key in ("implies", "or", "xor", "and", "equality"):
                 child = node.get(key)
@@ -6016,7 +6326,9 @@ class ExpressionTypeChecker:
                 return _Operand("typed", type_name=tname)
             dim_str = self._dimensions.get(simple)
             if dim_str is not None:
-                return _Operand("typed", type_name=tname, dimension=_parse_dimension(dim_str))
+                return _Operand(
+                    "typed", type_name=tname, dimension=_parse_dimension(dim_str)
+                )
             if simple.endswith("Value") or simple.endswith("Unit"):
                 # Unannotated library quantity: treat as quantity
                 return _Operand("typed", type_name=tname)
@@ -6047,16 +6359,20 @@ class ExpressionTypeChecker:
         return self._category_from_operand(op)
 
     def _emit_mismatch(self, op, lhs_cat, rhs_cat, element, issues) -> None:
-        issues.append(SemanticIssue(
-            severity="error",
-            code="OPERAND_TYPE_MISMATCH",
-            message=f"Operator '{op}' received incompatible operand types "
-                    f"'{lhs_cat}' and '{rhs_cat}'",
-            element=element,
-            reference=str(op),
-        ))
+        issues.append(
+            SemanticIssue(
+                severity="error",
+                code="OPERAND_TYPE_MISMATCH",
+                message=f"Operator '{op}' received incompatible operand types "
+                f"'{lhs_cat}' and '{rhs_cat}'",
+                element=element,
+                reference=str(op),
+            )
+        )
 
-    def _check_primary_postfix(self, primary, element, scope_path, issues, units_only) -> None:
+    def _check_primary_postfix(
+        self, primary, element, scope_path, issues, units_only
+    ) -> None:
         if not isinstance(primary, dict):
             return
         base = primary.get("base")
@@ -6077,7 +6393,13 @@ class ExpressionTypeChecker:
                                         if isinstance(av, dict):
                                             oe = av.get("ownedRelatedElement")
                                             if isinstance(oe, dict):
-                                                self._check_nce(oe.get("expression"), element, scope_path, issues, units_only)
+                                                self._check_nce(
+                                                    oe.get("expression"),
+                                                    element,
+                                                    scope_path,
+                                                    issues,
+                                                    units_only,
+                                                )
                         named = args.get("named_list")
                         if isinstance(named, dict):
                             for member in named.get("ownedRelationship", []) or []:
@@ -6088,7 +6410,13 @@ class ExpressionTypeChecker:
                                         if isinstance(av, dict):
                                             oe = av.get("ownedRelatedElement")
                                             if isinstance(oe, dict):
-                                                self._check_nce(oe.get("expression"), element, scope_path, issues, units_only)
+                                                self._check_nce(
+                                                    oe.get("expression"),
+                                                    element,
+                                                    scope_path,
+                                                    issues,
+                                                    units_only,
+                                                )
 
 
 def _format_dimension(dims: Optional[dict[str, int]]) -> str:
@@ -6107,51 +6435,110 @@ _UNIT_CHECK_OWNERS = _EXPRESSION_OWNER_TYPES
 # ---------------------------------------------------------------------------
 
 # Symbols that are always considered defined (standard library types).
-_KNOWN_LIBRARY_SYMBOLS = frozenset({
-    # Scalar values
-    "ScalarValues::Boolean", "ScalarValues::Integer", "ScalarValues::Natural",
-    "ScalarValues::Positive", "ScalarValues::Nonnegative",
-    "ScalarValues::Rational", "ScalarValues::Real", "ScalarValues::String",
-    "ScalarValues::Complex", "ScalarValues::UnlimitedNatural",
-    "ScalarValues::Number", "ScalarValues::ScalarValue",
-    # ISQ base quantities
-    "ISQ::Length", "ISQ::Mass", "ISQ::Time", "ISQ::ElectricCurrent",
-    "ISQ::ThermodynamicTemperature", "ISQ::AmountOfSubstance",
-    "ISQ::LuminousIntensity", "ISQ::Angle", "ISQ::SolidAngle",
-    "ISQ::Information",
-    # ISQ value types
-    "ISQ::LengthValue", "ISQ::MassValue", "ISQ::TimeValue",
-    "ISQ::ElectricCurrentValue", "ISQ::ThermodynamicTemperatureValue",
-    "ISQ::AmountOfSubstanceValue", "ISQ::LuminousIntensityValue",
-    "ISQ::AngleValue", "ISQ::SolidAngleValue", "ISQ::InformationValue",
-    # Common derived quantities
-    "ISQ::Area", "ISQ::Volume", "ISQ::Velocity", "ISQ::Acceleration",
-    "ISQ::Force", "ISQ::Pressure", "ISQ::Energy", "ISQ::Power",
-    "ISQ::ElectricCharge", "ISQ::Voltage", "ISQ::Capacitance",
-    "ISQ::Resistance", "ISQ::Conductance", "ISQ::MagneticFlux",
-    "ISQ::MagneticFluxDensity", "ISQ::Inductance", "ISQ::Frequency",
-    "ISQ::AreaValue", "ISQ::VolumeValue", "ISQ::VelocityValue",
-    "ISQ::AccelerationValue", "ISQ::ForceValue", "ISQ::PressureValue",
-    "ISQ::EnergyValue", "ISQ::PowerValue", "ISQ::ElectricChargeValue",
-    "ISQ::VoltageValue", "ISQ::CapacitanceValue", "ISQ::ResistanceValue",
-    "ISQ::ConductanceValue", "ISQ::MagneticFluxValue",
-    "ISQ::MagneticFluxDensityValue", "ISQ::InductanceValue",
-    "ISQ::FrequencyValue",
-    # Base KerML/SysML types
-    "KerML::Element", "KerML::Type", "KerML::Feature",
-    "KerML::Namespace", "KerML::Relationship",
-    "SysML::Occurrence", "SysML::Item", "SysML::Part",
-    "SysML::Port", "SysML::Action", "SysML::State",
-    "SysML::Requirement", "SysML::Connection",
-    "SysML::Flow", "SysML::Interface",
-    "SysML::Calculation", "SysML::Constraint",
-    "SysML::Enumeration", "SysML::Case",
-    "SysML::UseCase", "SysML::AnalysisCase",
-    "SysML::VerificationCase", "SysML::View",
-    "SysML::Viewpoint", "SysML::Concern",
-    "SysML::Allocation", "SysML::Metadata",
-    "SysML::Rendering", "SysML::Individual",
-})
+_KNOWN_LIBRARY_SYMBOLS = frozenset(
+    {
+        # Scalar values
+        "ScalarValues::Boolean",
+        "ScalarValues::Integer",
+        "ScalarValues::Natural",
+        "ScalarValues::Positive",
+        "ScalarValues::Nonnegative",
+        "ScalarValues::Rational",
+        "ScalarValues::Real",
+        "ScalarValues::String",
+        "ScalarValues::Complex",
+        "ScalarValues::UnlimitedNatural",
+        "ScalarValues::Number",
+        "ScalarValues::ScalarValue",
+        # ISQ base quantities
+        "ISQ::Length",
+        "ISQ::Mass",
+        "ISQ::Time",
+        "ISQ::ElectricCurrent",
+        "ISQ::ThermodynamicTemperature",
+        "ISQ::AmountOfSubstance",
+        "ISQ::LuminousIntensity",
+        "ISQ::Angle",
+        "ISQ::SolidAngle",
+        "ISQ::Information",
+        # ISQ value types
+        "ISQ::LengthValue",
+        "ISQ::MassValue",
+        "ISQ::TimeValue",
+        "ISQ::ElectricCurrentValue",
+        "ISQ::ThermodynamicTemperatureValue",
+        "ISQ::AmountOfSubstanceValue",
+        "ISQ::LuminousIntensityValue",
+        "ISQ::AngleValue",
+        "ISQ::SolidAngleValue",
+        "ISQ::InformationValue",
+        # Common derived quantities
+        "ISQ::Area",
+        "ISQ::Volume",
+        "ISQ::Velocity",
+        "ISQ::Acceleration",
+        "ISQ::Force",
+        "ISQ::Pressure",
+        "ISQ::Energy",
+        "ISQ::Power",
+        "ISQ::ElectricCharge",
+        "ISQ::Voltage",
+        "ISQ::Capacitance",
+        "ISQ::Resistance",
+        "ISQ::Conductance",
+        "ISQ::MagneticFlux",
+        "ISQ::MagneticFluxDensity",
+        "ISQ::Inductance",
+        "ISQ::Frequency",
+        "ISQ::AreaValue",
+        "ISQ::VolumeValue",
+        "ISQ::VelocityValue",
+        "ISQ::AccelerationValue",
+        "ISQ::ForceValue",
+        "ISQ::PressureValue",
+        "ISQ::EnergyValue",
+        "ISQ::PowerValue",
+        "ISQ::ElectricChargeValue",
+        "ISQ::VoltageValue",
+        "ISQ::CapacitanceValue",
+        "ISQ::ResistanceValue",
+        "ISQ::ConductanceValue",
+        "ISQ::MagneticFluxValue",
+        "ISQ::MagneticFluxDensityValue",
+        "ISQ::InductanceValue",
+        "ISQ::FrequencyValue",
+        # Base KerML/SysML types
+        "KerML::Element",
+        "KerML::Type",
+        "KerML::Feature",
+        "KerML::Namespace",
+        "KerML::Relationship",
+        "SysML::Occurrence",
+        "SysML::Item",
+        "SysML::Part",
+        "SysML::Port",
+        "SysML::Action",
+        "SysML::State",
+        "SysML::Requirement",
+        "SysML::Connection",
+        "SysML::Flow",
+        "SysML::Interface",
+        "SysML::Calculation",
+        "SysML::Constraint",
+        "SysML::Enumeration",
+        "SysML::Case",
+        "SysML::UseCase",
+        "SysML::AnalysisCase",
+        "SysML::VerificationCase",
+        "SysML::View",
+        "SysML::Viewpoint",
+        "SysML::Concern",
+        "SysML::Allocation",
+        "SysML::Metadata",
+        "SysML::Rendering",
+        "SysML::Individual",
+    }
+)
 
 _KNOWN_LIBRARY_SIMPLE_NAMES: frozenset[str] = frozenset(
     name.rsplit("::", 1)[-1] for name in _KNOWN_LIBRARY_SYMBOLS
@@ -6190,11 +6577,11 @@ class _SubjectFeature:
     a nested ``satisfy r by device.sensor`` descends into ``Device``.
     """
 
-    __slots__ = ("name", "_typed_by_name", "parent", "children",
-                 "is_definition")
+    __slots__ = ("name", "_typed_by_name", "parent", "children", "is_definition")
 
-    def __init__(self, name: str, typed_by_name: Any = None,
-                 parent: Any = None) -> None:
+    def __init__(
+        self, name: str, typed_by_name: Any = None, parent: Any = None
+    ) -> None:
         self.name = name
         self._typed_by_name = typed_by_name
         self.parent = parent
@@ -6266,16 +6653,18 @@ class SemanticAnalyzer:
                 if self._is_implicit_library_reference(
                     ref_str, symtab, scope_path, lib_roots, element
                 ):
-                    issues.append(SemanticIssue(
-                        severity="warning",
-                        code="IMPLICIT_LIBRARY_IMPORT",
-                        message=f"Standard library type '{ref_str}' used without "
-                                f"explicit import; "
-                                f"{self._library_import_suggestion(ref_str, lib_roots)} "
-                                f"to suppress this warning",
-                        element=element,
-                        reference=ref_str,
-                    ))
+                    issues.append(
+                        SemanticIssue(
+                            severity="warning",
+                            code="IMPLICIT_LIBRARY_IMPORT",
+                            message=f"Standard library type '{ref_str}' used without "
+                            f"explicit import; "
+                            f"{self._library_import_suggestion(ref_str, lib_roots)} "
+                            f"to suppress this warning",
+                            element=element,
+                            reference=ref_str,
+                        )
+                    )
                 continue
             # v0.60.0: members of an enclosing usage's declared type are
             # visible features inside the usage's body — resolve chained
@@ -6283,14 +6672,16 @@ class SemanticAnalyzer:
             # before flagging the symbol as undefined.
             if self._resolve_through_context(ref_str, symtab, element):
                 continue
-            issues.append(SemanticIssue(
-                severity="error",
-                code="UNDEFINED_SYMBOL",
-                message=f"Undefined symbol '{ref_str}' referenced in "
-                        f"{type(element).__name__} '{getattr(element, 'name', '<anonymous>')}'",
-                element=element,
-                reference=ref_str,
-            ))
+            issues.append(
+                SemanticIssue(
+                    severity="error",
+                    code="UNDEFINED_SYMBOL",
+                    message=f"Undefined symbol '{ref_str}' referenced in "
+                    f"{type(element).__name__} '{getattr(element, 'name', '<anonymous>')}'",
+                    element=element,
+                    reference=ref_str,
+                )
+            )
 
         # Step 4b: Expression identifier resolution (v0.54.0 Phase B) —
         # resolve names used inside constraint/calc/default/guard
@@ -6300,20 +6691,17 @@ class SemanticAnalyzer:
         # Step 4c: Expression type checking & unit-dimension safety
         # (v0.55.0 Phase C).
         issues.extend(self._check_expression_types(model, symtab, lib_roots))
-        issues.extend(
-            self._check_expression_derivations(model, symtab, lib_roots))
+        issues.extend(self._check_expression_derivations(model, symtab, lib_roots))
 
         # Step 4d: Calc argument-count checking (v0.111.0, issue #254) —
         # compare each calc invocation's positional argument count with
         # the target definition's bindable parameter count.
-        issues.extend(
-            self._check_calc_argument_counts(model, symtab, lib_roots))
+        issues.extend(self._check_calc_argument_counts(model, symtab, lib_roots))
 
         # Step 4e: Calc argument-type checking (issue #309) — every
         # positional argument, collection elements included, must be an
         # instance of the parameter's declared type.
-        issues.extend(
-            self._check_calc_argument_types(model, symtab, lib_roots))
+        issues.extend(self._check_calc_argument_types(model, symtab, lib_roots))
 
         # Step 5: OCL well-formedness constraints
         issues.extend(self._check_duplicate_names(symtab))
@@ -6332,20 +6720,20 @@ class SemanticAnalyzer:
         issues.extend(self._check_multiplicity_bounds_valid(model))
         issues.extend(self._check_state_machines(model))
         issues.extend(self._check_trigger_payloads(model, symtab, lib_roots))
-        issues.extend(self._check_requirement_coverage(
-            model,
-            uncovered_scope=getattr(self, "_uncovered_scope", None),
-            uncovered_leaf_only=getattr(self, "_uncovered_leaf_only", False),
-        ))
+        issues.extend(
+            self._check_requirement_coverage(
+                model,
+                uncovered_scope=getattr(self, "_uncovered_scope", None),
+                uncovered_leaf_only=getattr(self, "_uncovered_leaf_only", False),
+            )
+        )
         issues.extend(self._check_trace_targets(model, symtab, lib_roots))
         issues.extend(self._check_verify_targets(model, symtab, lib_roots))
         issues.extend(self._check_satisfy_parts(model, symtab, lib_roots))
         allocation_issues = self._check_allocation_ends(model, symtab, lib_roots)
         issues.extend(allocation_issues)
         if allocation_issues:
-            self._suppress_duplicate_allocation_end_symbols(
-                issues, allocation_issues
-            )
+            self._suppress_duplicate_allocation_end_symbols(issues, allocation_issues)
         issues.extend(self._check_related_elements(model))
         issues.extend(self._check_connector_directions(model))
 
@@ -6369,7 +6757,9 @@ class SemanticAnalyzer:
         ``LibrarySymbolIndex.get_symbols``'s cache with the hardcoded
         fallback set.
         """
-        if library is None or (isinstance(library, (list, tuple)) and len(library) == 0):
+        if library is None or (
+            isinstance(library, (list, tuple)) and len(library) == 0
+        ):
             default = LibrarySymbolIndex._default_library_root()
             return [default] if default is not None else []
         if isinstance(library, (str, Path)):
@@ -6416,9 +6806,13 @@ class SemanticAnalyzer:
         child_type = type(import_child).__name__
 
         if child_type == "MembershipImport":
-            self._validate_membership_import(symtab, table, import_child, issues, lib_roots)
+            self._validate_membership_import(
+                symtab, table, import_child, issues, lib_roots
+            )
         elif child_type == "NamespaceImport":
-            self._validate_namespace_import(symtab, table, import_child, issues, lib_roots)
+            self._validate_namespace_import(
+                symtab, table, import_child, issues, lib_roots
+            )
 
     def _validate_membership_import(
         self,
@@ -6442,7 +6836,7 @@ class SemanticAnalyzer:
             return
 
         ref_str = "::".join(names)
-        
+
         # Check library symbols first
         if ref_str in LibrarySymbolIndex.get_symbols(lib_roots):
             return
@@ -6451,19 +6845,20 @@ class SemanticAnalyzer:
         # issue #34: a real library model decides before the report — the
         # target may be a facade-re-exported member the index lacks
         _leaf = ref_str.split("::")[-1]
-        if _leaf and LibrarySymbolIndex.exists_in_loaded_model(
-                _leaf, lib_roots):
+        if _leaf and LibrarySymbolIndex.exists_in_loaded_model(_leaf, lib_roots):
             return
-        
+
         element = symtab._resolve_qualified_name(ref_str, table)
         if element is None:
-            issues.append(SemanticIssue(
-                severity="error",
-                code="UNRESOLVED_IMPORT",
-                message=f"Import target '{ref_str}' does not exist",
-                element=None,
-                reference=ref_str,
-            ))
+            issues.append(
+                SemanticIssue(
+                    severity="error",
+                    code="UNRESOLVED_IMPORT",
+                    message=f"Import target '{ref_str}' does not exist",
+                    element=None,
+                    reference=ref_str,
+                )
+            )
 
     def _validate_namespace_import(
         self,
@@ -6487,7 +6882,7 @@ class SemanticAnalyzer:
             return
 
         ref_str = "::".join(names)
-        
+
         # Check library symbols first
         if ref_str in LibrarySymbolIndex.get_symbols(lib_roots):
             return
@@ -6498,18 +6893,21 @@ class SemanticAnalyzer:
         # issue #34: a real library model decides before the report — the
         # namespace may be a facade the index scraped incompletely
         if LibrarySymbolIndex.exists_in_loaded_model(
-                ref_str.split("::")[-1], lib_roots):
+            ref_str.split("::")[-1], lib_roots
+        ):
             return
-        
+
         target_table = symtab._find_namespace_table(ref_str, table)
         if target_table is None:
-            issues.append(SemanticIssue(
-                severity="error",
-                code="UNRESOLVED_IMPORT",
-                message=f"Import namespace '{ref_str}' does not exist",
-                element=None,
-                reference=ref_str,
-            ))
+            issues.append(
+                SemanticIssue(
+                    severity="error",
+                    code="UNRESOLVED_IMPORT",
+                    message=f"Import namespace '{ref_str}' does not exist",
+                    element=None,
+                    reference=ref_str,
+                )
+            )
 
     def _scope_for_typed_element(
         self, element: Any, symtab: SymbolTable
@@ -6562,7 +6960,10 @@ class SemanticAnalyzer:
         return None
 
     def _specialized_member_scope(
-        self, element: Any, seg: str, symtab: SymbolTable,
+        self,
+        element: Any,
+        seg: str,
+        symtab: SymbolTable,
         table: Optional["SymbolTable"] = None,
     ) -> Optional["SymbolTable"]:
         """Child scope of *seg* reached through *element*'s supertypes (#358).
@@ -6602,8 +7003,7 @@ class SemanticAnalyzer:
             if scope is not None:
                 scopes.append(scope)
             typed_scope = self._scope_for_typed_element(target, symtab)
-            if typed_scope is not None and all(
-                    typed_scope is not s for s in scopes):
+            if typed_scope is not None and all(typed_scope is not s for s in scopes):
                 scopes.append(typed_scope)
             for scope in scopes:
                 found = scope._symbols.get(seg)
@@ -6668,8 +7068,7 @@ class SemanticAnalyzer:
                     # that subsets the referenced case, so ``scan.specimen``
                     # navigates the *referenced* case's members, not the empty
                     # body of the inclusion.
-                    include_target = self._include_reference_target(
-                        base, current)
+                    include_target = self._include_reference_target(base, current)
                     if include_target is not None and include_target is not base:
                         base = include_target
                         scope = symtab._element_scopes.get(id(base))
@@ -6683,8 +7082,10 @@ class SemanticAnalyzer:
                     # `Device`'s `sensor`.  Members of the declared type stay
                     # visible, so record the type on the body scope as a
                     # secondary source for the descent below.
-                    if scope is not None and getattr(
-                            scope, "_scope_source_type", None) is None:
+                    if (
+                        scope is not None
+                        and getattr(scope, "_scope_source_type", None) is None
+                    ):
                         body_type = getattr(base, "_typed_by_name", None)
                         if isinstance(body_type, str) and body_type:
                             scope._scope_source_type = body_type
@@ -6749,7 +7150,8 @@ class SemanticAnalyzer:
                             # carries no declared type, so neither rescue above
                             # can reach the inherited member.
                             nxt = self._specialized_member_scope(
-                                prev_el, seg, symtab, current)
+                                prev_el, seg, symtab, current
+                            )
                             if nxt is not None:
                                 scope = nxt
                                 prev_el = None
@@ -6763,8 +7165,10 @@ class SemanticAnalyzer:
                         # (mirroring the #213(c) arm for the first segment)
                         # so the NEXT navigation step keeps the declared-type
                         # fallback instead of dying with ``source_type=None``.
-                        if nxt is not None and getattr(
-                                nxt, "_scope_source_type", None) is None:
+                        if (
+                            nxt is not None
+                            and getattr(nxt, "_scope_source_type", None) is None
+                        ):
                             seg_type = getattr(found_seg, "_typed_by_name", None)
                             if isinstance(seg_type, str) and seg_type:
                                 nxt._scope_source_type = seg_type
@@ -6855,7 +7259,8 @@ class SemanticAnalyzer:
         ``Connections``, ``Part`` in ``Parts``).
         """
         qualified = sorted(
-            s for s in LibrarySymbolIndex.get_symbols(lib_roots)
+            s
+            for s in LibrarySymbolIndex.get_symbols(lib_roots)
             if s.endswith("::" + ref_str)
         )
         if not qualified:
@@ -6927,7 +7332,9 @@ class SemanticAnalyzer:
 
         return False
 
-    def _resolve_inherited(self, ref_str: str, symtab: SymbolTable, scope_path: list[str]) -> bool:
+    def _resolve_inherited(
+        self, ref_str: str, symtab: SymbolTable, scope_path: list[str]
+    ) -> bool:
         """Check if *ref_str* is an inherited feature from a supertype in the scope chain."""
         # Walk scope_path to find the nearest definition that has supertypes
         for i in range(len(scope_path) - 1, -1, -1):
@@ -7147,18 +7554,14 @@ class SemanticAnalyzer:
             for expr in _find_owned_expressions(
                 grammar_def, _owned_child_names(element)
             ):
-                for invocation in _find_named_dicts(
-                    expr, "InvocationExpression"
-                ):
+                for invocation in _find_named_dicts(expr, "InvocationExpression"):
                     if id(invocation) in seen_invocations:
                         continue
                     seen_invocations.add(id(invocation))
                     target = _invocation_target_name(invocation)
                     if target is None:
                         continue
-                    resolved = self._resolve_call_target(
-                        target, symtab, scope_path
-                    )
+                    resolved = self._resolve_call_target(target, symtab, scope_path)
                     # Only a calculation definition carries a bindable
                     # parameter contract; everything else is not this
                     # check's business.
@@ -7184,35 +7587,41 @@ class SemanticAnalyzer:
                         [name for (name, has_default) in bindable if not has_default]
                     )
                     missing = [
-                        name for (name, has_default) in bindable[supplied:]
+                        name
+                        for (name, has_default) in bindable[supplied:]
                         if not has_default
                     ]
                     if supplied < min_args:
-                        missing_names = ", ".join(
-                            f"'{m}'" for m in missing
-                        ) or "unknown parameter(s)"
-                        issues.append(SemanticIssue(
-                            severity="error",
-                            code="CALC_MISSING_ARGUMENTS",
-                            message=(
-                                f"Call to calc '{target}' expects at least "
-                                f"{min_args} argument(s), supplied {supplied}; "
-                                f"missing required argument(s): {missing_names}"
-                            ),
-                            element=element,
-                            reference=target,
-                        ))
+                        missing_names = (
+                            ", ".join(f"'{m}'" for m in missing)
+                            or "unknown parameter(s)"
+                        )
+                        issues.append(
+                            SemanticIssue(
+                                severity="error",
+                                code="CALC_MISSING_ARGUMENTS",
+                                message=(
+                                    f"Call to calc '{target}' expects at least "
+                                    f"{min_args} argument(s), supplied {supplied}; "
+                                    f"missing required argument(s): {missing_names}"
+                                ),
+                                element=element,
+                                reference=target,
+                            )
+                        )
                     elif supplied > max_args:
-                        issues.append(SemanticIssue(
-                            severity="error",
-                            code="CALC_EXCESS_ARGUMENTS",
-                            message=(
-                                f"Call to calc '{target}' expects at most "
-                                f"{max_args} argument(s), supplied {supplied}"
-                            ),
-                            element=element,
-                            reference=target,
-                        ))
+                        issues.append(
+                            SemanticIssue(
+                                severity="error",
+                                code="CALC_EXCESS_ARGUMENTS",
+                                message=(
+                                    f"Call to calc '{target}' expects at most "
+                                    f"{max_args} argument(s), supplied {supplied}"
+                                ),
+                                element=element,
+                                reference=target,
+                            )
+                        )
         return issues
 
     def _check_calc_argument_types(
@@ -7266,18 +7675,14 @@ class SemanticAnalyzer:
             for expr in _find_owned_expressions(
                 grammar_def, _owned_child_names(element)
             ):
-                for invocation in _find_named_dicts(
-                    expr, "InvocationExpression"
-                ):
+                for invocation in _find_named_dicts(expr, "InvocationExpression"):
                     if id(invocation) in seen_invocations:
                         continue
                     seen_invocations.add(id(invocation))
                     target = _invocation_target_name(invocation)
                     if target is None:
                         continue
-                    resolved = self._resolve_call_target(
-                        target, symtab, scope_path
-                    )
+                    resolved = self._resolve_call_target(target, symtab, scope_path)
                     if resolved is None or type(resolved).__name__ != "Calculation":
                         continue
                     if id(resolved) in declared_types:
@@ -7319,18 +7724,20 @@ class SemanticAnalyzer:
                                 actual, expected, symtab, element
                             ):
                                 continue
-                            issues.append(SemanticIssue(
-                                severity="error",
-                                code="CALC_INCOMPATIBLE_ARGUMENT",
-                                message=(
-                                    f"Argument '{argument_name}' of type "
-                                    f"'{actual}' is incompatible with "
-                                    f"parameter '{parameter}' of calc "
-                                    f"'{target}' (expected '{expected}')"
-                                ),
-                                element=element,
-                                reference=target,
-                            ))
+                            issues.append(
+                                SemanticIssue(
+                                    severity="error",
+                                    code="CALC_INCOMPATIBLE_ARGUMENT",
+                                    message=(
+                                        f"Argument '{argument_name}' of type "
+                                        f"'{actual}' is incompatible with "
+                                        f"parameter '{parameter}' of calc "
+                                        f"'{target}' (expected '{expected}')"
+                                    ),
+                                    element=element,
+                                    reference=target,
+                                )
+                            )
         return issues
 
     def _argument_types(
@@ -7419,9 +7826,7 @@ class SemanticAnalyzer:
             target = _invocation_target_name(reference)
             if not target:
                 return []
-            declared = self._calc_return_type_name(
-                target, symtab, scope_path, depth
-            )
+            declared = self._calc_return_type_name(target, symtab, scope_path, depth)
             return [(f"{target}(...)", declared)] if declared else []
         if kind == "FeatureReferenceExpression":
             head = _feature_reference_head(reference)
@@ -7504,9 +7909,7 @@ class SemanticAnalyzer:
         depth: int = 0,
     ) -> Optional[str]:
         """The single declared type the reference *name* denotes, if any."""
-        pairs = self._reference_types(
-            name, symtab, element, members, scope_path, depth
-        )
+        pairs = self._reference_types(name, symtab, element, members, scope_path, depth)
         return pairs[0][1] if len(pairs) == 1 else None
 
     def _reference_types(
@@ -7578,9 +7981,7 @@ class SemanticAnalyzer:
             return pairs
         resolved = self._resolve_call_target(name, symtab, scope_path)
         declared = (
-            getattr(resolved, "typed_by_name", None)
-            if resolved is not None
-            else None
+            getattr(resolved, "typed_by_name", None) if resolved is not None else None
         )
         if isinstance(declared, str) and declared:
             return [(name, self._follow_feature_type(declared, symtab, scope_path))]
@@ -7699,9 +8100,7 @@ class SemanticAnalyzer:
                 for member in _find_named_dicts(body, "ReturnParameterMember"):
                     written = _member_declared_type(member)
                     if written:
-                        result = self._follow_feature_type(
-                            written, symtab, scope_path
-                        )
+                        result = self._follow_feature_type(written, symtab, scope_path)
                         break
                     # ``return :> values = s.x`` writes no type either: the
                     # return takes the type of the feature it subsets, and
@@ -7858,8 +8257,11 @@ class SemanticAnalyzer:
                 return False
             start = self._type_definition_element(cast_type, symtab)
             return self._walk_chain_segments(
-                after, start if start is not None else current_element,
-                cast_type, symtab, scope_path,
+                after,
+                start if start is not None else current_element,
+                cast_type,
+                symtab,
+                scope_path,
             )
 
         return self._walk_chain_segments(
@@ -8066,9 +8468,7 @@ class SemanticAnalyzer:
         hops = 0
         while node is not None and hops < 100:
             if getattr(node, "is_definition", False):
-                found = self._find_literal_member_in_lineage(
-                    node, simple, symtab
-                )
+                found = self._find_literal_member_in_lineage(node, simple, symtab)
                 if found is not None and found is not usage:
                     resolved = self._feature_scope_types(
                         found, symtab, visited, depth + 1
@@ -8193,9 +8593,7 @@ class SemanticAnalyzer:
                         feature = self._find_member(element, simple)
                         if feature is None:
                             continue
-                        types = [
-                            str(t) for t in self._get_element_types(feature) if t
-                        ]
+                        types = [str(t) for t in self._get_element_types(feature) if t]
                         if types:
                             return types
                     for sup in self._library_type_supertypes(entry):
@@ -8507,12 +8905,8 @@ class SemanticAnalyzer:
         visited: set[int] = set()
         while node is not None and type(node).__name__ != "Model" and hops < 100:
             if not getattr(node, "is_definition", False):
-                for type_name in self._feature_scope_types(
-                    node, symtab, visited
-                ):
-                    found = self._resolve_member_of_type_name(
-                        type_name, name, symtab
-                    )
+                for type_name in self._feature_scope_types(node, symtab, visited):
+                    found = self._resolve_member_of_type_name(type_name, name, symtab)
                     if found is not None:
                         return found
             node = getattr(node, "parent", None)
@@ -8721,9 +9115,7 @@ class SemanticAnalyzer:
                 if target is not None and target is not usage:
                     targets.append(target)
                     targets.extend(
-                        self._feature_scope_members(
-                            target, symtab, visited, depth + 1
-                        )
+                        self._feature_scope_members(target, symtab, visited, depth + 1)
                     )
                     # `render gridX` names another rendering; its body is the
                     # body this member exposes (issue #99).
@@ -8814,18 +9206,13 @@ class SemanticAnalyzer:
         if ref_str.startswith("~"):
             ref_str = ref_str.lstrip("~").strip()
         segments = [
-            seg
-            for part in ref_str.split(".")
-            for seg in part.split("::")
-            if seg
+            seg for part in ref_str.split(".") for seg in part.split("::") if seg
         ]
         if not segments:
             return False
         head = segments[0]
         for context_type in self._context_types_for_resolution(element, symtab):
-            resolved = self._resolve_segment_through_type(
-                head, context_type, symtab
-            )
+            resolved = self._resolve_segment_through_type(head, context_type, symtab)
             if resolved is None:
                 continue
             current_element, current_type = resolved
@@ -8851,9 +9238,7 @@ class SemanticAnalyzer:
             if len(segments) == 1:
                 return True
             member_type = self._get_element_type(member)
-            if self._walk_chain_segments(
-                segments[1:], member, member_type, symtab
-            ):
+            if self._walk_chain_segments(segments[1:], member, member_type, symtab):
                 return True
         return False
 
@@ -8893,13 +9278,10 @@ class SemanticAnalyzer:
             # A usage written without a type still carries the library
             # lineage of its kind: `action other;` is an Actions::Action.
             kind = type(context).__name__
-            current_type = (
-                implied_library_base(f"{kind}Definition")
-                or implied_library_base(kind)
-            )
-        segments = [
-            segment.strip() for segment in tail.split(".") if segment.strip()
-        ]
+            current_type = implied_library_base(
+                f"{kind}Definition"
+            ) or implied_library_base(kind)
+        segments = [segment.strip() for segment in tail.split(".") if segment.strip()]
         return self._walk_chain_segments(
             segments, context, current_type, symtab, scope_path
         )
@@ -9075,9 +9457,7 @@ class SemanticAnalyzer:
                 defining_type = def_name
             else:
                 # Inherited feature: walk the supertype chain.
-                defining_type = symtab.find_defining_type_for_feature(
-                    segment, def_name
-                )
+                defining_type = symtab.find_defining_type_for_feature(segment, def_name)
                 if defining_type is None:
                     continue
                 if defining_type not in symtab._definition_features:
@@ -9091,17 +9471,13 @@ class SemanticAnalyzer:
                     # walk.
                     continue
 
-            feature_type = self._get_feature_type(
-                segment, defining_type, symtab
-            )
+            feature_type = self._get_feature_type(segment, defining_type, symtab)
 
             # Locate the member element for further structural navigation.
             defining_info = symtab._definition_features.get(defining_type)
             member_element = None
             if defining_info is not None:
-                member_element = self._find_member(
-                    defining_info["element"], segment
-                )
+                member_element = self._find_member(defining_info["element"], segment)
 
             if feature_type is None and member_element is not None:
                 # ``attribute x :> values`` writes no type of its own: its
@@ -9201,7 +9577,10 @@ class SemanticAnalyzer:
             # name (``SysML::MetadataItem`` vs ``Metadata::MetadataItem``),
             # so fall back to the single declarer of the leaf (issue #135).
             try:
-                return facts.sole_declaration(type_name.rpartition("::")[2].strip()) or type_name
+                return (
+                    facts.sole_declaration(type_name.rpartition("::")[2].strip())
+                    or type_name
+                )
             except Exception:  # noqa: BLE001
                 return type_name
         leaf = type_name.rpartition("::")[2].strip()
@@ -9298,6 +9677,7 @@ class SemanticAnalyzer:
             return ref
         try:
             from sysmlpy import library_facts
+
             facts = library_facts.get(None)
         except Exception:  # noqa: BLE001 — no facts index: leave the name bare
             return ref
@@ -9341,7 +9721,9 @@ class SemanticAnalyzer:
             dict.fromkeys(
                 q
                 for q in (
-                    self._resolve_library_reference(self._qualify_library_reference(type_name, s))
+                    self._resolve_library_reference(
+                        self._qualify_library_reference(type_name, s)
+                    )
                     for s in found
                 )
                 if q
@@ -9350,7 +9732,9 @@ class SemanticAnalyzer:
         self._LIBRARY_TYPE_SUPERTYPES[type_name] = result
         return result
 
-    def _model_member(self, qualified_namespace: str, member_name: str, symtab: SymbolTable) -> Any:
+    def _model_member(
+        self, qualified_namespace: str, member_name: str, symtab: SymbolTable
+    ) -> Any:
         """Resolve ``qualified_namespace::member_name`` as a model member (#153).
 
         ``Q::sizeX`` where ``package Q { attribute sizeX; }`` names a package
@@ -9375,7 +9759,9 @@ class SemanticAnalyzer:
             current = nxt
         return current.lookup(member_name)
 
-    def _model_prefix_resolves(self, qualified_namespace: str, symtab: SymbolTable) -> bool:
+    def _model_prefix_resolves(
+        self, qualified_namespace: str, symtab: SymbolTable
+    ) -> bool:
         """True when every ``::`` segment of *qualified_namespace* resolves (#221).
 
         Unlike :meth:`_model_member` this asks only whether the prefix names
@@ -9603,16 +9989,19 @@ class SemanticAnalyzer:
             if isinstance(data, dict) and data.get("ownedRelationship"):
                 return data
         except Exception as exc:  # noqa: BLE001 - reported below
-            issues.append(SemanticIssue(
-                severity="error",
-                code="SEMANTIC_CHECK_SKIPPED",
-                message=(
-                    f"Semantic check '{check_name}' could not run: the "
-                    f"model's grammar tree could not be serialized or "
-                    f"reparsed ({type(exc).__name__}: {exc}). Findings "
-                    f"from this check are missing from the report"),
-                element=model,
-            ))
+            issues.append(
+                SemanticIssue(
+                    severity="error",
+                    code="SEMANTIC_CHECK_SKIPPED",
+                    message=(
+                        f"Semantic check '{check_name}' could not run: the "
+                        f"model's grammar tree could not be serialized or "
+                        f"reparsed ({type(exc).__name__}: {exc}). Findings "
+                        f"from this check are missing from the report"
+                    ),
+                    element=model,
+                )
+            )
             return None
         return None
 
@@ -9644,8 +10033,7 @@ class SemanticAnalyzer:
         fresh declaration.
         """
         issues: list[SemanticIssue] = []
-        visit = self._grammar_dict_for_checks(
-            model, issues, "_check_trigger_payloads")
+        visit = self._grammar_dict_for_checks(model, issues, "_check_trigger_payloads")
         if visit is None:
             return issues
 
@@ -9672,18 +10060,21 @@ class SemanticAnalyzer:
                     continue
                 if self._is_resolved(ref, symtab, scope_path, lib_roots):
                     continue
-                issues.append(SemanticIssue(
-                    severity="error",
-                    code="UNRESOLVED_TRIGGER_PAYLOAD",
-                    message=(
-                        f"Accept trigger payload '{ref}' in "
-                        f"{type(element).__name__} "
-                        f"'{getattr(element, 'name', '<anonymous>')}' "
-                        "does not resolve to a defined symbol; the "
-                        "transition can never fire"),
-                    element=element,
-                    reference=ref,
-                ))
+                issues.append(
+                    SemanticIssue(
+                        severity="error",
+                        code="UNRESOLVED_TRIGGER_PAYLOAD",
+                        message=(
+                            f"Accept trigger payload '{ref}' in "
+                            f"{type(element).__name__} "
+                            f"'{getattr(element, 'name', '<anonymous>')}' "
+                            "does not resolve to a defined symbol; the "
+                            "transition can never fire"
+                        ),
+                        element=element,
+                        reference=ref,
+                    )
+                )
         return issues
 
     @staticmethod
@@ -9732,6 +10123,7 @@ class SemanticAnalyzer:
 
     def _walk_usages(self, model: Any):
         """Yield ``(element, scope_path)`` for every usage-like element."""
+
         def walk(element, scope_path):
             name = getattr(element, "name", None)
             elem_type = type(element).__name__
@@ -9774,6 +10166,7 @@ class SemanticAnalyzer:
         issues: list[SemanticIssue] = []
         try:
             from sysmlpy.traceability import extract_traceability
+
             report = extract_traceability(model)
         except Exception:
             return issues
@@ -9783,14 +10176,15 @@ class SemanticAnalyzer:
         leaf_qns: set[str] | None = None
         if uncovered_leaf_only:
             all_qns = [
-                t.qualified_name for t in getattr(report, "requirements", [])
+                t.qualified_name
+                for t in getattr(report, "requirements", [])
                 if getattr(t, "qualified_name", "")
             ]
             leaf_qns = {
-                qn for qn in all_qns
+                qn
+                for qn in all_qns
                 if not any(
-                    other != qn and other.startswith(qn + "::")
-                    for other in all_qns
+                    other != qn and other.startswith(qn + "::") for other in all_qns
                 )
             }
         prefixes = tuple(uncovered_scope) if uncovered_scope else None
@@ -9812,15 +10206,18 @@ class SemanticAnalyzer:
                 if getattr(trace, "name", None) is not None
                 else f"anonymous requirement in {trace.qualified_name}"
             )
-            issues.append(SemanticIssue(
-                severity="warning",
-                code="REQUIREMENT_UNCOVERED",
-                message=(
-                    f"Requirement '{display}' has no satisfy and "
-                    "no verify relationships"),
-                element=getattr(trace, "element", None),
-                reference=trace.qualified_name or (trace.name or ""),
-            ))
+            issues.append(
+                SemanticIssue(
+                    severity="warning",
+                    code="REQUIREMENT_UNCOVERED",
+                    message=(
+                        f"Requirement '{display}' has no satisfy and "
+                        "no verify relationships"
+                    ),
+                    element=getattr(trace, "element", None),
+                    reference=trace.qualified_name or (trace.name or ""),
+                )
+            )
         return issues
 
     def _check_trace_targets(
@@ -9841,6 +10238,7 @@ class SemanticAnalyzer:
         """
         issues: list[SemanticIssue] = []
         from sysmlpy.traceability import _satisfies_in_body
+
         for element, scope_path in self._walk_usages(model):
             grammar = getattr(element, "grammar", None)
             if grammar is None:
@@ -9856,7 +10254,9 @@ class SemanticAnalyzer:
                 )
                 continue
             if grammar.__class__.__name__ not in (
-                    "RequirementDefinition", "RequirementUsage"):
+                "RequirementDefinition",
+                "RequirementUsage",
+            ):
                 continue
             # Issue #223: a satisfy statement nested in a requirement
             # body is not yielded as a SatisfyRequirementUsage wrapper,
@@ -9888,7 +10288,8 @@ class SemanticAnalyzer:
                     continue
                 ref = "::".join(str(n) for n in names)
                 self._check_trace_target_ref(
-                    ref, element, body_scope, symtab, lib_roots, issues)
+                    ref, element, body_scope, symtab, lib_roots, issues
+                )
         return issues
 
     def _check_trace_target(
@@ -9911,7 +10312,8 @@ class SemanticAnalyzer:
         if not ref:
             return
         self._check_trace_target_ref(
-            ref, element, scope_path, symtab, lib_roots, issues)
+            ref, element, scope_path, symtab, lib_roots, issues
+        )
 
     def _check_trace_target_ref(
         self,
@@ -9928,30 +10330,35 @@ class SemanticAnalyzer:
             # (Library-resolved targets yield no element here and
             # are left alone — conservative by design.)
             found = self._resolve_element(ref, symtab, scope_path)
-            if found is not None and \
-                    type(found).__name__ != "Requirement":
-                issues.append(SemanticIssue(
-                    severity="warning",
-                    code="TRACE_TARGET_NOT_REQUIREMENT",
-                    message=(
-                        f"satisfy target '{ref}' resolves to a "
-                        f"{type(found).__name__}, not a "
-                        "requirement"),
-                    element=element,
-                    reference=ref,
-                ))
+            if found is not None and type(found).__name__ != "Requirement":
+                issues.append(
+                    SemanticIssue(
+                        severity="warning",
+                        code="TRACE_TARGET_NOT_REQUIREMENT",
+                        message=(
+                            f"satisfy target '{ref}' resolves to a "
+                            f"{type(found).__name__}, not a "
+                            "requirement"
+                        ),
+                        element=element,
+                        reference=ref,
+                    )
+                )
             return
-        issues.append(SemanticIssue(
-            severity="error",
-            code="UNRESOLVED_TRACE_TARGET",
-            message=(
-                f"satisfy target '{ref}' in "
-                f"{type(element).__name__} "
-                f"'{getattr(element, 'name', '<anonymous>')}' does "
-                "not resolve to a defined requirement"),
-            element=element,
-            reference=ref,
-        ))
+        issues.append(
+            SemanticIssue(
+                severity="error",
+                code="UNRESOLVED_TRACE_TARGET",
+                message=(
+                    f"satisfy target '{ref}' in "
+                    f"{type(element).__name__} "
+                    f"'{getattr(element, 'name', '<anonymous>')}' does "
+                    "not resolve to a defined requirement"
+                ),
+                element=element,
+                reference=ref,
+            )
+        )
 
     @staticmethod
     def _resolve_element(
@@ -10025,7 +10432,8 @@ class SemanticAnalyzer:
                 for start in range(len(path)):
                     candidate = path[start:]
                     if candidate and self._is_resolved(
-                            ref, symtab, candidate, lib_roots):
+                        ref, symtab, candidate, lib_roots
+                    ):
                         return True
             node = getattr(node, "parent", None)
             depth += 1
@@ -10050,15 +10458,17 @@ class SemanticAnalyzer:
         issues: list[SemanticIssue] = []
 
         def issue(obj, ref):
-            issues.append(SemanticIssue(
-                severity="error",
-                code="UNRESOLVED_SATISFY_PART",
-                message=(
-                    f"satisfy 'by {ref}' does not resolve to a "
-                    "defined part"),
-                element=obj,
-                reference=ref,
-            ))
+            issues.append(
+                SemanticIssue(
+                    severity="error",
+                    code="UNRESOLVED_SATISFY_PART",
+                    message=(
+                        f"satisfy 'by {ref}' does not resolve to a " "defined part"
+                    ),
+                    element=obj,
+                    reference=ref,
+                )
+            )
 
         # superclassifier map for subject-type compatibility: walk
         # part/item definitions and collect ``:>`` targets
@@ -10105,19 +10515,25 @@ class SemanticAnalyzer:
             return False
 
         def subject_issue(req_name, subj_type, part_name, part_type):
-            issues.append(SemanticIssue(
-                severity="warning",
-                code="SATISFY_SUBJECT_TYPE_MISMATCH",
-                message=(
-                    f"satisfy 'by {part_name}' ({part_type}) is not "
-                    f"related to requirement '{req_name}' subject "
-                    f"type '{subj_type}'"),
-                reference=req_name,
-            ))
+            issues.append(
+                SemanticIssue(
+                    severity="warning",
+                    code="SATISFY_SUBJECT_TYPE_MISMATCH",
+                    message=(
+                        f"satisfy 'by {part_name}' ({part_type}) is not "
+                        f"related to requirement '{req_name}' subject "
+                        f"type '{subj_type}'"
+                    ),
+                    reference=req_name,
+                )
+            )
 
         for element, scope_path in self._walk_usages(model):
-            gname = (element.grammar.__class__.__name__
-                     if getattr(element, "grammar", None) is not None else "")
+            gname = (
+                element.grammar.__class__.__name__
+                if getattr(element, "grammar", None) is not None
+                else ""
+            )
             if gname == "SatisfyRequirementUsage":
                 # package-level wrapper; .ssm dump is the by reference,
                 # .ors dump the target requirement
@@ -10130,16 +10546,25 @@ class SemanticAnalyzer:
                     continue
                 if not self._is_resolved(ref, symtab, scope_path, lib_roots):
                     if not self._resolve_in_enclosing_scopes(
-                            ref, symtab, element, lib_roots):
+                        ref, symtab, element, lib_roots
+                    ):
                         issue(element, ref)
                 ors = getattr(g, "ors", None)
-                target = ors.dump().strip().rstrip(";").strip() \
-                    if ors is not None else None
+                target = (
+                    ors.dump().strip().rstrip(";").strip() if ors is not None else None
+                )
                 if target:
                     self._check_subject_type(
-                        element, target, ref, symtab, scope_path,
-                        lib_roots, supertypes, _is_subtype,
-                        subject_issue)
+                        element,
+                        target,
+                        ref,
+                        symtab,
+                        scope_path,
+                        lib_roots,
+                        supertypes,
+                        _is_subtype,
+                        subject_issue,
+                    )
                 continue
             if gname not in ("RequirementDefinition", "RequirementUsage"):
                 continue
@@ -10153,15 +10578,14 @@ class SemanticAnalyzer:
                 continue
             if not isinstance(grammar_def, dict):
                 continue
-            for sat in _find_named_dicts(
-                    grammar_def, "SatisfyRequirementUsage"):
+            for sat in _find_named_dicts(grammar_def, "SatisfyRequirementUsage"):
                 by_ref = _satisfy_by_ref(sat)
                 if not by_ref:
                     continue
-                if not self._is_resolved(
-                        by_ref, symtab, scope_path, lib_roots):
+                if not self._is_resolved(by_ref, symtab, scope_path, lib_roots):
                     if not self._resolve_in_enclosing_scopes(
-                            by_ref, symtab, element, lib_roots):
+                        by_ref, symtab, element, lib_roots
+                    ):
                         issue(element, by_ref)
                 ors = sat.get("ors") or {}
                 rf = ors.get("referencedFeature") or {}
@@ -10169,9 +10593,16 @@ class SemanticAnalyzer:
                 if names:
                     target = "::".join(str(n) for n in names)
                     self._check_subject_type(
-                        element, target, by_ref, symtab, scope_path,
-                        lib_roots, supertypes, _is_subtype,
-                        subject_issue)
+                        element,
+                        target,
+                        by_ref,
+                        symtab,
+                        scope_path,
+                        lib_roots,
+                        supertypes,
+                        _is_subtype,
+                        subject_issue,
+                    )
         return issues
 
     def _check_subject_type(
@@ -10202,9 +10633,11 @@ class SemanticAnalyzer:
         if not subject:
             return
         subj_type = subject[1]
-        if not subj_type or subj_type not in supertypes and (
-                subj_type not in getattr(symtab, "_definition_features",
-                                         {})):
+        if (
+            not subj_type
+            or subj_type not in supertypes
+            and (subj_type not in getattr(symtab, "_definition_features", {}))
+        ):
             return
         by_el = self._resolve_element(by_ref, symtab, scope_path)
         if by_el is None:
@@ -10214,11 +10647,10 @@ class SemanticAnalyzer:
             return
         # both sides must be model-known (skip library typings)
         if part_type not in supertypes and (
-                part_type not in getattr(symtab, "_definition_features",
-                                         {})):
+            part_type not in getattr(symtab, "_definition_features", {})
+        ):
             return
-        if is_subtype(part_type, subj_type) or is_subtype(
-                subj_type, part_type):
+        if is_subtype(part_type, subj_type) or is_subtype(subj_type, part_type):
             return
         issue_fn(target_ref, subj_type, by_ref, part_type)
 
@@ -10247,8 +10679,11 @@ class SemanticAnalyzer:
             # Issue #123: the case body was never scanned, so a typo'd target
             # inside an objective vanished without a diagnostic.
             kind = type(element).__name__
-            if kind not in ("Requirement", "VerificationCase",
-                            "VerificationDefinition"):
+            if kind not in (
+                "Requirement",
+                "VerificationCase",
+                "VerificationDefinition",
+            ):
                 continue
             grammar = getattr(element, "grammar", None)
             if grammar is None:
@@ -10259,40 +10694,51 @@ class SemanticAnalyzer:
                 continue
             if not isinstance(grammar_def, dict):
                 continue
-            owner = ("requirement" if kind == "Requirement"
-                     else "verification case")
+            owner = "requirement" if kind == "Requirement" else "verification case"
             for vr in _find_named_dicts(grammar_def, "VerifyRequirementUsage"):
                 for ref in self._verify_ref_names(vr):
                     if self._is_resolved(ref, symtab, scope_path, lib_roots):
-                        target = self._resolve_element(ref, symtab, scope_path, lib_roots)
-                        g = getattr(target, "grammar", None) if target is not None else None
+                        target = self._resolve_element(
+                            ref, symtab, scope_path, lib_roots
+                        )
+                        g = (
+                            getattr(target, "grammar", None)
+                            if target is not None
+                            else None
+                        )
                         gname = type(g).__name__ if g is not None else None
                         # Issue #151: a verify target must be a requirement.
                         # Resolving to anything else (a part, an action, ...)
                         # is not a verification and must be flagged.
                         if gname not in ("RequirementDefinition", "RequirementUsage"):
-                            issues.append(SemanticIssue(
-                                severity="error",
-                                code="INVALID_VERIFY_TARGET",
-                                message=(
-                                    f"verify target '{ref}' in {owner} "
-                                    f"'{getattr(element, 'name', '<anonymous>')}' "
-                                    "resolves to a non-requirement element "
-                                    f"({gname or 'unknown'})"),
-                                element=element,
-                                reference=ref,
-                            ))
+                            issues.append(
+                                SemanticIssue(
+                                    severity="error",
+                                    code="INVALID_VERIFY_TARGET",
+                                    message=(
+                                        f"verify target '{ref}' in {owner} "
+                                        f"'{getattr(element, 'name', '<anonymous>')}' "
+                                        "resolves to a non-requirement element "
+                                        f"({gname or 'unknown'})"
+                                    ),
+                                    element=element,
+                                    reference=ref,
+                                )
+                            )
                         continue
-                    issues.append(SemanticIssue(
-                        severity="error",
-                        code="UNRESOLVED_VERIFY_TARGET",
-                        message=(
-                            f"verify target '{ref}' in {owner} "
-                            f"'{getattr(element, 'name', '<anonymous>')}' "
-                            "does not resolve to a defined element"),
-                        element=element,
-                        reference=ref,
-                    ))
+                    issues.append(
+                        SemanticIssue(
+                            severity="error",
+                            code="UNRESOLVED_VERIFY_TARGET",
+                            message=(
+                                f"verify target '{ref}' in {owner} "
+                                f"'{getattr(element, 'name', '<anonymous>')}' "
+                                "does not resolve to a defined element"
+                            ),
+                            element=element,
+                            reference=ref,
+                        )
+                    )
         return issues
 
     def _resolve_element(
@@ -10394,8 +10840,9 @@ class SemanticAnalyzer:
             # scope paths do not start with a library root).
             if self._is_library_element(element, lib_roots):
                 continue
-            issues.extend(self._allocation_issues(element, scope_path, symtab,
-                                                  lib_roots))
+            issues.extend(
+                self._allocation_issues(element, scope_path, symtab, lib_roots)
+            )
         return issues
 
     def _allocation_issues(
@@ -10420,7 +10867,9 @@ class SemanticAnalyzer:
         scope_el: Any = element
         while scope_el is not None:
             if getattr(scope_el, "is_definition", False):
-                for end_name, end_type, _is_redefinition in _allocation_definition_ends(scope_el):
+                for end_name, end_type, _is_redefinition in _allocation_definition_ends(
+                    scope_el
+                ):
                     if end_name and end_type:
                         end_types.setdefault(end_name, end_type)
             scope_el = getattr(scope_el, "parent", None)
@@ -10430,24 +10879,27 @@ class SemanticAnalyzer:
                 continue
             if "." in end and end.split(".", 1)[0] in end_types:
                 verdict = self._feature_chain_ok(
-                    end.split(".", 1)[1], end_types[end.split(".", 1)[0]], symtab)
-                if verdict is None:      # cannot follow the chain: do not accuse it
+                    end.split(".", 1)[1], end_types[end.split(".", 1)[0]], symtab
+                )
+                if verdict is None:  # cannot follow the chain: do not accuse it
                     continue
                 if verdict:
                     continue
-            if self._is_resolved(end, symtab, scope_path, lib_roots,
-                                 element):
+            if self._is_resolved(end, symtab, scope_path, lib_roots, element):
                 continue
-            issues.append(SemanticIssue(
-                severity="error",
-                code="ALLOCATION_ENDPOINT_UNRESOLVED",
-                message=(
-                    f"Allocation endpoint '{end}' does not resolve "
-                    f"in allocation "
-                    f"'{getattr(element, 'name', '') or '<anonymous>'}'"),
-                element=element,
-                reference=end,
-            ))
+            issues.append(
+                SemanticIssue(
+                    severity="error",
+                    code="ALLOCATION_ENDPOINT_UNRESOLVED",
+                    message=(
+                        f"Allocation endpoint '{end}' does not resolve "
+                        f"in allocation "
+                        f"'{getattr(element, 'name', '') or '<anonymous>'}'"
+                    ),
+                    element=element,
+                    reference=end,
+                )
+            )
 
         # Definition-form ends (`end :>> name : Type;`) do not load as child
         # elements today (only interface ends do, issue #29), so their
@@ -10476,25 +10928,29 @@ class SemanticAnalyzer:
                 getattr(child, "name", None)
                 for child in getattr(element, "children", [])
             }
-            for end_name, end_type, is_redefinition in _allocation_definition_ends(element):
+            for end_name, end_type, is_redefinition in _allocation_definition_ends(
+                element
+            ):
                 key = (end_name or "", end_type or "")
                 if key in seen or not end_type:
                     continue
                 seen.add(key)
                 if end_name and end_name in child_names and not is_redefinition:
                     continue
-                if self._is_resolved(end_type, symtab, end_scope, lib_roots,
-                                     element):
+                if self._is_resolved(end_type, symtab, end_scope, lib_roots, element):
                     continue
-                issues.append(SemanticIssue(
-                    severity="error",
-                    code="ALLOCATION_END_TYPE_UNRESOLVED",
-                    message=(
-                        f"Allocation end '{end_name or '<anonymous>'}' is "
-                        f"typed by '{end_type}' which does not resolve"),
-                    element=element,
-                    reference=end_type,
-                ))
+                issues.append(
+                    SemanticIssue(
+                        severity="error",
+                        code="ALLOCATION_END_TYPE_UNRESOLVED",
+                        message=(
+                            f"Allocation end '{end_name or '<anonymous>'}' is "
+                            f"typed by '{end_type}' which does not resolve"
+                        ),
+                        element=element,
+                        reference=end_type,
+                    )
+                )
         return issues
 
     def _feature_chain_ok(
@@ -10581,13 +11037,15 @@ class SemanticAnalyzer:
             end_count = self._inherited_interface_end_count(element)
             if end_count and end_count >= 2:
                 continue
-            issues.append(SemanticIssue(
-                severity="error",
-                code="RELATED_ELEMENTS",
-                message="Must have at least two related elements",
-                element=element,
-                reference=getattr(element, "name", "") or "",
-            ))
+            issues.append(
+                SemanticIssue(
+                    severity="error",
+                    code="RELATED_ELEMENTS",
+                    message="Must have at least two related elements",
+                    element=element,
+                    reference=getattr(element, "name", "") or "",
+                )
+            )
         return issues
 
     def _inherited_interface_end_count(self, iface: Any, _seen=None) -> int:
@@ -10605,8 +11063,7 @@ class SemanticAnalyzer:
         if grammar is None:
             return 0
         try:
-            d = grammar.get_definition() if hasattr(
-                grammar, "get_definition") else None
+            d = grammar.get_definition() if hasattr(grammar, "get_definition") else None
         except Exception:
             d = None
         if not isinstance(d, dict):
@@ -10618,15 +11075,14 @@ class SemanticAnalyzer:
             if isinstance(cur, dict):
                 name = cur.get("name", "")
                 if "Subclassification" in name and name not in (
-                        "SubclassificationTargets"):
+                    "SubclassificationTargets"
+                ):
                     for fs in self._subclassification_targets(cur):
                         if fs:
-                            total += self._interface_end_count_by_name(
-                                fs, iface, _seen)
+                            total += self._interface_end_count_by_name(fs, iface, _seen)
                             continue
                     continue
-                stack.extend(v for v in cur.values()
-                             if isinstance(v, (dict, list)))
+                stack.extend(v for v in cur.values() if isinstance(v, (dict, list)))
             elif isinstance(cur, list):
                 stack.extend(cur)
         return total
@@ -10649,8 +11105,11 @@ class SemanticAnalyzer:
             return []
         for orr in subcls.get("ownedRelationship") or []:
             target = (orr or {}).get("subclassifier") or {}
-            names = (target.get("type") or {}).get("names") \
-                if isinstance(target, dict) else None
+            names = (
+                (target.get("type") or {}).get("names")
+                if isinstance(target, dict)
+                else None
+            )
             if isinstance(names, list) and names:
                 return ["::".join(str(n) for n in names)]
             qn = target.get("names") if isinstance(target, dict) else None
@@ -10658,19 +11117,21 @@ class SemanticAnalyzer:
                 return ["::".join(str(n) for n in qn)]
         return []
 
-    def _interface_end_count_by_name(self, super_name: str,
-                                     iface: Any, seen: set) -> int:
+    def _interface_end_count_by_name(
+        self, super_name: str, iface: Any, seen: set
+    ) -> int:
         """Resolve the super-interface *by name in iface's ancestors* and
         count its ends (recursively, so supers of supers count)."""
         root = iface
         while getattr(root, "parent", None) is not None:
             root = root.parent
-        candidates = [el for el in self._tree_elements(root)
-                      if type(el).__name__ == "Interface"
-                      and getattr(el, "name", None)]
+        candidates = [
+            el
+            for el in self._tree_elements(root)
+            if type(el).__name__ == "Interface" and getattr(el, "name", None)
+        ]
         last = super_name.split("::")[-1].split(".")[-1]
-        matches = [el for el in candidates
-                   if getattr(el, "name", None) == last]
+        matches = [el for el in candidates if getattr(el, "name", None) == last]
         if len(matches) != 1:
             return 0
         sup = matches[0]
@@ -10683,16 +11144,17 @@ class SemanticAnalyzer:
         or (their loader's early return notwithstanding) the grammar prefix
         chain: ``prefix → BasicDefinitionPrefix.isAbstract/isVariation``."""
         if getattr(iface, "is_abstract", False) or getattr(
-                iface, "is_variation", False):
+            iface, "is_variation", False
+        ):
             return True
         prefix = getattr(iface, "grammar", None)
         prefix = getattr(prefix, "prefix", None)
         bp = getattr(prefix, "prefix", None)
         for holder in (getattr(prefix, "prefix", None), bp):
             if holder is not None and (
-                    getattr(holder, "isAbstract", None) in ("abstract", True)
-                    or getattr(holder, "isVariation", None)
-                    in ("variation", True)):
+                getattr(holder, "isAbstract", None) in ("abstract", True)
+                or getattr(holder, "isVariation", None) in ("variation", True)
+            ):
                 return True
         return False
 
@@ -10724,17 +11186,18 @@ class SemanticAnalyzer:
         """
         issues: list[SemanticIssue] = []
         visit = self._grammar_dict_for_checks(
-            model, issues, "_check_connector_directions")
+            model, issues, "_check_connector_directions"
+        )
         if visit is None:
             return issues
 
-        scope_ports: dict = {}   # def/usage name -> {port: direction|None}
-        part_typing: dict = {}   # part usage name -> typed-by name
+        scope_ports: dict = {}  # def/usage name -> {port: direction|None}
+        part_typing: dict = {}  # part usage name -> typed-by name
         member_typing: dict = {}  # (container name, member) -> typed-by
-        supertypes: dict = {}    # def name -> {superclassifier names}
-        port_defs: set = set()   # local port def names (Goal 10)
-        connections: list = []   # (name, scope_stack, [chain, ...])
-        interfaces: list = []    # (name, scope_stack, [chain, ...])
+        supertypes: dict = {}  # def name -> {superclassifier names}
+        port_defs: set = set()  # local port def names (Goal 10)
+        connections: list = []  # (name, scope_stack, [chain, ...])
+        interfaces: list = []  # (name, scope_stack, [chain, ...])
 
         def _record_member(frame, member, typed):
             """Record a member's typed-by name under both its frame keys.
@@ -10758,10 +11221,17 @@ class SemanticAnalyzer:
                     ends = _interface_end_paths(node)
                     if ends:
                         interfaces.append(
-                            (_interface_usage_name(node), scope_stack, ends))
-                if declared and isinstance(nm, str) and (
-                        nm.endswith("Usage") or nm.endswith("Definition")
-                        or nm == "Package"):
+                            (_interface_usage_name(node), scope_stack, ends)
+                        )
+                if (
+                    declared
+                    and isinstance(nm, str)
+                    and (
+                        nm.endswith("Usage")
+                        or nm.endswith("Definition")
+                        or nm == "Package"
+                    )
+                ):
                     if nm != "PortUsage":
                         # Issue #354: each frame carries a path-unique key
                         # beside the plain name.  Two packages may both
@@ -10770,8 +11240,7 @@ class SemanticAnalyzer:
                         # which ``device`` an interface end saw depended on
                         # the order the packages appeared in the model.
                         parent_key = scope_stack[-1][0] if scope_stack else ()
-                        new_stack = scope_stack + [
-                            (parent_key + (declared,), declared)]
+                        new_stack = scope_stack + [(parent_key + (declared,), declared)]
                     if nm == "Package":
                         # Issue #67: a connection declared at package level
                         # looks its ends up in the package scope, so the
@@ -10786,18 +11255,15 @@ class SemanticAnalyzer:
                         defn = node.get("definition") or {}
                         decl = defn.get("declaration") or {}
                         scp = decl.get("subclassificationpart") or {}
-                        for rel in _as_list_dicts(
-                                scp.get("ownedRelationship")):
+                        for rel in _as_list_dicts(scp.get("ownedRelationship")):
                             if rel.get("name") != "OwnedSubclassification":
                                 continue
                             sc = rel.get("superclassifier") or {}
                             names = sc.get("names")
                             if isinstance(names, list) and names:
-                                sups.add("::".join(
-                                    str(n) for n in names))
+                                sups.add("::".join(str(n) for n in names))
                         if sups:
-                            supertypes.setdefault(declared, set()).update(
-                                sups)
+                            supertypes.setdefault(declared, set()).update(sups)
                         if nm == "PortDefinition":
                             port_defs.add(declared)
                     if nm == "PortUsage":
@@ -10806,24 +11272,20 @@ class SemanticAnalyzer:
                             # record even undirected ports: existence
                             # drives end resolution, None direction
                             # just skips the direction check
-                            scope_ports.setdefault(
-                                scope_stack[-1][1], {})[declared] = d
+                            scope_ports.setdefault(scope_stack[-1][1], {})[declared] = d
                         t = _usage_typed_by(node)
                         if t:
                             part_typing[declared] = t
                             if scope_stack:
-                                _record_member(
-                                    scope_stack[-1], declared, t)
+                                _record_member(scope_stack[-1], declared, t)
                     elif nm == "ConnectionUsage":
                         chains = []
                         part = node.get("part") or {}
                         bp = part.get("part") or {}
-                        for rel in _as_list_dicts(
-                                bp.get("ownedRelationship")):
+                        for rel in _as_list_dicts(bp.get("ownedRelationship")):
                             if rel.get("name") != "ConnectorEndMember":
                                 continue
-                            ends = _as_list_dicts(
-                                rel.get("ownedRelatedElement"))
+                            ends = _as_list_dicts(rel.get("ownedRelatedElement"))
                             if not ends:
                                 continue
                             chain = _connector_end_chain(ends[0])
@@ -10838,8 +11300,7 @@ class SemanticAnalyzer:
                         if t:
                             part_typing[declared] = t
                             if scope_stack:
-                                _record_member(
-                                    scope_stack[-1], declared, t)
+                                _record_member(scope_stack[-1], declared, t)
                 for k, v in node.items():
                     if isinstance(v, (dict, list)):
                         walk2(v, new_stack)
@@ -10901,17 +11362,17 @@ class SemanticAnalyzer:
                     t = member_typing.get((first, seg))
                 if t is None:
                     return None, cur in supertypes or (
-                            cur not in scope_ports
-                            and cur not in part_typing)
+                        cur not in scope_ports and cur not in part_typing
+                    )
                 cur = t
             ports = scope_ports.get(cur)
             if ports is not None and chain[-1] in ports:
                 return ports[chain[-1]], True
             if cur in supertypes:
-                return None, True   # inherited port possible
+                return None, True  # inherited port possible
             if cur in scope_ports:
                 return None, False  # known container, no such port
-            return None, True       # external/library type: skip
+            return None, True  # external/library type: skip
 
         def end_typing(chain, scope_stack):
             """Typed-by name of an end chain's final segment, or None."""
@@ -10966,53 +11427,70 @@ class SemanticAnalyzer:
             d1, r1 = end_resolve(chains[0], cstack)
             d2, r2 = end_resolve(chains[1], cstack)
             if not r1:
-                issues.append(SemanticIssue(
-                    severity="error",
-                    code="UNRESOLVED_CONNECTOR_END",
-                    message=(
-                        f"Connection '{cname}' end "
-                        f"'{'.'.join(chains[0])}' does not resolve"),
-                    reference=cname,
-                ))
+                issues.append(
+                    SemanticIssue(
+                        severity="error",
+                        code="UNRESOLVED_CONNECTOR_END",
+                        message=(
+                            f"Connection '{cname}' end "
+                            f"'{'.'.join(chains[0])}' does not resolve"
+                        ),
+                        reference=cname,
+                    )
+                )
             if not r2:
-                issues.append(SemanticIssue(
-                    severity="error",
-                    code="UNRESOLVED_CONNECTOR_END",
-                    message=(
-                        f"Connection '{cname}' end "
-                        f"'{'.'.join(chains[1])}' does not resolve"),
-                    reference=cname,
-                ))
+                issues.append(
+                    SemanticIssue(
+                        severity="error",
+                        code="UNRESOLVED_CONNECTOR_END",
+                        message=(
+                            f"Connection '{cname}' end "
+                            f"'{'.'.join(chains[1])}' does not resolve"
+                        ),
+                        reference=cname,
+                    )
+                )
             # Goal 10: end-type compatibility (port defs, local only)
             t1 = end_typing(chains[0], cstack)
             t2 = end_typing(chains[1], cstack)
-            if (t1 and t2 and t1 in port_defs and t2 in port_defs
-                    and not _sub(t1, t2) and not _sub(t2, t1)):
-                issues.append(SemanticIssue(
-                    severity="warning",
-                    code="CONNECTOR_END_TYPE_MISMATCH",
-                    message=(
-                        f"Connection '{cname}' binds "
-                        f"'{'.'.join(chains[0])}' (typed '{t1}') to "
-                        f"'{'.'.join(chains[1])}' (typed '{t2}'); "
-                        "connected port definitions are unrelated"
-                    ),
-                    reference=cname,
-                ))
+            if (
+                t1
+                and t2
+                and t1 in port_defs
+                and t2 in port_defs
+                and not _sub(t1, t2)
+                and not _sub(t2, t1)
+            ):
+                issues.append(
+                    SemanticIssue(
+                        severity="warning",
+                        code="CONNECTOR_END_TYPE_MISMATCH",
+                        message=(
+                            f"Connection '{cname}' binds "
+                            f"'{'.'.join(chains[0])}' (typed '{t1}') to "
+                            f"'{'.'.join(chains[1])}' (typed '{t2}'); "
+                            "connected port definitions are unrelated"
+                        ),
+                        reference=cname,
+                    )
+                )
             if not d1 or not d2:
                 continue
             if d1 == "inout" or d2 == "inout":
                 continue
             if d1 == d2:
-                issues.append(SemanticIssue(
-                    severity="warning",
-                    code="CONNECTOR_DIRECTION_MISMATCH",
-                    message=(
-                        f"Connection '{cname}' binds two '{d1}' ports "
-                        f"({chains[0][-1]} -> {chains[1][-1]}); a "
-                        "connection normally pairs 'out' with 'in'"),
-                    reference=cname,
-                ))
+                issues.append(
+                    SemanticIssue(
+                        severity="warning",
+                        code="CONNECTOR_DIRECTION_MISMATCH",
+                        message=(
+                            f"Connection '{cname}' binds two '{d1}' ports "
+                            f"({chains[0][-1]} -> {chains[1][-1]}); a "
+                            "connection normally pairs 'out' with 'in'"
+                        ),
+                        reference=cname,
+                    )
+                )
 
         def iface_end_problem(chain, scope_stack):
             """Describe why an interface end path does not resolve.
@@ -11047,8 +11525,7 @@ class SemanticAnalyzer:
                 return ("missing-part", head, None, None)
             if len(chain) == 1:
                 return None
-            member_scopes = {s for (s, _m) in member_typing
-                             if isinstance(s, str)}
+            member_scopes = {s for (s, _m) in member_typing if isinstance(s, str)}
             prev = chain[0]
             for idx in range(1, len(chain)):
                 seg = chain[idx]
@@ -11099,8 +11576,12 @@ class SemanticAnalyzer:
                     if other != container and seg in other_ports:
                         owner = other
                         break
-                return ("missing-member" if owner is None else "wrong-owner",
-                        seg, container, owner)
+                return (
+                    "missing-member" if owner is None else "wrong-owner",
+                    seg,
+                    container,
+                    owner,
+                )
             return None
 
         for iname, istack, chains in interfaces:
@@ -11112,24 +11593,32 @@ class SemanticAnalyzer:
                 kind, seg, container, owner = problem
                 path = ".".join(chain)
                 if kind == "missing-part":
-                    message = (f"{label} end '{path}': "
-                               f"'{seg}' is not declared in the "
-                               "enclosing scope")
+                    message = (
+                        f"{label} end '{path}': "
+                        f"'{seg}' is not declared in the "
+                        "enclosing scope"
+                    )
                 elif kind == "wrong-owner":
-                    message = (f"{label} end '{path}': "
-                               f"'{seg}' is not accessible through "
-                               f"'{chain[0]}'; it is a feature of "
-                               f"'{owner}'")
+                    message = (
+                        f"{label} end '{path}': "
+                        f"'{seg}' is not accessible through "
+                        f"'{chain[0]}'; it is a feature of "
+                        f"'{owner}'"
+                    )
                 else:
-                    message = (f"{label} end '{path}': "
-                               f"'{seg}' is not a feature of "
-                               f"'{container}'")
-                issues.append(SemanticIssue(
-                    severity="error",
-                    code="UNRESOLVED_INTERFACE_END",
-                    message=message,
-                    reference=iname or path,
-                ))
+                    message = (
+                        f"{label} end '{path}': "
+                        f"'{seg}' is not a feature of "
+                        f"'{container}'"
+                    )
+                issues.append(
+                    SemanticIssue(
+                        severity="error",
+                        code="UNRESOLVED_INTERFACE_END",
+                        message=message,
+                        reference=iname or path,
+                    )
+                )
         return issues
 
     def _check_state_machines(self, model: Any) -> list[SemanticIssue]:
@@ -11169,16 +11658,19 @@ class SemanticAnalyzer:
 
             # NO_INITIAL_STATE: undefined entry point
             if sm.get("initial") is None and n_states > 1:
-                issues.append(SemanticIssue(
-                    severity="warning",
-                    code="NO_INITIAL_STATE",
-                    message=(
-                        f"State machine '{name}' declares "
-                        f"{n_states} states but no initial state "
-                        "(missing 'entry; then <state>;'); the first "
-                        "declared state is assumed on execution"),
-                    reference=name,
-                ))
+                issues.append(
+                    SemanticIssue(
+                        severity="warning",
+                        code="NO_INITIAL_STATE",
+                        message=(
+                            f"State machine '{name}' declares "
+                            f"{n_states} states but no initial state "
+                            "(missing 'entry; then <state>;'); the first "
+                            "declared state is assumed on execution"
+                        ),
+                        reference=name,
+                    )
+                )
 
             # Endpoint resolution + reachability run against the sim's
             # expanded descriptor (composite retargeting, qualified
@@ -11188,16 +11680,19 @@ class SemanticAnalyzer:
             except SimulationError:
                 continue
             for t in md.skipped:
-                issues.append(SemanticIssue(
-                    severity="error",
-                    code="UNRESOLVED_TRANSITION_ENDPOINT",
-                    message=(
-                        f"Transition '{t.name or '<unnamed>'}' in "
-                        f"state machine '{name}' references an "
-                        f"endpoint that is not a state "
-                        f"(source={t.source!r}, target={t.target!r})"),
-                    reference=t.name,
-                ))
+                issues.append(
+                    SemanticIssue(
+                        severity="error",
+                        code="UNRESOLVED_TRANSITION_ENDPOINT",
+                        message=(
+                            f"Transition '{t.name or '<unnamed>'}' in "
+                            f"state machine '{name}' references an "
+                            f"endpoint that is not a state "
+                            f"(source={t.source!r}, target={t.target!r})"
+                        ),
+                        reference=t.name,
+                    )
+                )
 
             if sm.get("initial") is None:
                 continue  # reachability is ill-defined without an entry
@@ -11211,14 +11706,17 @@ class SemanticAnalyzer:
                         changed = True
             for st in md.states:
                 if st not in reachable:
-                    issues.append(SemanticIssue(
-                        severity="warning",
-                        code="UNREACHABLE_STATE",
-                        message=(
-                            f"State '{st}' in state machine '{name}' "
-                            "is not reachable from the initial state"),
-                        reference=st,
-                    ))
+                    issues.append(
+                        SemanticIssue(
+                            severity="warning",
+                            code="UNREACHABLE_STATE",
+                            message=(
+                                f"State '{st}' in state machine '{name}' "
+                                "is not reachable from the initial state"
+                            ),
+                            reference=st,
+                        )
+                    )
         return issues
 
     @staticmethod
@@ -11226,6 +11724,7 @@ class SemanticAnalyzer:
         """Collect state-machine descriptors (boxes-view collector)."""
         from sysmlpy.sim import load_model_grammar
         from sysmlpy.boxes_view import _collect_state_machine
+
         return _collect_state_machine(load_model_grammar(model))
 
     def _check_duplicate_names(self, symtab: SymbolTable) -> list[SemanticIssue]:
@@ -11235,7 +11734,10 @@ class SemanticAnalyzer:
         return issues
 
     def _check_duplicates_in_table(
-        self, table: SymbolTable, issues: list[SemanticIssue], path: tuple[str, ...] = ()
+        self,
+        table: SymbolTable,
+        issues: list[SemanticIssue],
+        path: tuple[str, ...] = (),
     ) -> None:
         """Check for duplicate names in a single symbol table scope.
 
@@ -11245,13 +11747,15 @@ class SemanticAnalyzer:
         """
         where = "::".join(path) if path else "<root>"
         for name, element in table._duplicate_names:
-            issues.append(SemanticIssue(
-                severity="error",
-                code="DUPLICATE_NAME",
-                message=f"Duplicate name '{name}' in namespace '{where}'",
-                element=element,
-                reference=name,
-            ))
+            issues.append(
+                SemanticIssue(
+                    severity="error",
+                    code="DUPLICATE_NAME",
+                    message=f"Duplicate name '{name}' in namespace '{where}'",
+                    element=element,
+                    reference=name,
+                )
+            )
 
         for child_name, child_table in table._children.items():
             self._check_duplicates_in_table(child_table, issues, path + (child_name,))
@@ -11269,13 +11773,15 @@ class SemanticAnalyzer:
             chain: list[str] = []
             if self._has_cycle(def_name, symtab, visited, chain):
                 cycle_str = " -> ".join(chain)
-                issues.append(SemanticIssue(
-                    severity="error",
-                    code="CYCLIC_SPECIALIZATION",
-                    message=f"Cyclic specialization: {cycle_str}",
-                    element=def_info["element"],
-                    reference=def_name,
-                ))
+                issues.append(
+                    SemanticIssue(
+                        severity="error",
+                        code="CYCLIC_SPECIALIZATION",
+                        message=f"Cyclic specialization: {cycle_str}",
+                        element=def_info["element"],
+                        reference=def_name,
+                    )
+                )
 
         return issues
 
@@ -11330,7 +11836,11 @@ class SemanticAnalyzer:
             self._check_features_for_subsetting(grammar, def_name, symtab, issues)
 
     def _check_features_for_subsetting(
-        self, grammar: Any, def_name: str, symtab: SymbolTable, issues: list[SemanticIssue]
+        self,
+        grammar: Any,
+        def_name: str,
+        symtab: SymbolTable,
+        issues: list[SemanticIssue],
     ) -> None:
         """Check features in a definition for valid subsetting.
 
@@ -11357,7 +11867,11 @@ class SemanticAnalyzer:
                     self._check_usage_subsetting(struct_elem, def_name, symtab, issues)
 
     def _check_usage_subsetting(
-        self, usage: Any, def_name: str, symtab: SymbolTable, issues: list[SemanticIssue]
+        self,
+        usage: Any,
+        def_name: str,
+        symtab: SymbolTable,
+        issues: list[SemanticIssue],
     ) -> None:
         """Check a single usage for valid subsetting relationships."""
         # Get the feature name
@@ -11382,13 +11896,17 @@ class SemanticAnalyzer:
         spec = getattr(inner_decl, "specialization", None)
         if spec is not None:
             for fs in getattr(spec, "specializations", []):
-                self._check_feature_specialization(fs, feat_name, def_name, symtab, issues)
+                self._check_feature_specialization(
+                    fs, feat_name, def_name, symtab, issues
+                )
             for fs in getattr(spec, "specializations2", []):
-                self._check_feature_specialization(fs, feat_name, def_name, symtab, issues)
+                self._check_feature_specialization(
+                    fs, feat_name, def_name, symtab, issues
+                )
 
     def _feature_through_namespace_imports(
-            self, leaf_name: str, def_name: str,
-            symtab: SymbolTable) -> bool:
+        self, leaf_name: str, def_name: str, symtab: SymbolTable
+    ) -> bool:
         """Issue #220: is *leaf_name* visible from the enclosing namespace?
 
         ``find_defining_type_for_feature`` only walks the enclosing
@@ -11415,7 +11933,12 @@ class SemanticAnalyzer:
         return False
 
     def _check_feature_specialization(
-        self, fs: Any, feat_name: str, def_name: str, symtab: SymbolTable, issues: list[SemanticIssue]
+        self,
+        fs: Any,
+        feat_name: str,
+        def_name: str,
+        symtab: SymbolTable,
+        issues: list[SemanticIssue],
     ) -> None:
         """Check a single feature specialization for compatibility."""
         rel = getattr(fs, "relationship", None)
@@ -11437,7 +11960,11 @@ class SemanticAnalyzer:
                         # as undefined (and reported twice, once per spelling
                         # of the enclosing definition's name).
                         if "::" in subsetted_name:
-                            parts_q = [p.strip() for p in subsetted_name.split("::") if p.strip()]
+                            parts_q = [
+                                p.strip()
+                                for p in subsetted_name.split("::")
+                                if p.strip()
+                            ]
                             resolved_q = False
                             # Issue #153: `Q::sizeX` / `D::sizeX` name a
                             # member of a namespace or definition, not a
@@ -11455,8 +11982,13 @@ class SemanticAnalyzer:
                                     resolved_q = True
                                     break
                                 qtarget = symtab.resolve_definition_key(prefix)
-                                if (qtarget is not None
-                                        and symtab.find_defining_type_for_feature(leaf, qtarget) is not None):
+                                if (
+                                    qtarget is not None
+                                    and symtab.find_defining_type_for_feature(
+                                        leaf, qtarget
+                                    )
+                                    is not None
+                                ):
                                     resolved_q = True
                                     break
                                 # Library-defined qualified features resolve
@@ -11466,7 +11998,12 @@ class SemanticAnalyzer:
                                     break
                             if resolved_q:
                                 continue
-                            if symtab.find_defining_type_for_feature(subsetted_name, def_name) is not None:
+                            if (
+                                symtab.find_defining_type_for_feature(
+                                    subsetted_name, def_name
+                                )
+                                is not None
+                            ):
                                 continue
                             # Issue #221: the bare-leaf rescue (issue #153)
                             # below applies only when the qualified prefix
@@ -11475,16 +12012,21 @@ class SemanticAnalyzer:
                             # ``Q`` declared) must not be papered over by a
                             # same-named feature of the subsetting
                             # definition.
-                            if any(self._model_prefix_resolves(
-                                    "::".join(parts_q[:i]), symtab)
-                                    for i in range(1, len(parts_q))):
-                                issues.append(SemanticIssue(
-                                    severity="error",
-                                    code="INCOMPATIBLE_SUBSETTING",
-                                    message=f"Feature '{feat_name}' subsets undefined feature '{subsetted_name}' in '{def_name}'",
-                                    element=None,
-                                    reference=subsetted_name,
-                                ))
+                            if any(
+                                self._model_prefix_resolves(
+                                    "::".join(parts_q[:i]), symtab
+                                )
+                                for i in range(1, len(parts_q))
+                            ):
+                                issues.append(
+                                    SemanticIssue(
+                                        severity="error",
+                                        code="INCOMPATIBLE_SUBSETTING",
+                                        message=f"Feature '{feat_name}' subsets undefined feature '{subsetted_name}' in '{def_name}'",
+                                        element=None,
+                                        reference=subsetted_name,
+                                    )
+                                )
                                 continue
                         leaf_name = subsetted_name.split("::")[-1]
                         # Issue #220: a bare target made visible only by the
@@ -11492,16 +12034,20 @@ class SemanticAnalyzer:
                         # Measures::*` making `readings` resolvable) is not
                         # an inherited feature of the subsetting definition,
                         # but it is a legal target.
-                        if (symtab.find_defining_type_for_feature(leaf_name, def_name) is None
-                                and not self._feature_through_namespace_imports(
-                                    leaf_name, def_name, symtab)):
-                            issues.append(SemanticIssue(
-                                severity="error",
-                                code="INCOMPATIBLE_SUBSETTING",
-                                message=f"Feature '{feat_name}' subsets undefined feature '{subsetted_name}' in '{def_name}'",
-                                element=None,
-                                reference=subsetted_name,
-                            ))
+                        if symtab.find_defining_type_for_feature(
+                            leaf_name, def_name
+                        ) is None and not self._feature_through_namespace_imports(
+                            leaf_name, def_name, symtab
+                        ):
+                            issues.append(
+                                SemanticIssue(
+                                    severity="error",
+                                    code="INCOMPATIBLE_SUBSETTING",
+                                    message=f"Feature '{feat_name}' subsets undefined feature '{subsetted_name}' in '{def_name}'",
+                                    element=None,
+                                    reference=subsetted_name,
+                                )
+                            )
         elif rel_type == "Redefinitions":
             for child in getattr(rel, "children", []):
                 # OwnedRedefinition stores the redefined feature in redefinedFeature
@@ -11510,14 +12056,21 @@ class SemanticAnalyzer:
                     names = getattr(redefined, "names", [])
                     if names:
                         redefined_name = names[-1]
-                        if symtab.find_defining_type_for_feature(redefined_name, def_name) is None:
-                            issues.append(SemanticIssue(
-                                severity="error",
-                                code="INCOMPATIBLE_REDEFINITION",
-                                message=f"Feature '{feat_name}' redefines undefined feature '{redefined_name}' in '{def_name}'",
-                                element=None,
-                                reference=redefined_name,
-                            ))
+                        if (
+                            symtab.find_defining_type_for_feature(
+                                redefined_name, def_name
+                            )
+                            is None
+                        ):
+                            issues.append(
+                                SemanticIssue(
+                                    severity="error",
+                                    code="INCOMPATIBLE_REDEFINITION",
+                                    message=f"Feature '{feat_name}' redefines undefined feature '{redefined_name}' in '{def_name}'",
+                                    element=None,
+                                    reference=redefined_name,
+                                )
+                            )
         elif rel_type == "Typings":
             # Typings are handled separately (e.g., part definition compatibility)
             pass
@@ -11571,7 +12124,8 @@ class SemanticAnalyzer:
                 if not old_types:
                     continue
                 verdict, offender = self._redefinition_typing_conforms(
-                    new_types, old_types, symtab)
+                    new_types, old_types, symtab
+                )
                 if verdict is not False or offender is None:
                     continue
                 new_type, old_type = offender
@@ -11579,17 +12133,19 @@ class SemanticAnalyzer:
                 if key in reported:
                     continue
                 reported.add(key)
-                issues.append(SemanticIssue(
-                    severity="error",
-                    code="INCOMPATIBLE_REDEFINITION",
-                    message=(
-                        f"Feature '{feat_name}' redefines '{ref_str}' as "
-                        f"'{new_type}', which does not conform to the "
-                        f"redefined type '{old_type}'"
-                    ),
-                    element=element,
-                    reference=ref_str,
-                ))
+                issues.append(
+                    SemanticIssue(
+                        severity="error",
+                        code="INCOMPATIBLE_REDEFINITION",
+                        message=(
+                            f"Feature '{feat_name}' redefines '{ref_str}' as "
+                            f"'{new_type}', which does not conform to the "
+                            f"redefined type '{old_type}'"
+                        ),
+                        element=element,
+                        reference=ref_str,
+                    )
+                )
         return issues
 
     @staticmethod
@@ -11700,9 +12256,7 @@ class SemanticAnalyzer:
             return tuple(info.get("supertypes") or ())
         return self._library_type_supertypes(qualified_name)
 
-    def _canonical_type_name(
-        self, name: str, symtab: SymbolTable
-    ) -> Optional[str]:
+    def _canonical_type_name(self, name: str, symtab: SymbolTable) -> Optional[str]:
         """The declaration key a written type name stands for, if any.
 
         Model definitions win over library types: a package that declares
@@ -11726,6 +12280,7 @@ class SemanticAnalyzer:
         """True when the shipped library declares *qualified_name*."""
         try:
             from sysmlpy import library_facts
+
             return bool(library_facts.get(None).exists(qualified_name))
         except Exception:  # noqa: BLE001 — no facts index: undecidable
             return False
@@ -11826,29 +12381,32 @@ class SemanticAnalyzer:
                         # The old global simple-name search returned the first
                         # definition with that name anywhere in the model, so
                         # the verdict depended on package order.
-                        def_element = self._resolve_part_type(
-                            element, names, symtab)
+                        def_element = self._resolve_part_type(element, names, symtab)
                         if def_element is not None:
                             def_grammar = getattr(def_element, "grammar", None)
                             if def_grammar is not None:
                                 def_type = type(def_grammar).__name__
                                 if def_type not in self._PART_COMPATIBLE_DEFINITIONS:
-                                    issues.append(SemanticIssue(
-                                        severity="error",
-                                        code="INCOMPATIBLE_PART_DEFINITION",
-                                        message=f"Part '{element.name}' is typed by '{type_name}' which is a {def_type}, not PartDefinition",
-                                        element=element,
-                                        reference=type_name,
-                                    ))
+                                    issues.append(
+                                        SemanticIssue(
+                                            severity="error",
+                                            code="INCOMPATIBLE_PART_DEFINITION",
+                                            message=f"Part '{element.name}' is typed by '{type_name}' which is a {def_type}, not PartDefinition",
+                                            element=element,
+                                            reference=type_name,
+                                        )
+                                    )
 
     #: Definition kinds a part usage may be typed by (SysML v2.0 7.11.2).
     #: ``ItemDefinition`` is allowed because Item specializes Part, and
     #: ``ViewDefinition`` because View specializes Part (8.4.22.1, 8.4.17.1).
-    _PART_COMPATIBLE_DEFINITIONS = frozenset({
-        "PartDefinition",
-        "ItemDefinition",
-        "ViewDefinition",
-    })
+    _PART_COMPATIBLE_DEFINITIONS = frozenset(
+        {
+            "PartDefinition",
+            "ItemDefinition",
+            "ViewDefinition",
+        }
+    )
 
     def _resolve_part_type(
         self, element: Any, names: Any, symtab: Optional[SymbolTable] = None
@@ -11914,7 +12472,9 @@ class SemanticAnalyzer:
         self._walk_for_port_compatibility(model, issues)
         return issues
 
-    def _walk_for_port_compatibility(self, element: Any, issues: list[SemanticIssue]) -> None:
+    def _walk_for_port_compatibility(
+        self, element: Any, issues: list[SemanticIssue]
+    ) -> None:
         """Walk model to check port usage definitions."""
         if element is None:
             return
@@ -11973,13 +12533,15 @@ class SemanticAnalyzer:
                             if def_grammar is not None:
                                 def_type = type(def_grammar).__name__
                                 if def_type != "PortDefinition":
-                                    issues.append(SemanticIssue(
-                                        severity="error",
-                                        code="INCOMPATIBLE_PORT_DEFINITION",
-                                        message=f"Port '{element.name}' is typed by '{type_name}' which is a {def_type}, not PortDefinition",
-                                        element=element,
-                                        reference=type_name,
-                                    ))
+                                    issues.append(
+                                        SemanticIssue(
+                                            severity="error",
+                                            code="INCOMPATIBLE_PORT_DEFINITION",
+                                            message=f"Port '{element.name}' is typed by '{type_name}' which is a {def_type}, not PortDefinition",
+                                            element=element,
+                                            reference=type_name,
+                                        )
+                                    )
 
     # ------------------------------------------------------------------
     # Seventh external report: parameter redefinitions, binding endpoints
@@ -12023,9 +12585,7 @@ class SemanticAnalyzer:
                 table.setdefault(name, parameters)
         return table
 
-    def _check_parameter_direction_conformance(
-        self, model: Any
-    ) -> list[SemanticIssue]:
+    def _check_parameter_direction_conformance(self, model: Any) -> list[SemanticIssue]:
         """A positional parameter redefinition may not change its direction.
 
         SysML v2 redefines action parameters implicitly by position: the
@@ -12107,9 +12667,7 @@ class SemanticAnalyzer:
         if name in own_targets:
             return False
         type_element = self._definition_element_for(context_type, symtab)
-        type_parameters = list(
-            getattr(type_element, "action_parameters", None) or []
-        )
+        type_parameters = list(getattr(type_element, "action_parameters", None) or [])
         if not type_parameters:
             return False
         position = next(
@@ -12138,9 +12696,7 @@ class SemanticAnalyzer:
             node = getattr(node, "parent", None)
         return False
 
-    def _definition_element_for(
-        self, name: Any, symtab: Optional[SymbolTable]
-    ) -> Any:
+    def _definition_element_for(self, name: Any, symtab: Optional[SymbolTable]) -> Any:
         """The definition element *name* denotes, or ``None``.
 
         Mirrors the lookup ``_resolve_segment_through_type`` performs: the
@@ -12341,7 +12897,9 @@ class SemanticAnalyzer:
         self._walk_for_connector_compatibility(model, issues)
         return issues
 
-    def _walk_for_connector_compatibility(self, element: Any, issues: list[SemanticIssue]) -> None:
+    def _walk_for_connector_compatibility(
+        self, element: Any, issues: list[SemanticIssue]
+    ) -> None:
         """Walk model to check connector end compatibility."""
         if element is None:
             return
@@ -12394,9 +12952,9 @@ class SemanticAnalyzer:
     def _qualified_name_targets_library_namespace(self, qualified: str) -> bool:
         """True when every ``::`` prefix of *qualified* is a library namespace.
 
-       Library namespaces (e.g. ``ISQBase``) are not model symbols, so
-        ``symtab.lookup`` cannot find them and the chaining check must not
-        treat the first segment as a feature of the enclosing type (#147).
+        Library namespaces (e.g. ``ISQBase``) are not model symbols, so
+         ``symtab.lookup`` cannot find them and the chaining check must not
+         treat the first segment as a feature of the enclosing type (#147).
         """
         try:
             from sysmlpy import library_facts
@@ -12416,7 +12974,9 @@ class SemanticAnalyzer:
                 return True
         return False
 
-    def _check_feature_chaining_compatible(self, model: Any, symtab: SymbolTable) -> list[SemanticIssue]:
+    def _check_feature_chaining_compatible(
+        self, model: Any, symtab: SymbolTable
+    ) -> list[SemanticIssue]:
         """Feature.chaining_compatible: Chained features must have compatible types.
 
         Validates that in a feature chain like 'a.b.c', the type of 'a' has
@@ -12475,13 +13035,15 @@ class SemanticAnalyzer:
             current_type = context_type
             for part in parts:
                 if current_type not in symtab._definition_features:
-                    issues.append(SemanticIssue(
-                        severity="error",
-                        code="INCOMPATIBLE_FEATURE_CHAIN",
-                        message=f"Cannot chain feature '{part}' - '{current_type}' is not a definition",
-                        element=element,
-                        reference=ref_str,
-                    ))
+                    issues.append(
+                        SemanticIssue(
+                            severity="error",
+                            code="INCOMPATIBLE_FEATURE_CHAIN",
+                            message=f"Cannot chain feature '{part}' - '{current_type}' is not a definition",
+                            element=element,
+                            reference=ref_str,
+                        )
+                    )
                     break
 
                 features = symtab._definition_features[current_type]["features"]
@@ -12489,13 +13051,15 @@ class SemanticAnalyzer:
                     # Check inherited features
                     defining = symtab.find_defining_type_for_feature(part, current_type)
                     if defining is None:
-                        issues.append(SemanticIssue(
-                            severity="error",
-                            code="INCOMPATIBLE_FEATURE_CHAIN",
-                            message=f"Feature '{part}' not found in type '{current_type}' (chain: {ref_str})",
-                            element=element,
-                            reference=ref_str,
-                        ))
+                        issues.append(
+                            SemanticIssue(
+                                severity="error",
+                                code="INCOMPATIBLE_FEATURE_CHAIN",
+                                message=f"Feature '{part}' not found in type '{current_type}' (chain: {ref_str})",
+                                element=element,
+                                reference=ref_str,
+                            )
+                        )
                         break
                     # Advance to the inherited feature's *declared type* so
                     # the next segment is validated against the feature's
@@ -12520,7 +13084,9 @@ class SemanticAnalyzer:
 
         return issues
 
-    def _get_context_type(self, element: Any, scope_path: list[str], symtab: SymbolTable) -> Optional[str]:
+    def _get_context_type(
+        self, element: Any, scope_path: list[str], symtab: SymbolTable
+    ) -> Optional[str]:
         """Get the context type for a reference (the type of the containing element)."""
         # Try to get the type from the element itself
         elem_type = self._get_element_type(element)
@@ -12548,7 +13114,9 @@ class SemanticAnalyzer:
 
         return None
 
-    def _get_feature_type(self, feature_name: str, def_name: str, symtab: SymbolTable) -> Optional[str]:
+    def _get_feature_type(
+        self, feature_name: str, def_name: str, symtab: SymbolTable
+    ) -> Optional[str]:
         """Get the type of a feature within a definition.
 
         Issue #60: this used to hard-code three nesting levels of the
@@ -12591,7 +13159,7 @@ class SemanticAnalyzer:
                     struct_elem = getattr(usage_elem, "children", None)
                     if struct_elem is None:
                         continue
-                    
+
                     # Handle StructureUsageElement wrapper
                     struct_type = type(struct_elem).__name__
                     if struct_type == "StructureUsageElement":
@@ -12765,7 +13333,11 @@ class SemanticAnalyzer:
             visited.add(id(node))
             for type_name in self._context_types_for_resolution(node, symtab) or []:
                 definition = self._lookup_type_definition(type_name, symtab, node)
-                table = symtab._element_scopes.get(id(definition)) if definition is not None else None
+                table = (
+                    symtab._element_scopes.get(id(definition))
+                    if definition is not None
+                    else None
+                )
                 if table is None:
                     continue
                 for ref in refs:
@@ -12803,7 +13375,11 @@ class SemanticAnalyzer:
 
         decl = self._usage_declaration(grammar)
         inner_decl = getattr(decl, "declaration", None) if decl is not None else None
-        spec = getattr(inner_decl, "specialization", None) if inner_decl is not None else None
+        spec = (
+            getattr(inner_decl, "specialization", None)
+            if inner_decl is not None
+            else None
+        )
         for fs in getattr(spec, "specializations", []) if spec is not None else []:
             rel = getattr(fs, "relationship", None)
             if rel is not None and type(rel).__name__ == "Typings":
@@ -12832,7 +13408,10 @@ class SemanticAnalyzer:
         # Fall back to the generic walk (issue #60): some usages keep their
         # typing on ``grammar.usage`` / ``grammar.declaration`` directly rather
         # than under a ``declaration.specialization`` specializations list.
-        for node in (getattr(grammar, "usage", None), getattr(grammar, "declaration", None)):
+        for node in (
+            getattr(grammar, "usage", None),
+            getattr(grammar, "declaration", None),
+        ):
             if node is None:
                 continue
             name = _typing_name_of(node)
@@ -12848,10 +13427,7 @@ class SemanticAnalyzer:
         (``view testX : LeftX, RightX``), and every one of them contributes
         members to the usage's feature scope.
         """
-        names = [
-            str(n) for n in (getattr(element, "_typed_by_names", None) or [])
-            if n
-        ]
+        names = [str(n) for n in (getattr(element, "_typed_by_names", None) or []) if n]
         if names:
             return names
         single = self._get_element_type(element)
@@ -12867,13 +13443,24 @@ class SemanticAnalyzer:
         self._walk_for_multiplicity_bounds(model, issues)
         return issues
 
-    def _walk_for_multiplicity_bounds(self, element: Any, issues: list[SemanticIssue]) -> None:
+    def _walk_for_multiplicity_bounds(
+        self, element: Any, issues: list[SemanticIssue]
+    ) -> None:
         """Walk model to check multiplicity bounds."""
         if element is None:
             return
 
         elem_type = type(element).__name__
-        if elem_type in ("Part", "Item", "Port", "Attribute", "Action", "Reference", "Constraint", "Requirement"):
+        if elem_type in (
+            "Part",
+            "Item",
+            "Port",
+            "Attribute",
+            "Action",
+            "Reference",
+            "Constraint",
+            "Requirement",
+        ):
             grammar = getattr(element, "grammar", None)
             if grammar is not None:
                 self._check_grammar_multiplicity(grammar, element, issues)
@@ -12922,13 +13509,15 @@ class SemanticAnalyzer:
                     if lower is not None and upper is not None:
                         if lower > upper:
                             name = getattr(element, "name", "<anonymous>")
-                            issues.append(SemanticIssue(
-                                severity="error",
-                                code="INVALID_MULTIPLICITY_BOUNDS",
-                                message=f"Invalid multiplicity [{lower}..{upper}] on '{name}': lower bound exceeds upper bound",
-                                element=element,
-                                reference=f"[{lower}..{upper}]",
-                            ))
+                            issues.append(
+                                SemanticIssue(
+                                    severity="error",
+                                    code="INVALID_MULTIPLICITY_BOUNDS",
+                                    message=f"Invalid multiplicity [{lower}..{upper}] on '{name}': lower bound exceeds upper bound",
+                                    element=element,
+                                    reference=f"[{lower}..{upper}]",
+                                )
+                            )
 
     def _extract_bound_value_from_member(self, member: Any) -> Optional[int]:
         """Extract the numeric value from a MultiplicityExpressionMember.
@@ -12983,53 +13572,63 @@ class SemanticAnalyzer:
         if isinstance(element, Package):
             # Packages should be PascalCase
             if not self._is_pascal_case(name):
-                issues.append(SemanticIssue(
-                    severity="warning",
-                    code="NAMING_CONVENTION",
-                    message=f"Package '{name}' should be PascalCase (e.g., '{self._to_pascal_case(name)}')",
-                    element=element,
-                    reference=name,
-                ))
+                issues.append(
+                    SemanticIssue(
+                        severity="warning",
+                        code="NAMING_CONVENTION",
+                        message=f"Package '{name}' should be PascalCase (e.g., '{self._to_pascal_case(name)}')",
+                        element=element,
+                        reference=name,
+                    )
+                )
         elif is_def:
             # Definitions should be PascalCase
             if not self._is_pascal_case(name):
-                issues.append(SemanticIssue(
-                    severity="warning",
-                    code="NAMING_CONVENTION",
-                    message=f"Definition '{name}' should be PascalCase (e.g., '{self._to_pascal_case(name)}')",
-                    element=element,
-                    reference=name,
-                ))
+                issues.append(
+                    SemanticIssue(
+                        severity="warning",
+                        code="NAMING_CONVENTION",
+                        message=f"Definition '{name}' should be PascalCase (e.g., '{self._to_pascal_case(name)}')",
+                        element=element,
+                        reference=name,
+                    )
+                )
         elif sysml_type == "attribute":
             # Attributes should be camelCase
             if not self._is_camel_case(name):
-                issues.append(SemanticIssue(
-                    severity="warning",
-                    code="NAMING_CONVENTION",
-                    message=f"Attribute '{name}' should be camelCase (e.g., '{self._to_camel_case(name)}')",
-                    element=element,
-                    reference=name,
-                ))
+                issues.append(
+                    SemanticIssue(
+                        severity="warning",
+                        code="NAMING_CONVENTION",
+                        message=f"Attribute '{name}' should be camelCase (e.g., '{self._to_camel_case(name)}')",
+                        element=element,
+                        reference=name,
+                    )
+                )
         elif sysml_type == "port":
             # Ports should be camelCase
             if not self._is_camel_case(name):
-                issues.append(SemanticIssue(
-                    severity="warning",
-                    code="NAMING_CONVENTION",
-                    message=f"Port '{name}' should be camelCase (e.g., '{self._to_camel_case(name)}')",
-                    element=element,
-                    reference=name,
-                ))
+                issues.append(
+                    SemanticIssue(
+                        severity="warning",
+                        code="NAMING_CONVENTION",
+                        message=f"Port '{name}' should be camelCase (e.g., '{self._to_camel_case(name)}')",
+                        element=element,
+                        reference=name,
+                    )
+                )
         else:
             # Other usages should be camelCase
             if not self._is_camel_case(name):
-                issues.append(SemanticIssue(
-                    severity="warning",
-                    code="NAMING_CONVENTION",
-                    message=f"Usage '{name}' should be camelCase (e.g., '{self._to_camel_case(name)}')",
-                    element=element,
-                    reference=name,
-                ))
+                issues.append(
+                    SemanticIssue(
+                        severity="warning",
+                        code="NAMING_CONVENTION",
+                        message=f"Usage '{name}' should be camelCase (e.g., '{self._to_camel_case(name)}')",
+                        element=element,
+                        reference=name,
+                    )
+                )
 
         children = getattr(element, "children", [])
         for child in children:
@@ -13082,19 +13681,22 @@ class SemanticAnalyzer:
             if isinstance(child, Package):
                 pkg_name = getattr(child, "name", None)
                 if pkg_name is not None and pkg_name != expected_name:
-                    issues.append(SemanticIssue(
-                        severity="warning",
-                        code="FILE_PACKAGE_MISMATCH",
-                        message=f"Top-level package '{pkg_name}' does not match filename '{filename.name}'. "
-                                f"Expected package name '{expected_name}'.",
-                        element=child,
-                        reference=pkg_name,
-                    ))
+                    issues.append(
+                        SemanticIssue(
+                            severity="warning",
+                            code="FILE_PACKAGE_MISMATCH",
+                            message=f"Top-level package '{pkg_name}' does not match filename '{filename.name}'. "
+                            f"Expected package name '{expected_name}'.",
+                            element=child,
+                            reference=pkg_name,
+                        )
+                    )
 
         return issues
 
-
-    def _find_child_scope(self, root: SymbolTable, path: list[str]) -> Optional[SymbolTable]:
+    def _find_child_scope(
+        self, root: SymbolTable, path: list[str]
+    ) -> Optional[SymbolTable]:
         """Find the symbol table scope for a qualified path from the root."""
         current = root
         for part in path:
@@ -13108,6 +13710,7 @@ class SemanticAnalyzer:
 # ---------------------------------------------------------------------------
 # Convenience function
 # ---------------------------------------------------------------------------
+
 
 def analyze(
     model: Any,
@@ -13152,8 +13755,12 @@ def analyze(
         convenient access to ``.errors`` and ``.warnings`` properties.
     """
     issues = SemanticAnalyzer().analyze(
-        model, library=library, filename=filename, style_checks=style_checks,
-        uncovered_scope=uncovered_scope, uncovered_leaf_only=uncovered_leaf_only,
+        model,
+        library=library,
+        filename=filename,
+        style_checks=style_checks,
+        uncovered_scope=uncovered_scope,
+        uncovered_leaf_only=uncovered_leaf_only,
     )
     result = AnalysisResult(issues)
     if strict:
@@ -13164,6 +13771,7 @@ def analyze(
 # ---------------------------------------------------------------------------
 # Constant folding / static expression reduction (v0.55.0 — Phase C)
 # ---------------------------------------------------------------------------
+
 
 def const_fold(expr_dict: Any) -> Optional[Any]:
     """Statically evaluate a deterministic literal expression.
@@ -13188,7 +13796,11 @@ def const_fold(expr_dict: Any) -> Optional[Any]:
         return None
 
     # Locate the top ConditionalExpression if given an OwnedExpression
-    node = expr_dict.get("expression") if expr_dict.get("name") == "OwnedExpression" else expr_dict
+    node = (
+        expr_dict.get("expression")
+        if expr_dict.get("name") == "OwnedExpression"
+        else expr_dict
+    )
     if node.get("name") == "OwnedExpression":
         node = node.get("expression")
     value = _fold_node(node)
@@ -13219,6 +13831,7 @@ def _fold_text(text: str) -> Optional[Any]:
 def _eval_arith_ast(node: Any) -> Optional[Any]:
     """Evaluate a restricted arithmetic AST (numbers, + - * / % **, unary +-, parens)."""
     import ast as _ast
+
     if isinstance(node, _ast.Constant):
         if isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
             return node.value
@@ -13243,7 +13856,7 @@ def _eval_arith_ast(node: Any) -> Optional[Any]:
             if isinstance(node.op, _ast.Mod):
                 return left % right
             if isinstance(node.op, _ast.Pow):
-                return left ** right
+                return left**right
         except (TypeError, ZeroDivisionError, OverflowError):
             return None
         return None
@@ -13375,7 +13988,7 @@ def _fold_node(node: Any) -> Optional[Any]:
                 if rhs is None or not isinstance(rhs, (int, float)):
                     return None
                 try:
-                    result = result ** rhs
+                    result = result**rhs
                 except (TypeError, OverflowError, ZeroDivisionError):
                     return None
             return result
@@ -13461,7 +14074,7 @@ def _fold_exponent(base_node, rhs_node):
     if base is None or rhs is None:
         return None
     try:
-        return base ** rhs
+        return base**rhs
     except (TypeError, OverflowError, ZeroDivisionError):
         return None
 
@@ -13482,7 +14095,9 @@ class _GrammarFeature:
 
     is_definition = False
 
-    def __init__(self, name: str, typed_by: Optional[str] = None, owner: Any = None) -> None:
+    def __init__(
+        self, name: str, typed_by: Optional[str] = None, owner: Any = None
+    ) -> None:
         self.name = name
         self._typed_by_name = typed_by
         self.parent = owner
@@ -13544,7 +14159,11 @@ def _typing_name_of(node: Any) -> Optional[str]:
             continue
         for ft in getattr(typing, "relationships", []) or []:
             relationship = getattr(ft, "relationship", None)
-            type_ref = getattr(relationship, "type", None) if relationship is not None else None
+            type_ref = (
+                getattr(relationship, "type", None)
+                if relationship is not None
+                else None
+            )
             qn = getattr(type_ref, "type", None) if type_ref is not None else None
             names = getattr(qn, "names", []) if qn is not None else None
             if names:
@@ -13590,7 +14209,10 @@ def _is_body_declaration(node: Any) -> bool:
     """True for a body item that declares a feature of its own."""
     if not type(node).__name__.endswith(("Usage", "Definition")):
         return False
-    return getattr(node, "declaration", None) is not None or _declared_feature_name(node) is not None
+    return (
+        getattr(node, "declaration", None) is not None
+        or _declared_feature_name(node) is not None
+    )
 
 
 def _grammar_declared_name(node: Any, depth: int = 0) -> Optional[str]:
@@ -13623,7 +14245,9 @@ def _grammar_scoped_declarations(
     stop = frozenset(stop_names)
     found: list[tuple[str, Optional[str]]] = []
     budget = [400]
-    stack: list[tuple[Any, int]] = [(child, 0) for child in reversed(_grammar_children(body))]
+    stack: list[tuple[Any, int]] = [
+        (child, 0) for child in reversed(_grammar_children(body))
+    ]
     while stack and budget[0] > 0:
         node, depth = stack.pop()
         budget[0] -= 1

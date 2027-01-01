@@ -57,9 +57,7 @@ def test_redefinition_chain_through_typed_subsetting():
 
 def test_missing_member_still_undefined():
     """Control: a member absent from Board is still an error."""
-    source = (_LIB % "snapshot now :> rack").replace(
-        "part :>> pin;", "part :>> pxin;"
-    )
+    source = (_LIB % "snapshot now :> rack").replace("part :>> pin;", "part :>> pxin;")
     assert _errors(source) == ["pxin"]
 
 

@@ -36,12 +36,23 @@ from typing import Any, Optional, Union
 
 try:
     from diagramboxes import (
-        Diagram, Node, Edge,
-        InitialPseudostate, JunctionPseudostate,
-        ChoicePseudostate, ForkPseudostate, JoinPseudostate,
-        FinalState, TerminatePseudostate,
-        HistoryPseudostate, EntryPoint, ExitPoint, StateNode,
-        OPEN, NONE, DASHED,
+        Diagram,
+        Node,
+        Edge,
+        InitialPseudostate,
+        JunctionPseudostate,
+        ChoicePseudostate,
+        ForkPseudostate,
+        JoinPseudostate,
+        FinalState,
+        TerminatePseudostate,
+        HistoryPseudostate,
+        EntryPoint,
+        ExitPoint,
+        StateNode,
+        OPEN,
+        NONE,
+        DASHED,
     )
 except ImportError as _exc:  # pragma: no cover
     raise ImportError(
@@ -62,8 +73,7 @@ def _assert_diagramboxes_capable(diagram_cls=Diagram) -> None:
     import inspect
 
     add_node = getattr(diagram_cls, "add_node", None)
-    if add_node is not None and "chamfer" in inspect.signature(
-            add_node).parameters:
+    if add_node is not None and "chamfer" in inspect.signature(add_node).parameters:
         return
     raise ImportError(
         "boxes_view's v2 action-flow shapes need diagramboxes >= 0.15.1\n"
@@ -112,11 +122,15 @@ def _extract_target_from_succession(transition_succession: dict) -> Optional[str
     # = outermost-to-innermost segment of the chain.
     def collect_chains(node, parts):
         if isinstance(node, dict):
-            if (node.get("name") == "OwnedFeatureChaining"
-                    and isinstance(node.get("chainingFeature"), dict)):
+            if node.get("name") == "OwnedFeatureChaining" and isinstance(
+                node.get("chainingFeature"), dict
+            ):
                 cf = node["chainingFeature"]
-                if (cf.get("name") == "QualifiedName"
-                        and isinstance(cf.get("names"), list) and cf["names"]):
+                if (
+                    cf.get("name") == "QualifiedName"
+                    and isinstance(cf.get("names"), list)
+                    and cf["names"]
+                ):
                     parts.append(cf["names"][-1])
             for v in node.values():
                 collect_chains(v, parts)
@@ -133,6 +147,7 @@ def _extract_target_from_succession(transition_succession: dict) -> Optional[str
 
 def _extract_accept_trigger(transition_usage: dict) -> Optional[str]:
     """Return the accept-trigger signal name from a TransitionUsage dict."""
+
     def find_first_named(n, target):
         if isinstance(n, dict):
             if n.get("name") == target:
@@ -159,8 +174,14 @@ def _extract_accept_trigger(transition_usage: dict) -> Optional[str]:
 
 def _extract_transition_elements(transition_usage: dict) -> dict:
     """Return dict with keys: source, target, trigger, guard, name."""
-    info = {"name": None, "source": None, "target": None,
-            "trigger": None, "guard": None, "effect": None}
+    info = {
+        "name": None,
+        "source": None,
+        "target": None,
+        "trigger": None,
+        "guard": None,
+        "effect": None,
+    }
     decl = transition_usage.get("declaration", {})
     decl_decl = decl.get("declaration", {}) if isinstance(decl, dict) else {}
     ident = decl_decl.get("identification", {}) if isinstance(decl_decl, dict) else {}
@@ -188,8 +209,7 @@ def _extract_transition_elements(transition_usage: dict) -> dict:
             if trigger:
                 info["trigger"] = trigger
             else:
-                info["trigger"] = _extract_accept_trigger(
-                    transition_usage)
+                info["trigger"] = _extract_accept_trigger(transition_usage)
             if guard and info["guard"] is None:
                 info["guard"] = guard
         elif nm == "GuardExpressionMember":
@@ -208,6 +228,7 @@ def _extract_guard_expression(guard_member: dict) -> Optional[str]:
     label snippet.  If the expression is complex we return ``None`` and
     the caller will simply omit the guard from the diagram label.
     """
+
     def find_first_named(n, target):
         if isinstance(n, dict):
             if n.get("name") == target:
@@ -299,11 +320,9 @@ def _payload_trigger_guard(trigger_member: dict) -> tuple:
             if kind.get("isAfter") or kind.get("isAt"):
                 expr_text = None
                 for oem in _as_list(trigger_expr.get("ownedRelationship")):
-                    expr = (oem.get("ownedRelatedElement") or {}).get(
-                        "expression")
+                    expr = (oem.get("ownedRelatedElement") or {}).get("expression")
                     if expr:
-                        expr_text = _expression_text(expr) or \
-                            _qualified_name_leaf(expr)
+                        expr_text = _expression_text(expr) or _qualified_name_leaf(expr)
                         if expr_text:
                             break
                 word = "after" if kind.get("isAfter") else "at"
@@ -312,11 +331,9 @@ def _payload_trigger_guard(trigger_member: dict) -> tuple:
             if not kind.get("isWhen"):
                 continue
             for oem in _as_list(trigger_expr.get("ownedRelationship")):
-                expr = (oem.get("ownedRelatedElement") or {}).get(
-                    "expression")
+                expr = (oem.get("ownedRelatedElement") or {}).get("expression")
                 if expr:
-                    guard = _expression_text(expr) or \
-                        _qualified_name_leaf(expr)
+                    guard = _expression_text(expr) or _qualified_name_leaf(expr)
         return trigger, guard
     return None, None
 
@@ -325,14 +342,16 @@ def _effect_text(effect_member: dict):
     """Recover a readable effect name/text from an EffectBehaviorMember."""
     from sysmlpy.evaluator import _expression_text
 
-    node = effect_member.get("memberElement") or \
-        effect_member.get("ownedRelatedElement") or {}
+    node = (
+        effect_member.get("memberElement")
+        or effect_member.get("ownedRelatedElement")
+        or {}
+    )
     if not isinstance(node, dict):
         return None
     # Assignment effect (``do x := 5``): perform declaration with a
     # reference target and a value part — render ``target := value``.
-    usage = node.get("usage") if isinstance(node.get("usage"), dict) \
-        else None
+    usage = node.get("usage") if isinstance(node.get("usage"), dict) else None
     decl = usage.get("declaration") if usage else None
     if isinstance(decl, dict) and decl.get("valuepart"):
         target = _qualified_name_leaf(decl.get("ownedRelationship") or {})
@@ -368,6 +387,7 @@ def _state_action_label(member_name: str) -> str:
 
 def _extract_action_reference(state_action_usage: dict) -> Optional[str]:
     """Try to recover a short action-name reference for entry/do/exit."""
+
     def find_first_named(n, target):
         if isinstance(n, dict):
             if n.get("name") == target:
@@ -437,8 +457,11 @@ def _pseudostate_kind(usage: dict) -> Optional[str]:
 
     def _hunt(x):
         if isinstance(x, dict):
-            if x.get("name") == "QualifiedName" and \
-                    isinstance(x.get("names"), list) and x["names"]:
+            if (
+                x.get("name") == "QualifiedName"
+                and isinstance(x.get("names"), list)
+                and x["names"]
+            ):
                 qns.append(x["names"])
             for v in x.values():
                 _hunt(v)
@@ -472,8 +495,9 @@ def _state_declared_name(state_usage: dict) -> Optional[str]:
     return None
 
 
-def _collect_state_body(items: list, prefix: str = "",
-                        is_parallel: Optional[bool] = None) -> dict:
+def _collect_state_body(
+    items: list, prefix: str = "", is_parallel: Optional[bool] = None
+) -> dict:
     """Walk one ``StateDefBody`` / ``StateUsageBody`` item list.
 
     Returns a dict with keys::
@@ -498,7 +522,9 @@ def _collect_state_body(items: list, prefix: str = "",
         "transitions": [],
         "composites": [],
         "pseudostates": [],
-        "entry": None, "do": None, "exit": None,
+        "entry": None,
+        "do": None,
+        "exit": None,
     }
 
     for item in items:
@@ -538,16 +564,20 @@ def _collect_state_body(items: list, prefix: str = "",
         # recognizable member is present — these are members of the
         # enclosing region, not of a substate)
         entry_do_exit_handled = False
-        for member_key, slot in (("EntryActionMember", "entry"),
-                                  ("DoActionMember", "do"),
-                                  ("ExitActionMember", "exit")):
+        for member_key, slot in (
+            ("EntryActionMember", "entry"),
+            ("DoActionMember", "do"),
+            ("ExitActionMember", "exit"),
+        ):
             am = _top_member(item, member_key)
             if am is not None:
                 orel = am.get("ownedRelatedElement", {})
-                ref = _extract_action_reference(orel) if isinstance(orel, dict) else None
+                ref = (
+                    _extract_action_reference(orel) if isinstance(orel, dict) else None
+                )
                 if ref:
                     if prefix and ref.startswith(prefix):
-                        ref = ref[len(prefix):]
+                        ref = ref[len(prefix) :]
                     result[slot] = ref
                 else:
                     result[slot] = result[slot] or ""
@@ -569,33 +599,61 @@ def _collect_state_body(items: list, prefix: str = "",
                         sname = _state_declared_name(su)
                         if sname:
                             result["pseudostates"].append(
-                                {"name": sname, "kind": "history"})
+                                {"name": sname, "kind": "history"}
+                            )
                         continue
                     sname = _state_declared_name(su)
                     if sname:
                         sub_body = su.get("body", {})
-                        sub_def_body = sub_body.get("body", {}) if isinstance(sub_body, dict) else {}
-                        sub_part = sub_def_body.get("part", {}) if isinstance(sub_def_body, dict) else {}
-                        sub_items = sub_part.get("item", []) if isinstance(sub_part, dict) else []
-                        sub_parallel = bool(sub_def_body.get("isParallel")) if isinstance(sub_def_body, dict) else False
+                        sub_def_body = (
+                            sub_body.get("body", {})
+                            if isinstance(sub_body, dict)
+                            else {}
+                        )
+                        sub_part = (
+                            sub_def_body.get("part", {})
+                            if isinstance(sub_def_body, dict)
+                            else {}
+                        )
+                        sub_items = (
+                            sub_part.get("item", [])
+                            if isinstance(sub_part, dict)
+                            else []
+                        )
+                        sub_parallel = (
+                            bool(sub_def_body.get("isParallel"))
+                            if isinstance(sub_def_body, dict)
+                            else False
+                        )
                         if sub_items:
-                            inner = _collect_state_body(sub_items, prefix=f"{prefix}{sname}.",
-                                                        is_parallel=sub_parallel)
-                            result["composites"].append({
-                                "name": sname,
-                                "items": sub_items,
-                                **inner,
-                            })
+                            inner = _collect_state_body(
+                                sub_items,
+                                prefix=f"{prefix}{sname}.",
+                                is_parallel=sub_parallel,
+                            )
+                            result["composites"].append(
+                                {
+                                    "name": sname,
+                                    "items": sub_items,
+                                    **inner,
+                                }
+                            )
                             result["states"].append({"name": sname, **inner})
                         else:
-                            result["states"].append({
-                                "name": sname,
-                                "parallel": False,
-                                "entry": None, "do": None, "exit": None,
-                                "states": [], "initial": None,
-                                "transitions": [], "composites": [],
-                                "pseudostates": [],
-                            })
+                            result["states"].append(
+                                {
+                                    "name": sname,
+                                    "parallel": False,
+                                    "entry": None,
+                                    "do": None,
+                                    "exit": None,
+                                    "states": [],
+                                    "initial": None,
+                                    "transitions": [],
+                                    "composites": [],
+                                    "pseudostates": [],
+                                }
+                            )
                         continue
 
         # History / pseudostate markers as bare references in a state
@@ -603,28 +661,27 @@ def _collect_state_body(items: list, prefix: str = "",
         # not states; sim treats transitions targeting them as history
         # re-entries.
         ps_name, ps_kind = None, None
-        for member_name in ("NonOccurrenceUsageMember",
-                            "OccurrenceUsageMember"):
+        for member_name in ("NonOccurrenceUsageMember", "OccurrenceUsageMember"):
             pm = _top_member(item, member_name)
             if pm is None:
                 continue
             orel = pm.get("ownedRelatedElement")
-            orel_list = orel if isinstance(orel, list) else (
-                [orel] if isinstance(orel, dict) else [])
+            orel_list = (
+                orel
+                if isinstance(orel, list)
+                else ([orel] if isinstance(orel, dict) else [])
+            )
             for oe in orel_list:
-                usage = (oe.get("ownedRelatedElement")
-                         if isinstance(oe, dict) else None)
+                usage = oe.get("ownedRelatedElement") if isinstance(oe, dict) else None
                 if isinstance(usage, dict):
                     kind = _pseudostate_kind(usage)
                     if kind:
                         ps_name, ps_kind = usage, kind
         if ps_name is not None:
-            fd = ((ps_name.get("declaration") or {}).get("declaration")
-                  or {})
+            fd = (ps_name.get("declaration") or {}).get("declaration") or {}
             nm = (fd.get("identification") or {}).get("declaredName")
             if nm:
-                result["pseudostates"].append(
-                    {"name": nm, "kind": ps_kind})
+                result["pseudostates"].append({"name": nm, "kind": ps_kind})
             continue
 
         # If this item was a pure entry/do/exit member, we already
@@ -632,17 +689,21 @@ def _collect_state_body(items: list, prefix: str = "",
         if entry_do_exit_handled:
             continue
         # entry/do/exit on the enclosing state
-        for member_key, slot in (("EntryActionMember", "entry"),
-                                  ("DoActionMember", "do"),
-                                  ("ExitActionMember", "exit")):
+        for member_key, slot in (
+            ("EntryActionMember", "entry"),
+            ("DoActionMember", "do"),
+            ("ExitActionMember", "exit"),
+        ):
             am = _find_named(item, member_key)
             if am is not None:
                 orel = am.get("ownedRelatedElement", {})
-                ref = _extract_action_reference(orel) if isinstance(orel, dict) else None
+                ref = (
+                    _extract_action_reference(orel) if isinstance(orel, dict) else None
+                )
                 if ref:
                     # Strip the running prefix already attached to deeper names
                     if prefix and ref.startswith(prefix):
-                        ref = ref[len(prefix):]
+                        ref = ref[len(prefix) :]
                     result[slot] = ref
                 else:
                     # Empty action — still represent it (e.g. ``entry;``)
@@ -674,8 +735,13 @@ def _extract_target_transition_usage(ttu: dict) -> Optional[dict]:
     enclosing region.  We set ``source=None`` here so the build phase
     can back-fill it from "the most recently emitted state".
     """
-    info = {"name": None, "source": None, "target": None,
-            "trigger": None, "guard": None}
+    info = {
+        "name": None,
+        "source": None,
+        "target": None,
+        "trigger": None,
+        "guard": None,
+    }
     info["effect"] = None
     rel1 = ttu.get("ownedRelationship1", {})
     if isinstance(rel1, dict) and rel1.get("name") == "TriggerActionMember":
@@ -686,8 +752,7 @@ def _extract_target_transition_usage(ttu: dict) -> Optional[dict]:
             payload = _find_named(rel1, "PayloadParameter")
             if payload is not None:
                 qn = _find_named(payload, "QualifiedName")
-                if qn and isinstance(qn.get("names"), list) and \
-                        qn["names"]:
+                if qn and isinstance(qn.get("names"), list) and qn["names"]:
                     info["trigger"] = qn["names"][-1]
         if guard and info["guard"] is None:
             info["guard"] = guard
@@ -720,6 +785,7 @@ def _extract_accept_then_shorthand(state_body_item: dict) -> Optional[dict]:
     """
     # Locate the accept trigger via TriggerActionMember / AcceptActionUsage
     trigger = None
+
     def find_first_named(n, target):
         if isinstance(n, dict):
             if n.get("name") == target:
@@ -734,6 +800,7 @@ def _extract_accept_then_shorthand(state_body_item: dict) -> Optional[dict]:
                 if r is not None:
                     return r
         return None
+
     payload = find_first_named(state_body_item, "PayloadParameter")
     if payload:
         qn = find_first_named(payload, "QualifiedName")
@@ -753,8 +820,13 @@ def _extract_accept_then_shorthand(state_body_item: dict) -> Optional[dict]:
     # resolve it as "previous declared state".  For now return None unless
     # both trigger and target are present.
     if trigger is not None and target is not None:
-        return {"name": None, "source": None, "target": target,
-                "trigger": trigger, "guard": None}
+        return {
+            "name": None,
+            "source": None,
+            "target": target,
+            "trigger": trigger,
+            "guard": None,
+        }
     return None
 
 
@@ -778,7 +850,9 @@ def _state_body_items(state_def_like: dict) -> tuple:
     if isinstance(inner, dict) and "part" in inner:
         part = inner.get("part") or {}
         items = part.get("item", []) if isinstance(part, dict) else []
-        is_parallel = bool(inner.get("isParallel")) if isinstance(inner, dict) else False
+        is_parallel = (
+            bool(inner.get("isParallel")) if isinstance(inner, dict) else False
+        )
         return items, is_parallel
     return [], False
 
@@ -905,13 +979,17 @@ def as_state_transition_view_boxes(
     if focus is not None:
         candidates = [m for m in machines if m["name"] == focus]
         if not candidates:
-            raise ValueError(f"No state def named {focus!r}; found {[m['name'] for m in machines]}")
+            raise ValueError(
+                f"No state def named {focus!r}; found {[m['name'] for m in machines]}"
+            )
         sm = candidates[0]
     elif len(machines) == 1:
         sm = machines[0]
     else:
         sm = machines[0]
-        print(f"[boxes_view] multiple state defs found: {[m['name'] for m in machines]}; rendering {sm['name']!r}. Pass focus= to choose.")
+        print(
+            f"[boxes_view] multiple state defs found: {[m['name'] for m in machines]}; rendering {sm['name']!r}. Pass focus= to choose."
+        )
 
     d = Diagram()
     state_nodes: dict[str, Node] = {}
@@ -962,13 +1040,16 @@ def as_state_transition_view_boxes(
                 state_nodes[comp_full] = d.add_node(
                     comp["name"],
                     stereotypes=["state", "parallel"],
-                    attributes=attrs, rounded=True,
+                    attributes=attrs,
+                    rounded=True,
                     parent=parent_node,
                 )
             else:
                 state_nodes[comp_full] = d.add_node(
-                    comp["name"], stereotypes=["state"],
-                    attributes=attrs, rounded=True,
+                    comp["name"],
+                    stereotypes=["state"],
+                    attributes=attrs,
+                    rounded=True,
                     parent=parent_node,
                 )
             _build(comp, namespace=comp_full, parent_node=state_nodes[comp_full])
@@ -982,7 +1063,10 @@ def as_state_transition_view_boxes(
             full = sname if not namespace else f"{namespace}.{sname}"
             attrs = _state_attributes(state)
             state_nodes[full] = d.add_node(
-                sname, stereotypes=["state"], attributes=attrs, rounded=True,
+                sname,
+                stereotypes=["state"],
+                attributes=attrs,
+                rounded=True,
                 parent=parent_node,
             )
 
@@ -1027,7 +1111,9 @@ def as_state_transition_view_boxes(
             if namespace:
                 pref = [c for c in cands if c.startswith(namespace + ".")]
                 cands = pref or cands
-            print(f"[boxes_view] ambiguous endpoint {name!r}: {cands}; using {cands[0]!r}")
+            print(
+                f"[boxes_view] ambiguous endpoint {name!r}: {cands}; using {cands[0]!r}"
+            )
             return state_nodes[cands[0]]
         return None
 
@@ -1050,7 +1136,9 @@ def as_state_transition_view_boxes(
             if tgt is not None:
                 d.add_edge(initial_node, tgt, source_style=NONE, target_style=NONE)
             else:
-                print(f"[boxes_view] initial target {level['initial']!r} not resolvable from namespace {namespace!r}")
+                print(
+                    f"[boxes_view] initial target {level['initial']!r} not resolvable from namespace {namespace!r}"
+                )
         for tr in level["transitions"]:
             if tr["source"] is None:
                 # Implicit source = most-recent declared state in region
@@ -1059,7 +1147,9 @@ def as_state_transition_view_boxes(
                 src = _resolve(tr["source"], namespace)
             dst = _resolve(tr["target"], namespace)
             if src is None or dst is None:
-                print(f"[boxes_view] transition {tr.get('name')!r}: missing endpoint (src={tr['source']}, dst={tr['target']}) [ns={namespace!r}]")
+                print(
+                    f"[boxes_view] transition {tr.get('name')!r}: missing endpoint (src={tr['source']}, dst={tr['target']}) [ns={namespace!r}]"
+                )
                 continue
             # Compose trigger and guard into the edge label.
             label_parts = []
@@ -1107,12 +1197,20 @@ __all__ = [
     "as_state_transition_view_boxes",
     "render_state_transition_view",
     "render_state_transition_view_svg",
-    "InitialPseudostate", "JunctionPseudostate",
-    "ChoicePseudostate", "ForkPseudostate", "JoinPseudostate",
-    "FinalState", "TerminatePseudostate",
-    "HistoryPseudostate", "EntryPoint", "ExitPoint", "StateNode",
+    "InitialPseudostate",
+    "JunctionPseudostate",
+    "ChoicePseudostate",
+    "ForkPseudostate",
+    "JoinPseudostate",
+    "FinalState",
+    "TerminatePseudostate",
+    "HistoryPseudostate",
+    "EntryPoint",
+    "ExitPoint",
+    "StateNode",
     # declared SysML v2 views (issue #269)
-    "as_declared_view_boxes", "render_declared_view",
+    "as_declared_view_boxes",
+    "render_declared_view",
     "render_declared_view_svg",
 ]
 
@@ -1250,6 +1348,7 @@ def as_interconnection_view_boxes(
     from sysmlpy.plantuml import _extract_connections
 
     import sysmlpy as _sysmlpy
+
     if isinstance(model, str):
         model = _sysmlpy.loads(model)
     elif isinstance(model, dict):
@@ -1258,7 +1357,7 @@ def as_interconnection_view_boxes(
         raise TypeError(f"Unsupported model type: {type(model).__name__}")
 
     # ---- 1. catalog part / reference usages with their part parent ------
-    catalog: dict = {}     # name -> [element, parent_name | None]
+    catalog: dict = {}  # name -> [element, parent_name | None]
 
     def _scan(el, pkey):
         st = getattr(el, "sysml_type", None)
@@ -1269,19 +1368,22 @@ def as_interconnection_view_boxes(
                 catalog[nm] = [el, pkey]
             if st == "part":
                 pkey = nm
-            for c in (getattr(el, "children", None) or []):
+            for c in getattr(el, "children", None) or []:
                 _scan(c, pkey)
             return
         if is_def:
             # Members of a definition are not usages of a rendered box;
             # ports/attributes surface through the typed-by chain instead.
             return
-        for c in (getattr(el, "children", None) or []):
+        for c in getattr(el, "children", None) or []:
             _scan(c, pkey)
 
     top = getattr(model, "children", None) or []
-    if (len(top) == 1 and getattr(top[0], "sysml_type", None) == "package"
-            and getattr(top[0], "name", None) == "Model"):
+    if (
+        len(top) == 1
+        and getattr(top[0], "sysml_type", None) == "package"
+        and getattr(top[0], "name", None) == "Model"
+    ):
         top = top[0].children or []
     for c in top:
         _scan(c, None)
@@ -1365,20 +1467,21 @@ def as_interconnection_view_boxes(
                 return
             seen.add(aname)
             atb = getattr(a, "typed_by_name", None)
-            labels.append(
-                f"+ {aname} : {atb.split('::')[-1]}" if atb else f"+ {aname}")
+            labels.append(f"+ {aname} : {atb.split('::')[-1]}" if atb else f"+ {aname}")
 
         if el is None:
             return []
-        for c in (getattr(el, "children", None) or []):
-            if (getattr(c, "sysml_type", "") == "attribute"
-                    and not getattr(c, "is_definition", False)):
+        for c in getattr(el, "children", None) or []:
+            if getattr(c, "sysml_type", "") == "attribute" and not getattr(
+                c, "is_definition", False
+            ):
                 add(c)
         tb = getattr(el, "typed_by_name", None)
         for d_el in _iv_definition_chain(model, tb):
-            for c in (getattr(d_el, "children", None) or []):
-                if (getattr(c, "sysml_type", "") == "attribute"
-                        and not getattr(c, "is_definition", False)):
+            for c in getattr(d_el, "children", None) or []:
+                if getattr(c, "sysml_type", "") == "attribute" and not getattr(
+                    c, "is_definition", False
+                ):
                     add(c)
         return labels
 
@@ -1399,19 +1502,21 @@ def as_interconnection_view_boxes(
         result = []
         if el is None or getattr(el, "sysml_type", "") != "part":
             return result
-        for c in (getattr(el, "children", None) or []):
-            if (getattr(c, "sysml_type", "") == "port"
-                    and not getattr(c, "is_definition", False)):
+        for c in getattr(el, "children", None) or []:
+            if getattr(c, "sysml_type", "") == "port" and not getattr(
+                c, "is_definition", False
+            ):
                 result.append(c)
         tb = getattr(el, "typed_by_name", None)
         for d_el in _iv_definition_chain(model, tb):
-            for c in (getattr(d_el, "children", None) or []):
-                if (getattr(c, "sysml_type", "") == "port"
-                        and not getattr(c, "is_definition", False)):
+            for c in getattr(d_el, "children", None) or []:
+                if getattr(c, "sysml_type", "") == "port" and not getattr(
+                    c, "is_definition", False
+                ):
                     result.append(c)
         return result
 
-    port_of: dict = {}     # (node id, label) -> Port
+    port_of: dict = {}  # (node id, label) -> Port
 
     def _add_port(node, label, direction, is_source):
         if not label:
@@ -1431,9 +1536,13 @@ def as_interconnection_view_boxes(
         offset = (len(same) + 1) / 4.0 if same else None
         if offset is not None and offset > 1.0:
             offset = 0.5
-        p = node.add_port(label, side=side,
-                          offset=None if len(same) == 0 else offset,
-                          direction=direction, label_inside=True)
+        p = node.add_port(
+            label,
+            side=side,
+            offset=None if len(same) == 0 else offset,
+            direction=direction,
+            label_inside=True,
+        )
         port_of[key] = p
         return p
 
@@ -1442,8 +1551,7 @@ def as_interconnection_view_boxes(
         el = entry[0] if entry else None
         parent_name = entry[1] if entry else None
         parent_node = nodes.get(parent_name) if parent_name else None
-        is_ref = (el is not None
-                  and getattr(el, "sysml_type", "") == "reference")
+        is_ref = el is not None and getattr(el, "sysml_type", "") == "reference"
         if is_ref:
             stereotypes = ["ref"]
             ref_type = _typed_label_part(nm, el)
@@ -1451,16 +1559,25 @@ def as_interconnection_view_boxes(
             # name row (``«ref» fuelLevel : Tank``), never as a second
             # stereotype keyword.
             display = f"{nm} : {ref_type}" if ref_type else nm
-            nodes[nm] = d.add_node(display, stereotypes=stereotypes,
-                                   attributes=[], rounded=False,
-                                   dashed=True, parent=parent_node)
+            nodes[nm] = d.add_node(
+                display,
+                stereotypes=stereotypes,
+                attributes=[],
+                rounded=False,
+                dashed=True,
+                parent=parent_node,
+            )
         else:
             stereotypes = ["part"]
             typed = _typed_label_part(nm, el)
             display = f"{nm} : {typed}" if typed else nm
-            nodes[nm] = d.add_node(display, stereotypes=stereotypes,
-                                   attributes=_attr_labels(el),
-                                   rounded=True, parent=parent_node)
+            nodes[nm] = d.add_node(
+                display,
+                stereotypes=stereotypes,
+                attributes=_attr_labels(el),
+                rounded=True,
+                parent=parent_node,
+            )
         # Boundary ports with a known direction are created here; ports
         # without one take their side from the connection role below.
         for p_el in _ports_of(el):
@@ -1513,8 +1630,9 @@ def as_interconnection_view_boxes(
             ctype = conn_type.get(cname)
             label = f"{cname} : {ctype}" if ctype else cname
         if sp is not None and tp is not None:
-            d.add_edge(src, dst, source_port=sp, target_port=tp,
-                       label=label, target_style=OPEN)
+            d.add_edge(
+                src, dst, source_port=sp, target_port=tp, label=label, target_style=OPEN
+            )
         else:
             d.add_edge(src, dst, label=label, target_style=OPEN)
 
@@ -1543,9 +1661,11 @@ def render_interconnection_view_boxes_svg(
     d = as_interconnection_view_boxes(model, focus=focus)
     return d.render_svg(routing=routing, scale=scale, **layout_kw)
 
+
 # ---------------------------------------------------------------------------
 # Action flow view (afv) via boxes
 # ---------------------------------------------------------------------------
+
 
 def _afv_kids(value):
     """Normalize a grammar ``children`` value to a list.
@@ -1582,13 +1702,17 @@ def _afv_flow_end(end_member):
             cname = sub.__class__.__name__
             if cname == "FlowEndSubsetting":
                 for q in _afv_kids(getattr(sub, "children", None)):
-                    if q.__class__.__name__ == "QualifiedName" and getattr(q, "names", None):
+                    if q.__class__.__name__ == "QualifiedName" and getattr(
+                        q, "names", None
+                    ):
                         owner = list(q.names)
             elif cname == "FlowFeatureMember":
                 for ff in _afv_kids(getattr(sub, "children", None)):
                     for fr in _afv_kids(getattr(ff, "children", None)):
                         for q in _afv_kids(getattr(fr, "children", None)):
-                            if q.__class__.__name__ == "QualifiedName" and getattr(q, "names", None):
+                            if q.__class__.__name__ == "QualifiedName" and getattr(
+                                q, "names", None
+                            ):
                                 param = list(q.names)
     return owner, param
 
@@ -1619,17 +1743,31 @@ def _afv_action_params(grammar_obj):
             for elem in _afv_kids(getattr(member, "children", None)):
                 for ref in _afv_kids(getattr(elem, "children", None)):
                     decl = getattr(ref, "declaration", None)
-                    fd = getattr(decl, "declaration", None) if decl is not None else None
+                    fd = (
+                        getattr(decl, "declaration", None) if decl is not None else None
+                    )
                     if fd is None or fd.__class__.__name__ != "FeatureDeclaration":
                         continue
                     ident = getattr(fd, "identification", None)
-                    name = getattr(ident, "declaredName", None) if ident is not None else None
+                    name = (
+                        getattr(ident, "declaredName", None)
+                        if ident is not None
+                        else None
+                    )
                     if not name:
                         continue
                     direction = getattr(getattr(ref, "prefix", None), "direction", None)
-                    side = ("in" if getattr(direction, "isIn", None) else
-                            "out" if getattr(direction, "isOut", None) else
-                            "inout" if getattr(direction, "isInOut", None) else None)
+                    side = (
+                        "in"
+                        if getattr(direction, "isIn", None)
+                        else (
+                            "out"
+                            if getattr(direction, "isOut", None)
+                            else (
+                                "inout" if getattr(direction, "isInOut", None) else None
+                            )
+                        )
+                    )
                     params.append((name, side))
     return params
 
@@ -1642,7 +1780,10 @@ def _afv_flows_in_body(grammar_obj, out, depth=0):
     if body is not None and body is not grammar_obj:
         _afv_flows_in_body(body, out, depth + 1)
     for child in _afv_kids(getattr(grammar_obj, "children", None)):
-        if child.__class__.__name__ in ("FlowConnectionUsage", "FlowConnectionDefinition"):
+        if child.__class__.__name__ in (
+            "FlowConnectionUsage",
+            "FlowConnectionDefinition",
+        ):
             out.append(child)
         else:
             _afv_flows_in_body(child, out, depth + 1)
@@ -1674,7 +1815,7 @@ def _afv_succession_ends(succ):
                 rf = getattr(ref, "referencedFeature", None)
                 if rf is not None and getattr(rf, "names", None):
                     seg.extend(rf.names)
-                for chain in (getattr(ref, "elements", None) or []):
+                for chain in getattr(ref, "elements", None) or []:
                     for oc in _afv_kids(getattr(chain, "children", None)):
                         cf = getattr(oc, "chainingFeature", None)
                         if cf is not None and getattr(cf, "names", None):
@@ -1688,8 +1829,11 @@ def _afv_uuid_like(name):
     """True for anonymous-element UUID names (suppress as edge labels)."""
     if not name:
         return True
-    return len(name) == 36 and name.count("-") == 4 and all(
-        c in "0123456789abcdef" for c in name.replace("-", ""))
+    return (
+        len(name) == 36
+        and name.count("-") == 4
+        and all(c in "0123456789abcdef" for c in name.replace("-", ""))
+    )
 
 
 def as_action_flow_view_boxes(
@@ -1742,9 +1886,9 @@ def as_action_flow_view_boxes(
         raise TypeError(f"Unsupported model type: {type(model).__name__}")
 
     # ---- 1. collect actions with their nearest action ancestor -------
-    usages = []   # (element, parent_action_element_or_None)
-    defs = []     # action definitions
-    order = {}    # element id -> creation order (stable node placement)
+    usages = []  # (element, parent_action_element_or_None)
+    defs = []  # action definitions
+    order = {}  # element id -> creation order (stable node placement)
 
     def _walk(el, chain):
         st = getattr(el, "sysml_type", None)
@@ -1753,11 +1897,17 @@ def as_action_flow_view_boxes(
                 defs.append(el)
                 order[id(el)] = len(order)
             else:
-                parent = next((a for a in reversed(chain)
-                               if getattr(a, "sysml_type", None) == "action"), None)
+                parent = next(
+                    (
+                        a
+                        for a in reversed(chain)
+                        if getattr(a, "sysml_type", None) == "action"
+                    ),
+                    None,
+                )
                 usages.append((el, parent))
                 order[id(el)] = len(order)
-        for c in (getattr(el, "children", None) or []):
+        for c in getattr(el, "children", None) or []:
             _walk(c, chain + [el])
 
     _walk(model, [])
@@ -1766,8 +1916,8 @@ def as_action_flow_view_boxes(
         raise ValueError("as_action_flow_view_boxes: no actions found")
 
     # ---- 2. collect flows (usage-level + grammar-level with container) --
-    flows = []    # (flow_grammar, flow_name, container_element_or_None)
-    successions = []   # (Succession grammar, name, container_element)
+    flows = []  # (flow_grammar, flow_name, container_element_or_None)
+    successions = []  # (Succession grammar, name, container_element)
     visited_ids = set()
 
     def _scan(el):
@@ -1792,10 +1942,10 @@ def as_action_flow_view_boxes(
                 if id(so) not in visited_ids:
                     visited_ids.add(id(so))
                     successions.append((so, getattr(so, "name", None), el))
-        for c in (getattr(el, "children", None) or []):
+        for c in getattr(el, "children", None) or []:
             _scan(c)
 
-    for child in (getattr(model, "children", None) or []):
+    for child in getattr(model, "children", None) or []:
         _scan(child)
 
     # ---- 3. resolve endpoints: name -> action element -------------------
@@ -1805,7 +1955,7 @@ def as_action_flow_view_boxes(
     for el, _p in usages:
         action_by_name.setdefault(getattr(el, "name", None), el)
 
-    param_names = {}   # element id -> {param name: direction}
+    param_names = {}  # element id -> {param name: direction}
     for el in defs + [u for u, _ in usages]:
         g = getattr(el, "grammar", None)
         if g is not None:
@@ -1821,8 +1971,11 @@ def as_action_flow_view_boxes(
                 typed_def[id(el)] = de
                 if id(de) not in param_names:
                     dg = getattr(de, "grammar", None)
-                    param_names[id(de)] = ({n: s for n, s in _afv_action_params(dg)}
-                                           if dg is not None else {})
+                    param_names[id(de)] = (
+                        {n: s for n, s in _afv_action_params(dg)}
+                        if dg is not None
+                        else {}
+                    )
 
     def _resolve_end(owner, param, container):
         """Map an (owner, param) flow end to (element, port_name) or None."""
@@ -1864,8 +2017,8 @@ def as_action_flow_view_boxes(
         succ2.append((so, sname, sco))
     successions = succ2
 
-    resolved = []   # (from_elem, from_port, to_elem, to_port, label[, dashed])
-    succession_ref_edges = []   # chain-ref pairs w/ a keyword control end
+    resolved = []  # (from_elem, from_port, to_elem, to_port, label[, dashed])
+    succession_ref_edges = []  # chain-ref pairs w/ a keyword control end
     _drawn_edges = set()
 
     def _edge_once(src, dst, label, **kw):
@@ -1877,6 +2030,7 @@ def as_action_flow_view_boxes(
             return
         _drawn_edges.add(key)
         d.add_edge(src, dst, label=label, **kw)
+
     for fgo, fname, container in flows:
         ends = _afv_flow_grammar_ends(fgo)
         if not ends or ends[0] is None or ends[1] is None:
@@ -1899,9 +2053,11 @@ def as_action_flow_view_boxes(
 
     for so, sname, container in successions:
         if sname is None:
-            ident = getattr(getattr(getattr(so, "declaration", None),
-                                    "declaration", None),
-                            "identification", None)
+            ident = getattr(
+                getattr(getattr(so, "declaration", None), "declaration", None),
+                "identification",
+                None,
+            )
             sname = getattr(ident, "declaredName", None)
         ends = _afv_succession_ends(so)
         if len(ends) < 2:
@@ -1911,13 +2067,17 @@ def as_action_flow_view_boxes(
         # start then trigger1' — solid start diamond).  Such ends emit
         # through the chain-ref path (section 6), with the keyword
         # resolved to the same primitive the control-chain pass uses.
-        KW = {"start": ("initial",), "initial": ("initial",),
-              "done": ("final",), "terminate": ("final",)}
+        KW = {
+            "start": ("initial",),
+            "initial": ("initial",),
+            "done": ("final",),
+            "terminate": ("final",),
+        }
         kw_refs = []
         plain_ends = []
         kw_present = False
         for seg in ends[:2]:
-            leaf = (seg[-1] if seg else None)
+            leaf = seg[-1] if seg else None
             if leaf in KW:
                 kw_refs.append(KW[leaf])
                 kw_present = True
@@ -1926,13 +2086,12 @@ def as_action_flow_view_boxes(
         label = None if _afv_uuid_like(sname) else sname
         if kw_present:
             if len(kw_refs) == 1 and len(plain_ends) == 1:
-                (fe, _fport) = _resolve_end(plain_ends[0], None, container)
+                fe, _fport = _resolve_end(plain_ends[0], None, container)
                 if fe is None:
                     continue
                 if container is not None and fe is container:
                     continue
-                succession_ref_edges.append(
-                    (kw_refs[0], ("action", fe), None))
+                succession_ref_edges.append((kw_refs[0], ("action", fe), None))
             elif len(kw_refs) == 2:
                 succession_ref_edges.append((kw_refs[0], kw_refs[1], None))
             continue
@@ -1949,8 +2108,9 @@ def as_action_flow_view_boxes(
     # ---- 3b. which definitions need a box ------------------------------
     parents_needed = {id(p) for _e, p in usages if p is not None}
     containers_needed = {id(c) for _fgo, _n, c in flows if c is not None}
-    defs_to_draw = [d for d in defs
-                    if id(d) in parents_needed or id(d) in containers_needed]
+    defs_to_draw = [
+        d for d in defs if id(d) in parents_needed or id(d) in containers_needed
+    ]
 
     # ---- 3c. focus filter ----------------------------------------------
     keep_ids = None
@@ -1959,10 +2119,11 @@ def as_action_flow_view_boxes(
         if focus_el is None:
             raise ValueError(
                 f"as_action_flow_view_boxes: no action named {focus!r}; "
-                f"found {sorted(n for n in action_by_name if n)}")
+                f"found {sorted(n for n in action_by_name if n)}"
+            )
         # Subtree of the focus action: itself plus every usage whose
         # parent chain (nested actions / owning def) reaches it.
-        parent_chain = {}   # element id -> parent element id
+        parent_chain = {}  # element id -> parent element id
         for el, parent in usages:
             if parent is not None:
                 parent_chain[id(el)] = id(parent)
@@ -1978,8 +2139,8 @@ def as_action_flow_view_boxes(
 
     # ---- 4. build nodes --------------------------------------------------
     d = Diagram()
-    nodes = {}         # element id -> Node
-    ctrl_boxes = {}    # control-chain ref -> diagramboxes primitive
+    nodes = {}  # element id -> Node
+    ctrl_boxes = {}  # control-chain ref -> diagramboxes primitive
 
     def _stereo(el, is_def):
         if is_def:
@@ -1992,8 +2153,13 @@ def as_action_flow_view_boxes(
         if tn:
             name = "{0} : {1}".format(name, tn.split("::")[-1])
         nodes[id(el)] = d.add_node(
-            name, stereotypes=_stereo(el, is_def),
-            attributes=[], chamfer=8, rounded=True, parent=parent_node)
+            name,
+            stereotypes=_stereo(el, is_def),
+            attributes=[],
+            chamfer=8,
+            rounded=True,
+            parent=parent_node,
+        )
         for pname, direction in _params(el, is_def):
             side = "left" if direction == "in" else "right"
             nodes[id(el)].add_port(pname, side=side, label_inside=True)
@@ -2051,8 +2217,7 @@ def as_action_flow_view_boxes(
     for item in resolved:
         fe, fport, te, tport, label = item[:5]
         dashed = item[5] if len(item) > 5 else False
-        if keep_ids is not None and not (
-                id(fe) in keep_ids or id(te) in keep_ids):
+        if keep_ids is not None and not (id(fe) in keep_ids or id(te) in keep_ids):
             continue
         # Under focus, flow partners outside the subtree are still
         # drawn (top-level) so the touching flow has both endpoints.
@@ -2081,6 +2246,7 @@ def as_action_flow_view_boxes(
     # successions with guard conditions as labels.
     try:
         from sysmlpy.plantuml import _extract_control_chains
+
         chains = _extract_control_chains(model)
     except Exception:
         chains = []
@@ -2088,34 +2254,34 @@ def as_action_flow_view_boxes(
     def _ctrl_box(ref, owner_node=None):
         # Chain-scoped node identity: one initial/final per chain,
         # control nodes keyed by their grammar object.
-        if ref == ('initial',):
-            key = ('initial', 'owner%s' % id(owner_node))
+        if ref == ("initial",):
+            key = ("initial", "owner%s" % id(owner_node))
             if key not in ctrl_boxes:
                 # the v2 start node is a solid diamond (the deck's
                 # providePower/p58 start notation, validated 10/10)
                 ctrl_boxes[key] = d.action_start(parent=owner_node)
             return ctrl_boxes[key]
-        if ref == ('final',):
-            key = ('final', 'owner%s' % id(owner_node))
+        if ref == ("final",):
+            key = ("final", "owner%s" % id(owner_node))
             if key not in ctrl_boxes:
-                ctrl_boxes[key] = d.add_done('', parent=owner_node)
+                ctrl_boxes[key] = d.add_done("", parent=owner_node)
             return ctrl_boxes[key]
         kind = ref[0]
-        if kind == 'control':
-            key = ('control', id(ref[1]))
+        if kind == "control":
+            key = ("control", id(ref[1]))
             if key not in ctrl_boxes:
-                kw = getattr(ref[1], 'keyword', None)
-                nm = getattr(ref[1], 'declared_name', None) or ''
-                if kw == 'decide':
+                kw = getattr(ref[1], "keyword", None)
+                nm = getattr(ref[1], "declared_name", None) or ""
+                if kw == "decide":
                     ctrl_boxes[key] = d.add_decision(nm, parent=owner_node)
-                elif kw == 'merge':
+                elif kw == "merge":
                     ctrl_boxes[key] = d.add_merge(nm, parent=owner_node)
-                elif kw == 'fork':
+                elif kw == "fork":
                     ctrl_boxes[key] = d.add_fork(name=nm, parent=owner_node)
                 else:  # join
                     ctrl_boxes[key] = d.add_join(name=nm, parent=owner_node)
             return ctrl_boxes[key]
-        if kind == 'action':
+        if kind == "action":
             return nodes.get(id(ref[1]))
         return None
 
@@ -2139,17 +2305,17 @@ def as_action_flow_view_boxes(
     # named succession statements, and the ref-pairs still bind.  The
     # control primitive parents to the anchor action's owner box.
     def _ref_owner(ref):
-        if ref and ref[0] == 'action':
-            par = getattr(ref[1], 'parent', None)
+        if ref and ref[0] == "action":
+            par = getattr(ref[1], "parent", None)
             if par is not None and id(par) in nodes:
                 return nodes[id(par)]
         return None
 
     for src_ref, dst_ref, label in succession_ref_edges:
         if keep_ids is not None:
-            anchor = (dst_ref[1] if dst_ref[0] == 'action' else None)
+            anchor = dst_ref[1] if dst_ref[0] == "action" else None
             if anchor is None:
-                anchor = (src_ref[1] if src_ref[0] == 'action' else None)
+                anchor = src_ref[1] if src_ref[0] == "action" else None
             if anchor is None or id(anchor) not in keep_ids:
                 continue
         owner_par = _ref_owner(src_ref) or _ref_owner(dst_ref)
@@ -2210,8 +2376,20 @@ _DECLARED_RENDERING_KINDS = (
     (("state transition", "statetransition", "stv", "state"), "state"),
     (("interconnection", "interconnect", "iv"), "interconnection"),
     (("action flow", "actionflow", "afv", "action"), "action"),
-    (("block definition", "blockdefinition", "bdd", "block", "definition",
-      "tree", "general", "gv", "g"), "block"),
+    (
+        (
+            "block definition",
+            "blockdefinition",
+            "bdd",
+            "block",
+            "definition",
+            "tree",
+            "general",
+            "gv",
+            "g",
+        ),
+        "block",
+    ),
 )
 
 
@@ -2275,7 +2453,7 @@ def _declared_children(element) -> list:
     exposure set.
     """
     out = []
-    for child in (getattr(element, "children", None) or []):
+    for child in getattr(element, "children", None) or []:
         if getattr(child, "sysml_type", None) in _VIEW_BODY_PROXY_TYPES:
             continue
         if not getattr(child, "name", None):
@@ -2320,8 +2498,11 @@ def _declared_find(model, path: Optional[str]):
             return None
         for segment in parts[1:]:
             scope = next(
-                (c for c in _declared_children(scope)
-                 if getattr(c, "name", None) == segment),
+                (
+                    c
+                    for c in _declared_children(scope)
+                    if getattr(c, "name", None) == segment
+                ),
                 None,
             )
             if scope is None:
@@ -2329,9 +2510,12 @@ def _declared_find(model, path: Optional[str]):
         return scope
 
     leaf = parts[0]
-    matches = [el for root in _declared_roots(model)
-               for el in _declared_walk(root)
-               if getattr(el, "name", None) == leaf]
+    matches = [
+        el
+        for root in _declared_roots(model)
+        for el in _declared_walk(root)
+        if getattr(el, "name", None) == leaf
+    ]
     if not matches:
         return None
     definitions = [el for el in matches if getattr(el, "is_definition", False)]
@@ -2340,9 +2524,12 @@ def _declared_find(model, path: Optional[str]):
 
 def _declared_views(model) -> list:
     """Every view (definition or usage) in the model, for error messages."""
-    return [el for root in _declared_roots(model)
-            for el in _declared_walk(root)
-            if getattr(el, "sysml_type", None) == "view"]
+    return [
+        el
+        for root in _declared_roots(model)
+        for el in _declared_walk(root)
+        if getattr(el, "sysml_type", None) == "view"
+    ]
 
 
 def _declared_super_chain(model, element, seen=None) -> list:
@@ -2386,8 +2573,11 @@ def _declared_view_scope(model, view_name: str):
     typed_by = getattr(element, "typed_by_name", None)
     if not typed_by:
         # A self-contained view usage: its own body declares the view.
-        own = [c for c in (getattr(element, "children", None) or [])
-               if getattr(c, "sysml_type", None) in _VIEW_BODY_PROXY_TYPES]
+        own = [
+            c
+            for c in (getattr(element, "children", None) or [])
+            if getattr(c, "sysml_type", None) in _VIEW_BODY_PROXY_TYPES
+        ]
         if not own:
             raise ValueError(
                 f"View usage {view_name!r} does not type a view def and has no "
@@ -2409,15 +2599,18 @@ def _declared_view_scope(model, view_name: str):
         raise ValueError(
             f"View usage {view_name!r} types {typed_by!r}, a view usage, not a view def"
         )
-    return (_declared_super_chain(model, view_def) + [view_def, element],
-            view_def, element)
+    return (
+        _declared_super_chain(model, view_def) + [view_def, element],
+        view_def,
+        element,
+    )
 
 
 def _declared_body_members(chain, sysml_type: str) -> list:
     """Every direct member of *chain*'s bodies with the given ``sysml_type``."""
     out = []
     for element in chain:
-        for child in (getattr(element, "children", None) or []):
+        for child in getattr(element, "children", None) or []:
             if getattr(child, "sysml_type", None) == sysml_type:
                 out.append(child)
     return out
@@ -2465,9 +2658,10 @@ def _declared_members(container, recursive: bool):
 def _declared_metadata_leaves(element) -> set:
     """Leaf names of the metadata annotations applied to *element*."""
     leaves = set()
-    for annotation in (getattr(element, "annotations", None) or []):
+    for annotation in getattr(element, "annotations", None) or []:
         name = getattr(annotation, "type_name", None) or getattr(
-            annotation, "typed_by_name", None)
+            annotation, "typed_by_name", None
+        )
         if name:
             leaves.add(str(name).split("::")[-1])
     return leaves
@@ -2481,8 +2675,10 @@ def _declared_apply_filters(model, chain, projection) -> list:
     ``and``.  Anything else is rejected rather than silently ignored, so a
     view never renders more than it declares.
     """
-    expressions = [getattr(f, "expression_name", None) or getattr(f, "name", None)
-                   for f in _declared_body_members(chain, "filter")]
+    expressions = [
+        getattr(f, "expression_name", None) or getattr(f, "name", None)
+        for f in _declared_body_members(chain, "filter")
+    ]
     expressions = [e for e in expressions if e]
     if not expressions:
         return projection
@@ -2532,10 +2728,11 @@ def _declared_supertype_names(element) -> list:
     # Part/state/action defs hang the declaration off ``grammar.definition``;
     # a view def's grammar object *is* the definition.
     grammar = getattr(element, "grammar", None)
-    declaration = getattr(getattr(grammar, "definition", None) or grammar,
-                          "declaration", None)
+    declaration = getattr(
+        getattr(grammar, "definition", None) or grammar, "declaration", None
+    )
     part = getattr(declaration, "subclassificationpart", None)
-    for child in (getattr(part, "children", None) or []):
+    for child in getattr(part, "children", None) or []:
         try:
             name = (child.dump() or "").strip() or None
         except Exception:
@@ -2556,7 +2753,9 @@ def _declared_attribute_lines(element) -> list:
             continue
         if getattr(child, "sysml_type", None) not in ("attribute", "part", "port"):
             continue
-        typed = getattr(child, "typed_by_name", None) or getattr(child, "type_name", None)
+        typed = getattr(child, "typed_by_name", None) or getattr(
+            child, "type_name", None
+        )
         leaf = str(typed).split("::")[-1] if typed else None
         line = f"+ {child.name}"
         if leaf and leaf != child.name:
@@ -2636,8 +2835,11 @@ def _declared_prune(diagram, allowed) -> "Diagram":
                 node.parent.children.remove(node)
             node.parent = None
     diagram.nodes[:] = keep
-    diagram.edges[:] = [e for e in diagram.edges
-                        if id(e.source) not in dropped and id(e.target) not in dropped]
+    diagram.edges[:] = [
+        e
+        for e in diagram.edges
+        if id(e.source) not in dropped and id(e.target) not in dropped
+    ]
     return diagram
 
 
@@ -2685,8 +2887,7 @@ def as_declared_view_boxes(
     model = _declared_norm_model(model)
     chain, _view_def, _view_usage = _declared_view_scope(model, view_name)
 
-    projection = _declared_apply_filters(
-        model, chain, _declared_exposed(model, chain))
+    projection = _declared_apply_filters(model, chain, _declared_exposed(model, chain))
 
     renders = _declared_body_members(chain, "render")
     if not renders:
@@ -2696,7 +2897,9 @@ def as_declared_view_boxes(
         )
     rendering = getattr(renders[-1], "rendering_name", None) or renders[-1].name
     if not rendering:
-        raise ValueError(f"View {view_name!r} has a render member with no rendering name")
+        raise ValueError(
+            f"View {view_name!r} has a render member with no rendering name"
+        )
     kind = _declared_rendering_kind(rendering)
 
     tag = _DECLARED_FRAME_KINDS[kind]
@@ -2714,9 +2917,12 @@ def as_declared_view_boxes(
             # The stv walker picks one state machine; when the view exposes
             # exactly one, name it so an unrelated machine in the same model
             # cannot win.
-            states = [el for el in projection
-                      if getattr(el, "sysml_type", None) == "state"
-                      and getattr(el, "is_definition", False)]
+            states = [
+                el
+                for el in projection
+                if getattr(el, "sysml_type", None) == "state"
+                and getattr(el, "is_definition", False)
+            ]
             focus = states[0].name if len(states) == 1 else None
             diagram = as_state_transition_view_boxes(model, focus=focus)
         elif kind == "interconnection":
@@ -2750,4 +2956,3 @@ def render_declared_view_svg(
     """Convenience: build a declared view + render to an SVG string."""
     d = as_declared_view_boxes(model, view_name)
     return d.render_svg(routing=routing, scale=scale, **layout_kw)
-

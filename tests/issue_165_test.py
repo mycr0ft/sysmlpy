@@ -16,8 +16,7 @@ def _flat(source):
 
 
 _BINDING = (
-    "package P { constraint def C { true } "
-    "constraint x : C; constraint y : C = x; }"
+    "package P { constraint def C { true } " "constraint x : C; constraint y : C = x; }"
 )
 _DEFAULT = (
     "package P { constraint def C { true } "

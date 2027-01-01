@@ -15,7 +15,6 @@ from abc import ABC, abstractmethod
 from typing import Optional, Iterator
 import uuid
 
-
 # ── Relationship types ──────────────────────────────────────────────────────
 
 REL_PARENT_CHILD = "parent_child"
@@ -34,6 +33,7 @@ REL_VERIFIES = "verifies"
 
 # ── Store Protocol ──────────────────────────────────────────────────────────
 
+
 class Store(ABC):
     """Abstract storage backend for sysmlpy elements.
 
@@ -45,9 +45,13 @@ class Store(ABC):
     """
 
     @abstractmethod
-    def put(self, element_id: str, data: dict,
-            parent_id: Optional[str] = None,
-            rel_type: str = REL_PARENT_CHILD) -> None:
+    def put(
+        self,
+        element_id: str,
+        data: dict,
+        parent_id: Optional[str] = None,
+        rel_type: str = REL_PARENT_CHILD,
+    ) -> None:
         """Store an element.
 
         Parameters
@@ -111,9 +115,9 @@ class Store(ABC):
         """
 
     @abstractmethod
-    def relationships(self, element_id: str,
-                      rel_type: Optional[str] = None,
-                      direction: str = "both") -> list[tuple[str, str, dict]]:
+    def relationships(
+        self, element_id: str, rel_type: Optional[str] = None, direction: str = "both"
+    ) -> list[tuple[str, str, dict]]:
         """Return relationships for an element.
 
         Parameters
@@ -197,8 +201,9 @@ class Store(ABC):
             current = pid
         return result
 
-    def path(self, source_id: str, target_id: str,
-             rel_type: str = REL_PARENT_CHILD) -> Optional[list[str]]:
+    def path(
+        self, source_id: str, target_id: str, rel_type: str = REL_PARENT_CHILD
+    ) -> Optional[list[str]]:
         """Find shortest path between two elements.
 
         Default implementation uses BFS. Graph backends override
@@ -224,6 +229,7 @@ class Store(ABC):
 
 # ── InMemory Store ──────────────────────────────────────────────────────────
 
+
 class InMemoryStore(Store):
     """Dict-based storage backend. Mirrors current sysmlpy behavior.
 
@@ -243,9 +249,13 @@ class InMemoryStore(Store):
         n_edge = sum(len(v) for v in self._edges.values())
         return f"InMemoryStore(elements={n_elem}, edges={n_edge})"
 
-    def put(self, element_id: str, data: dict,
-            parent_id: Optional[str] = None,
-            rel_type: str = REL_PARENT_CHILD) -> None:
+    def put(
+        self,
+        element_id: str,
+        data: dict,
+        parent_id: Optional[str] = None,
+        rel_type: str = REL_PARENT_CHILD,
+    ) -> None:
         """Store an element and optionally link it to a parent.
 
         Parameters
@@ -266,8 +276,12 @@ class InMemoryStore(Store):
             self._parents.setdefault(element_id, []).append(parent_id)
 
             edge_data = {"rel_type": rel_type}
-            self._edges.setdefault(parent_id, []).append((element_id, rel_type, edge_data))
-            self._edges.setdefault(element_id, []).append((parent_id, rel_type, edge_data))
+            self._edges.setdefault(parent_id, []).append(
+                (element_id, rel_type, edge_data)
+            )
+            self._edges.setdefault(element_id, []).append(
+                (parent_id, rel_type, edge_data)
+            )
 
     def get(self, element_id: str) -> Optional[dict]:
         """Retrieve an element's data by ID.
@@ -304,7 +318,9 @@ class InMemoryStore(Store):
 
         for pid in self._parents.pop(element_id, []):
             if pid in self._children:
-                self._children[pid] = [c for c in self._children[pid] if c != element_id]
+                self._children[pid] = [
+                    c for c in self._children[pid] if c != element_id
+                ]
 
         for cid in self._children.pop(element_id, []):
             if cid in self._parents:
@@ -312,8 +328,9 @@ class InMemoryStore(Store):
 
         self._edges.pop(element_id, None)
         for eid in list(self._edges.keys()):
-            self._edges[eid] = [(t, r, d) for t, r, d in self._edges[eid]
-                                if t != element_id]
+            self._edges[eid] = [
+                (t, r, d) for t, r, d in self._edges[eid] if t != element_id
+            ]
 
         return True
 
@@ -351,9 +368,9 @@ class InMemoryStore(Store):
         """
         return self._parents.get(child_id, []).copy()
 
-    def relationships(self, element_id: str,
-                      rel_type: Optional[str] = None,
-                      direction: str = "both") -> list[tuple[str, str, dict]]:
+    def relationships(
+        self, element_id: str, rel_type: Optional[str] = None, direction: str = "both"
+    ) -> list[tuple[str, str, dict]]:
         """Get all relationships for an element.
 
         Parameters
@@ -402,6 +419,7 @@ class InMemoryStore(Store):
             for key, value in filters.items():
                 if key == "name" and "*" in str(value):
                     import fnmatch
+
                     if not fnmatch.fnmatch(data.get("name", ""), value):
                         match = False
                         break
@@ -457,6 +475,7 @@ class InMemoryStore(Store):
 
 # ── NetworkX Store ──────────────────────────────────────────────────────────
 
+
 class NetworkXStore(Store):
     """Graph database storage backend using NetworkX.
 
@@ -478,6 +497,7 @@ class NetworkXStore(Store):
             a MultiGraph for undirected relationships.
         """
         import networkx as nx
+
         self._directed = directed
         if directed:
             self._graph = nx.MultiDiGraph()
@@ -486,12 +506,18 @@ class NetworkXStore(Store):
         self._nx = nx
 
     def __repr__(self) -> str:
-        return (f"NetworkXStore(nodes={self._graph.number_of_nodes()}, "
-                f"edges={self._graph.number_of_edges()}, directed={self._directed})")
+        return (
+            f"NetworkXStore(nodes={self._graph.number_of_nodes()}, "
+            f"edges={self._graph.number_of_edges()}, directed={self._directed})"
+        )
 
-    def put(self, element_id: str, data: dict,
-            parent_id: Optional[str] = None,
-            rel_type: str = REL_PARENT_CHILD) -> None:
+    def put(
+        self,
+        element_id: str,
+        data: dict,
+        parent_id: Optional[str] = None,
+        rel_type: str = REL_PARENT_CHILD,
+    ) -> None:
         """Store an element as a graph node and optionally add an edge to a parent.
 
         Parameters
@@ -509,8 +535,9 @@ class NetworkXStore(Store):
         self._graph.add_node(element_id, **data)
 
         if parent_id is not None:
-            self._graph.add_edge(parent_id, element_id,
-                                  rel_type=rel_type, **{"_rel": rel_type})
+            self._graph.add_edge(
+                parent_id, element_id, rel_type=rel_type, **{"_rel": rel_type}
+            )
 
     def get(self, element_id: str) -> Optional[dict]:
         """Retrieve a node's attributes by ID.
@@ -593,9 +620,9 @@ class NetworkXStore(Store):
                 result.append(parent)
         return result
 
-    def relationships(self, element_id: str,
-                      rel_type: Optional[str] = None,
-                      direction: str = "both") -> list[tuple[str, str, dict]]:
+    def relationships(
+        self, element_id: str, rel_type: Optional[str] = None, direction: str = "both"
+    ) -> list[tuple[str, str, dict]]:
         """Get all relationships (edges) connected to a node.
 
         Parameters
@@ -648,6 +675,7 @@ class NetworkXStore(Store):
             for key, value in filters.items():
                 if key == "name" and "*" in str(value):
                     import fnmatch
+
                     if not fnmatch.fnmatch(data.get("name", ""), value):
                         match = False
                         break
@@ -717,8 +745,9 @@ class NetworkXStore(Store):
         except self._nx.NetworkXError:
             return []
 
-    def path(self, source_id: str, target_id: str,
-             rel_type: str = REL_PARENT_CHILD) -> Optional[list[str]]:
+    def path(
+        self, source_id: str, target_id: str, rel_type: str = REL_PARENT_CHILD
+    ) -> Optional[list[str]]:
         """Find shortest path using NetworkX native algorithm."""
         if not self._graph.has_node(source_id) or not self._graph.has_node(target_id):
             return None
@@ -743,7 +772,7 @@ class NetworkXStore(Store):
         if rel_type:
             subgraph = self._nx.subgraph_view(
                 self._graph,
-                edge_filter=lambda e: self._graph.edges[e].get("rel_type") == rel_type
+                edge_filter=lambda e: self._graph.edges[e].get("rel_type") == rel_type,
             )
             return list(self._nx.weakly_connected_components(subgraph))
         return list(self._nx.weakly_connected_components(self._graph))
@@ -764,7 +793,7 @@ class NetworkXStore(Store):
         if rel_type:
             subgraph = self._nx.subgraph_view(
                 self._graph,
-                edge_filter=lambda e: self._graph.edges[e].get("rel_type") == rel_type
+                edge_filter=lambda e: self._graph.edges[e].get("rel_type") == rel_type,
             )
             return list(self._nx.simple_cycles(subgraph))
         return list(self._nx.simple_cycles(self._graph))
@@ -785,7 +814,7 @@ class NetworkXStore(Store):
         if rel_type:
             subgraph = self._nx.subgraph_view(
                 self._graph,
-                edge_filter=lambda e: self._graph.edges[e].get("rel_type") == rel_type
+                edge_filter=lambda e: self._graph.edges[e].get("rel_type") == rel_type,
             )
             return self._nx.degree_centrality(subgraph)
         return self._nx.degree_centrality(self._graph)
@@ -829,15 +858,24 @@ class NetworkXStore(Store):
             "nodes": self._graph.number_of_nodes(),
             "edges": self._graph.number_of_edges(),
             "density": self._nx.density(self._graph),
-            "is_connected": self._nx.is_weakly_connected(self._graph) if self._graph.number_of_nodes() > 0 else True,
-            "avg_degree": sum(dict(self._graph.degree()).values()) / max(self._graph.number_of_nodes(), 1),
+            "is_connected": (
+                self._nx.is_weakly_connected(self._graph)
+                if self._graph.number_of_nodes() > 0
+                else True
+            ),
+            "avg_degree": sum(dict(self._graph.degree()).values())
+            / max(self._graph.number_of_nodes(), 1),
         }
 
     # ── Phase D query extensions (v0.56.0) ──────────────────────────────
 
-    def all_paths(self, source_id: str, target_id: str,
-                  rel_type: Optional[str] = None,
-                  max_paths: int = 20) -> list[list[str]]:
+    def all_paths(
+        self,
+        source_id: str,
+        target_id: str,
+        rel_type: Optional[str] = None,
+        max_paths: int = 20,
+    ) -> list[list[str]]:
         """Find up to *max_paths* simple paths between two elements.
 
         Useful for impact analysis: every route a flow/connection can
@@ -894,8 +932,9 @@ class NetworkXStore(Store):
         graph = self._filtered_graph(rel_type)
         return self._nx.out_degree_centrality(graph)
 
-    def descendants_depth_limited(self, root_id: str, max_depth: int = 3,
-                                  rel_type: str = REL_PARENT_CHILD) -> list[str]:
+    def descendants_depth_limited(
+        self, root_id: str, max_depth: int = 3, rel_type: str = REL_PARENT_CHILD
+    ) -> list[str]:
         """Return descendants within *max_depth* levels of *root_id*.
 
         Useful for "direct children of this hierarchy level" queries.
@@ -909,10 +948,14 @@ class NetworkXStore(Store):
             nxt: set[str] = set()
             for node in frontier:
                 for succ in self._graph.successors(node):
-                    edge_ok = any(
-                        self._graph.edges[node, succ, k].get("rel_type") == rel_type
-                        for k in self._graph[node][succ]
-                    ) if self._graph.has_edge(node, succ) else False
+                    edge_ok = (
+                        any(
+                            self._graph.edges[node, succ, k].get("rel_type") == rel_type
+                            for k in self._graph[node][succ]
+                        )
+                        if self._graph.has_edge(node, succ)
+                        else False
+                    )
                     if edge_ok and succ not in visited:
                         nxt.add(succ)
             visited |= nxt
@@ -922,14 +965,19 @@ class NetworkXStore(Store):
                 break
         return result
 
-    def neighborhood(self, element_id: str, radius: int = 2,
-                     rel_type: Optional[str] = None) -> set[str]:
+    def neighborhood(
+        self, element_id: str, radius: int = 2, rel_type: Optional[str] = None
+    ) -> set[str]:
         """Return the ego-neighborhood of *element_id* within *radius* hops
         (following edges in both directions)."""
         if not self._graph.has_node(element_id):
             return set()
         graph = self._filtered_graph(rel_type)
-        return set(self._nx.ego_graph(graph, element_id, radius=radius, undirected=True).nodes())
+        return set(
+            self._nx.ego_graph(
+                graph, element_id, radius=radius, undirected=True
+            ).nodes()
+        )
 
     def _filtered_graph(self, rel_type: Optional[str]):
         """Return a view restricted to *rel_type* edges, or the full graph."""
@@ -940,8 +988,12 @@ class NetworkXStore(Store):
             edge_filter=lambda e: self._graph.edges[e].get("rel_type") == rel_type,
         )
 
-    def impact_analysis(self, element_id: str, rel_types: Optional[list[str]] = None,
-                        direction: str = "downstream") -> set[str]:
+    def impact_analysis(
+        self,
+        element_id: str,
+        rel_types: Optional[list[str]] = None,
+        direction: str = "downstream",
+    ) -> set[str]:
         """Elements transitively affected by changes to *element_id*.
 
         Follows reverse structural edges (anything that inherits from,
@@ -963,12 +1015,16 @@ class NetworkXStore(Store):
             graph = self._nx.MultiDiGraph()
             for u, v, k, d in self._graph.edges(keys=True):
                 if self._graph.edges[u, v, k].get("rel_type") in rel_types:
-                    graph.add_edge(u, v, rel_type=self._graph.edges[u, v, k].get("rel_type"))
+                    graph.add_edge(
+                        u, v, rel_type=self._graph.edges[u, v, k].get("rel_type")
+                    )
             for n in self._graph.nodes:
                 graph.add_node(n, **self._graph.nodes[n])
         else:
             graph = self._graph
-        successors = graph.successors if direction == "downstream" else graph.predecessors
+        successors = (
+            graph.successors if direction == "downstream" else graph.predecessors
+        )
         seen = {element_id}
         frontier = [element_id]
         while frontier:
@@ -994,8 +1050,9 @@ class NetworkXStore(Store):
                     result.append(sib)
         return result
 
-    def hub_elements(self, min_degree: int = 3,
-                     direction: str = "outgoing") -> list[tuple[str, int]]:
+    def hub_elements(
+        self, min_degree: int = 3, direction: str = "outgoing"
+    ) -> list[tuple[str, int]]:
         """Elements with high relationship degree.
 
         Mirrors :meth:`KuzuStore.hub_elements` — *(element_id, degree)*
@@ -1007,7 +1064,8 @@ class NetworkXStore(Store):
         if dirn is None:
             raise ValueError(
                 f"direction must be 'outgoing', 'incoming' or 'both', "
-                f"got {direction!r}")
+                f"got {direction!r}"
+            )
         counts: list[tuple[str, int]] = []
         for eid in self.ids():
             degree = len(self.relationships(eid, direction=dirn))
@@ -1016,8 +1074,9 @@ class NetworkXStore(Store):
         counts.sort(key=lambda kv: (-kv[1], kv[0]))
         return counts
 
-    def shortest_path_between_named(self, source_name: str, target_name: str,
-                                    max_hops: int = 10) -> Optional[list[str]]:
+    def shortest_path_between_named(
+        self, source_name: str, target_name: str, max_hops: int = 10
+    ) -> Optional[list[str]]:
         """Shortest structural path between two *named* elements.
 
         Mirrors :meth:`CayleyStore.shortest_path_between_named` —
@@ -1051,6 +1110,7 @@ class NetworkXStore(Store):
 
 # ── Kuzu Store ──────────────────────────────────────────────────────────────
 
+
 class KuzuStore(Store):
     """Embedded graph database storage backend using Kuzu.
 
@@ -1077,6 +1137,7 @@ class KuzuStore(Store):
             Path to the database directory, or ":memory:" for in-memory mode.
         """
         import kuzu
+
         self._database = database
         self._db = kuzu.Database(database)
         self._conn = kuzu.Connection(self._db)
@@ -1105,9 +1166,13 @@ class KuzuStore(Store):
         """Escape a string value for safe embedding in a Cypher query."""
         return value.replace("\\", "\\\\").replace('"', '\\"')
 
-    def put(self, element_id: str, data: dict,
-            parent_id: Optional[str] = None,
-            rel_type: str = REL_PARENT_CHILD) -> None:
+    def put(
+        self,
+        element_id: str,
+        data: dict,
+        parent_id: Optional[str] = None,
+        rel_type: str = REL_PARENT_CHILD,
+    ) -> None:
         """Store an element as a graph node and optionally add an edge to a parent.
 
         Parameters
@@ -1125,6 +1190,7 @@ class KuzuStore(Store):
         sysml_type = self._escape(data.get("sysml_type", ""))
         python_type = self._escape(data.get("python_type", ""))
         import json
+
         data_json = self._escape(json.dumps(data))
 
         eid = self._escape(element_id)
@@ -1156,11 +1222,10 @@ class KuzuStore(Store):
             Node attributes dict, or None if not found.
         """
         eid = self._escape(element_id)
-        result = self._conn.execute(
-            f'MATCH (e:Element {{id: "{eid}"}}) RETURN e.data'
-        )
+        result = self._conn.execute(f'MATCH (e:Element {{id: "{eid}"}}) RETURN e.data')
         if result.has_next():
             import json
+
             row = result.get_next()
             return json.loads(row[0])
         return None
@@ -1205,7 +1270,7 @@ class KuzuStore(Store):
         rt = self._escape(rel_type)
         result = self._conn.execute(
             f'MATCH (p:Element {{id: "{pid}"}})-[r:Relationship {{rel_type: "{rt}"}}]->(c:Element) '
-            f'RETURN c.id ORDER BY c.name'
+            f"RETURN c.id ORDER BY c.name"
         )
         return [row[0] for row in self._fetch_all(result)]
 
@@ -1229,18 +1294,18 @@ class KuzuStore(Store):
             rt = self._escape(rel_type)
             result = self._conn.execute(
                 f'MATCH (p:Element)-[r:Relationship {{rel_type: "{rt}"}}]->(c:Element {{id: "{cid}"}}) '
-                f'RETURN p.id'
+                f"RETURN p.id"
             )
         else:
             result = self._conn.execute(
                 f'MATCH (p:Element)-[r:Relationship]->(c:Element {{id: "{cid}"}}) '
-                f'RETURN p.id'
+                f"RETURN p.id"
             )
         return [row[0] for row in self._fetch_all(result)]
 
-    def relationships(self, element_id: str,
-                      rel_type: Optional[str] = None,
-                      direction: str = "both") -> list[tuple[str, str, dict]]:
+    def relationships(
+        self, element_id: str, rel_type: Optional[str] = None, direction: str = "both"
+    ) -> list[tuple[str, str, dict]]:
         """Get all relationships (edges) connected to a node.
 
         Parameters
@@ -1265,12 +1330,12 @@ class KuzuStore(Store):
                 rt = self._escape(rel_type)
                 result = self._conn.execute(
                     f'MATCH (s:Element {{id: "{eid}"}})-[r:Relationship {{rel_type: "{rt}"}}]->(t:Element) '
-                    f'RETURN t.id, r.rel_type'
+                    f"RETURN t.id, r.rel_type"
                 )
             else:
                 result = self._conn.execute(
                     f'MATCH (s:Element {{id: "{eid}"}})-[r:Relationship]->(t:Element) '
-                    f'RETURN t.id, r.rel_type'
+                    f"RETURN t.id, r.rel_type"
                 )
             for row in self._fetch_all(result):
                 edges.append((row[0], row[1], {"rel_type": row[1]}))
@@ -1280,12 +1345,12 @@ class KuzuStore(Store):
                 rt = self._escape(rel_type)
                 result = self._conn.execute(
                     f'MATCH (s:Element)-[r:Relationship {{rel_type: "{rt}"}}]->(t:Element {{id: "{eid}"}}) '
-                    f'RETURN s.id, r.rel_type'
+                    f"RETURN s.id, r.rel_type"
                 )
             else:
                 result = self._conn.execute(
                     f'MATCH (s:Element)-[r:Relationship]->(t:Element {{id: "{eid}"}}) '
-                    f'RETURN s.id, r.rel_type'
+                    f"RETURN s.id, r.rel_type"
                 )
             for row in self._fetch_all(result):
                 edges.append((row[0], row[1], {"rel_type": row[1]}))
@@ -1310,10 +1375,14 @@ class KuzuStore(Store):
         for key, value in filters.items():
             if key == "name" and "*" in str(value):
                 import fnmatch
+
                 # Kuzu doesn't support fnmatch, so we fetch all and filter
                 result = self._conn.execute("MATCH (e:Element) RETURN e.id, e.name")
-                return [row[0] for row in self._fetch_all(result)
-                        if fnmatch.fnmatch(row[1], value)]
+                return [
+                    row[0]
+                    for row in self._fetch_all(result)
+                    if fnmatch.fnmatch(row[1], value)
+                ]
             else:
                 v = self._escape(str(value))
                 if key == "name":
@@ -1324,7 +1393,9 @@ class KuzuStore(Store):
                     conditions.append(f'e.python_type = "{v}"')
                 else:
                     # For custom fields, we need to parse the JSON data
-                    conditions.append(f'contains(e.data, "\"{self._escape(key)}\": \"{v}\")')
+                    conditions.append(
+                        f'contains(e.data, ""{self._escape(key)}": "{v}")'
+                    )
 
         if conditions:
             where = " WHERE " + " AND ".join(conditions)
@@ -1398,7 +1469,7 @@ class KuzuStore(Store):
         rid = self._escape(root_id)
         result = self._conn.execute(
             f'MATCH (root:Element {{id: "{rid}"}})-[r:Relationship*1..30]->(x:Element) '
-            f'RETURN DISTINCT x.id'
+            f"RETURN DISTINCT x.id"
         )
         return [row[0] for row in self._fetch_all(result)]
 
@@ -1407,18 +1478,19 @@ class KuzuStore(Store):
         lid = self._escape(leaf_id)
         result = self._conn.execute(
             f'MATCH (x:Element)-[r:Relationship*1..30]->(leaf:Element {{id: "{lid}"}}) '
-            f'RETURN DISTINCT x.id'
+            f"RETURN DISTINCT x.id"
         )
         return [row[0] for row in self._fetch_all(result)]
 
-    def path(self, source_id: str, target_id: str,
-             rel_type: str = REL_PARENT_CHILD) -> Optional[list[str]]:
+    def path(
+        self, source_id: str, target_id: str, rel_type: str = REL_PARENT_CHILD
+    ) -> Optional[list[str]]:
         """Find shortest path using variable-length Cypher pattern."""
         sid = self._escape(source_id)
         tid = self._escape(target_id)
         result = self._conn.execute(
             f'MATCH p = (s:Element {{id: "{sid}"}})-[r:Relationship*1..30]->(t:Element {{id: "{tid}"}}) '
-            f'RETURN nodes(p) LIMIT 1'
+            f"RETURN nodes(p) LIMIT 1"
         )
         if result.has_next():
             row = result.get_next()
@@ -1481,8 +1553,7 @@ class KuzuStore(Store):
             List of cycles, each represented as a list of node IDs.
         """
         result = self._conn.execute(
-            'MATCH p = (x:Element)-[r:Relationship*2..30]->(x) '
-            'RETURN nodes(p)'
+            "MATCH p = (x:Element)-[r:Relationship*2..30]->(x) " "RETURN nodes(p)"
         )
         cycles = []
         seen = set()
@@ -1515,7 +1586,7 @@ class KuzuStore(Store):
 
         result = self._conn.execute(
             f'MATCH (e:Element)-[r:Relationship {{rel_type: "{self._escape(rt)}"}}]-(other:Element) '
-            f'RETURN e.id, count(DISTINCT other.id) as degree'
+            f"RETURN e.id, count(DISTINCT other.id) as degree"
         )
         centrality = {}
         for row in self._fetch_all(result):
@@ -1573,9 +1644,25 @@ class KuzuStore(Store):
         graphml = ET.Element("graphml", xmlns=ns)
         graph = ET.SubElement(graphml, "graph", edgedefault="directed")
 
-        ET.SubElement(graphml, "key", id="name", for_="node", attr_name="name", attr_type="string")
-        ET.SubElement(graphml, "key", id="sysml_type", for_="node", attr_name="sysml_type", attr_type="string")
-        ET.SubElement(graphml, "key", id="rel_type", for_="edge", attr_name="rel_type", attr_type="string")
+        ET.SubElement(
+            graphml, "key", id="name", for_="node", attr_name="name", attr_type="string"
+        )
+        ET.SubElement(
+            graphml,
+            "key",
+            id="sysml_type",
+            for_="node",
+            attr_name="sysml_type",
+            attr_type="string",
+        )
+        ET.SubElement(
+            graphml,
+            "key",
+            id="rel_type",
+            for_="edge",
+            attr_name="rel_type",
+            attr_type="string",
+        )
 
         for eid in self.ids():
             data = self.get(eid)
@@ -1655,15 +1742,15 @@ class KuzuStore(Store):
                 # lists of node values (variable-length paths)
                 if isinstance(value, list):
                     value = [
-                        item["id"] if hasattr(item, "get") else item
-                        for item in value
+                        item["id"] if hasattr(item, "get") else item for item in value
                     ]
                 row[name] = value
             rows.append(row)
         return rows
 
-    def shortest_path_between_named(self, source_name: str, target_name: str,
-                                    max_hops: int = 10) -> Optional[list[str]]:
+    def shortest_path_between_named(
+        self, source_name: str, target_name: str, max_hops: int = 10
+    ) -> Optional[list[str]]:
         """Shortest structural path between two named elements via Cypher.
 
         Convenience wrapper over :meth:`execute_cypher` for the common
@@ -1682,7 +1769,7 @@ class KuzuStore(Store):
             try:
                 rows = self.execute_cypher(
                     f'MATCH p = (s:Element {{name: "{sid}"}})-[:Relationship*{hops}..{hops}]->(t:Element {{name: "{tid}"}}) '
-                    f'RETURN nodes(p) AS ns '
+                    f"RETURN nodes(p) AS ns "
                 )
             except Exception:
                 return None
@@ -1696,13 +1783,14 @@ class KuzuStore(Store):
         rows = self.execute_cypher(
             f'MATCH (parent:Element)-[:Relationship {{rel_type: "parent_child"}}]->(me:Element {{id: "{eid}"}}) '
             f'MATCH (parent)-[:Relationship {{rel_type: "parent_child"}}]->(sib:Element) '
-            f'WHERE sib.id <> me.id '
-            f'RETURN DISTINCT sib.id AS sibling'
+            f"WHERE sib.id <> me.id "
+            f"RETURN DISTINCT sib.id AS sibling"
         )
         return [r["sibling"] for r in rows]
 
-    def hub_elements(self, min_degree: int = 3,
-                     direction: str = "outgoing") -> list[tuple[str, int]]:
+    def hub_elements(
+        self, min_degree: int = 3, direction: str = "outgoing"
+    ) -> list[tuple[str, int]]:
         """Elements with high reference degree (many relationships).
 
         Parameters
@@ -1723,9 +1811,13 @@ class KuzuStore(Store):
         """
         min_degree = int(min_degree)
         if direction == "outgoing":
-            pattern = "MATCH (hub:Element)-[r:Relationship]->() WITH hub, count(r) AS deg"
+            pattern = (
+                "MATCH (hub:Element)-[r:Relationship]->() WITH hub, count(r) AS deg"
+            )
         elif direction == "incoming":
-            pattern = "MATCH ()-[r:Relationship]->(hub:Element) WITH hub, count(r) AS deg"
+            pattern = (
+                "MATCH ()-[r:Relationship]->(hub:Element) WITH hub, count(r) AS deg"
+            )
         elif direction == "both":
             pattern = (
                 "MATCH (hub:Element)-[r:Relationship]-() WITH hub, count(r) AS deg"
@@ -1733,10 +1825,11 @@ class KuzuStore(Store):
         else:
             raise ValueError(
                 f"direction must be 'outgoing', 'incoming' or 'both', "
-                f"got {direction!r}")
+                f"got {direction!r}"
+            )
         rows = self.execute_cypher(
-            f'{pattern} WHERE deg >= {min_degree} '
-            f'RETURN hub.id AS element_id, deg ORDER BY deg DESC'
+            f"{pattern} WHERE deg >= {min_degree} "
+            f"RETURN hub.id AS element_id, deg ORDER BY deg DESC"
         )
         # deterministic tie-break (degree desc, then id asc) so all
         # three backends agree when degrees are equal
@@ -1746,9 +1839,13 @@ class KuzuStore(Store):
 
     # -- graph analytics (client-side; NetworkX/Cayley parity) ----------
 
-    def all_paths(self, source_id: str, target_id: str,
-                  rel_type: Optional[str] = None,
-                  max_paths: int = 20) -> list[list[str]]:
+    def all_paths(
+        self,
+        source_id: str,
+        target_id: str,
+        rel_type: Optional[str] = None,
+        max_paths: int = 20,
+    ) -> list[list[str]]:
         """Find up to *max_paths* simple paths between two elements.
 
         Mirrors :meth:`NetworkXStore.all_paths` /
@@ -1767,7 +1864,8 @@ class KuzuStore(Store):
                 results.append(list(path))
                 return
             for nxt, _rt, _d in self.relationships(
-                    node, rel_type=rel_type, direction="out"):
+                node, rel_type=rel_type, direction="out"
+            ):
                 if nxt in path:  # simple paths only
                     continue
                 path.append(nxt)
@@ -1788,8 +1886,7 @@ class KuzuStore(Store):
             return {eid: 0.0 for eid in self.ids()}
         denom = n - 1
         return {
-            eid: len(self.relationships(eid, rel_type=rel_type,
-                                        direction="in")) / denom
+            eid: len(self.relationships(eid, rel_type=rel_type, direction="in")) / denom
             for eid in self.ids()
         }
 
@@ -1800,13 +1897,14 @@ class KuzuStore(Store):
             return {eid: 0.0 for eid in self.ids()}
         denom = n - 1
         return {
-            eid: len(self.relationships(eid, rel_type=rel_type,
-                                        direction="out")) / denom
+            eid: len(self.relationships(eid, rel_type=rel_type, direction="out"))
+            / denom
             for eid in self.ids()
         }
 
-    def descendants_depth_limited(self, root_id: str, max_depth: int = 3,
-                                  rel_type: str = REL_PARENT_CHILD) -> list[str]:
+    def descendants_depth_limited(
+        self, root_id: str, max_depth: int = 3, rel_type: str = REL_PARENT_CHILD
+    ) -> list[str]:
         """Descendants within *max_depth* levels of *root_id*.
 
         Mirrors :meth:`NetworkXStore.descendants_depth_limited` —
@@ -1830,8 +1928,9 @@ class KuzuStore(Store):
                 break
         return result
 
-    def neighborhood(self, element_id: str, radius: int = 2,
-                     rel_type: Optional[str] = None) -> set[str]:
+    def neighborhood(
+        self, element_id: str, radius: int = 2, rel_type: Optional[str] = None
+    ) -> set[str]:
         """Ego-neighborhood of *element_id* within *radius* hops.
 
         Follows edges in both directions (like NetworkX's undirected
@@ -1845,7 +1944,8 @@ class KuzuStore(Store):
             nxt: set[str] = set()
             for node in frontier:
                 for other, _rt, _d in self.relationships(
-                        node, rel_type=rel_type, direction="both"):
+                    node, rel_type=rel_type, direction="both"
+                ):
                     if other not in seen:
                         nxt.add(other)
             seen |= nxt
@@ -1854,9 +1954,12 @@ class KuzuStore(Store):
                 break
         return seen
 
-    def impact_analysis(self, element_id: str,
-                        rel_types: Optional[list[str]] = None,
-                        direction: str = "downstream") -> set[str]:
+    def impact_analysis(
+        self,
+        element_id: str,
+        rel_types: Optional[list[str]] = None,
+        direction: str = "downstream",
+    ) -> set[str]:
         """Elements transitively affected by changes to *element_id*.
 
         Mirrors :meth:`NetworkXStore.impact_analysis` — *downstream*
@@ -1881,6 +1984,7 @@ class KuzuStore(Store):
 
 
 # ── Cayley Store ──────────────────────────────────────────────────────────────
+
 
 class CayleyStore(Store):
     """Graph database storage backend using Cayley via HTTP API.
@@ -1913,8 +2017,9 @@ class CayleyStore(Store):
         store = CayleyStore(label="my_project")
     """
 
-    def __init__(self, host: str = "localhost", port: int = 64210,
-                 label: str = "sysmlpy"):
+    def __init__(
+        self, host: str = "localhost", port: int = 64210, label: str = "sysmlpy"
+    ):
         """Initialize a Cayley-based graph store.
 
         Parameters
@@ -1939,6 +2044,7 @@ class CayleyStore(Store):
         """Get or create a requests session."""
         if self._session is None:
             import requests
+
             self._session = requests.Session()
         return self._session
 
@@ -1959,7 +2065,7 @@ class CayleyStore(Store):
         resp = session.post(
             f"{self._base_url}/api/v1/query/gizmo",
             data=gizmo_query,
-            headers={"Content-Type": "text/plain"}
+            headers={"Content-Type": "text/plain"},
         )
         resp.raise_for_status()
         data = resp.json()
@@ -1986,10 +2092,7 @@ class CayleyStore(Store):
             List of quad dicts with subject, predicate, object, label keys.
         """
         session = self._get_session()
-        resp = session.post(
-            f"{self._base_url}/api/v1/write",
-            json=quads
-        )
+        resp = session.post(f"{self._base_url}/api/v1/write", json=quads)
         resp.raise_for_status()
         data = resp.json()
         if "error" in data:
@@ -2011,10 +2114,7 @@ class CayleyStore(Store):
         removed and nothing visibly changed).
         """
         session = self._get_session()
-        resp = session.post(
-            f"{self._base_url}/api/v1/delete",
-            json=quads
-        )
+        resp = session.post(f"{self._base_url}/api/v1/delete", json=quads)
         resp.raise_for_status()
 
     def _k(self, element_id: str) -> str:
@@ -2038,9 +2138,13 @@ class CayleyStore(Store):
         """Escape a value for use in a Gizmo query string."""
         return value.replace("\\", "\\\\").replace('"', '\\"')
 
-    def put(self, element_id: str, data: dict,
-            parent_id: Optional[str] = None,
-            rel_type: str = REL_PARENT_CHILD) -> None:
+    def put(
+        self,
+        element_id: str,
+        data: dict,
+        parent_id: Optional[str] = None,
+        rel_type: str = REL_PARENT_CHILD,
+    ) -> None:
         """Store an element as quads and optionally add a relationship edge.
 
         Parameters
@@ -2055,6 +2159,7 @@ class CayleyStore(Store):
             Edge label/type. Default is REL_PARENT_CHILD.
         """
         import json
+
         quads = []
 
         # Overwrite semantics (parity with InMemoryStore / NetworkXStore,
@@ -2064,64 +2169,71 @@ class CayleyStore(Store):
         # and edges must survive re-put of an element.
         key = self._k(element_id)
         try:
-            old_preds = self._query(
-                f'g.V("{key}").outPredicates().all()'
-            )
+            old_preds = self._query(f'g.V("{key}").outPredicates().all()')
             stale = []
             for pr in old_preds:
                 pred_name = pr.get("id", "")
-                if pred_name in (REL_PARENT_CHILD, REL_TYPED_BY,
-                                 REL_SPECIALIZES):
+                if pred_name in (REL_PARENT_CHILD, REL_TYPED_BY, REL_SPECIALIZES):
                     continue  # keep relationship edges
-                for obj in self._query(
-                    f'g.V("{key}").out("{pred_name}").all()'
-                ):
-                    stale.append({
-                        "subject": key,
-                        "predicate": pred_name,
-                        "object": obj.get("id", ""),
-                        "label": self._label
-                    })
+                for obj in self._query(f'g.V("{key}").out("{pred_name}").all()'):
+                    stale.append(
+                        {
+                            "subject": key,
+                            "predicate": pred_name,
+                            "object": obj.get("id", ""),
+                            "label": self._label,
+                        }
+                    )
             if stale:
                 self._delete_quads(stale)
         except RuntimeError:
             pass
 
         # Mark this as an element node with store label
-        quads.append({
-            "subject": key,
-            "predicate": "_is_element",
-            "object": "true",
-            "label": self._label
-        })
-        quads.append({
-            "subject": key,
-            "predicate": "_store_label",
-            "object": self._label,
-            "label": self._label
-        })
+        quads.append(
+            {
+                "subject": key,
+                "predicate": "_is_element",
+                "object": "true",
+                "label": self._label,
+            }
+        )
+        quads.append(
+            {
+                "subject": key,
+                "predicate": "_store_label",
+                "object": self._label,
+                "label": self._label,
+            }
+        )
 
         # Store element properties as quads
         for pname, value in data.items():
             if isinstance(value, (dict, list)):
                 value = json.dumps(value)
-            quads.append({
-                "subject": key,
-                "predicate": pname,
-                "object": str(value),
-                "label": self._label
-            })
+            quads.append(
+                {
+                    "subject": key,
+                    "predicate": pname,
+                    "object": str(value),
+                    "label": self._label,
+                }
+            )
 
         self._write(quads)
 
         # Add relationship edge
         if parent_id is not None:
-            self._write([{
-                "subject": self._k(parent_id),
-                "predicate": rel_type,
-                "object": key,
-                "label": self._label
-            }])
+            self._write(
+                [
+                    {
+                        "subject": self._k(parent_id),
+                        "predicate": rel_type,
+                        "object": key,
+                        "label": self._label,
+                    }
+                ]
+            )
 
     def get(self, element_id: str) -> Optional[dict]:
         """Retrieve an element's attributes by ID.
@@ -2137,6 +2249,7 @@ class CayleyStore(Store):
             Element attributes dict, or None if not found.
         """
         import json
+
         key = self._k(element_id)
         if not self.has(element_id):
             return None
@@ -2145,17 +2258,21 @@ class CayleyStore(Store):
         data = {}
         for pred_result in pred_obj:
             pred = pred_result.get("id", "")
-            if pred in ("id", "_is_element", "_store_label",
-                        REL_PARENT_CHILD, REL_TYPED_BY, REL_SPECIALIZES):
+            if pred in (
+                "id",
+                "_is_element",
+                "_store_label",
+                REL_PARENT_CHILD,
+                REL_TYPED_BY,
+                REL_SPECIALIZES,
+            ):
                 # Internal markers and relationship edges are not
                 # element data — edges are exposed via children() /
                 # parents() / relationships() instead (parity with
                 # InMemoryStore / NetworkXStore, where get() returns
                 # exactly the put() data dict).
                 continue
-            obj_results = self._query(
-                f'g.V("{key}").out("{pred}").all()'
-            )
+            obj_results = self._query(f'g.V("{key}").out("{pred}").all()')
             if obj_results:
                 val = obj_results[0].get("id", "")
                 # Try to parse JSON
@@ -2195,37 +2312,35 @@ class CayleyStore(Store):
             preds = self._query(f'g.V("{key}").outPredicates().all()')
             for pred in preds:
                 p = pred.get("id", "")
-                objs = self._query(
-                    f'g.V("{key}").out("{p}").all()'
-                )
+                objs = self._query(f'g.V("{key}").out("{p}").all()')
                 for obj in objs:
-                    quads_to_delete.append({
-                        "subject": key,
-                        "predicate": p,
-                        "object": obj.get("id", ""),
-                        "label": self._label
-                    })
+                    quads_to_delete.append(
+                        {
+                            "subject": key,
+                            "predicate": p,
+                            "object": obj.get("id", ""),
+                            "label": self._label,
+                        }
+                    )
         except RuntimeError:
             pass
 
         # Incoming relationship edges (parent -> element): without this
         # parents()/children() would keep returning ghost links.
         try:
-            in_preds = self._query(
-                f'g.V("{key}").inPredicates().all()'
-            )
+            in_preds = self._query(f'g.V("{key}").inPredicates().all()')
             for pred in in_preds:
                 p = pred.get("id", "")
-                parents = self._query(
-                    f'g.V("{key}").in("{p}").all()'
-                )
+                parents = self._query(f'g.V("{key}").in("{p}").all()')
                 for parent in parents:
-                    quads_to_delete.append({
-                        "subject": parent.get("id", ""),
-                        "predicate": p,
-                        "object": key,
-                        "label": self._label
-                    })
+                    quads_to_delete.append(
+                        {
+                            "subject": parent.get("id", ""),
+                            "predicate": p,
+                            "object": key,
+                            "label": self._label,
+                        }
+                    )
         except RuntimeError:
             pass
 
@@ -2280,9 +2395,9 @@ class CayleyStore(Store):
             )
         return [self._u(r.get("id", "")) for r in results]
 
-    def relationships(self, element_id: str,
-                      rel_type: Optional[str] = None,
-                      direction: str = "both") -> list[tuple[str, str, dict]]:
+    def relationships(
+        self, element_id: str, rel_type: Optional[str] = None, direction: str = "both"
+    ) -> list[tuple[str, str, dict]]:
         """Get all relationships connected to an element.
 
         Parameters
@@ -2301,9 +2416,17 @@ class CayleyStore(Store):
         """
         # Known relationship predicates to filter out property quads
         known_rel_types = {
-            REL_PARENT_CHILD, REL_TYPED_BY, REL_SPECIALIZES,
-            REL_SUBSETS, REL_REDEFINES, REL_CONNECTS, REL_FLOWS,
-            REL_TRANSITIONS, REL_SATISFIES, REL_DERIVES, REL_REFINES,
+            REL_PARENT_CHILD,
+            REL_TYPED_BY,
+            REL_SPECIALIZES,
+            REL_SUBSETS,
+            REL_REDEFINES,
+            REL_CONNECTS,
+            REL_FLOWS,
+            REL_TRANSITIONS,
+            REL_SATISFIES,
+            REL_DERIVES,
+            REL_REFINES,
             REL_VERIFIES,
         }
 
@@ -2313,51 +2436,39 @@ class CayleyStore(Store):
 
         if direction in ("out", "both"):
             if rel_type:
-                results = self._query(
-                    f'g.V("{key}").out("{rel_type}").all()'
-                )
+                results = self._query(f'g.V("{key}").out("{rel_type}").all()')
                 for r in results:
-                    edges.append((self._u(r.get("id", "")), rel_type,
-                                  {"rel_type": rel_type}))
+                    edges.append(
+                        (self._u(r.get("id", "")), rel_type, {"rel_type": rel_type})
+                    )
             else:
                 # Get all outgoing edges, filter to known relationship types
-                results = self._query(
-                    f'g.V("{key}").outPredicates().all()'
-                )
+                results = self._query(f'g.V("{key}").outPredicates().all()')
                 for pred in results:
                     p = pred.get("id", "")
                     if p not in known_rel_types:
                         continue
-                    targets = self._query(
-                        f'g.V("{key}").out("{p}").all()'
-                    )
+                    targets = self._query(f'g.V("{key}").out("{p}").all()')
                     for t in targets:
-                        edges.append((self._u(t.get("id", "")), p,
-                                      {"rel_type": p}))
+                        edges.append((self._u(t.get("id", "")), p, {"rel_type": p}))
 
         if direction in ("in", "both"):
             if rel_type:
-                results = self._query(
-                    f'g.V().out("{rel_type}").is("{key}").all()'
-                )
+                results = self._query(f'g.V().out("{rel_type}").is("{key}").all()')
                 for r in results:
-                    edges.append((self._u(r.get("id", "")), rel_type,
-                                  {"rel_type": rel_type}))
+                    edges.append(
+                        (self._u(r.get("id", "")), rel_type, {"rel_type": rel_type})
+                    )
             else:
                 # Get all incoming edges, filter to known relationship types
-                results = self._query(
-                    f'g.V("{key}").inPredicates().all()'
-                )
+                results = self._query(f'g.V("{key}").inPredicates().all()')
                 for pred in results:
                     p = pred.get("id", "")
                     if p not in known_rel_types:
                         continue
-                    sources = self._query(
-                        f'g.V("{key}").in("{p}").all()'
-                    )
+                    sources = self._query(f'g.V("{key}").in("{p}").all()')
                     for src in sources:
-                        edges.append((self._u(src.get("id", "")), p,
-                                      {"rel_type": p}))
+                        edges.append((self._u(src.get("id", "")), p, {"rel_type": p}))
 
         return edges
 
@@ -2375,32 +2486,26 @@ class CayleyStore(Store):
             List of matching element IDs.
         """
         if not filters:
-            results = self._query(
-                f'g.V().has("_store_label", "{self._label}").all()'
-            )
+            results = self._query(f'g.V().has("_store_label", "{self._label}").all()')
             return [self._u(r.get("id", "")) for r in results]
 
         # Glob filters ('*' in the 'name' value) cannot be expressed as
         # has() constraints (Cayley matches literally), so take the
         # client-side fnmatch path for parity with NetworkXStore,
         # KuzuStore and InMemoryStore (Goal 10 batch 3).
-        has_glob = any(k == "name" and "*" in str(v)
-                       for k, v in filters.items())
+        has_glob = any(k == "name" and "*" in str(v) for k, v in filters.items())
 
         if has_glob:
             results = []
             import fnmatch
-            for r in self._query(
-                f'g.V().has("_store_label", "{self._label}").all()'
-            ):
+
+            for r in self._query(f'g.V().has("_store_label", "{self._label}").all()'):
                 eid = self._u(r.get("id", ""))
                 data = self.get(eid) or {}
                 match = True
                 for key, value in filters.items():
                     if key == "name" and "*" in str(value):
-                        if not fnmatch.fnmatch(
-                            data.get("name", ""), str(value)
-                        ):
+                        if not fnmatch.fnmatch(data.get("name", ""), str(value)):
                             match = False
                             break
                     elif data.get(key) != value:
@@ -2461,9 +2566,7 @@ class CayleyStore(Store):
         iterator of str
             Iterator over element IDs.
         """
-        results = self._query(
-            f'g.V().has("_store_label", "{self._label}").all()'
-        )
+        results = self._query(f'g.V().has("_store_label", "{self._label}").all()')
         for r in results:
             yield self._u(r.get("id", ""))
 
@@ -2473,23 +2576,23 @@ class CayleyStore(Store):
         # _store_label marker quad; subjects carry the "<label>:"
         # namespace) and delete their out-quads.  g.V().all() would
         # also match other stores' quads.
-        results = self._query(
-            f'g.V().has("_store_label", "{self._label}").all()'
-        )
+        results = self._query(f'g.V().has("_store_label", "{self._label}").all()')
         quads_to_delete = []
         for r in results:
-            key = r.get("id", "")   # already label-namespaced
+            key = r.get("id", "")  # already label-namespaced
             preds = self._query(f'g.V("{key}").outPredicates().all()')
             for pred in preds:
                 p = pred.get("id", "")
                 objs = self._query(f'g.V("{key}").out("{p}").all()')
                 for obj in objs:
-                    quads_to_delete.append({
-                        "subject": key,
-                        "predicate": p,
-                        "object": obj.get("id", ""),
-                        "label": self._label
-                    })
+                    quads_to_delete.append(
+                        {
+                            "subject": key,
+                            "predicate": p,
+                            "object": obj.get("id", ""),
+                            "label": self._label,
+                        }
+                    )
 
         if quads_to_delete:
             self._delete_quads(quads_to_delete)
@@ -2512,8 +2615,9 @@ class CayleyStore(Store):
         )
         return [self._u(r.get("id", "")) for r in results]
 
-    def path(self, source_id: str, target_id: str,
-             rel_type: str = REL_PARENT_CHILD) -> Optional[list[str]]:
+    def path(
+        self, source_id: str, target_id: str, rel_type: str = REL_PARENT_CHILD
+    ) -> Optional[list[str]]:
         """Find a path between two elements."""
         # Cayley doesn't have a built-in shortest path, use BFS
         visited = set()
@@ -2609,9 +2713,11 @@ class CayleyStore(Store):
 
     def subgraph(self, element_ids: list[str]) -> "CayleyStore":
         """Create a new store containing only the specified elements."""
-        new_store = CayleyStore(host=self._base_url.split("://")[1].split(":")[0],
-                                port=int(self._base_url.split(":")[-1]),
-                                label=self._label + "_sub")
+        new_store = CayleyStore(
+            host=self._base_url.split("://")[1].split(":")[0],
+            port=int(self._base_url.split(":")[-1]),
+            label=self._label + "_sub",
+        )
         for eid in element_ids:
             data = self.get(eid)
             if data is not None:
@@ -2624,12 +2730,16 @@ class CayleyStore(Store):
         for eid in element_ids:
             for target, rt, _ in self.relationships(eid, direction="out"):
                 if target in element_ids:
-                    new_store._write([{
-                        "subject": new_store._k(eid),
-                        "predicate": rt,
-                        "object": new_store._k(target),
-                        "label": new_store._label,
-                    }])
+                    new_store._write(
+                        [
+                            {
+                                "subject": new_store._k(eid),
+                                "predicate": rt,
+                                "object": new_store._k(target),
+                                "label": new_store._label,
+                            }
+                        ]
+                    )
 
         return new_store
 
@@ -2641,9 +2751,25 @@ class CayleyStore(Store):
         graphml = ET.Element("graphml", xmlns=ns)
         graph = ET.SubElement(graphml, "graph", edgedefault="directed")
 
-        ET.SubElement(graphml, "key", id="name", for_="node", attr_name="name", attr_type="string")
-        ET.SubElement(graphml, "key", id="sysml_type", for_="node", attr_name="sysml_type", attr_type="string")
-        ET.SubElement(graphml, "key", id="rel_type", for_="edge", attr_name="rel_type", attr_type="string")
+        ET.SubElement(
+            graphml, "key", id="name", for_="node", attr_name="name", attr_type="string"
+        )
+        ET.SubElement(
+            graphml,
+            "key",
+            id="sysml_type",
+            for_="node",
+            attr_name="sysml_type",
+            attr_type="string",
+        )
+        ET.SubElement(
+            graphml,
+            "key",
+            id="rel_type",
+            for_="edge",
+            attr_name="rel_type",
+            attr_type="string",
+        )
 
         for eid in self.ids():
             data = self.get(eid)
@@ -2687,9 +2813,13 @@ class CayleyStore(Store):
     # match the NetworkX/Kuzu shapes; see tests/store_test.py
     # (TestCayleyQueryExtensions).
 
-    def all_paths(self, source_id: str, target_id: str,
-                  rel_type: Optional[str] = None,
-                  max_paths: int = 20) -> list[list[str]]:
+    def all_paths(
+        self,
+        source_id: str,
+        target_id: str,
+        rel_type: Optional[str] = None,
+        max_paths: int = 20,
+    ) -> list[list[str]]:
         """Find up to *max_paths* simple paths between two elements.
 
         Mirrors :meth:`NetworkXStore.all_paths`.  Depth-first enumeration
@@ -2706,7 +2836,8 @@ class CayleyStore(Store):
                 results.append(list(path))
                 return
             for nxt, _rt, _d in self.relationships(
-                    node, rel_type=rel_type, direction="out"):
+                node, rel_type=rel_type, direction="out"
+            ):
                 if nxt in path:  # simple paths only
                     continue
                 path.append(nxt)
@@ -2727,8 +2858,7 @@ class CayleyStore(Store):
             return {eid: 0.0 for eid in self.ids()}
         denom = n - 1
         return {
-            eid: len(self.relationships(eid, rel_type=rel_type,
-                                        direction="in")) / denom
+            eid: len(self.relationships(eid, rel_type=rel_type, direction="in")) / denom
             for eid in self.ids()
         }
 
@@ -2739,13 +2869,14 @@ class CayleyStore(Store):
             return {eid: 0.0 for eid in self.ids()}
         denom = n - 1
         return {
-            eid: len(self.relationships(eid, rel_type=rel_type,
-                                        direction="out")) / denom
+            eid: len(self.relationships(eid, rel_type=rel_type, direction="out"))
+            / denom
             for eid in self.ids()
         }
 
-    def descendants_depth_limited(self, root_id: str, max_depth: int = 3,
-                                  rel_type: str = REL_PARENT_CHILD) -> list[str]:
+    def descendants_depth_limited(
+        self, root_id: str, max_depth: int = 3, rel_type: str = REL_PARENT_CHILD
+    ) -> list[str]:
         """Descendants within *max_depth* levels of *root_id*.
 
         Mirrors :meth:`NetworkXStore.descendants_depth_limited` —
@@ -2769,8 +2900,9 @@ class CayleyStore(Store):
                 break
         return result
 
-    def neighborhood(self, element_id: str, radius: int = 2,
-                     rel_type: Optional[str] = None) -> set[str]:
+    def neighborhood(
+        self, element_id: str, radius: int = 2, rel_type: Optional[str] = None
+    ) -> set[str]:
         """Ego-neighborhood of *element_id* within *radius* hops.
 
         Follows edges in both directions (like NetworkX's undirected
@@ -2784,7 +2916,8 @@ class CayleyStore(Store):
             nxt: set[str] = set()
             for node in frontier:
                 for other, _rt, _d in self.relationships(
-                        node, rel_type=rel_type, direction="both"):
+                    node, rel_type=rel_type, direction="both"
+                ):
                     if other not in seen:
                         nxt.add(other)
             seen |= nxt
@@ -2793,9 +2926,12 @@ class CayleyStore(Store):
                 break
         return seen
 
-    def impact_analysis(self, element_id: str,
-                        rel_types: Optional[list[str]] = None,
-                        direction: str = "downstream") -> set[str]:
+    def impact_analysis(
+        self,
+        element_id: str,
+        rel_types: Optional[list[str]] = None,
+        direction: str = "downstream",
+    ) -> set[str]:
         """Elements transitively affected by changes to *element_id*.
 
         Mirrors :meth:`NetworkXStore.impact_analysis` — *downstream*
@@ -2831,8 +2967,9 @@ class CayleyStore(Store):
                     result.append(sib)
         return result
 
-    def hub_elements(self, min_degree: int = 3,
-                     direction: str = "outgoing") -> list[tuple[str, int]]:
+    def hub_elements(
+        self, min_degree: int = 3, direction: str = "outgoing"
+    ) -> list[tuple[str, int]]:
         """Elements with high relationship degree.
 
         Mirrors :meth:`KuzuStore.hub_elements` — *(element_id, degree)*
@@ -2843,7 +2980,8 @@ class CayleyStore(Store):
         if dirn is None:
             raise ValueError(
                 f"direction must be 'outgoing', 'incoming' or 'both', "
-                f"got {direction!r}")
+                f"got {direction!r}"
+            )
         counts: list[tuple[str, int]] = []
         for eid in self.ids():
             degree = len(self.relationships(eid, direction=dirn))
@@ -2852,8 +2990,9 @@ class CayleyStore(Store):
         counts.sort(key=lambda kv: (-kv[1], kv[0]))
         return counts
 
-    def shortest_path_between_named(self, source_name: str, target_name: str,
-                                    max_hops: int = 10) -> Optional[list[str]]:
+    def shortest_path_between_named(
+        self, source_name: str, target_name: str, max_hops: int = 10
+    ) -> Optional[list[str]]:
         """Shortest structural path between two *named* elements.
 
         Mirrors :meth:`KuzuStore.shortest_path_between_named` — BFS over
@@ -2887,12 +3026,14 @@ class CayleyStore(Store):
 
 # ── ID Generation ───────────────────────────────────────────────────────────
 
+
 def new_id() -> str:
     """Generate a new stable UUID for an element."""
     return str(uuid.uuid4())
 
 
 # ── Store Factory ───────────────────────────────────────────────────────────
+
 
 def create_store(backend: str = "memory", **kwargs) -> Store:
     """Create a storage backend by name.
@@ -2932,5 +3073,7 @@ def create_store(backend: str = "memory", **kwargs) -> Store:
     }
     cls = backends.get(backend.lower())
     if cls is None:
-        raise ValueError(f"Unknown backend: {backend}. Choose from: {list(backends.keys())}")
+        raise ValueError(
+            f"Unknown backend: {backend}. Choose from: {list(backends.keys())}"
+        )
     return cls(**kwargs)

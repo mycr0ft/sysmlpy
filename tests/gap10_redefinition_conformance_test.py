@@ -35,10 +35,7 @@ package Probe10 {
 
 def _redefinition_issues(source):
     model = sp.loads(source)
-    return [
-        issue for issue in sp.analyze(model, library=None)
-        if issue.code == _CODE
-    ]
+    return [issue for issue in sp.analyze(model, library=None) if issue.code == _CODE]
 
 
 def test_gap10_probe10_type_mismatch_is_reported():
@@ -146,31 +143,34 @@ package P {
     assert len(issues) == 1
 
 
-@pytest.mark.parametrize("source", [
-    # untyped original: nothing to conform to
-    """
+@pytest.mark.parametrize(
+    "source",
+    [
+        # untyped original: nothing to conform to
+        """
 package P {
     private import ScalarValues::*;
     part def V { attribute w; }
     part def W :> V { attribute w : Real :>> w; }
 }
 """,
-    # untyped redefinition: inherits the original's type
-    """
+        # untyped redefinition: inherits the original's type
+        """
 package P {
     private import ScalarValues::*;
     part def V { attribute w : Integer; }
     part def W :> V { attribute w :>> w; }
 }
 """,
-    # both names unresolvable: an UNDEFINED_SYMBOL problem, not this rule
-    """
+        # both names unresolvable: an UNDEFINED_SYMBOL problem, not this rule
+        """
 package P {
     part def V { attribute w : Foo; }
     part def W :> V { attribute w : Bar :>> w; }
 }
 """,
-])
+    ],
+)
 def test_gap10_undecidable_cases_stay_silent(source):
     assert _redefinition_issues(source) == []
 

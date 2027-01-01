@@ -9,12 +9,9 @@ already survived via ``_visit_definition_element_dict()``.
 
 import sysmlpy as sp
 
-_PACKAGE = (
-    "package P { part def B; verification def A; dependency A to B; }")
-_NESTED = (
-    "package P { part def B; verification def A { dependency A to B; } }")
-_NAMED = (
-    "package P { part def B; verification def A { dependency d from A to B; } }")
+_PACKAGE = "package P { part def B; verification def A; dependency A to B; }"
+_NESTED = "package P { part def B; verification def A { dependency A to B; } }"
+_NAMED = "package P { part def B; verification def A { dependency d from A to B; } }"
 
 
 def _flat(source):

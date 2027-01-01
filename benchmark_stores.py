@@ -8,13 +8,19 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 
-from sysmlpy.store import InMemoryStore, NetworkXStore, KuzuStore, create_store, REL_PARENT_CHILD
+from sysmlpy.store import (
+    InMemoryStore,
+    NetworkXStore,
+    KuzuStore,
+    create_store,
+    REL_PARENT_CHILD,
+)
 
 # ── Benchmark configuration ─────────────────────────────────────────────
 
-N_ELEMENTS = 1000    # Number of elements to insert
-N_WARMUP = 3         # Warmup runs (discarded)
-N_RUNS = 5           # Actual runs (averaged)
+N_ELEMENTS = 1000  # Number of elements to insert
+N_WARMUP = 3  # Warmup runs (discarded)
+N_RUNS = 5  # Actual runs (averaged)
 
 
 def build_chain(store, n):
@@ -37,7 +43,9 @@ def build_tree(store, n, branching=3):
             if count >= n:
                 break
             child = f"node_{count}"
-            store.put(child, {"name": f"Node_{count}", "sysml_type": "part"}, parent_id=parent)
+            store.put(
+                child, {"name": f"Node_{count}", "sysml_type": "part"}, parent_id=parent
+            )
             queue.append(child)
             count += 1
 
@@ -86,6 +94,7 @@ def main():
     print("-" * 50)
 
     for backend_name, store_cls in backends:
+
         def setup():
             return store_cls()
 
@@ -100,6 +109,7 @@ def main():
     print("-" * 50)
 
     for backend_name, store_cls in backends:
+
         def setup(store_cls=store_cls):
             store = store_cls()
             build_chain(store, N_ELEMENTS)
@@ -117,6 +127,7 @@ def main():
     print("-" * 50)
 
     for backend_name, store_cls in backends:
+
         def setup(store_cls=store_cls):
             store = store_cls()
             build_chain(store, N_ELEMENTS)
@@ -133,6 +144,7 @@ def main():
     print("-" * 50)
 
     for backend_name, store_cls in backends:
+
         def setup(store_cls=store_cls):
             store = store_cls()
             build_chain(store, N_ELEMENTS)
@@ -150,6 +162,7 @@ def main():
     print("-" * 50)
 
     for backend_name, store_cls in backends:
+
         def setup(store_cls=store_cls):
             store = store_cls()
             build_chain(store, N_ELEMENTS)
@@ -166,6 +179,7 @@ def main():
     print("-" * 50)
 
     for backend_name, store_cls in backends:
+
         def setup(store_cls=store_cls):
             store = store_cls()
             build_tree(store, N_ELEMENTS, branching=3)
@@ -182,6 +196,7 @@ def main():
     print("-" * 50)
 
     for backend_name, store_cls in backends:
+
         def setup(store_cls=store_cls):
             store = store_cls()
             build_chain(store, N_ELEMENTS)
@@ -201,6 +216,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmpdir:
         # Write to disk (each run gets its own DB to avoid PK conflicts)
         run_idx = [0]
+
         def setup_disk():
             db_path = os.path.join(tmpdir, f"bench_{run_idx[0]}.db")
             run_idx[0] += 1
@@ -214,6 +230,7 @@ def main():
 
         # Read after restart (use the last written DB)
         last_db = os.path.join(tmpdir, f"bench_{run_idx[0]-1}.db")
+
         def setup_read():
             return KuzuStore(database=last_db)
 
@@ -222,7 +239,9 @@ def main():
                 store.get(f"child{i}")
 
         avg_r, best_r = benchmark_suite("Kuzu-disk-read", setup_read, test_disk_read)
-        print(f"  Kuzu (disk) read:  avg {avg_r:8.2f} ms  (best {best_r:8.2f} ms) (after restart)")
+        print(
+            f"  Kuzu (disk) read:  avg {avg_r:8.2f} ms  (best {best_r:8.2f} ms) (after restart)"
+        )
 
     print("\n" + "=" * 70)
 

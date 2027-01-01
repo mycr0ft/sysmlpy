@@ -50,8 +50,11 @@ CASES = [
 
 
 def incompatible(source):
-    return [issue.code for issue in analyze(loads(source), style_checks=False)
-            if issue.code == "INCOMPATIBLE_PART_DEFINITION"]
+    return [
+        issue.code
+        for issue in analyze(loads(source), style_checks=False)
+        if issue.code == "INCOMPATIBLE_PART_DEFINITION"
+    ]
 
 
 @pytest.mark.parametrize("label,typing,expected", CASES)

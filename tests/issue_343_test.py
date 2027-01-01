@@ -31,7 +31,7 @@ TWO = "action work; action rest;"
 
 def _result(body, ref):
     model = sp.loads(TEMPLATE.replace(":BODY:", body).replace(":REF:", ref))
-    result, = check_constraints(model).results
+    (result,) = check_constraints(model).results
     return result
 
 
@@ -67,11 +67,12 @@ def test_qualified_collection_counts_the_owned_actions():
 
 
 def test_bare_collection_holds_the_owned_actions():
-    source = (TEMPLATE.replace(":BODY:", TWO)
-              .replace(":REF:", "subactions")
-              .replace("== 1", "== 2"))
-    result, = check_constraints(sp.loads(source)).results
+    source = (
+        TEMPLATE.replace(":BODY:", TWO)
+        .replace(":REF:", "subactions")
+        .replace("== 1", "== 2")
+    )
+    (result,) = check_constraints(sp.loads(source)).results
 
     assert result.error is None
     assert result.value is True
-

@@ -45,8 +45,10 @@ package P {
 }
 """
 
-PREFIX = ("package P { part a; part b; part c; part x; part y; part tp; part tm; "
-          "part v; attribute s; ")
+PREFIX = (
+    "package P { part a; part b; part c; part x; part y; part tp; part tm; "
+    "part v; attribute s; "
+)
 
 
 def _body(expr):
@@ -54,7 +56,7 @@ def _body(expr):
     text = model.dump()
     seg = text.split("assert constraint", 1)[1]
     start = seg.index("{") + 1
-    return " ".join(seg[start:seg.index("}", start)].split())
+    return " ".join(seg[start : seg.index("}", start)].split())
 
 
 @pytest.fixture(scope="module")
@@ -62,14 +64,17 @@ def calcs():
     return loads(CALCS)
 
 
-@pytest.mark.parametrize("name,args,expected", [
-    ("Sq", [9.0], 3.0),
-    ("Sq", [16.0], 4.0),
-    ("Pow2", [2.0, 3.0], 25.0),
-    ("Nested", [2.0, 3.0], 64.0),
-    ("Plain", [3.0], 9.0),
-    ("Kinetic", [2.0, 3.0], 9.0),
-])
+@pytest.mark.parametrize(
+    "name,args,expected",
+    [
+        ("Sq", [9.0], 3.0),
+        ("Sq", [16.0], 4.0),
+        ("Pow2", [2.0, 3.0], 25.0),
+        ("Nested", [2.0, 3.0], 64.0),
+        ("Plain", [3.0], 9.0),
+        ("Kinetic", [2.0, 3.0], 9.0),
+    ],
+)
 def test_parenthesized_exponents_evaluate(calcs, name, args, expected):
     assert evaluate_calculation(calcs, name, args=args) == pytest.approx(expected)
 
@@ -81,18 +86,21 @@ def test_calculation_results_stay_pint_aware(calcs):
     assert float(result.magnitude) == pytest.approx(6.0)
 
 
-@pytest.mark.parametrize("expr,expected", [
-    ("x^2", "x ^ 2"),
-    ("2**3", "2 ** 3"),
-    ("(a+b)^2", "(a + b) ^ 2"),
-    ("(x^(1/2)+0)", "(x ^ (1 / 2) + 0)"),
-    ("(x*(1+y))^2", "(x * (1 + y)) ^ 2"),
-    ("s^-1", "s ^ -1"),
-    ("tp / (tm * v)", "tp / (tm * v)"),
-    ("(a or b) and c", "(a or b) and c"),
-    ("a and (b or c)", "a and (b or c)"),
-    ("-(2-5)", "-(2 - 5)"),
-])
+@pytest.mark.parametrize(
+    "expr,expected",
+    [
+        ("x^2", "x ^ 2"),
+        ("2**3", "2 ** 3"),
+        ("(a+b)^2", "(a + b) ^ 2"),
+        ("(x^(1/2)+0)", "(x ^ (1 / 2) + 0)"),
+        ("(x*(1+y))^2", "(x * (1 + y)) ^ 2"),
+        ("s^-1", "s ^ -1"),
+        ("tp / (tm * v)", "tp / (tm * v)"),
+        ("(a or b) and c", "(a or b) and c"),
+        ("a and (b or c)", "a and (b or c)"),
+        ("-(2-5)", "-(2 - 5)"),
+    ],
+)
 def test_dump_keeps_grouping_and_spacing(expr, expected):
     assert _body(expr) == expected
 
@@ -115,27 +123,36 @@ def test_grouped_expression_is_a_fixed_point():
         assert _body(first) == first, expr
 
 
-@pytest.mark.parametrize("text,expected", [
-    ("-(2-5)", 3),
-    ("2^3", 8),
-    ("(2+3)^2", 25),
-])
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("-(2-5)", 3),
+        ("2^3", 8),
+        ("(2+3)^2", 25),
+    ],
+)
 def test_const_fold_through_groups(text, expected):
-    model = loads('package P { attribute v : Integer = ' + text + '; }')
+    model = loads("package P { attribute v : Integer = " + text + "; }")
     grammar = model.children[0].children[0].grammar
     from sysmlpy.semantic import _find_owned_expressions
+
     exprs = _find_owned_expressions(grammar.get_definition())
     assert const_fold(exprs[0]) == expected
 
 
-@pytest.mark.skipif(not (LIB / "domain/Quantities and Units/SI.sysml").exists(),
-                   reason="library layout differs")
-@pytest.mark.parametrize("rel", [
-    "domain/Quantities and Units/SI.sysml",
-    "domain/Quantities and Units/SIPrefixes.sysml",
-    "domain/Quantities and Units/USCustomaryUnits.sysml",
-    "domain/Geometry/ShapeItems.sysml",
-])
+@pytest.mark.skipif(
+    not (LIB / "domain/Quantities and Units/SI.sysml").exists(),
+    reason="library layout differs",
+)
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "domain/Quantities and Units/SI.sysml",
+        "domain/Quantities and Units/SIPrefixes.sysml",
+        "domain/Quantities and Units/USCustomaryUnits.sysml",
+        "domain/Geometry/ShapeItems.sysml",
+    ],
+)
 def test_unit_libraries_dump_cleanly(rel):
     """These four files held the raw-dict leak (1085/35/325/104 occurrences)."""
     buf = io.StringIO()

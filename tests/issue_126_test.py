@@ -14,14 +14,16 @@ Sub-items that this file pins down:
 Item 4 (``children`` being scalar-or-list) is not covered here; it is still
 open.
 """
+
 import warnings
 
 import pytest
 
 import sysmlpy
 
-STATE_SOURCE = ("package P { state def M { state a; state b; "
-                "transition t first a then b; } }")
+STATE_SOURCE = (
+    "package P { state def M { state a; state b; " "transition t first a then b; } }"
+)
 
 
 def _model():

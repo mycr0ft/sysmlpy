@@ -7,13 +7,14 @@ environment (it is treated as an optional dependency — install with
 ``pip install -e ~/boxes`` (checkout dir; the *package* is named
 ``diagramboxes``) or ``poetry run pip install -e ../boxes``).
 """
+
 from __future__ import annotations
 
 import pytest
 
 boxes = pytest.importorskip("diagramboxes")
 
-NESTED_SM = '''
+NESTED_SM = """
 state def SM {
     state Idle;
     state Running {
@@ -24,7 +25,7 @@ state def SM {
     transition Running then Idle;
     transition Running then Stopped;
 }
-'''
+"""
 
 import sysmlpy  # noqa: E402
 from sysmlpy.boxes_view import (  # noqa: E402
@@ -39,7 +40,6 @@ from sysmlpy.boxes_view import (  # noqa: E402
     render_action_flow_view_boxes_svg,
     _collect_state_machine,
 )
-
 
 VEHICLE_STATES = """state def VehicleStates {
     entry; then off;
@@ -127,11 +127,18 @@ def test_pseudostate_aliases_re_exported():
     # boxes now has first-class pseudostate classes; verify they are the real
     # boxes classes, not local aliases in boxes_view.
     from sysmlpy.boxes_view import (
-        InitialPseudostate, FinalState,
-        ChoicePseudostate, ForkPseudostate, JoinPseudostate,
-        TerminatePseudostate, HistoryPseudostate,
-        EntryPoint, ExitPoint, StateNode,
+        InitialPseudostate,
+        FinalState,
+        ChoicePseudostate,
+        ForkPseudostate,
+        JoinPseudostate,
+        TerminatePseudostate,
+        HistoryPseudostate,
+        EntryPoint,
+        ExitPoint,
+        StateNode,
     )
+
     assert issubclass(InitialPseudostate, boxes.StartNode)
     assert issubclass(FinalState, boxes.DoneNode)
     assert issubclass(ChoicePseudostate, boxes.DecisionNode)
@@ -180,12 +187,17 @@ def test_nested_initial_targets_resolve():
     }"""
     d = as_state_transition_view_boxes(text)
     # we expect one initial pseudostate (filled circle) at this level
-    initials = [a for a in getattr(d, "activities", [])
-                if isinstance(a, boxes.InitialPseudostate)]
+    initials = [
+        a
+        for a in getattr(d, "activities", [])
+        if isinstance(a, boxes.InitialPseudostate)
+    ]
     assert len(initials) == 1
-    edges_to_a = [e for e in d.edges
-                  if e.target is not None
-                  and getattr(e.target, "name", "") == "a"]
+    edges_to_a = [
+        e
+        for e in d.edges
+        if e.target is not None and getattr(e.target, "name", "") == "a"
+    ]
     assert len(edges_to_a) >= 1
 
 
@@ -210,11 +222,11 @@ def test_transition_to_done_emits_final_state():
         transition end_it first A accept Done then done;
     }"""
     d = as_state_transition_view_boxes(text)
-    finals = [a for a in getattr(d, "activities", [])
-              if isinstance(a, boxes.FinalState)]
+    finals = [
+        a for a in getattr(d, "activities", []) if isinstance(a, boxes.FinalState)
+    ]
     assert len(finals) == 1
-    edges_to_final = [e for e in d.edges
-                      if e.target is finals[0]]
+    edges_to_final = [e for e in d.edges if e.target is finals[0]]
     assert len(edges_to_final) == 1
     # Final-state bullseye should also appear in the render
     out = render_state_transition_view(text, routing="orthogonal")
@@ -229,8 +241,9 @@ def test_transition_to_done_reuses_single_final_state():
         transition b_to_done first B accept DoneB then done;
     }"""
     d = as_state_transition_view_boxes(text)
-    finals = [a for a in getattr(d, "activities", [])
-              if isinstance(a, boxes.FinalState)]
+    finals = [
+        a for a in getattr(d, "activities", []) if isinstance(a, boxes.FinalState)
+    ]
     assert len(finals) == 1
 
 
@@ -309,8 +322,9 @@ def test_full_omg_state_test_model_parses():
     }"""
     d = as_state_transition_view_boxes(text)
     assert d.nodes or d.activities
-    finals = [a for a in getattr(d, "activities", [])
-              if isinstance(a, boxes.FinalState)]
+    finals = [
+        a for a in getattr(d, "activities", []) if isinstance(a, boxes.FinalState)
+    ]
     # ``accept Exit then done`` should produce one final-state bullseye.
     assert len(finals) == 1
     out = render_state_transition_view(text, routing="orthogonal")
@@ -336,13 +350,15 @@ def test_full_omg_state_test_model_parses():
     }"""
     d = as_state_transition_view_boxes(text)
     assert d.nodes or d.activities  # nonempty
-    finals = [a for a in getattr(d, "activities", [])
-              if isinstance(a, boxes.FinalState)]
+    finals = [
+        a for a in getattr(d, "activities", []) if isinstance(a, boxes.FinalState)
+    ]
     # transition to ``done`` should produce one final-state bullseye
     assert len(finals) == 1
     # Render should not throw
     out = render_state_transition_view(text, routing="orthogonal")
     assert "S1" in out and "S2" in out
+
 
 class TestNestedComposites:
     """Composite states render nested inside their parent (diagramboxes
@@ -377,8 +393,12 @@ class TestNestedComposites:
         d.layout(routing="orthogonal")
         run = next(n for n in d.nodes if n.name == "Running")
         for c in run.children:
-            assert (run.x <= c.x and c.x + c.w <= run.x + run.w
-                    and run.y <= c.y and c.y + c.h <= run.y + run.h)
+            assert (
+                run.x <= c.x
+                and c.x + c.w <= run.x + run.w
+                and run.y <= c.y
+                and c.y + c.h <= run.y + run.h
+            )
 
     def test_no_dotted_names(self):
         d = as_state_transition_view_boxes(self.NESTED)
@@ -388,8 +408,9 @@ class TestNestedComposites:
         d = as_state_transition_view_boxes(self.NESTED)
         d.layout(routing="orthogonal")
         # `transition Running then Stopped` resolved across levels
-        stopped_edges = [e for e in d.edges
-                         if getattr(e.target, "name", "") == "Stopped"]
+        stopped_edges = [
+            e for e in d.edges if getattr(e.target, "name", "") == "Stopped"
+        ]
         assert stopped_edges
 
     def test_braille_render(self):
@@ -451,14 +472,13 @@ class TestInterconnectionBoxes:
 
     def test_no_connections_raises(self):
         import pytest
+
         with pytest.raises(ValueError):
-            as_interconnection_view_boxes(
-                "package P { part a; part b; }")
+            as_interconnection_view_boxes("package P { part a; part b; }")
 
     def test_braille_render(self):
         out = render_interconnection_view_boxes(IV_MODEL)
-        for t in ("engine", "drivetrain", "clutch", "feed",
-                  "powerOut", "powerIn"):
+        for t in ("engine", "drivetrain", "clutch", "feed", "powerOut", "powerIn"):
             assert t in out
 
     def test_svg_render(self):
@@ -512,11 +532,13 @@ class TestInterconnectionBoxesV2:
         supply = tank.ports[0]
         demand = engine.ports[0]
         # supply typed by FuelSupply { out item fuel; } -> out, right
-        assert (supply.label, supply.direction, supply.side) == \
-            ("supply", "out", "right")
+        assert (supply.label, supply.direction, supply.side) == (
+            "supply",
+            "out",
+            "right",
+        )
         # demand carries its own ``in port`` direction -> in, left
-        assert (demand.label, demand.direction, demand.side) == \
-            ("demand", "in", "left")
+        assert (demand.label, demand.direction, demand.side) == ("demand", "in", "left")
 
     def test_attributes_in_compartment(self):
         d = as_interconnection_view_boxes(IV2_MODEL)
@@ -542,15 +564,16 @@ class TestInterconnectionBoxesV2:
         # containment geometry after layout
         d.layout(routing="orthogonal")
         for child in (tank, engine):
-            assert (vehicle.x <= child.x
-                    and child.x + child.w <= vehicle.x + vehicle.w
-                    and vehicle.y <= child.y
-                    and child.y + child.h <= vehicle.y + vehicle.h)
+            assert (
+                vehicle.x <= child.x
+                and child.x + child.w <= vehicle.x + vehicle.w
+                and vehicle.y <= child.y
+                and child.y + child.h <= vehicle.y + vehicle.h
+            )
 
     def test_reference_endpoint_connects_to_ref_box(self):
         d = as_interconnection_view_boxes(IV2_MODEL)
-        level = next(e for e in d.edges
-                     if e.label == "levelSignal")
+        level = next(e for e in d.edges if e.label == "levelSignal")
         assert level.source.name == "fuelLevel"
         assert level.target.name == "telematicsUnit"
         # no boundary port was synthesized for the reference member
@@ -564,8 +587,16 @@ class TestInterconnectionBoxesV2:
 
     def test_braille_render(self):
         out = render_interconnection_view_boxes(IV2_MODEL)
-        for t in ("vehicle", "tank", "engine", "fuelLevel",
-                  "telematicsUnit", "supply", "demand", "feed : FuelLine"):
+        for t in (
+            "vehicle",
+            "tank",
+            "engine",
+            "fuelLevel",
+            "telematicsUnit",
+            "supply",
+            "demand",
+            "feed : FuelLine",
+        ):
             assert t in out
 
     def test_svg_render(self):
@@ -677,8 +708,8 @@ class TestActionFlowBoxes:
 
     def test_anonymous_flow_label_suppressed(self):
         import sysmlpy as _s
-        m = _s.loads(
-            "package V { part p { action a1; action a2; flow a1 to a2; } }")
+
+        m = _s.loads("package V { part p { action a1; action a2; flow a1 to a2; } }")
         d = as_action_flow_view_boxes(m)
         assert len(d.edges) == 1
         assert d.edges[0].label is None  # UUID name not shown
@@ -692,25 +723,30 @@ class TestActionFlowBoxes:
 
     def test_focus_unknown_raises(self):
         import pytest
+
         with pytest.raises(ValueError):
             as_action_flow_view_boxes(AFV_TYPED, focus="nope")
 
     def test_no_actions_raises(self):
         import pytest
+
         with pytest.raises(ValueError):
             as_action_flow_view_boxes("package P { part a; part b; }")
 
     def test_braille_render(self):
         from sysmlpy.boxes_view import render_action_flow_view_boxes
+
         out = render_action_flow_view_boxes(AFV_NESTED)
         for t in ("drive", "torque", "inject"):
             assert t in out
 
     def test_svg_render(self):
         from sysmlpy.boxes_view import render_action_flow_view_boxes_svg
+
         out = render_action_flow_view_boxes_svg(AFV_TYPED)
         for t in ("providePower", "injectFuel", "torque", "fuelCommand"):
             assert t in out
+
 
 AFV_SUCCESSION = """
 package V {
@@ -751,6 +787,7 @@ class TestActionFlowControlBoxes:
 
     def test_start_decision_done_nodes_present(self):
         from diagramboxes import DecisionNode, DoneNode
+
         d = as_action_flow_view_boxes(self.AFV_CONTROL)
         kinds = [type(a).__name__ for a in d.activities]
         assert "DecisionNode" in kinds
@@ -780,12 +817,13 @@ class TestActionFlowControlBoxes:
         d = as_action_flow_view_boxes(self.AFV_CONTROL)
         names = {n.name for n in d.nodes}
         # warmup receives both the plain chain edge and the :low branch
-        warmup_in = [e for e in d.edges
-                     if getattr(e.target, "name", None) == "warmup"]
+        warmup_in = [e for e in d.edges if getattr(e.target, "name", None) == "warmup"]
         assert len(warmup_in) == 2
         # engage receives the guarded branch
-        assert any(getattr(e.target, "name", None) == "engage"
-                   and e.label == "speedOK" for e in d.edges)
+        assert any(
+            getattr(e.target, "name", None) == "engage" and e.label == "speedOK"
+            for e in d.edges
+        )
         assert "engage" in names and "warmup" in names
 
     def test_control_braille_render(self):
@@ -810,24 +848,27 @@ class TestActionFlowSuccessions:
 
     def test_succession_label_suppressed_when_uuid(self):
         import sysmlpy as _s
+
         m = _s.loads(
             "package V { part v { action d { action t; action i; "
-            "succession first t then i; } } }")
+            "succession first t then i; } } }"
+        )
         d = as_action_flow_view_boxes(m)
         assert len(d.edges) == 1
         assert d.edges[0].label is None
 
     def test_succession_and_flow_mixed(self):
         import sysmlpy as _s
+
         m = _s.loads(
             "package V { part v { action d { action t; action i; "
             "action w { out r; } "
             "succession s1 first t then i; "
-            "flow i.done to w.r; } } }")
+            "flow i.done to w.r; } } }"
+        )
         d = as_action_flow_view_boxes(m)
         assert len(d.edges) == 2
-        kinds = sorted((e.source.name, e.target.name, e.line_style)
-                       for e in d.edges)
+        kinds = sorted((e.source.name, e.target.name, e.line_style) for e in d.edges)
         assert ("i", "w", "solid") in kinds
         assert ("t", "i", "dashed") in kinds
 
@@ -855,8 +896,9 @@ class TestInterconnectionNestedEndpoint:
     def test_connection_reaches_nested_part_not_composite(self):
         d = as_interconnection_view_boxes(self.NESTED_V2)
         e = next(e for e in d.edges if e.label == "feed")
-        assert e.source.name == "engine : Engine", (
-            "the connector must bind the nested part itself")
+        assert (
+            e.source.name == "engine : Engine"
+        ), "the connector must bind the nested part itself"
         assert e.target.name == "tank : FuelTank"
 
     def test_reanchor_disabled_and_external_partner_reached(self):
@@ -877,20 +919,22 @@ class TestActionFlowV2Shapes:
         d = as_action_flow_view_boxes(AFV_SUCCESSION)
         acts = [n for n in d.nodes if getattr(n, "chamfer", 0) > 0]
         assert acts, "action usages must render as chamfered octagons"
-        assert all(getattr(n, "chamfer", 0) == 8 for n in acts
-                   if getattr(n, "chamfer", 0)), "default chamfer is 8"
+        assert all(
+            getattr(n, "chamfer", 0) == 8 for n in acts if getattr(n, "chamfer", 0)
+        ), "default chamfer is 8"
 
     def test_start_node_is_solid_diamond(self):
         from tests.boxes_view_test import TestActionFlowControlBoxes
+
         d = as_action_flow_view_boxes(TestActionFlowControlBoxes.AFV_CONTROL)
-        starts = [a for a in d.activities
-                  if getattr(a, "filled", False)]
+        starts = [a for a in d.activities if getattr(a, "filled", False)]
         assert starts, "the v2 start node is a solid diamond (filled)"
-        assert all(isinstance(a, __import__("diagramboxes").DecisionNode)
-                   for a in starts)
-        assert not any(type(a).__name__ == "StartNode"
-                       for a in d.activities), (
-            "the v1 filled-circle start is not v2 notation")
+        assert all(
+            isinstance(a, __import__("diagramboxes").DecisionNode) for a in starts
+        )
+        assert not any(
+            type(a).__name__ == "StartNode" for a in d.activities
+        ), "the v1 filled-circle start is not v2 notation"
 
     def test_octagon_round_trips(self):
         d = as_action_flow_view_boxes(AFV_SUCCESSION)

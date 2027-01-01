@@ -17,7 +17,9 @@ import sysmlpy as sp
 BARE = "package P { action a; action b; first a then b; }"
 NAMED = "package P { action a; action b; succession first a then b; }"
 NESTED_PACKAGE = "package Outer { package P { action a; action b; first a then b; } }"
-DEF_BODY_CONTROL = "package P { action def Job { action a; action b; first a then b; } }"
+DEF_BODY_CONTROL = (
+    "package P { action def Job { action a; action b; first a then b; } }"
+)
 PLAIN_CONTROL = "package P { action a; action b; }"
 
 

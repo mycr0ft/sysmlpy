@@ -6,10 +6,13 @@ type defines a feature recursed through that cycle until the interpreter raised
 ``RecursionError``, so the whole analysis died with a traceback instead of naming the
 cycle it had already detected.
 """
+
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
+sys.path.insert(
+    0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src")
+)
 
 import sysmlpy  # noqa: E402
 from sysmlpy.semantic import analyze  # noqa: E402
@@ -33,7 +36,9 @@ def test_cyclic_specialization_is_diagnosed_not_raised(tmp_path):
     with open(path) as fh:
         model = sysmlpy.load(fh)
 
-    issues = list(analyze(model, filename=str(path), style_checks=False))   # must not raise
+    issues = list(
+        analyze(model, filename=str(path), style_checks=False)
+    )  # must not raise
 
     codes = {getattr(i, "code", "?") for i in issues}
     assert "CYCLIC_SPECIALIZATION" in codes, codes
@@ -42,4 +47,5 @@ def test_cyclic_specialization_is_diagnosed_not_raised(tmp_path):
 def test_cyclic_specialization_does_not_block_the_gate_by_default(tmp_path):
     """It is a real finding but not one of the codes measured clean on the corpus."""
     from sysmlpy.ci_check import STRUCTURAL_CODES
+
     assert "CYCLIC_SPECIALIZATION" not in STRUCTURAL_CODES

@@ -8,8 +8,8 @@ evaluate through the same operator handlers, and malformed calls keep a
 specific UNSUPPORTED_EVALUATION diagnostic.  In no state does the text
 resolve as "unknown name".
 """
-import sysmlpy
 
+import sysmlpy
 
 SRC = """package P {
     private import ScalarValues::*;

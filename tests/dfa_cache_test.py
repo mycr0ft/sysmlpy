@@ -47,18 +47,17 @@ L = SysMLv2Lexer
 @pytest.fixture()
 def pristine_snapshot():
     """Snapshot and restore the generated classes' ATN/DFA state."""
-    snap = (P.atn, P.decisionsToDFA, P.sharedContextCache,
-            L.atn, L.decisionsToDFA)
+    snap = (P.atn, P.decisionsToDFA, P.sharedContextCache, L.atn, L.decisionsToDFA)
     yield snap
-    (P.atn, P.decisionsToDFA, P.sharedContextCache,
-     L.atn, L.decisionsToDFA) = snap
+    P.atn, P.decisionsToDFA, P.sharedContextCache, L.atn, L.decisionsToDFA = snap
     dfa_cache.reset_for_tests()
 
 
 def _visitor_dict(text):
     from sysmlpy import parse
     from sysmlpy.antlr_visitor import parse_to_dict
-    parse(text)   # warm (and trigger save hooks)
+
+    parse(text)  # warm (and trigger save hooks)
     return parse_to_dict(text)
 
 
@@ -69,8 +68,7 @@ def _canon(d):
 class TestSaveLoadEquivalence:
     """Save a warm cache, reload it, and require identical output."""
 
-    def test_round_trip_identical_visitor_dict(self, tmp_path,
-                                               pristine_snapshot):
+    def test_round_trip_identical_visitor_dict(self, tmp_path, pristine_snapshot):
         dfa_cache.set_dfa_cache(enabled=True, directory=str(tmp_path))
         dfa_cache.reset_for_tests()
 
@@ -80,37 +78,38 @@ class TestSaveLoadEquivalence:
 
         # hard-reset the generated classes to their pristine state so
         # the subsequent parse truly starts cold, then load the cache
-        (P.atn, P.decisionsToDFA, P.sharedContextCache,
-         L.atn, L.decisionsToDFA) = pristine_snapshot
+        P.atn, P.decisionsToDFA, P.sharedContextCache, L.atn, L.decisionsToDFA = (
+            pristine_snapshot
+        )
         dfa_cache.reset_for_tests()
         assert dfa_cache.load_dfa_cache() is True
 
         d2 = _visitor_dict(MODEL)
         assert _canon(d1) == _canon(d2)
 
-    def test_loaded_cache_used_for_fresh_parse(self, tmp_path,
-                                               pristine_snapshot):
+    def test_loaded_cache_used_for_fresh_parse(self, tmp_path, pristine_snapshot):
         dfa_cache.set_dfa_cache(enabled=True, directory=str(tmp_path))
         dfa_cache.reset_for_tests()
         _visitor_dict(MODEL)
         assert dfa_cache.save_dfa_cache()
 
-        (P.atn, P.decisionsToDFA, P.sharedContextCache,
-         L.atn, L.decisionsToDFA) = pristine_snapshot
+        P.atn, P.decisionsToDFA, P.sharedContextCache, L.atn, L.decisionsToDFA = (
+            pristine_snapshot
+        )
         dfa_cache.reset_for_tests()
         assert dfa_cache.load_dfa_cache()
         assert dfa_cache.stats()["loaded"] is True
 
-    def test_state_counts_match_after_restore(self, tmp_path,
-                                              pristine_snapshot):
+    def test_state_counts_match_after_restore(self, tmp_path, pristine_snapshot):
         dfa_cache.set_dfa_cache(enabled=True, directory=str(tmp_path))
         dfa_cache.reset_for_tests()
         _visitor_dict(MODEL)
         warm_counts = [len(d.states) for d in P.decisionsToDFA]
         assert dfa_cache.save_dfa_cache()
 
-        (P.atn, P.decisionsToDFA, P.sharedContextCache,
-         L.atn, L.decisionsToDFA) = pristine_snapshot
+        P.atn, P.decisionsToDFA, P.sharedContextCache, L.atn, L.decisionsToDFA = (
+            pristine_snapshot
+        )
         dfa_cache.reset_for_tests()
         dfa_cache.load_dfa_cache()
         warm_counts2 = [len(d.states) for d in P.decisionsToDFA]
@@ -120,8 +119,7 @@ class TestSaveLoadEquivalence:
 class TestFallbackSafety:
     """A broken cache must never break parsing."""
 
-    def test_corrupted_cache_falls_back(self, tmp_path,
-                                        pristine_snapshot):
+    def test_corrupted_cache_falls_back(self, tmp_path, pristine_snapshot):
         dfa_cache.set_dfa_cache(enabled=True, directory=str(tmp_path))
         dfa_cache.reset_for_tests()
         cache_file = dfa_cache.cache_file()
@@ -129,20 +127,22 @@ class TestFallbackSafety:
         with open(cache_file, "wb") as f:
             f.write(b"this is not a pickle \x00\x01\x02")
         from sysmlpy import parse
+
         with pytest.warns(UserWarning, match="DFA cache load failed"):
             r = parse(MODEL)
         assert isinstance(r, tuple) and r[1] == []
 
-    def test_wrong_payload_shape_falls_back(self, tmp_path,
-                                            pristine_snapshot):
+    def test_wrong_payload_shape_falls_back(self, tmp_path, pristine_snapshot):
         dfa_cache.set_dfa_cache(enabled=True, directory=str(tmp_path))
         dfa_cache.reset_for_tests()
         cache_file = dfa_cache.cache_file()
         os.makedirs(tmp_path, exist_ok=True)
         with open(cache_file, "wb") as f:
             import pickle
+
             pickle.dump(("not", "a", "5-tuple"), f)
         from sysmlpy import parse
+
         with pytest.warns(UserWarning, match="unexpected cache payload"):
             r = parse(MODEL)
         assert isinstance(r, tuple) and r[1] == []
@@ -150,23 +150,27 @@ class TestFallbackSafety:
     def test_missing_file_is_silent(self, tmp_path, pristine_snapshot):
         dfa_cache.set_dfa_cache(enabled=True, directory=str(tmp_path))
         dfa_cache.reset_for_tests()
-        assert dfa_cache.load_dfa_cache() is False   # no warning
+        assert dfa_cache.load_dfa_cache() is False  # no warning
         from sysmlpy import parse
+
         r = parse(MODEL)
         assert isinstance(r, tuple) and r[1] == []
 
-    def test_cache_save_never_raises(self, tmp_path, pristine_snapshot,
-                                     monkeypatch):
+    def test_cache_save_never_raises(self, tmp_path, pristine_snapshot, monkeypatch):
         dfa_cache.set_dfa_cache(enabled=True, directory=str(tmp_path))
         dfa_cache.reset_for_tests()
         # force the write to fail on an impossible directory
         # (cache_file/load_dfa_cache/save_dfa_cache take a `target`
         # keyword now — #35 added the KerML family)
-        monkeypatch.setattr(dfa_cache, "cache_file",
-                            lambda *args, **kwargs: "/proc/impossible/dir/x.pkl")
+        monkeypatch.setattr(
+            dfa_cache,
+            "cache_file",
+            lambda *args, **kwargs: "/proc/impossible/dir/x.pkl",
+        )
         with pytest.warns(UserWarning, match="DFA cache save failed"):
             assert dfa_cache.save_dfa_cache() is False
         from sysmlpy import parse
+
         r = parse(MODEL)
         assert isinstance(r, tuple) and r[1] == []
 
@@ -177,6 +181,7 @@ class TestConfiguration:
         dfa_cache.set_dfa_cache(enabled=False, directory=str(tmp_path))
         dfa_cache.reset_for_tests()
         from sysmlpy import parse
+
         r = parse(MODEL)
         assert isinstance(r, tuple) and r[1] == []
         assert dfa_cache.save_dfa_cache() is False
@@ -194,8 +199,7 @@ class TestConfiguration:
         dfa_cache.set_dfa_cache(enabled=None, directory=None)
         assert dfa_cache.stats()["directory"] == str(tmp_path)
 
-    def test_default_directory_used_without_override(self, monkeypatch,
-                                                     tmp_path):
+    def test_default_directory_used_without_override(self, monkeypatch, tmp_path):
         monkeypatch.delenv("SYSSMLPY_DFA_CACHE", raising=False)
         monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
         dfa_cache.set_dfa_cache(enabled=None, directory=None)
@@ -208,7 +212,7 @@ class TestConfiguration:
         k1 = dfa_cache.cache_key()
         k2 = dfa_cache.cache_key()
         assert k1 == k2
-        assert len(k1) == 40                    # sha1 hex
+        assert len(k1) == 40  # sha1 hex
         assert dfa_cache.cache_file().endswith("dfa-%s.pkl" % k1[:16])
 
 
@@ -235,12 +239,16 @@ print(json.dumps({{"ok": ok, "saved": saved, "loaded": loaded,
 
     def _run(self, tmp_path, mode):
         env = dict(os.environ)
-        script = self.SCRIPT.format(src=os.path.abspath("src"),
-                                    cache_dir=str(tmp_path),
-                                    model=MODEL)
+        script = self.SCRIPT.format(
+            src=os.path.abspath("src"), cache_dir=str(tmp_path), model=MODEL
+        )
         proc = subprocess.run(
             [sys.executable, "-c", script],
-            capture_output=True, text=True, timeout=600, env=env)
+            capture_output=True,
+            text=True,
+            timeout=600,
+            env=env,
+        )
         assert proc.returncode == 0, proc.stderr[-800:]
         line = proc.stdout.strip().splitlines()[-1]
         return json.loads(line)
@@ -253,14 +261,13 @@ print(json.dumps({{"ok": ok, "saved": saved, "loaded": loaded,
         cache_dir = dfa_cache._cache_directory.__wrapped__ if False else None
         # the subprocess used tmp_path as its cache dir; the file exists
         files = os.listdir(tmp_path)
-        assert any(f.startswith("dfa-") and f.endswith(".pkl")
-                   for f in files)
+        assert any(f.startswith("dfa-") and f.endswith(".pkl") for f in files)
 
         second = self._run(tmp_path, "load")
         assert second["ok"] is True
         assert second["loaded"] is True
-        assert second["saved"] is False          # cache file exists
-        assert first["dict"] == second["dict"]   # identical parse output
+        assert second["saved"] is False  # cache file exists
+        assert first["dict"] == second["dict"]  # identical parse output
 
     def test_loaded_run_faster_than_cold(self, tmp_path):
         # not a hard assertion (timing is flaky in CI); recorded for
@@ -277,6 +284,7 @@ print(json.dumps({{"ok": ok, "saved": saved, "loaded": loaded,
         # this small model is well under a second warm)
         assert (t1 - t0) < 60
 
+
 class TestSupersede:
     """A strictly-warmer in-process cache replaces the cache file
     (v0.96.1): DFA states learned after the file was last written (new
@@ -285,20 +293,27 @@ class TestSupersede:
 
     def _run_model(self, tmp_path, model):
         import json as _json
+
         env = dict(os.environ)
-        script = TestSubprocessFlow.SCRIPT.format(src=os.path.abspath("src"),
-                                                  cache_dir=str(tmp_path),
-                                                  model=model)
+        script = TestSubprocessFlow.SCRIPT.format(
+            src=os.path.abspath("src"), cache_dir=str(tmp_path), model=model
+        )
         proc = subprocess.run(
             [sys.executable, "-c", script],
-            capture_output=True, text=True, timeout=600, env=env)
+            capture_output=True,
+            text=True,
+            timeout=600,
+            env=env,
+        )
         assert proc.returncode == 0, proc.stderr[-800:]
         line = proc.stdout.strip().splitlines()[-1]
         return _json.loads(line)
 
     def test_warmer_cache_supersedes_existing_file(self, tmp_path):
         # 1st process: file born from the base MODEL.
-        first = self._run_model(tmp_path, "package P { part def E { attribute rpm : Real; } }")
+        first = self._run_model(
+            tmp_path, "package P { part def E { attribute rpm : Real; } }"
+        )
         assert first["saved"] is True
         files = [f for f in os.listdir(str(tmp_path)) if f.startswith("dfa-")]
         file_a = os.path.join(str(tmp_path), files[0])
@@ -307,8 +322,8 @@ class TestSupersede:
         # 2nd process: loads the file, then parses constructs with NEW
         # decision paths (short-name `<X>`) — strictly more DFA states.
         second = self._run_model(
-            tmp_path,
-            "package Q { attribute <sn> s : T; port p :> q; }")
+            tmp_path, "package Q { attribute <sn> s : T; port p :> q; }"
+        )
         assert second["loaded"] is True
         # The warm cache now exceeds the file's states: supersede.
         assert second["saved"] is True

@@ -37,7 +37,9 @@ GUARD = """package ExampleY {
 
 def _unresolved(source: str) -> list[str]:
     issues = sysmlpy.analyze(sysmlpy.loads(source), style_checks=False)
-    return sorted(i.reference for i in issues if i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER")
+    return sorted(
+        i.reference for i in issues if i.code == "UNRESOLVED_EXPRESSION_IDENTIFIER"
+    )
 
 
 def test_requirement_attributes_resolve_in_their_constraint() -> None:
@@ -75,6 +77,4 @@ def test_nested_namespace_members_do_not_leak_into_the_parent() -> None:
         package otherY { part holderY : PartY; }
     }"""
     issues = sysmlpy.analyze(sysmlpy.loads(source), style_checks=False)
-    assert any(
-        i.code == "UNDEFINED_SYMBOL" and "PartY" in i.message for i in issues
-    )
+    assert any(i.code == "UNDEFINED_SYMBOL" and "PartY" in i.message for i in issues)
