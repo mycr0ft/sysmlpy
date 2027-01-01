@@ -295,6 +295,57 @@ def test_process_pool_matches_serial(tmp_path):
     assert pooled_hashes == serial
 
 
+@needs_library
+def test_pool_context_is_spawn_when_threaded():
+    """Forking a threaded parent is what hangs: pick ``spawn`` instead."""
+    import multiprocessing as mp
+
+    from sysmlpy import parallel
+
+    if "spawn" not in mp.get_all_start_methods():
+        pytest.skip("spawn start method unavailable on this platform")
+
+    stop = threading.Event()
+    bystander = threading.Thread(
+        target=lambda: stop.wait(60), name="bystander", daemon=True
+    )
+    bystander.start()
+    try:
+        ctx = parallel._pool_context()
+    finally:
+        stop.set()
+        bystander.join(timeout=10)
+
+    assert ctx is not None
+    assert ctx.get_start_method() == "spawn"
+
+
+@needs_library
+def test_parse_files_survives_a_live_thread():
+    """A threaded caller must still get results, not a deadlocked pool.
+
+    On Python 3.14 the interpreter default is ``forkserver``, which forks
+    the *caller* to start its server; a thread holding the import lock at
+    that moment leaves the pool waiting for workers that never arrive.
+    """
+    from sysmlpy.parallel import parse_files
+
+    paths = [str(WITNESS), str(SECOND)]
+    stop = threading.Event()
+    bystander = threading.Thread(
+        target=lambda: stop.wait(60), name="bystander", daemon=True
+    )
+    bystander.start()
+    try:
+        results = parse_files(paths, workers=2)
+    finally:
+        stop.set()
+        bystander.join(timeout=10)
+
+    assert [r.ok for r in results] == [True, True], [r.error for r in results]
+    assert results[0].payload == sysmlpy.loads(WITNESS.read_text()).dump()
+
+
 def test_parse_files_reports_errors(tmp_path):
     """One bad file must not abort a batch."""
     from sysmlpy.parallel import parse_files

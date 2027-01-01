@@ -1,6 +1,13 @@
 # sysmlpy — Project Status
 
-Current version: **v0.124.0** (2026-12-31 — all five defects from the seventh
+Current version: **v0.125.0** (2026-12-31 — safe, faster parallel parsing. Each
+thread gets its own `decisionsToDFA` and `sharedContextCache` with the immutable
+`atn` shared, `_PARSE_SOURCE` became a `threading.local()`, the DFA cache no
+longer publishes its loaded flag before installing, and the new
+`src/sysmlpy/parallel.py` parses independent files over a warm-fork process pool
+at 7.7x on 12 workers. Measurements and sizing rules: `docs/concurrency.md`.
+Previous:
+v0.124.0 (2026-12-31 — all five defects from the seventh
 external report, #364–#368. A positional redefinition of an untyped parameter
 is compared against the direction it inherits; a redefined parameter's old name
 leaves the redefining body's scope while the `:>>` target still resolves; both

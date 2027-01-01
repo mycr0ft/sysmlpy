@@ -72,18 +72,27 @@ def _init_worker() -> None:
 
 
 def _pool_context():
-    """Start context for the pool, or ``None`` for the interpreter default.
+    """Start context for the pool: ``fork`` alone, ``spawn`` when threaded.
 
     Fork is worth a lot here: warm the cache in the parent first and every
     child inherits the populated class tables copy-on-write, so it never
     pays the ~2 s / 81 MB per-process load at all.  It is only safe when no
-    other thread is running (a fork during a threaded parse clones a lock
-    that a vanished thread held), so fall back to the platform default
-    otherwise.
+    other thread is running, so a threaded caller gets an explicit ``spawn``
+    context instead.
+
+    The threaded case must *not* fall back to the interpreter default.  On
+    Python 3.14 that default is ``forkserver``, and starting the forkserver
+    means forking the caller -- if another thread happens to hold the import
+    lock at that moment, the forkserver deadlocks before it can accept a
+    single connection and ``ProcessPoolExecutor.map`` waits on it forever
+    (seen as a hung test suite, not an error).  ``spawn`` execs a fresh
+    interpreter, so no lock state is inherited and the failure mode is gone.
     """
     import multiprocessing as mp
 
     if threading.active_count() != 1:
+        if "spawn" in mp.get_all_start_methods():
+            return mp.get_context("spawn")
         return None
     if "fork" not in mp.get_all_start_methods():
         return None
@@ -136,6 +145,10 @@ def parse_files(
     ``"dict"`` (the internal parse dict, as ``repr``) or ``"summary"``.
     Per-file failures are reported in :attr:`FileResult.error` rather than
     raised, so one bad model cannot abort a sweep.
+
+    Called from a thread, the pool uses ``spawn`` (see :func:`_pool_context`),
+    which re-imports the caller's ``__main__``: keep it importable, guard the
+    entry point with ``if __name__ == "__main__":`` as any spawn pool requires.
     """
     paths = list(paths)
     if not paths:
@@ -148,9 +161,12 @@ def parse_files(
     from concurrent.futures import ProcessPoolExecutor
 
     ctx = _pool_context()
-    initializer = None if ctx is not None else _init_worker
-    if ctx is not None:
-        _warm_parent()  # children inherit it through fork
+    if ctx is not None and ctx.get_start_method() == "fork":
+        _warm_parent()  # children inherit the tables copy-on-write
+        initializer = None
+    else:
+        # ``spawn``/default children start clean: load the cache there.
+        initializer = _init_worker
     with ProcessPoolExecutor(
         max_workers=workers, mp_context=ctx, initializer=initializer
     ) as pool:

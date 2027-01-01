@@ -252,9 +252,11 @@ throughput and memory, and it is not fixable by tuning thread counts.
    Per-file failures come back in `FileResult.error` instead of aborting a sweep.
 2. **Warm the parent, then fork.** Already the default in
    `parallel._pool_context()`; it only forks when the process is single-threaded
-   (a fork with a live thread clones a lock nobody will release). Anything else
-   falls back to the platform default and pays `load_dfa_cache()` per child —
-   acceptable, but it costs ~2.1 s per child at startup.
+   (a fork with a live thread clones a lock nobody will release). A threaded
+   caller gets an explicit `spawn` context instead of the interpreter default,
+   so children start clean and each pays `load_dfa_cache()` (~2.1 s) through the
+   pool's initializer. On 3.14 the default is `forkserver`, which starts its
+   server by forking the caller — the same hazard, one process removed.
 3. **Threads only when the workers must share in-memory model objects** (an LSP
    server holding one `Model`, incremental re-analysis over a shared symbol
    table). Then: free-threaded build, **≤8 workers**, budget **~600 MB per

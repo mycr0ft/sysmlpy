@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## Unreleased
+## 0.125.0 (2026-12-31)
 
 **Safe and faster parallel parsing.** Parse work can now run on more than one
 core without corrupting prediction state. Three separate races were removed:
@@ -33,14 +33,23 @@ sizing guidance: [docs/concurrency.md](concurrency.md).
   (6.5x at 8, 7.9x at 16, 7.5x at 24), 692 MB total at every worker count,
   per-file errors returned rather than raised. `default_workers()` caps at 12
   (where throughput stops paying; the physical core count).
-- **`tests/concurrency_test.py` (new, 10 tests).** Threaded `dump()` equals
+- **The pool never forks a threaded caller.** `parallel._pool_context()` returns
+  a `fork` context only while `threading.active_count() == 1`, and an explicit
+  `spawn` context otherwise, instead of falling back to the interpreter default
+  (`forkserver` on 3.14). Threaded children therefore start from a clean
+  interpreter and load the DFA cache through the pool's initializer; forked
+  children inherit the parent's warm tables copy-on-write and skip the load.
+- **`tests/concurrency_test.py` (new, 12 tests).** Threaded `dump()` equals
   serial, threaded visitor dict equals serial, `_PARSE_SOURCE` isolation and
   restore, per-thread table identity, secondary threads never touching class
   tables, install invalidation, load-flag publication order, pool equals serial,
-  per-file error reporting.
+  per-file error reporting, `spawn` context under threads, and a threaded
+  caller's pool round-trip.
 - Threads remain a **0.87x regression** on a GIL build; use the process pool
   there. Free-threaded 3.14t threads reach 5.3x at 8 workers but cost ~4.5 GB
   and ~1.3 s per worker of table construction.
+- **The tree is `black`-clean again** — the first repo-wide format pass since
+  2024-05-29 touches 358 files and changes no behaviour.
 
 ## 0.124.0 (2026-12-31)
 

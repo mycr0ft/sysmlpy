@@ -4,7 +4,7 @@ A pure Python implementation for parsing, analyzing, and rendering
 SysML v2.0 models. Uses the ANTLR4 parser for full SysML v2 grammar
 support.
 
-**Current release:** v0.124.0 — see [CHANGELOG](CHANGELOG.md).
+**Current release:** v0.125.0 — see [CHANGELOG](CHANGELOG.md).
 
 ## Highlights
 
