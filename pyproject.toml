@@ -34,7 +34,7 @@ Changelog = "https://github.com/mycr0ft/sysmlpy/blob/main/CHANGELOG.md"
 Issues = "https://github.com/mycr0ft/sysmlpy/issues"
 
 [tool.poetry.dependencies]
-python = "^3.9"
+python = "^3.11"
 pint = ">=0.24"
 pyyaml = ">=6.0"
 antlr4-python3-runtime = ">=4.13"

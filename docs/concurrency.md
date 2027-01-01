@@ -15,6 +15,13 @@ survive real work.
 | Anything on a GIL build (≤3.13, or 3.14 with the GIL on) | processes, never threads | threads are a **0.87x regression** |
 | One file, many times | nothing helps: it is one parse | — |
 
+**Supported interpreters.** `sysmlpy` requires Python 3.11 or newer, and CI
+runs 3.11 (its floor) with `vermin -t=3.11-` enforcing it. That floor is not a
+parallelism constraint: the pool path only needs `mp.get_context(...)` and
+`ProcessPoolExecutor(mp_context=..., initializer=...)`, both of which predate
+3.11. Below 3.13 there is no free-threaded build, so on the floor the process
+pool is the only parallel path.
+
 ---
 
 ## 1. Why the parse path was not thread-safe

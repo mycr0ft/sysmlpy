@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## Unreleased
+
+**Requires Python 3.11 or newer.** The declared floor moves from 3.9 to 3.11
+(`python = "^3.11"`), so pip on 3.9/3.10 now resolves to 0.125.0 instead of
+installing a release it cannot run. Nothing in the code needed the newer
+interpreter (the parallel pool only uses `mp.get_context` and
+`ProcessPoolExecutor(mp_context=, initializer=)`); the floor moved because 3.9
+and 3.10 are long past end of life and CI never ran them, so the old claim was
+untested. CI now installs `matrix.python-version` (3.11) rather than `3.x` and
+gates the floor with `vermin -t=3.11- --violations --eval-annotations`.
+
 ## 0.125.0 (2026-12-31)
 
 **Safe and faster parallel parsing.** Parse work can now run on more than one

@@ -11,8 +11,8 @@ already knows.
 | Field | Value |
 |-------|-------|
 | Name | sysmlpy |
-| Current version | 0.96.0 |
-| Language | Python 3.9+ |
+| Current version | 0.125.0 |
+| Language | Python 3.11+ |
 | Package manager | **Poetry** (use `poetry run` for all commands) |
 | Test runner | pytest via `poetry run pytest` |
 | Primary entry point | `src/sysmlpy/__init__.py` |
@@ -104,15 +104,17 @@ Measured rules; full tables and protocol in `docs/concurrency.md`.
   by forking the caller and can deadlock on a lock another thread holds (the
   import lock), hanging `map()` with no error. `spawn` children load the DFA
   cache through the pool initializer instead of inheriting it.
-- **Supported versions are 3.9+ and none of this needs more.** Explicit
-  `mp.get_context(...)`, `ProcessPoolExecutor(mp_context=...)` (3.7+) and
-  `concurrent.futures` cover every supported interpreter; `_pool_context()`
-  degrades to the interpreter default only if `spawn` is unavailable, and
-  `recognizers.thread_classes()` is safe on a GIL build too (it just stops
-  paying). Nothing detects free-threading at runtime, so the choice shown in
-  `docs/concurrency.md` is the caller's: check `sys._is_gil_enabled()` there.
-  CI enforces the floor with `vermin -t=3.9- --violations --eval-annotations
-  src/sysmlpy`, because the pytest matrix does not run 3.9.
+- **The floor is Python 3.11** (`pyproject.toml` `python = "^3.11"`), which is
+  also the only interpreter CI runs. None of the parallelism needs more: the
+  pool path uses `mp.get_context(...)` and
+  `ProcessPoolExecutor(mp_context=..., initializer=...)` (3.7+), and the thread
+  path additionally needs a free-threaded build (3.13t+). Below 3.13 the process
+  pool is the only parallel path; on a GIL build `recognizers.thread_classes()`
+  still works, it just stops paying (0.87x). Nothing detects free-threading at
+  runtime, so the choice in `docs/concurrency.md` is the caller's: check
+  `sys._is_gil_enabled()` there. CI enforces the floor with `vermin -t=3.11-
+  --violations --eval-annotations src/sysmlpy`; `setup-python` installs
+  `matrix.python-version`, so the test job really is 3.11.
 - **Never share `decisionsToDFA` or `sharedContextCache` between threads.**
   Adaptive prediction mutates them in place; sharing is a data race that
   corrupts prediction. Share only the immutable `atn`, and let
