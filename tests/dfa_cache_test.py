@@ -310,6 +310,21 @@ class TestPickleDepth:
         assert sys.getrecursionlimit() == limit, "limit must be restored"
         assert threading.stack_size() == 0, "stack size must be restored"
 
+    def test_exhausted_ladder_reraises_the_recursion_error(self, monkeypatch):
+        # A bare ``raise`` after the ladder's loop has no active exception to
+        # re-raise and surfaces RuntimeError, which hides the real cause.  When
+        # every rung fails the caller must see RecursionError (save_dfa_cache
+        # keys off it), never RuntimeError.
+        payload = [[["x"]]]
+
+        def always_too_deep(*args, **kwargs):
+            raise RecursionError("simulated: ladder exhausted")
+
+        monkeypatch.setattr(dfa_cache, "_dumps_on_big_stack", always_too_deep)
+        monkeypatch.setattr(pickle, "dumps", always_too_deep)
+        with pytest.raises(RecursionError):
+            dfa_cache._dump_payload(payload)
+
     def test_real_payload_round_trips_through_dump_payload(self, tmp_path):
         """The guard has to work on the actual DFA payload, not just toy data."""
         limit = sys.getrecursionlimit()

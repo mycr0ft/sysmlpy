@@ -564,12 +564,14 @@ def _dump_payload(payload: Any, protocol: int = _CACHE_PROTOCOL) -> bytes:
         return pickle.dumps(payload, protocol=protocol)
     except RecursionError:
         pass
+    last: Optional[RecursionError] = None
     for stack_mb, limit in _DUMP_LADDER:
         try:
             return _dumps_on_big_stack(payload, protocol, stack_mb, limit)
-        except RecursionError:
-            continue
-    raise  # pragma: no cover - _DUMP_LADDER's last rung is ~800k frames
+        except RecursionError as exc:
+            last = exc
+    assert last is not None, "empty _DUMP_LADDER"
+    raise last
 
 
 def save_dfa_cache(
