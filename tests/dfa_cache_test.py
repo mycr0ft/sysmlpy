@@ -12,8 +12,10 @@ Covers:
 
 import json
 import os
+import pickle
 import subprocess
 import sys
+import threading
 
 import pytest
 
@@ -283,6 +285,47 @@ print(json.dumps({{"ok": ok, "saved": saved, "loaded": loaded,
         # start of this grammar (~8.4 s for the big benchmark model;
         # this small model is well under a second warm)
         assert (t1 - t0) < 60
+
+
+class TestPickleDepth:
+    """A warm DFA graph nests thousands of frames deep, so ``pickle.dumps``
+    at the default recursion limit raises ``RecursionError`` on 3.11 — the
+    cache then silently never persisted.  ``_dump_payload`` must clear it."""
+
+    def test_dump_payload_survives_a_deep_graph_at_default_limit(self):
+        limit = sys.getrecursionlimit()
+        # A chain far deeper than any recursion limit this test can run under.
+        deep = []
+        node = deep
+        for _ in range(limit * 8):
+            nxt = []
+            node.append(nxt)
+            node = nxt
+        blob = dfa_cache._dump_payload(deep)
+        assert isinstance(pickle.loads(blob), list)
+        assert sys.getrecursionlimit() == limit, "limit must be restored"
+        assert threading.stack_size() == 0, "stack size must be restored"
+
+    def test_real_payload_round_trips_through_dump_payload(self, tmp_path):
+        """The guard has to work on the actual DFA payload, not just toy data."""
+        limit = sys.getrecursionlimit()
+        payload = dfa_cache._payload("sysml")
+        blob = dfa_cache._dump_payload(payload)
+        assert len(pickle.loads(blob)) == len(payload)
+        assert sys.getrecursionlimit() == limit
+        assert threading.stack_size() == 0
+
+    def test_plain_pickle_of_the_real_payload_is_what_breaks(self):
+        """Documents the failure the helper defends against (3.11 and older)."""
+        payload = dfa_cache._payload("sysml")
+        try:
+            pickle.dumps(payload, protocol=dfa_cache._CACHE_PROTOCOL)
+        except RecursionError:
+            return  # exactly the bug: cache never persisted
+        assert sys.version_info >= (3, 12), (
+            "pickling the DFA graph only survives by accident on newer interpreters; "
+            "if it stopped raising on 3.11 the fix is still required for older limits"
+        )
 
 
 class TestSupersede:

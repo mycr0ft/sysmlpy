@@ -225,9 +225,14 @@ def test_install_invalidates_thread_tables():
     assert recognizers.stats()["targets"]["sysml"]["gen"] > gen_before
 
 
-def test_load_flag_published_after_install(monkeypatch):
+def test_load_flag_published_after_install(monkeypatch, tmp_path):
     """A second loader must wait out the install, not read a half-built table."""
     dfa_cache.reset_for_tests()
+    # Self-contained cache file: a fresh CI home has no default cache, and
+    # load_dfa_cache() returns before installing when the path is missing,
+    # which made this test pass only on machines with a warm ~/.cache.
+    cache = tmp_path / "sysml.pkl"
+    cache.write_bytes(dfa_cache._dump_payload(dfa_cache._payload("sysml")))
     started = threading.Event()
     release = threading.Event()
     real_install = dfa_cache._install
@@ -242,7 +247,9 @@ def test_load_flag_published_after_install(monkeypatch):
     second = {}
     threads = []
 
-    one = threading.Thread(target=lambda: first.update(r=dfa_cache.load_dfa_cache()))
+    one = threading.Thread(
+        target=lambda: first.update(r=dfa_cache.load_dfa_cache(path=str(cache)))
+    )
     threads.append(one)
     one.start()
     try:
@@ -256,7 +263,7 @@ def test_load_flag_published_after_install(monkeypatch):
         assert raw["loaded"] is False
 
         two = threading.Thread(
-            target=lambda: second.update(r=dfa_cache.load_dfa_cache())
+            target=lambda: second.update(r=dfa_cache.load_dfa_cache(path=str(cache)))
         )
         threads.append(two)
         two.start()

@@ -43,12 +43,25 @@ from __future__ import annotations
 import hashlib
 import os
 import pickle
+import sys
 import threading
 import warnings
 from typing import Any, Dict, Optional, Tuple
 
 _CACHE_PROTOCOL = 4  # stable across Python 3.8+; avoids protocol drift
 _MAX_CACHE_BYTES = 256 * 1024 * 1024  # refuse absurd cache files on load
+
+#: Pickle recursion headroom.  A warm DFA graph nests ~5–8k frames deep
+#  (ATNConfigSet → ATNConfig → SemanticContext → ATNState), so the default
+#  1000-frame limit cannot dump it: on 3.11 ``pickle.dumps`` raises
+#  ``RecursionError`` and the cache silently never persists.  3.13+ happens to
+#  survive it, which is why the failure only showed up once CI ran the floor.
+#  Dumping on a thread with a large C stack lets the limit be raised without
+#  risking a C-stack overflow.
+_DUMP_LIMIT = 20_000
+_DUMP_STACK_MB = 64
+_DUMP_LIMIT_MAX = 100_000
+_DUMP_STACK_MB_MAX = 256
 
 #: Grammar families with their own parser/lexer pair and cache file.
 #  Each target is keyed by its own serialized ATNs, so a SysML grammar
@@ -496,6 +509,67 @@ def load_dfa_cache(path: Optional[str] = None, target: str = "sysml") -> bool:
             return False
 
 
+def _dumps_on_big_stack(
+    payload: Any, protocol: int, stack_mb: int, limit: int
+) -> bytes:
+    """``pickle.dumps`` *payload* on a thread with a large C stack.
+
+    The interpreter's recursion limit is global, so it is raised only for
+    the duration of the dump and restored in ``finally``; the same applies
+    to ``threading.stack_size``, which governs threads created afterwards.
+    Exceptions raised inside the dump are re-raised here.
+    """
+    box: Dict[str, Any] = {}
+
+    def run() -> None:
+        try:
+            box["blob"] = pickle.dumps(payload, protocol=protocol)
+        except BaseException as exc:  # noqa: BLE001 — re-raised by the caller
+            box["exc"] = exc
+
+    old_limit = sys.getrecursionlimit()
+    old_stack = threading.stack_size()
+    try:
+        try:
+            threading.stack_size(stack_mb * 1024 * 1024)
+        except (ValueError, RuntimeError):
+            # Platform refuses a custom stack size; fall back to the default
+            # stack and rely on the raised limit alone.
+            pass
+        sys.setrecursionlimit(max(old_limit, limit))
+        worker = threading.Thread(target=run, name="sysmlpy-dfa-dump")
+        worker.start()
+        worker.join()
+    finally:
+        sys.setrecursionlimit(old_limit)
+        try:
+            threading.stack_size(old_stack)
+        except (ValueError, RuntimeError):
+            pass
+    if "exc" in box:
+        raise box["exc"]
+    return box["blob"]
+
+
+def _dump_payload(payload: Any, protocol: int = _CACHE_PROTOCOL) -> bytes:
+    """Serialize a DFA payload, escalating stack and limit only if needed.
+
+    A cold graph pickles fine on any interpreter; a warm one nests several
+    thousand frames deep and overflows the default limit, so the dump is
+    retried on a large-stack thread before giving up.
+    """
+    try:
+        return pickle.dumps(payload, protocol=protocol)
+    except RecursionError:
+        pass
+    try:
+        return _dumps_on_big_stack(payload, protocol, _DUMP_STACK_MB, _DUMP_LIMIT)
+    except RecursionError:
+        return _dumps_on_big_stack(
+            payload, protocol, _DUMP_STACK_MB_MAX, _DUMP_LIMIT_MAX
+        )
+
+
 def save_dfa_cache(
     path: Optional[str] = None, target: str = "sysml", force: bool = False
 ) -> bool:
@@ -531,7 +605,7 @@ def save_dfa_cache(
         # Fresh write, or a strictly warmer in-process cache: supersede
         # the file so DFA states learned since its last write (e.g. new
         # grammar paths like the short-name `<...>` forms) persist.
-        blob = pickle.dumps(payload, protocol=_CACHE_PROTOCOL)
+        blob = _dump_payload(payload, _CACHE_PROTOCOL)
         states = sum(len(dfa.states) for dfa in payload[1])
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = path + ".tmp-%d" % os.getpid()
