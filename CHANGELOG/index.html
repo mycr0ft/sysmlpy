@@ -1051,6 +1051,16 @@ interpreter (the parallel pool only uses <code>mp.get_context</code> and
 and 3.10 are long past end of life and CI never ran them, so the old claim was
 untested. CI now installs <code>matrix.python-version</code> (3.11) rather than <code>3.x</code> and
 gates the floor with <code>vermin -t=3.11- --violations --eval-annotations</code>.</p>
+<ul>
+<li><strong>DFA cache writes survive the 3.11 recursion limit (<code>dfa_cache.py</code>).</strong> A warm
+  DFA graph nests several thousand frames deep (ATNConfigSet → ATNConfig →
+  SemanticContext → ATNState), so <code>pickle.dumps</code> at the default 1000-frame limit
+  raises <code>RecursionError</code>. On 3.13+ the dump happened to clear it; on 3.11 every
+  <code>save_dfa_cache()</code> returned <code>False</code> and the cache never persisted, so each
+  process paid cold adaptive-prediction costs (nine tests caught it once CI ran
+  the floor). Dumps now retry on a thread with a large C stack and a raised
+  recursion limit, restoring both afterwards; loads were already fine.</li>
+</ul>
 <h2 id="01250-2026-12-31">0.125.0 (2026-12-31)<a class="headerlink" href="#01250-2026-12-31" title="Permanent link">&para;</a></h2>
 <p><strong>Safe and faster parallel parsing.</strong> Parse work can now run on more than one
 core without corrupting prediction state. Three separate races were removed:
