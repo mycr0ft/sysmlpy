@@ -873,6 +873,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unreleased
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01250-2026-12-31" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -967,6 +978,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unreleased
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#01250-2026-12-31" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1020,6 +1042,15 @@
 
 
 <h1 id="changelog">CHANGELOG<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
+<h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<p><strong>Requires Python 3.11 or newer.</strong> The declared floor moves from 3.9 to 3.11
+(<code>python = "^3.11"</code>), so pip on 3.9/3.10 now resolves to 0.125.0 instead of
+installing a release it cannot run. Nothing in the code needed the newer
+interpreter (the parallel pool only uses <code>mp.get_context</code> and
+<code>ProcessPoolExecutor(mp_context=, initializer=)</code>); the floor moved because 3.9
+and 3.10 are long past end of life and CI never ran them, so the old claim was
+untested. CI now installs <code>matrix.python-version</code> (3.11) rather than <code>3.x</code> and
+gates the floor with <code>vermin -t=3.11- --violations --eval-annotations</code>.</p>
 <h2 id="01250-2026-12-31">0.125.0 (2026-12-31)<a class="headerlink" href="#01250-2026-12-31" title="Permanent link">&para;</a></h2>
 <p><strong>Safe and faster parallel parsing.</strong> Parse work can now run on more than one
 core without corrupting prediction state. Three separate races were removed:

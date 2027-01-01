@@ -1367,6 +1367,12 @@ survive real work.</p>
 </tr>
 </tbody>
 </table>
+<p><strong>Supported interpreters.</strong> <code>sysmlpy</code> requires Python 3.11 or newer, and CI
+runs 3.11 (its floor) with <code>vermin -t=3.11-</code> enforcing it. That floor is not a
+parallelism constraint: the pool path only needs <code>mp.get_context(...)</code> and
+<code>ProcessPoolExecutor(mp_context=..., initializer=...)</code>, both of which predate
+3.11. Below 3.13 there is no free-threaded build, so on the floor the process
+pool is the only parallel path.</p>
 <hr />
 <h2 id="1-why-the-parse-path-was-not-thread-safe">1. Why the parse path was not thread-safe<a class="headerlink" href="#1-why-the-parse-path-was-not-thread-safe" title="Permanent link">&para;</a></h2>
 <p>Three independent problems, in the order you hit them.</p>
